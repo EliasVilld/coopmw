@@ -1,7 +1,9 @@
 #ifndef OPENMW_VERSION_HPP
 #define OPENMW_VERSION_HPP
 
-#define TES3MP_VERSION "1.0.0"
+// coop: same version string as the official 0.8.1 server, so that clients built from this
+// branch can join it (connection password = TES3MP_VERSION + TES3MP_PROTO_VERSION + compat hash).
+#define TES3MP_VERSION "0.8.1"
 #define TES3MP_PROTO_VERSION 10
 
 // Commit hash used in the RakNet connection password. Must match on client and server.

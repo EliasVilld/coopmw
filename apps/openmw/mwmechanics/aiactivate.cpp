@@ -51,7 +51,14 @@ namespace MWMechanics
         {
             // Note: we intentionally do not cancel package after activation here for backward compatibility with
             // original engine.
-            MWBase::Environment::get().getLuaManager()->objectActivated(target, actor);
+            /*
+                Start of tes3mp change (major)
+
+                Disable unilateral activation; the server's reply to the packet sent below
+                activates the object (as in TES3MP 0.8.1)
+            */
+            //MWBase::Environment::get().getLuaManager()->objectActivated(target, actor);
+            /* End of tes3mp change (major) */
             /* Start of tes3mp addition */
             {
                 mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();

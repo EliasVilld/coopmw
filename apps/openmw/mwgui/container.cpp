@@ -138,6 +138,13 @@ namespace MWGui
             Send an ID_CONTAINER packet every time an item starts being dragged
             from a container
         */
+        // coop: a container whose Ptr has no cell crashed here (CellVariant::getEsm3 on null)
+        if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
+                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().getRefIdString().c_str(), "drag");
+            return;
+        }
         mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
         objectList->reset();
         objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
@@ -189,7 +196,8 @@ namespace MWGui
 
             Send an ID_CONTAINER packet every time an item is dropped in a container
         */
-        if (success)
+        // coop: same guard as dragItem (Ptr without a cell)
+        if (success && !mPtr.isEmpty() && mPtr.getCell() != nullptr)
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();
@@ -240,6 +248,10 @@ namespace MWGui
             Mark this container as open for multiplayer logic purposes
         */
         mwmp::Main::get().getLocalPlayer()->storeCurrentContainer(container);
+        // coop: trace to understand containers opened without a cell
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Opening container %s %u-%u, cell: %s",
+            container.getCellRef().getRefId().getRefIdString().c_str(), container.getCellRef().getRefNum().mIndex,
+            container.getCellRef().getMpNum(), container.getCell() ? "yes" : "NONE");
         /* End of tes3mp addition */
         mPtr = container;
 
@@ -332,6 +344,13 @@ namespace MWGui
             Send an ID_CONTAINER packet every time the Take All button is used on
             a container
         */
+        // coop: a container whose Ptr has no cell crashed here (CellVariant::getEsm3 on null)
+        if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
+                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().getRefIdString().c_str(), "take all");
+            return;
+        }
         mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
         objectList->reset();
         objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;

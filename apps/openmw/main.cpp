@@ -197,7 +197,7 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
 
         Configure multiplayer using parsed variables
     */
-    mwmp::Main::configure(&variables);
+    mwmp::Main::configure(variables, cfgMgr.getUserConfigPath());
     /* End of tes3mp addition */
 
     return true;

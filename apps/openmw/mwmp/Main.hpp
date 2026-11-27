@@ -3,6 +3,7 @@
 
 #include "../mwworld/ptr.hpp"
 #include <boost/program_options.hpp>
+#include <filesystem>
 #include <components/files/collections.hpp>
 
 namespace mwmp
@@ -20,7 +21,12 @@ namespace mwmp
         ~Main();
 
         static void optionsDesc(boost::program_options::options_description *desc);
-        static void configure(const boost::program_options::variables_map &variables);
+        // userConfigPath: config dir resolved by the engine (respects --config / --replace=config)
+        static void configure(const boost::program_options::variables_map &variables,
+            const std::filesystem::path &userConfigPath);
+        // Use instead of a fresh Files::ConfigurationManager, which ignores --config and falls
+        // back to Documents\My Games\OpenMW (the single-player profile).
+        static std::filesystem::path getUserConfigPath();
         static bool init(std::vector<std::string> &content, Files::Collections &collections);
         static void postInit();
         static bool isInitialized();
@@ -54,6 +60,7 @@ namespace mwmp
 
     private:
         static std::string resourceDir;
+        static std::filesystem::path sUserConfigPath;
         static std::string address;
         static std::string serverPassword;
         static std::vector<std::string> sContentFiles;

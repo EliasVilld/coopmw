@@ -213,7 +213,16 @@ namespace MWWorld
         if (!toActivate.getClass().hasToolTip(toActivate))
             return;
 
-        MWBase::Environment::get().getLuaManager()->objectActivated(toActivate, player);
+        /*
+            Start of tes3mp change (major)
+
+            Disable unilateral activation on this client and expect the server's reply to our
+            packet to do it instead (as in TES3MP 0.8.1). Activating here as well ran every
+            activation twice: doors toggled twice, items were taken twice (the second time with
+            a count of 0 on the already deleted object).
+        */
+        //MWBase::Environment::get().getLuaManager()->objectActivated(toActivate, player);
+        /* End of tes3mp change (major) */
 
             /*
             Start of tes3mp addition

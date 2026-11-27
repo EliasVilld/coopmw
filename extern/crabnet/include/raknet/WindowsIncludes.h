@@ -14,6 +14,16 @@
 #include <windows.h>
 #include <Ws2tcpip.h>
 
+// coop (OpenMW 0.52): windows.h defines macros that collide with OpenMW identifiers
+// (MWMechanics::DrawState -> DrawStateW, fx::StateUpdater::setFogRange(float near, float far)).
+// TES3MP 0.8.1 (OpenMW 0.47) avoided them by naming its enum DrawState_.
+// Only for code outside CrabNet (CrabNet itself uses "far"): see the root CMakeLists.txt.
+#ifdef TES3MP_UNDEF_WINDOWS_MACROS
+#undef DrawState
+#undef near
+#undef far
+#endif
+
 // Must always include Winsock2.h before windows.h
 // or else:
 // winsock2.h(99) : error C2011: 'fd_set' : 'struct' type redefinition

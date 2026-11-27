@@ -53,6 +53,7 @@ Main *Main::pMain = 0;
 std::string Main::address = "";
 std::string Main::serverPassword = TES3MP_DEFAULT_PASSW;
 std::string Main::resourceDir = "";
+std::filesystem::path Main::sUserConfigPath;
 std::vector<std::string> Main::sContentFiles;
 Files::Collections Main::sFileCollections;
 bool Main::sNewGamePending = false;
@@ -63,10 +64,15 @@ std::string Main::getResDir()
     return resourceDir;
 }
 
+std::filesystem::path Main::getUserConfigPath()
+{
+    if (!sUserConfigPath.empty())
+        return sUserConfigPath;
+    return Files::ConfigurationManager().getUserConfigPath();
+}
+
 std::string loadSettings(Settings::Manager& settings)
 {
-    Files::ConfigurationManager mCfgMgr;
-
     // Load defaults first so all keys exist
     const std::filesystem::path defaultPath = std::filesystem::path(Main::getResDir()) / ".." / "tes3mp-client-default.cfg";
     if (std::filesystem::exists(defaultPath))
@@ -76,7 +82,7 @@ std::string loadSettings(Settings::Manager& settings)
     }
 
     // Overlay user config
-    const std::filesystem::path settingspath = mCfgMgr.getUserConfigPath() / "tes3mp-client.cfg";
+    const std::filesystem::path settingspath = Main::getUserConfigPath() / "tes3mp-client.cfg";
     if (std::filesystem::exists(settingspath))
     {
         Settings::SettingsFileParser parser;
@@ -121,8 +127,10 @@ void Main::optionsDesc(boost::program_options::options_description *desc)
                         "сonnect to a secured server. (e.g. --password=AnyPassword");
 }
 
-void Main::configure(const boost::program_options::variables_map &variables)
+void Main::configure(const boost::program_options::variables_map &variables,
+    const std::filesystem::path &userConfigPath)
 {
+    sUserConfigPath = userConfigPath;
     Main::address = variables["connect"].as<std::string>();
     Main::serverPassword = variables["password"].as<std::string>();
     resourceDir = variables["resources"].as<Files::MaybeQuotedPath>().string();

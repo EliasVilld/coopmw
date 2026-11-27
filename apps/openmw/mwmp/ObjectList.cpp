@@ -14,6 +14,7 @@
 #include "../mwworld/action.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwbase/environment.hpp"
+#include "../mwbase/luamanager.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/scriptmanager.hpp"
 #include "../mwbase/soundmanager.hpp"
@@ -400,8 +401,10 @@ void ObjectList::activateObjects(MWWorld::CellStore* cellStore)
                 else
                 {
                     {
-                        auto action = ptrFound.getClass().activate(ptrFound, activatingActorPtr);
-                        action->execute(activatingActorPtr);
+                        // Go through OpenMW 0.52's Lua activation handlers, like a local activation
+                        // would; they run the standard action (_runStandardActivationAction) unless a
+                        // script blocks it.
+                        MWBase::Environment::get().getLuaManager()->objectActivated(ptrFound, activatingActorPtr);
                     }
                 }
             }

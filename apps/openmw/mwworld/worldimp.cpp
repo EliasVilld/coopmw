@@ -768,7 +768,7 @@ namespace MWWorld
                     MWWorld::Ptr ptr(mergedRef, cellStore);
 
                     const ESM::Position* position = &ptr.getRefData().getPosition();
-                    const unsigned int refNum = ptr.getCellRef().getRefNum().mIndex;
+                    const unsigned int refNum = ptr.getCellRef().getMpRefNum();
                     const unsigned int mpNum = ptr.getCellRef().getMpNum();
 
                     deleteObject(ptr);

@@ -54,6 +54,17 @@ namespace MWWorld
             Get the mMpNum (unique multiplayer reference number) of a CellRef
         */
         unsigned int getMpNum() const;
+        // tes3mp (coop, OpenMW 0.52): refNum index as TES3MP expects it.
+        // OpenMW 0.48+ gives every dynamically created object a generated RefNum
+        // (index > 0, no content file). TES3MP identifies those objects by mpNum alone,
+        // with refNum 0, as in OpenMW 0.47; sending the generated index made the 0.8.1
+        // server store objects with both numbers, which it then sends back and which
+        // clients reject (PacketContainer integrity check).
+        unsigned int getMpRefNum() const noexcept
+        {
+            const ESM::RefNum refNum = getRefNum();
+            return refNum.hasContentFile() ? refNum.mIndex : 0;
+        }
         /* End of tes3mp addition */
 
         /*

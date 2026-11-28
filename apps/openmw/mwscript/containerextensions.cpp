@@ -131,7 +131,11 @@ namespace MWScript
                     Send an ID_CONTAINER packet every time an item is added to a Ptr
                     that doesn't belong to a DedicatedPlayer
                 */
+                // coop: as in 0.8.1, never for the local player (its changes go through
+                // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
+                // object, rejected by the server as failing its integrity check.
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
+                    ptr != MWMechanics::getPlayer() &&
                     (!ptr.getClass().isActor() || !mwmp::PlayerList::isDedicatedPlayer(ptr)))
                 {
                     unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
@@ -324,7 +328,11 @@ namespace MWScript
                     Send an ID_CONTAINER packet every time an item is removed from a Ptr
                     that doesn't belong to a DedicatedPlayer
                 */
+                // coop: as in 0.8.1, never for the local player (its changes go through
+                // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
+                // object, rejected by the server as failing its integrity check.
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
+                    ptr != MWMechanics::getPlayer() &&
                     (!ptr.getClass().isActor() || !mwmp::PlayerList::isDedicatedPlayer(ptr)))
                 {
                     unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());

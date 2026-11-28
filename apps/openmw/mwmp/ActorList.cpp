@@ -91,7 +91,7 @@ void ActorList::addAiActor(BaseActor baseActor)
 void ActorList::addAiActor(const MWWorld::Ptr& actorPtr, const MWWorld::Ptr& targetPtr, unsigned int aiAction)
 {
     mwmp::BaseActor baseActor;
-    baseActor.refNum = actorPtr.getCellRef().getRefNum().mIndex;
+    baseActor.refNum = actorPtr.getCellRef().getMpRefNum();
     baseActor.mpNum = actorPtr.getCellRef().getMpNum();
     baseActor.aiAction = aiAction;
     baseActor.aiTarget = MechanicsHelper::getTarget(targetPtr);
@@ -121,7 +121,7 @@ void ActorList::addAttackActor(BaseActor baseActor)
 void ActorList::addAttackActor(const MWWorld::Ptr& actorPtr, const mwmp::Attack &attack)
 {
     mwmp::BaseActor baseActor;
-    baseActor.refNum = actorPtr.getCellRef().getRefNum().mIndex;
+    baseActor.refNum = actorPtr.getCellRef().getMpRefNum();
     baseActor.mpNum = actorPtr.getCellRef().getMpNum();
     baseActor.attack = attack;
     attackActors.push_back(baseActor);
@@ -255,14 +255,14 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
 
     for (auto &ref : cellStore->getNpcs()->mList)
     {
-        MWWorld::Ptr ptr(&ref, 0);
+        MWWorld::Ptr ptr(&ref, cellStore); // coop 0.52 : avec sa cellule, sinon le registre Lua garde un Ptr sans cellule
 
         // If this Ptr is lacking a unique index, ignore it
-        if (ptr.getCellRef().getRefNum().mIndex == 0 && ptr.getCellRef().getMpNum() == 0) continue;
+        if (ptr.getCellRef().getMpRefNum() == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
         actor.refId = ptr.getCellRef().getRefId().getRefIdString();
-        actor.refNum = ptr.getCellRef().getRefNum().mIndex;
+        actor.refNum = ptr.getCellRef().getMpRefNum();
         actor.mpNum = ptr.getCellRef().getMpNum();
 
         addActor(actor);
@@ -270,14 +270,14 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
 
     for (auto &ref : cellStore->getCreatures()->mList)
     {
-        MWWorld::Ptr ptr(&ref, 0);
+        MWWorld::Ptr ptr(&ref, cellStore); // coop 0.52 : avec sa cellule, sinon le registre Lua garde un Ptr sans cellule
 
         // If this Ptr is lacking a unique index, ignore it
-        if (ptr.getCellRef().getRefNum().mIndex == 0 && ptr.getCellRef().getMpNum() == 0) continue;
+        if (ptr.getCellRef().getMpRefNum() == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
         actor.refId = ptr.getCellRef().getRefId().getRefIdString();
-        actor.refNum = ptr.getCellRef().getRefNum().mIndex;
+        actor.refNum = ptr.getCellRef().getMpRefNum();
         actor.mpNum = ptr.getCellRef().getMpNum();
 
         addActor(actor);

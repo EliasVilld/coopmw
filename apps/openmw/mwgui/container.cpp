@@ -239,6 +239,27 @@ namespace MWGui
     {
         if (container.isEmpty() || (container.getType() != ESM::REC_CONT && !container.getClass().isActor()))
             throw std::runtime_error("Invalid argument in ContainerWindow::setPtr");
+        /*
+            Start of tes3mp addition
+
+            coop (OpenMW 0.52): the container can arrive without its cell (seen on the first
+            opening of "chargen barrel fatigue" right after leaving the census office). The
+            multiplayer hooks need the cell, so look the object up again in the active cells.
+        */
+        if (container.getCell() == nullptr)
+        {
+            MWWorld::Ptr found = MWBase::Environment::get().getWorld()->searchPtrViaUniqueIndex(
+                container.getCellRef().getMpRefNum(), container.getCellRef().getMpNum());
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Container %s opened without a cell, active-cell lookup %s",
+                container.getCellRef().getRefId().getRefIdString().c_str(),
+                (!found.isEmpty() && found.getCell() != nullptr) ? "succeeded" : "failed");
+            if (!found.isEmpty() && found.getCell() != nullptr)
+            {
+                setPtr(found);
+                return;
+            }
+        }
+        /* End of tes3mp addition */
         bool lootAnyway = mTreatNextOpenAsLoot;
         mTreatNextOpenAsLoot = false;
 
@@ -250,7 +271,7 @@ namespace MWGui
         mwmp::Main::get().getLocalPlayer()->storeCurrentContainer(container);
         // coop: trace to understand containers opened without a cell
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Opening container %s %u-%u, cell: %s",
-            container.getCellRef().getRefId().getRefIdString().c_str(), container.getCellRef().getRefNum().mIndex,
+            container.getCellRef().getRefId().getRefIdString().c_str(), container.getCellRef().getMpRefNum(),
             container.getCellRef().getMpNum(), container.getCell() ? "yes" : "NONE");
         /* End of tes3mp addition */
         mPtr = container;

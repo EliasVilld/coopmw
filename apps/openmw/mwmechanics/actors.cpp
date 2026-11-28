@@ -1257,7 +1257,7 @@ namespace MWMechanics
                     npcStats.setCrimeTime(time(0));
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO,
                         "NPC %s %i-%i has forgiven player's crimes after the player's death",
-                        ptr.getCellRef().getRefId().getRefIdString().c_str(), ptr.getCellRef().getRefNum().mIndex,
+                        ptr.getCellRef().getRefId().getRefIdString().c_str(), ptr.getCellRef().getMpRefNum(),
                         ptr.getCellRef().getMpNum());
                 }
             }

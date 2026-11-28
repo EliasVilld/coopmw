@@ -83,8 +83,21 @@ namespace MWMechanics
                 = MWBase::Environment::get().getESMStore()->get<ESM::Enchantment>().find(
                     item.getClass().getEnchantment(item));
             const int maxCharge = MWMechanics::getEnchantmentCharge(*enchantment);
+            /*
+                Start of tes3mp change (minor)
+
+                Send PlayerInventory packets that replace the original item with the new one
+
+                (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+            */
+            mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+            mwmp::Item removedItem = MechanicsHelper::getItem(item, 1);
             item.getCellRef().setEnchantmentCharge(
                 std::min(item.getCellRef().getEnchantmentCharge() + restored, static_cast<float>(maxCharge)));
+            mwmp::Item addedItem = MechanicsHelper::getItem(item, 1);
+            localPlayer->sendItemChange(addedItem, mwmp::InventoryChanges::ADD);
+            localPlayer->sendItemChange(removedItem, mwmp::InventoryChanges::REMOVE);
+            /* End of tes3mp change (minor) */
 
             MWBase::Environment::get().getWindowManager()->playSound(ESM::RefId::stringRefId("Enchant Success"));
 

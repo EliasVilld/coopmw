@@ -69,6 +69,15 @@ namespace MWGui
         */
         bool dragItemByPtr(const MWWorld::Ptr& itemPtr, int dragCount);
         /* End of tes3mp addition */
+
+        /*
+            Start of tes3mp addition
+
+            (coop 0.52) Quick transfer from the inventory window into this container: same
+            server-approved path as a drag and drop
+        */
+        void dropQuickTransfer();
+        /* End of tes3mp addition */
     private:
         Misc::NotNullPtr<DragAndDrop> mDragAndDrop;
         Misc::NotNullPtr<ItemTransfer> mItemTransfer;
@@ -82,6 +91,8 @@ namespace MWGui
         MyGUI::Button* mDisposeCorpseButton;
         MyGUI::Button* mTakeButton;
         MyGUI::Button* mCloseButton;
+        /* tes3mp addition (coop 0.52) : quick transfers waiting for the server's reply */
+        int mPendingQuickTransfers = 0;
 
         void onItemSelected(int index);
         void onBackgroundSelected();

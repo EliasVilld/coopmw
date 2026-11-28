@@ -480,8 +480,23 @@ namespace MWGui
         if (mCurrentBalance != 0)
         {
             addOrRemoveGold(mCurrentBalance, player);
-            mPtr.getClass().getCreatureStats(mPtr).setGoldPool(
-                mPtr.getClass().getCreatureStats(mPtr).getGoldPool() - mCurrentBalance);
+            /*
+                Start of tes3mp change (major)
+
+                Don't unilaterally change the merchant's gold pool on our client and instead let the server do it
+
+                (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+            */
+            // mPtr.getClass().getCreatureStats(mPtr).setGoldPool(
+            //     mPtr.getClass().getCreatureStats(mPtr).getGoldPool() - mCurrentBalance);
+            mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+            objectList->reset();
+            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+            MWMechanics::CreatureStats& merchantCreatureStats = mPtr.getClass().getCreatureStats(mPtr);
+            objectList->addObjectMiscellaneous(mPtr, merchantCreatureStats.getGoldPool() - mCurrentBalance,
+                merchantCreatureStats.getLastRestockTime().getHour(), merchantCreatureStats.getLastRestockTime().getDay());
+            objectList->sendObjectMiscellaneous();
+            /* End of tes3mp change (major) */
         }
 
         eventTradeDone();

@@ -181,6 +181,34 @@ namespace MWGui
         if (!mModel->onTakeItem(item.mBase, static_cast<int>(count)))
             return;
 
+        /*
+            Start of tes3mp change (major)
+
+            (coop 0.52) OpenMW 0.52's quick transfer moved items unilaterally on this client, with no
+            packet: send the same ID_CONTAINER as a drag instead, and have the server's reply move the
+            item into the player's inventory rather than onto the cursor (see dragItemByPtr)
+        */
+        if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
+                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().getRefIdString().c_str(), "transfer");
+            return;
+        }
+        mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+        objectList->reset();
+        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+        objectList->cell = mPtr.getCell()->getCell()->getEsm3();
+        objectList->action = mwmp::BaseObjectList::REMOVE;
+        objectList->containerSubAction = mwmp::BaseObjectList::DRAG;
+        mwmp::BaseObject baseObject = objectList->getBaseObjectFromPtr(mPtr);
+        objectList->addContainerItem(baseObject, item.mBase, item.mBase.getCellRef().getCount(), static_cast<int>(count));
+        objectList->addBaseObject(baseObject);
+        objectList->sendContainer();
+        ++mPendingQuickTransfers;
+        MWBase::Environment::get().getWindowManager()->playSound(item.mBase.getClass().getUpSoundId(item.mBase));
+        return;
+        /* End of tes3mp change (major) */
+
         mItemTransfer->apply(item, count, *mItemView);
     }
 
@@ -330,6 +358,7 @@ namespace MWGui
             Mark this container as closed for multiplayer logic purposes
         */
         mwmp::Main::get().getLocalPlayer()->clearCurrentContainer();
+        mPendingQuickTransfers = 0;
         /* End of tes3mp addition */
         // Make sure the window was actually closed and not temporarily hidden.
         if (MWBase::Environment::get().getWindowManager()->containsMode(GM_Container))
@@ -607,6 +636,11 @@ namespace MWGui
         Make it possible to check from elsewhere whether there is currently an
         item being dragged in the container window
     */
+    void ContainerWindow::dropQuickTransfer()
+    {
+        dropItem();
+    }
+
     bool ContainerWindow::isOnDragAndDrop()
     {
         return mDragAndDrop->mIsOnDragAndDrop;
@@ -621,6 +655,14 @@ namespace MWGui
     */
     bool ContainerWindow::dragItemByPtr(const MWWorld::Ptr& itemPtr, int dragCount)
     {
+        // coop 0.52 : a quick transfer is not a drag; returning false makes the server's reply
+        // move the item straight into the player's inventory
+        if (mPendingQuickTransfers > 0)
+        {
+            --mPendingQuickTransfers;
+            return false;
+        }
+
         ItemModel::ModelIndex newIndex = -1;
         for (unsigned int i = 0; i < mModel->getItemCount(); ++i)
         {

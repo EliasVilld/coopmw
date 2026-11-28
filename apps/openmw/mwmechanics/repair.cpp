@@ -70,7 +70,20 @@ namespace MWMechanics
             // repair by 'y' points
             int charge = itemToRepair.getClass().getItemHealth(itemToRepair);
             charge = std::min(charge + y, itemToRepair.getClass().getItemMaxHealth(itemToRepair));
+            /*
+                Start of tes3mp change (minor)
+
+                Send PlayerInventory packets that replace the original item with the new one
+
+                (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+            */
+            mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+            mwmp::Item removedItem = MechanicsHelper::getItem(itemToRepair, 1);
             itemToRepair.getCellRef().setCharge(charge);
+            mwmp::Item addedItem = MechanicsHelper::getItem(itemToRepair, 1);
+            localPlayer->sendItemChange(addedItem, mwmp::InventoryChanges::ADD);
+            localPlayer->sendItemChange(removedItem, mwmp::InventoryChanges::REMOVE);
+            /* End of tes3mp change (minor) */
 
             // attempt to re-stack item, in case it was fully repaired
             MWWorld::ContainerStoreIterator stacked = player.getClass().getContainerStore(player).restack(itemToRepair);

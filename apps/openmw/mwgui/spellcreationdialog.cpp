@@ -686,11 +686,24 @@ namespace MWGui
 
         MWBase::Environment::get().getWindowManager()->playSound(ESM::RefId::stringRefId("Mysticism Hit"));
 
+        /*
+            Start of tes3mp change (major)
+
+            Don't create a record and don't add the spell to the player's spellbook;
+            instead just send its record to the server and expect the server to add it
+            to the player's spellbook
+
+            (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+        */
+        /*
         const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->insert(mSpell);
 
         MWMechanics::CreatureStats& stats = player.getClass().getCreatureStats(player);
         MWMechanics::Spells& spells = stats.getSpells();
         spells.add(spell->mId);
+        */
+        mwmp::Main::get().getNetworking()->getWorldstate()->sendSpellRecord(&mSpell);
+        /* End of tes3mp change (major) */
 
         MWBase::Environment::get().getWindowManager()->removeGuiMode(GM_SpellCreation);
     }

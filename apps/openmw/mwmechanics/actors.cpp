@@ -225,7 +225,20 @@ namespace
 
                 // Set the soul on just one of the gems, not the whole stack
                 gem->getContainerStore()->unstack(*gem);
+                /*
+                    Start of tes3mp change (minor)
+
+                    Send PlayerInventory packets that replace the original gem with the new one
+
+                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                */
+                const bool isLocalPlayerGem = caster == MWMechanics::getPlayer();
+                if (isLocalPlayerGem)
+                    mwmp::Main::get().getLocalPlayer()->sendItemChange(*gem, 1, mwmp::InventoryChanges::REMOVE);
                 gem->getCellRef().setSoul(creature.getCellRef().getRefId());
+                if (isLocalPlayerGem)
+                    mwmp::Main::get().getLocalPlayer()->sendItemChange(*gem, 1, mwmp::InventoryChanges::ADD);
+                /* End of tes3mp change (minor) */
 
                 // Restack the gem with other gems with the same soul
                 gem->getContainerStore()->restack(*gem);

@@ -518,7 +518,20 @@ namespace MWScript
                 const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->get<ESM::Spell>().find(id);
 
                 MWMechanics::CreatureStats& creatureStats = ptr.getClass().getCreatureStats(ptr);
+                /*
+                    Start of tes3mp change (major)
+
+                    Send an ID_PLAYER_SPELLBOOK packet every time a player gains a spell here
+
+                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1 ; le comportement local
+                    d'OpenMW 0.52 est garde, seul l'envoi est conditionne a un sort nouveau)
+                */
+                const bool hadSpell = creatureStats.getSpells().hasSpell(spell);
                 creatureStats.getSpells().add(spell);
+
+                if (!hadSpell && mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr == MWMechanics::getPlayer())
+                    mwmp::Main::get().getLocalPlayer()->sendSpellChange(id.getRefIdString(), mwmp::SpellbookChanges::ADD);
+                /* End of tes3mp change (major) */
                 ESM::Spell::SpellType type = static_cast<ESM::Spell::SpellType>(spell->mData.mType);
                 if (type != ESM::Spell::ST_Spell && type != ESM::Spell::ST_Power)
                 {
@@ -547,6 +560,18 @@ namespace MWScript
                 MWMechanics::CreatureStats& creatureStats = ptr.getClass().getCreatureStats(ptr);
                 const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->get<ESM::Spell>().find(id);
                 creatureStats.getSpells().remove(spell);
+
+                /*
+                    Start of tes3mp change (major)
+
+                    Send an ID_PLAYER_SPELLBOOK packet every time a player loses a spell here
+
+                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                */
+                if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr == MWMechanics::getPlayer())
+                    mwmp::Main::get().getLocalPlayer()->sendSpellChange(id.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
+                /* End of tes3mp change (major) */
+
                 if (spell->mData.mType == ESM::Spell::ST_Ability || spell->mData.mType == ESM::Spell::ST_Blight
                     || spell->mData.mType == ESM::Spell::ST_Curse || spell->mData.mType == ESM::Spell::ST_Disease)
                     creatureStats.getActiveSpells().removeEffectsBySourceSpellId(ptr, id);

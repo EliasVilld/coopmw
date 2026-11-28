@@ -11,6 +11,17 @@
 #include <components/misc/rng.hpp>
 #include <components/settings/values.hpp>
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "../mwmp/Main.hpp"
+#include "../mwmp/Networking.hpp"
+#include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/ObjectList.hpp"
+/* End of tes3mp addition */
+
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/soundmanager.hpp"
@@ -499,7 +510,19 @@ namespace MWMechanics
                 if (target != getPlayer())
                     return ESM::ActiveEffect::Flag_Invalid;
                 else if (world->isTeleportingEnabled())
+                {
                     world->getPlayer().markPosition(target.getCell(), target.getRefData().getPosition());
+                    /*
+                        Start of tes3mp addition
+
+                        Send a PlayerMiscellaneous packet with the player's new mark location
+
+                        (coop 0.52 : bloc perdu, OpenMW a deplace ce code de spellcasting.cpp vers ce fichier)
+                    */
+                    mwmp::Main::get().getLocalPlayer()->sendMarkLocation(
+                        target.getCell()->getCell()->getEsm3(), target.getRefData().getPosition());
+                    /* End of tes3mp addition */
+                }
                 else if (caster == getPlayer())
                     MWBase::Environment::get().getWindowManager()->messageBox("#{sTeleportDisabled}");
             }
@@ -1272,7 +1295,21 @@ namespace MWMechanics
 
                     if (caster == getPlayer())
                         MWBase::Environment::get().getWindowManager()->messageBox("#{sMagicLockSuccess}");
-                    target.getCellRef().lock(magnitude);
+                    /*
+                        Start of tes3mp change (major)
+
+                        Disable unilateral locking on this client and expect the server's reply to our
+                        packet to do it instead
+
+                        (coop 0.52 : bloc perdu, OpenMW a deplace ce code de spellcasting.cpp vers ce fichier)
+                    */
+                    // target.getCellRef().lock(magnitude);
+                    mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+                    objectList->reset();
+                    objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+                    objectList->addObjectLock(target, magnitude);
+                    objectList->sendObjectLock();
+                    /* End of tes3mp change (major) */
                 }
             }
             else
@@ -1298,7 +1335,21 @@ namespace MWMechanics
 
                         if (caster == getPlayer())
                             MWBase::Environment::get().getWindowManager()->messageBox("#{sMagicOpenSuccess}");
-                        target.getCellRef().unlock();
+                        /*
+                            Start of tes3mp change (major)
+
+                            Disable unilateral unlocking on this client and expect the server's reply to our
+                            packet to do it instead
+
+                            (coop 0.52 : bloc perdu, OpenMW a deplace ce code de spellcasting.cpp vers ce fichier)
+                        */
+                        // target.getCellRef().unlock();
+                        mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+                        objectList->reset();
+                        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+                        objectList->addObjectLock(target, 0);
+                        objectList->sendObjectLock();
+                        /* End of tes3mp change (major) */
                     }
                 }
                 else

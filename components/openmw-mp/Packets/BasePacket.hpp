@@ -125,7 +125,12 @@ namespace mwmp
         {
             if (write)
             {
-                std::string str = refId.getRefIdString();
+                // coop 0.52 : records created on this client (enchantments, spells, potions...) have
+                // generated ids ("Generated:0x..."), which getRefIdString() refuses with an exception.
+                // TES3MP 0.8.1 sent its own "$dynamic" ids as plain text: do the same with the text form,
+                // which the server only uses to link an item to the enchantment sent just before it.
+                std::string str = refId.is<ESM::StringRefId>() || refId.empty() ? refId.getRefIdString()
+                                                                                : refId.serializeText();
                 return RW(str, write, compress);
             }
             else

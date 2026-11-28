@@ -16,6 +16,8 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ObjectList.hpp"
+#include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/MechanicsHelper.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -164,7 +166,18 @@ namespace MWGui
 
         // repair
         MWWorld::Ptr item = *sender->getUserData<MWWorld::Ptr>();
+        /*
+            Start of tes3mp addition
+
+            Send PlayerInventory packets that replace the original item with the repaired one
+            (coop 0.52 : absent de 0.8.1 aussi ; meme principe que MWMechanics::Repair)
+        */
+        mwmp::Item removedItem = MechanicsHelper::getItem(item, 1);
         item.getCellRef().setCharge(item.getClass().getItemMaxHealth(item));
+        mwmp::Item addedItem = MechanicsHelper::getItem(item, 1);
+        mwmp::Main::get().getLocalPlayer()->sendItemChange(addedItem, mwmp::InventoryChanges::ADD);
+        mwmp::Main::get().getLocalPlayer()->sendItemChange(removedItem, mwmp::InventoryChanges::REMOVE);
+        /* End of tes3mp addition */
 
         player.getClass().getContainerStore(player).restack(item);
 
@@ -174,7 +187,21 @@ namespace MWGui
 
         // add gold to NPC trading gold pool
         MWMechanics::CreatureStats& actorStats = mActor.getClass().getCreatureStats(mActor);
-        actorStats.setGoldPool(actorStats.getGoldPool() + price);
+        /*
+            Start of tes3mp change (major)
+
+            Don't unilaterally change the merchant's gold pool on our client and instead let the server do it
+
+            (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+        */
+        // actorStats.setGoldPool(actorStats.getGoldPool() + price);
+        mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+        objectList->reset();
+        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+        objectList->addObjectMiscellaneous(mActor, actorStats.getGoldPool() + price,
+            actorStats.getLastRestockTime().getHour(), actorStats.getLastRestockTime().getDay());
+        objectList->sendObjectMiscellaneous();
+        /* End of tes3mp change (major) */
 
         setPtr(mActor);
     }

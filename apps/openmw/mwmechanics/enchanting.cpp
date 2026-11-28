@@ -114,19 +114,36 @@ namespace MWMechanics
         if (enchantmentPtr == nullptr)
             enchantmentPtr = MWBase::Environment::get().getESMStore()->insert(enchantment);
 
-        // Apply the enchantment
-        const ESM::RefId& newItemId
-            = mOldItemPtr.getClass().applyEnchantment(mOldItemPtr, enchantmentPtr->mId, getGemCharge(), mNewItemName);
+        /*
+            Start of tes3mp change (major)
+
+            Send the enchantment's record to the server
+
+            Don't add the new item to the player's inventory and instead expect the server to
+            add it
+
+            Store the quantity used for the enchantment so it can be retrieved in applyEnchantment()
+            when applicable
+
+            The applyEnchantment() method is where the record of the newly enchanted item will be sent
+            to the server, causing the server to send back the player's inventory with the new item
+            included
+
+            (coop 0.52 : le debut de ce bloc avait ete perdu dans la fusion : l'enregistrement
+            d'enchantement n'etait plus envoye, la quantite etait memorisee apres l'envoi de l'objet,
+            et l'objet etait aussi ajoute localement, en double de celui que renvoie le serveur)
+        */
+        mwmp::Main::get().getNetworking()->getWorldstate()->sendEnchantmentRecord(enchantmentPtr);
+
+        store.remove(mOldItemPtr, count);
 
         if (!mSelfEnchanting)
             payForEnchantment(count);
 
-        // Add the new item to player inventory and remove the old one
-        store.remove(mOldItemPtr, count);
-        store.add(newItemId, count);
-
         mwmp::Main::get().getLocalPlayer()->storeLastEnchantmentQuantity(count);
-        /* End of tes3mp change (major)*/
+
+        mOldItemPtr.getClass().applyEnchantment(mOldItemPtr, enchantmentPtr->mId, getGemCharge(), mNewItemName);
+        /* End of tes3mp change (major) */
 
         return true;
     }

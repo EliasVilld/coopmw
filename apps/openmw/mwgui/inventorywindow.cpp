@@ -435,6 +435,20 @@ namespace MWGui
     void InventoryWindow::transferItem(MyGUI::Widget* /*sender*/, std::size_t count)
     {
         ensureSelectedItemUnequipped(static_cast<int>(count));
+        /*
+            Start of tes3mp change (major)
+
+            (coop 0.52) A quick transfer into an open container goes through the container window's
+            drop logic, which sends an ID_CONTAINER and lets the server's reply add the item
+        */
+        if (mGuiMode == GM_Container && !(mTradeModel->getItem(mSelectedItem).mFlags & ItemStack::Flag_Bound))
+        {
+            mDragAndDrop->startDrag(mSelectedItem, mSortModel, mTradeModel, mItemView, count);
+            MWBase::Environment::get().getWindowManager()->getContainerWindow()->dropQuickTransfer();
+            notifyContentChanged();
+            return;
+        }
+        /* End of tes3mp change (major) */
         mItemTransfer->apply(mTradeModel->getItem(mSelectedItem), count, *mItemView);
         notifyContentChanged();
     }

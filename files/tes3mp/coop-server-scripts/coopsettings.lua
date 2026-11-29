@@ -1,0 +1,18 @@
+-- Coop 0.52 settings, sent to every player in config.gameSettings (ID_GAME_SETTINGS, already sent by the 0.8.1
+-- server: no binary change). The client reads them and never copies them into the player's OpenMW settings.
+-- A server without this script sends nothing: the defaults are given below.
+
+-- Client-only Lua mods (.omwscripts): true = accepted (default); false = the client shows a window with the reason
+-- of the refusal and the list of its conflicting mods, then disconnects when the player closes it.
+local ALLOW_CLIENT_ONLY_MODS = true
+
+-- Combat between players (attacks, harmful spells): true = allowed (default, as in TES3MP 0.8.1).
+local ALLOW_PVP = true
+
+-- Combat between allied players (/invite): true = allowed (default, as in TES3MP 0.8.1); false = an ally cannot hurt
+-- an ally (beneficial spells, such as healing, always go through).
+local ALLOW_PVP_IN_TEAM = false
+
+table.insert(config.gameSettings, { name = "allow client-only mods", value = ALLOW_CLIENT_ONLY_MODS })
+table.insert(config.gameSettings, { name = "allow pvp", value = ALLOW_PVP })
+table.insert(config.gameSettings, { name = "allow pvp in team", value = ALLOW_PVP_IN_TEAM })

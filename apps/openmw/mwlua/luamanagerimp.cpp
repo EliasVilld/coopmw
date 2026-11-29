@@ -40,6 +40,8 @@
 #include "types/types.hpp"
 #include "userdataserializer.hpp"
 
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the running Lua code
+
 namespace MWLua
 {
     namespace
@@ -261,7 +263,11 @@ namespace MWLua
             mMenuScripts.processTimers(timeManager.getSimulationTime(), timeManager.getGameTime());
             mGlobalScripts.processTimers(timeManager.getSimulationTime(), timeManager.getGameTime());
             for (const LuaUtil::ScriptsContainerWeakPtr& ptr : mActiveLocalScripts)
+            {
+                // tes3mp addition (coop 0.52, P28): the local player's scripts act for the local player
+                mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfScripts(asLocal(ptr)->getPtrOrEmpty()));
                 asLocal(ptr)->processTimers(timeManager.getSimulationTime(), timeManager.getGameTime());
+            }
         }
 
         // Run event handlers for events that were sent before `finalizeEventBatch`.
@@ -279,7 +285,11 @@ namespace MWLua
 
             float frameDuration = MWBase::Environment::get().getFrameDuration();
             for (const LuaUtil::ScriptsContainerWeakPtr& ptr : mActiveLocalScripts)
+            {
+                // tes3mp addition (coop 0.52, P28): the local player's scripts act for the local player
+                mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfScripts(asLocal(ptr)->getPtrOrEmpty()));
                 asLocal(ptr)->update(isPaused ? 0 : frameDuration);
+            }
             mGlobalScripts.update(isPaused ? 0 : frameDuration);
 
             mScriptTracker.unloadInactiveScripts(lua);
@@ -338,6 +348,8 @@ namespace MWLua
         // We apply input events in `synchronizedUpdate` rather than in `update` in order to reduce input latency.
         {
             BoolScopeGuard processingGuard(mProcessingInputEvents);
+            // tes3mp addition (coop 0.52, P28): input, menus and onFrame act for the local player
+            mwmp::LuaHooks::OriginScope playerOrigin(mwmp::LuaHooks::LocalPlayer);
 
             for (const auto& event : mMenuInputEvents)
                 mMenuScripts.processInputEvent(event);
@@ -970,6 +982,8 @@ namespace MWLua
         PlayerScripts* playerScripts = nullptr;
         if (!mPlayer.isEmpty())
             playerScripts = dynamic_cast<PlayerScripts*>(mPlayer.getRefData().getLuaScripts());
+        // tes3mp addition (coop 0.52, P28): the console acts for the local player
+        mwmp::LuaHooks::OriginScope playerOrigin(mwmp::LuaHooks::LocalPlayer);
         bool processed = mMenuScripts.consoleCommand(consoleMode, command);
         if (playerScripts)
         {
@@ -1015,7 +1029,8 @@ namespace MWLua
     {
         if (mApplyingDelayedActions)
             throw std::runtime_error("DelayedAction is not allowed to create another DelayedAction");
-        mActionQueue.emplace_back(&mLua, std::move(action), name);
+        // tes3mp change (coop 0.52, P28): the action runs with the origin of the code that queued it
+        mActionQueue.emplace_back(&mLua, mwmp::LuaHooks::bindOrigin(std::move(action)), name);
     }
 
     void LuaManager::addTeleportPlayerAction(std::function<void()> action)

@@ -1,0 +1,90 @@
+#include "CoopChannel.hpp"
+
+#include <map>
+
+#include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/TimedLog.hpp>
+
+#include "LocalPlayer.hpp"
+#include "Main.hpp"
+#include "Networking.hpp"
+
+namespace
+{
+    std::multimap<std::string, mwmp::CoopChannel::Listener>& listeners()
+    {
+        static std::multimap<std::string, mwmp::CoopChannel::Listener> instance;
+        return instance;
+    }
+
+    // Last real message box received (not a channel message): restored after a channel message so that the
+    // answer to a dialog still open goes out with its own id and type
+    mwmp::BasePlayer::GUIMessageBox& lastDialog()
+    {
+        static mwmp::BasePlayer::GUIMessageBox instance;
+        return instance;
+    }
+
+    bool isOnline()
+    {
+        return mwmp::Main::isConnected() && mwmp::Main::get().getLocalPlayer()->isLoggedIn();
+    }
+}
+
+bool mwmp::CoopChannel::send(const std::string& channel, const std::string& payload)
+{
+    if (!isOnline() || channel.empty() || channel.find('\n') != std::string::npos)
+        return false;
+
+    LocalPlayer* localPlayer = Main::get().getLocalPlayer();
+    const BasePlayer::GUIMessageBox saved = localPlayer->guiMessageBox;
+
+    localPlayer->guiMessageBox.id = Id;
+    localPlayer->guiMessageBox.type = BasePlayer::GUIMessageBox::MessageBox;
+    localPlayer->guiMessageBox.label.clear();
+    localPlayer->guiMessageBox.data = channel + "\n" + payload;
+
+    PlayerPacket* packet = Main::get().getNetworking()->getPlayerPacket(ID_GUI_MESSAGEBOX);
+    packet->setPlayer(localPlayer);
+    packet->Send();
+
+    localPlayer->guiMessageBox = saved;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[COOP] sent on %s: %s", channel.c_str(), payload.c_str());
+    return true;
+}
+
+void mwmp::CoopChannel::addListener(const std::string& channel, Listener listener)
+{
+    listeners().emplace(channel, std::move(listener));
+}
+
+bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)
+{
+    if (box.id != Id)
+    {
+        lastDialog() = box;
+        return false;
+    }
+
+    const std::string message = box.label;
+    box = lastDialog();
+
+    const size_t first = message.find('\n');
+    const size_t second = first == std::string::npos ? std::string::npos : message.find('\n', first + 1);
+    if (second == std::string::npos)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "[COOP] malformed channel message ignored");
+        return true;
+    }
+    const std::string channel = message.substr(0, first);
+    const std::string sender = message.substr(first + 1, second - first - 1);
+    const std::string payload = message.substr(second + 1);
+
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[COOP] received on %s from '%s': %s", channel.c_str(), sender.c_str(),
+        payload.c_str());
+
+    const auto range = listeners().equal_range(channel);
+    for (auto it = range.first; it != range.second; ++it)
+        it->second(sender, payload);
+    return true;
+}

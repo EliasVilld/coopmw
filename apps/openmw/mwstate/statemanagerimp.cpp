@@ -213,6 +213,19 @@ void MWState::StateManager::resumeGame()
 
 void MWState::StateManager::saveGame(std::string_view description, const Slot* slot)
 {
+    /*
+        Start of tes3mp addition
+
+        The multiplayer world belongs to the server: no local save while connected, including from
+        Lua menu scripts (menu.saveGame, autosave mods) (coop 0.52, P69)
+    */
+    if (mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected())
+    {
+        Log(Debug::Warning) << "Multiplayer: save request ignored while connected to a server";
+        return;
+    }
+    /* End of tes3mp addition */
+
     MWBase::Environment::get().getLuaManager()->applyDelayedActions();
 
     MWState::Character* character = getCurrentCharacter();
@@ -790,6 +803,21 @@ void MWState::StateManager::update(float duration)
             MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_MainMenu);
         }
     }
+
+    /*
+        Start of tes3mp addition
+
+        A new game or a loaded save would replace the multiplayer world while connected: refuse the requests
+        made by Lua menu scripts (menu.newGame, menu.loadGame) as the menu buttons already are (coop 0.52, P69)
+    */
+    if (mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected()
+        && (mNewGameRequest.has_value() || mLoadRequest.has_value()))
+    {
+        Log(Debug::Warning) << "Multiplayer: new game or load request ignored while connected to a server";
+        mNewGameRequest = std::nullopt;
+        mLoadRequest = std::nullopt;
+    }
+    /* End of tes3mp addition */
 
     if (mNewGameRequest.has_value())
     {

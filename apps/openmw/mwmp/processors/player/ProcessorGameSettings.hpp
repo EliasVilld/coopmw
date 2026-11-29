@@ -58,13 +58,15 @@ namespace mwmp
                 // coop 0.52 : mods Lua purement client, autorises si le serveur n'envoie pas ce reglage. Cle propre a
                 // la coop : jamais recopiee dans les reglages d'OpenMW (elle finirait dans settings.cfg)
                 bool clientOnlyModsAllowed = true;
+                // P70: a setting the server no longer enforces goes back to the player's value
+                MechanicsHelper::restorePlayerGameSettings();
                 for (auto setting : player->gameSettings)
                 {
                     if (setting.first == Networking::CLIENT_ONLY_MODS_SETTING)
                         clientOnlyModsAllowed = setting.second != "false" && setting.second != "0";
                     if (MechanicsHelper::isCoopSetting(setting.first))
                         continue; // lu dans player->gameSettings au besoin (MechanicsHelper::getCoopSetting)
-                    Settings::Manager::setString(setting.first, GAME_SETTING_CATEGORY, setting.second);
+                    MechanicsHelper::applyServerGameSetting(setting.first, setting.second);
                 }
                 Main::get().getNetworking()->applyClientOnlyModsPolicy(clientOnlyModsAllowed);
 

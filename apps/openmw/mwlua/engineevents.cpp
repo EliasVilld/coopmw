@@ -12,6 +12,8 @@
 #include "localscripts.hpp"
 #include "object.hpp"
 
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the handler calls
+
 namespace MWLua
 {
 
@@ -27,6 +29,10 @@ namespace MWLua
         {
             MWWorld::Ptr ptr = getPtr(event.mObject);
             if (ptr.isEmpty())
+                return;
+            // tes3mp addition (coop 0.52, P32): an object placed, sent and deleted in the same frame (awaiting the
+            // server's echo) never becomes active: Lua handlers would otherwise react to it, then to its echo
+            if (ptr.mRef->isDeleted())
                 return;
             /* Start of tes3mp addition - skip Generated RefIds (DedicatedPlayers) */
             {
@@ -71,6 +77,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (actor.isEmpty() || obj.isEmpty())
                 return;
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
             mGlobalScripts.onActivate(GObject(obj), GObject(actor));
             if (auto* scripts = getLocalScripts(obj))
                 scripts->onActivated(LObject(actor));
@@ -82,6 +89,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (actor.isEmpty() || obj.isEmpty())
                 return;
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
             mGlobalScripts.onUseItem(GObject(obj), GObject(actor), event.mForce);
         }
 
@@ -101,6 +109,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (obj.isEmpty() || actor.isEmpty())
                 return;
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
             mGlobalScripts.onDropped(GObject(obj), GObject(actor), event.mPosition, event.mRotation);
         }
 
@@ -110,6 +119,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (obj.isEmpty() || actor.isEmpty())
                 return;
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
             mGlobalScripts.onPlaced(GObject(obj), GObject(actor), event.mPosition, event.mRotation);
         }
 

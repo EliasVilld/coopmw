@@ -33,6 +33,7 @@
 
 #include "Networking.hpp"
 #include "Main.hpp"
+#include "MechanicsHelper.hpp"
 #include "GUIController.hpp"
 #include "processors/ProcessorInitializer.hpp"
 #include "processors/SystemProcessor.hpp"
@@ -264,11 +265,13 @@ void Networking::update()
             case ID_DISCONNECTION_NOTIFICATION:
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Disconnected from server.");
                 connected = false;
+                MechanicsHelper::restorePlayerGameSettings(); // P70
                 Main::get().getGUIController()->requestShowBrowser();
                 return;
             case ID_CONNECTION_LOST:
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Connection to server lost.");
                 connected = false;
+                MechanicsHelper::restorePlayerGameSettings(); // P70
                 Main::get().getGUIController()->requestShowBrowser();
                 return;
             default:
@@ -282,12 +285,16 @@ void Networking::update()
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, errmsg.c_str());
         lastError = errmsg;
         connected = false;
+        MechanicsHelper::restorePlayerGameSettings(); // P70
         Main::get().getGUIController()->requestShowBrowser();
     }
 }
 
 void Networking::connect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections)
 {
+    // P70: settings enforced by a previous server do not follow the player to this one
+    MechanicsHelper::restorePlayerGameSettings();
+
     RakNet::SystemAddress master;
     master.SetBinaryAddress(ip.c_str());
     master.SetPortHostOrder(port);
@@ -633,4 +640,5 @@ void Networking::disconnect()
         peer->CloseConnection(serverAddr, true, 0);
         connected = false;
     }
+    MechanicsHelper::restorePlayerGameSettings(); // P70
 }

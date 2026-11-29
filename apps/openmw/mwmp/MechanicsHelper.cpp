@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <optional>
+#include <set>
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -29,6 +31,8 @@
 #include <components/esm3/loadrepa.hpp>
 #include <components/esm3/loadweap.hpp>
 #include <components/vfs/pathutil.hpp>
+#include <components/settings/settings.hpp>
+#include <components/settings/values.hpp>
 #include "../mwphysics/collisiontype.hpp"
 #include "../mwphysics/physicssystem.hpp"
 #include "../mwworld/worldmodel.hpp"
@@ -765,6 +769,110 @@ bool MechanicsHelper::getCoopSetting(const std::string& name, bool defaultValue)
     if (it == settings.end())
         return defaultValue;
     return it->second != "false" && it->second != "0";
+}
+
+namespace
+{
+    // Updates the cached typed value if the setting exists with this type (Settings::find throws for another type
+    // and returns nullptr for an unknown setting)
+    template <class T>
+    bool setCachedSetting(std::string_view category, std::string_view name)
+    {
+        try
+        {
+            Settings::SettingValue<T>* setting = Settings::find<T>(category, name);
+            if (setting == nullptr)
+                return false;
+            setting->set(Settings::Manager::get<T>(name, category));
+            return true;
+        }
+        catch (const std::invalid_argument&)
+        {
+            return false;
+        }
+    }
+
+    constexpr std::string_view sGameCategory = "Game";
+
+    // P68/P70: gives the cached value read by the engine the wanted value without touching the player's settings
+    // (settings.cfg): their entry is put back as it was (or removed if they had none). False if the setting is
+    // unknown or of an unhandled type (bool, int, float)
+    bool setCachedOnly(const std::string& name, const std::string& value)
+    {
+        auto& userSettings = Settings::Manager::mUserSettings;
+        const Settings::CategorySetting key(std::string(sGameCategory), name);
+        const auto found = userSettings.find(key);
+        const std::optional<std::string> playerValue
+            = found != userSettings.end() ? std::optional<std::string>(found->second) : std::nullopt;
+
+        bool applied = false;
+        try
+        {
+            Settings::Manager::setString(name, sGameCategory, value);
+            applied = setCachedSetting<bool>(sGameCategory, name) || setCachedSetting<int>(sGameCategory, name)
+                || setCachedSetting<float>(sGameCategory, name);
+        }
+        catch (...)
+        {
+            if (playerValue)
+                userSettings[key] = *playerValue;
+            else
+                userSettings.erase(key);
+            Settings::Manager::resetPendingChanges({ key });
+            throw;
+        }
+        if (playerValue)
+            userSettings[key] = *playerValue;
+        else
+            userSettings.erase(key);
+        Settings::Manager::resetPendingChanges({ key });
+        return applied;
+    }
+
+    // Settings enforced by the current server, to give back to the player when changing or leaving servers
+    std::set<std::string> sServerGameSettings;
+}
+
+void MechanicsHelper::applyServerGameSetting(const std::string& name, const std::string& value)
+{
+    try
+    {
+        if (setCachedOnly(name, value))
+        {
+            sServerGameSettings.insert(name);
+            LOG_APPEND(TimedLog::LOG_INFO, "- game setting \"%s\" applied for this server: %s", name.c_str(),
+                value.c_str());
+        }
+        else
+            LOG_APPEND(TimedLog::LOG_WARN, "- game setting \"%s\" is unknown or not of a simple type, ignored",
+                name.c_str());
+    }
+    catch (const std::exception& e)
+    {
+        LOG_APPEND(TimedLog::LOG_WARN, "- game setting \"%s\" = \"%s\" rejected: %s", name.c_str(), value.c_str(),
+            e.what());
+    }
+}
+
+void MechanicsHelper::restorePlayerGameSettings()
+{
+    for (const std::string& name : sServerGameSettings)
+    {
+        try
+        {
+            // Player's value: their own in settings.cfg, otherwise the default value
+            setCachedOnly(name, Settings::Manager::getString(name, sGameCategory));
+        }
+        catch (const std::exception& e)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Game setting \"%s\" could not be restored: %s", name.c_str(),
+                e.what());
+        }
+    }
+    if (!sServerGameSettings.empty())
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Restored the player's own value of %zu game setting(s)",
+            sServerGameSettings.size());
+    sServerGameSettings.clear();
 }
 
 bool MechanicsHelper::isPvpBlocked(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim)

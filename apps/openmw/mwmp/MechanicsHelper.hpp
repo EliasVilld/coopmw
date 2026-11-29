@@ -119,6 +119,13 @@ namespace MechanicsHelper
     bool isCoopSetting(const std::string& name);
     // Valeur booleenne d'un reglage de la coop ("false"/"0" = faux), ou defaultValue si le serveur ne l'envoie pas
     bool getCoopSetting(const std::string& name, bool defaultValue);
+    // P68: OpenMW [Game] setting enforced by the server (config.gameSettings). In 0.52 the engine reads typed values
+    // cached at startup (Settings::game()): writing the string alone would have no effect.
+    // P70: only the cached value changes, the player's settings.cfg keeps their own values
+    void applyServerGameSetting(const std::string& name, const std::string& value);
+    // P70: gives the player back their own values for the settings enforced by the server (new settings packet,
+    // connection to another server, disconnection)
+    void restorePlayerGameSettings();
     // P8 : attaque ou sort nuisible d'un joueur sur un autre interdit par les reglages du serveur (PvP, PvP entre
     // allies). Reglages absents : permis, comme en TES3MP 0.8.1
     bool isPvpBlocked(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim);

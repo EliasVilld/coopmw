@@ -19,6 +19,17 @@
 #include "../mwworld/datetimemanager.hpp"
 #include "../mwworld/esmstore.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "apps/openmw/mwmp/LocalPlayer.hpp"
+#include "apps/openmw/mwmp/Main.hpp"
+/*
+    End of tes3mp addition
+*/
+
 #include "context.hpp"
 #include "coremwscriptbindings.hpp"
 #include "dialoguebindings.hpp"
@@ -168,7 +179,17 @@ namespace MWLua
         api["l10n"] = context.cachePackage("openmw_core_l10n",
             [lua]() { return LuaUtil::initL10nLoader(lua, MWBase::Environment::get().getL10nManager()); });
 
-        api["getGameDifficulty"] = []() { return Settings::game().mDifficulty.get(); };
+        /*
+            Start of tes3mp change (minor)
+
+            In multiplayer, the difficulty applied to combat is the one sent by the server (coop 0.52, P68)
+        */
+        api["getGameDifficulty"] = []() {
+            if (mwmp::Main::isConnected())
+                return mwmp::Main::get().getLocalPlayer()->difficulty;
+            return Settings::game().mDifficulty.get();
+        };
+        /* End of tes3mp change (minor) */
 
         sol::table readOnlyApi = LuaUtil::makeReadOnly(api);
         return context.setTypePackage(readOnlyApi, "openmw_core");

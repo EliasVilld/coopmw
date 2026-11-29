@@ -3,6 +3,7 @@
 
 
 #include "../PlayerProcessor.hpp"
+#include "../../CoopChannel.hpp"
 
 namespace mwmp
 {
@@ -18,6 +19,10 @@ namespace mwmp
         {
             if (isLocal())
             {
+                // coop 0.52, P28 batch (c): channel messages from the server scripts are never shown
+                if (CoopChannel::receive(player->guiMessageBox))
+                    return;
+
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "ID_GUI_MESSAGEBOX, Type %d, MSG %s", player->guiMessageBox.type,
                                    player->guiMessageBox.label.c_str());
 

@@ -2,6 +2,7 @@
 #define OPENMW_BASEPACKET_HPP
 
 #include <string>
+#include <type_traits>
 #include <RakNetTypes.h>
 #include <BitStream.h>
 #include <PacketPriority.h>
@@ -60,6 +61,10 @@ namespace mwmp
         template<class templateType>
         bool RW(templateType &data, bool write, bool compress = 0)
         {
+            // Copie d'octets : un RefId (ou un tableau de RefId) enverrait de la memoire, et le format 0.8.1 attend
+            // la plupart du temps un indice entier a la place (P47 : RWAsIndex)
+            static_assert(!std::is_same_v<std::remove_cv_t<std::remove_all_extents_t<templateType>>, ESM::RefId>,
+                "RefId : utiliser RW(ESM::RefId&) pour une chaine, ou un indice entier comme en 0.8.1");
             if (write)
             {
                 if (compress)

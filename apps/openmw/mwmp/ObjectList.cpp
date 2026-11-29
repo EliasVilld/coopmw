@@ -9,6 +9,7 @@
 #include "RecordHelper.hpp"
 
 #include <components/translation/translation.hpp>
+#include <components/misc/resourcehelpers.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwworld/action.hpp"
@@ -1169,7 +1170,11 @@ void ObjectList::playMusic()
     {
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- filename: %s", baseObject.musicFilename.c_str());
 
-        MWBase::Environment::get().getSoundManager()->streamMusic(VFS::Path::Normalized(baseObject.musicFilename), MWSound::MusicType::Normal);
+        // Comme OpStreamMusic : le nom recu est relatif a music/ (format 0.8.1), et le type MWScript n'est pas
+        // ecrase par la musique d'exploration geree en Lua par OpenMW 0.52
+        MWBase::Environment::get().getSoundManager()->streamMusic(
+            Misc::ResourceHelpers::correctMusicPath(VFS::Path::Normalized(baseObject.musicFilename)),
+            MWSound::MusicType::MWScript);
     }
 }
 

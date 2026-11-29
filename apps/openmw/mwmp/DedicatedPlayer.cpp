@@ -1,3 +1,4 @@
+#include <components/misc/resourcehelpers.hpp>
 #include <boost/algorithm/clamp.hpp>
 #include <components/esm/attr.hpp>
 #include <components/esm3/loadskil.hpp>
@@ -471,7 +472,7 @@ void DedicatedPlayer::playAnimation()
 
 void DedicatedPlayer::playSpeech()
 {
-    MWBase::Environment::get().getSoundManager()->say(getPtr(), VFS::Path::Normalized(sound));
+    MWBase::Environment::get().getSoundManager()->say(getPtr(), Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // coop 0.52 : say() n'ajoute plus "sound/" (comme OpCommand Say)
 
     MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();
     ESM::RefId caption = MWBase::Environment::get().getDialogueManager()->getVoiceCaption(ESM::RefId::stringRefId(sound));

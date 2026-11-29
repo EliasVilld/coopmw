@@ -169,6 +169,34 @@ void MWWorld::WorldModel::clear()
     mIdCacheIndex = 0;
 }
 
+/* tes3mp addition */
+void MWWorld::WorldModel::clearCellStore(const ESM::Cell& cell)
+{
+    CellStore* store = nullptr;
+    if (cell.isExterior())
+    {
+        const auto it = mExteriors.find(ESM::ExteriorCellLocation(cell.getGridX(), cell.getGridY(), ESM::Cell::sDefaultWorldspaceId));
+        if (it == mExteriors.end())
+            return;
+        store = it->second;
+        mExteriors.erase(it);
+    }
+    else
+    {
+        const auto it = mInteriors.find(cell.mName);
+        if (it == mInteriors.end())
+            return;
+        store = it->second;
+        mInteriors.erase(it);
+    }
+    for (auto& entry : mIdCache)
+        if (entry.second == store)
+            entry = std::make_pair(ESM::RefId(), static_cast<CellStore*>(nullptr));
+    // The references of the erased store deregister themselves from mPtrRegistry (~LiveCellRefBase)
+    mCells.erase(store->getCell()->getId());
+}
+/* End of tes3mp addition */
+
 MWWorld::Ptr MWWorld::WorldModel::getPtrAndCache(const ESM::RefId& name, CellStore& cellStore)
 {
     Ptr ptr = cellStore.getPtr(name);

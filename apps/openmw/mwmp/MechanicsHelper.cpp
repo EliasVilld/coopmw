@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
+#include <components/misc/strings/algorithm.hpp>
 
 #include <components/misc/rng.hpp>
 
@@ -16,6 +18,20 @@
 #include "../mwmechanics/combat.hpp"
 #include "../mwmechanics/levelledlist.hpp"
 #include <components/esm3/loadlevlist.hpp>
+#include <components/esm3/loadalch.hpp>
+#include <components/esm3/loadappa.hpp>
+#include <components/esm3/loadarmo.hpp>
+#include <components/esm3/loadbook.hpp>
+#include <components/esm3/loadclot.hpp>
+#include <components/esm3/loadingr.hpp>
+#include <components/esm3/loadmisc.hpp>
+#include <components/esm3/loadrepa.hpp>
+#include <components/esm3/loadweap.hpp>
+#include <components/vfs/pathutil.hpp>
+#include "../mwphysics/collisiontype.hpp"
+#include "../mwphysics/physicssystem.hpp"
+#include "../mwworld/worldmodel.hpp"
+#include "../mwworld/cellstore.hpp"
 #include "../mwmechanics/spellcasting.hpp"
 #include "../mwmechanics/spellutil.hpp"
 #include "../mwmechanics/actorutil.hpp"
@@ -30,6 +46,7 @@
 #include "Networking.hpp"
 #include "LocalPlayer.hpp"
 #include "LocalActor.hpp"
+#include "ActorList.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
 #include "ObjectList.hpp"
@@ -438,6 +455,85 @@ void MechanicsHelper::updatePlayerAttack(const MWWorld::Ptr& player, bool attack
     // attackStrength for that comes from WeaponAnimation, to have the correct projectile speed
     if (localAttack->type == mwmp::Attack::MELEE || attackingOrSpell)
         localAttack->shouldSend = true;
+}
+
+void MechanicsHelper::sendActorCellChangeIfMoved(const MWWorld::Ptr& actor, const ESM::Cell& originalCell,
+    const ESM::Cell& targetCell, const ESM::Position& targetPos)
+{
+    // Bloc 0.8.1 de OpPositionCell, perdu a la fusion : envoye que l'on ait l'autorite ou non, le serveur decide
+    // Le joueur local a ses propres paquets (ID_PLAYER_CELL_CHANGE)
+    if (!actor.getClass().isActor() || actor.getCell() == nullptr || actor == MWMechanics::getPlayer())
+        return;
+    // P30 : chez l'autorite, le LocalActor envoie deja son changement de cellule ; un joueur distant n'est pas un
+    // acteur de cellule (son identifiant est genere) et ne doit pas partir en ID_ACTOR_CELL_CHANGE
+    if (mwmp::Main::get().getCellController()->isLocalActor(actor) || mwmp::PlayerList::isDedicatedPlayer(actor))
+        return;
+    // Cellule demandee, pas cellule reelle : sans autorite, le deplacement local est refuse (P23)
+    if (mwmp::Main::get().getCellController()->isSameCell(originalCell, targetCell))
+        return;
+
+    mwmp::BaseActor baseActor;
+    baseActor.refNum = actor.getCellRef().getMpRefNum();
+    baseActor.mpNum = actor.getCellRef().getMpNum();
+    baseActor.cell = targetCell;
+    baseActor.position = targetPos;
+    baseActor.isFollowerCellChange = true;
+
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = originalCell;
+
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_CELL_CHANGE about %s %i-%i to server",
+        actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum);
+    LOG_APPEND(TimedLog::LOG_INFO, "- Moved from %s to %s", actorList->cell.getDescription().c_str(),
+        baseActor.cell.getDescription().c_str());
+
+    actorList->addCellChangeActor(baseActor);
+    actorList->sendCellChangeActors();
+}
+
+void MechanicsHelper::addPlacedObjectCollision(const MWWorld::Ptr& ptr, const std::string& mesh,
+    const osg::Quat& rotation, MWPhysics::PhysicsSystem& physics)
+{
+    if (mesh.empty())
+        return;
+    // Same classes as in 0.8.1
+    const unsigned int type = ptr.getType();
+    if (type != ESM::Apparatus::sRecordId && type != ESM::Armor::sRecordId && type != ESM::Book::sRecordId
+        && type != ESM::Clothing::sRecordId && type != ESM::Ingredient::sRecordId
+        && type != ESM::Miscellaneous::sRecordId && type != ESM::Potion::sRecordId && type != ESM::Repair::sRecordId
+        && type != ESM::Weapon::sRecordId)
+        return;
+    mwmp::BaseWorldstate* worldstate = mwmp::Main::get().getNetworking()->getWorldstate();
+    // Identifiants sans tenir compte de la casse : le serveur les envoie tels que tapes, le moteur garde ceux des donnees
+    const std::string refId = ptr.getCellRef().getRefId().getRefIdString();
+    const bool enforced = std::any_of(worldstate->enforcedCollisionRefIds.begin(), worldstate->enforcedCollisionRefIds.end(),
+        [&](const std::string& id) { return Misc::StringUtils::ciEqual(id, refId); });
+    if (!worldstate->hasPlacedObjectCollision && !enforced)
+        return;
+    physics.addObject(ptr, VFS::Path::Normalized(mesh), rotation,
+        worldstate->useActorCollisionForPlacedObjects ? MWPhysics::CollisionType_Actor : MWPhysics::CollisionType_World);
+}
+
+ESM::RefId MechanicsHelper::getDoorDestinationCell(const ESM::RefId& destCell)
+{
+    const auto& overrides = mwmp::Main::get().getNetworking()->getWorldstate()->destinationOverrides;
+    if (overrides.empty())
+        return destCell;
+    MWWorld::WorldModel* worldModel = MWBase::Environment::get().getWorldModel();
+    const MWWorld::CellStore* store = worldModel->findCell(destCell);
+    if (store == nullptr)
+        return destCell;
+    // Keys are cell descriptions, as the server scripts write them ("Balmora, maison de Vori", "-2, -9")
+    const auto it = overrides.find(store->getCell()->getEsm3().getShortDescription());
+    if (it == overrides.end())
+        return destCell;
+    const MWWorld::CellStore* target = worldModel->findCell(it->second);
+    if (target == nullptr)
+        return destCell;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Door destination %s replaced by %s (server override)",
+        it->first.c_str(), it->second.c_str());
+    return target->getCell()->getId();
 }
 
 void MechanicsHelper::sendHitOnRemotePlayer(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,

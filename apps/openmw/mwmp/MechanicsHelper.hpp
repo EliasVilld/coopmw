@@ -10,6 +10,11 @@
 #include <osg/Vec3f>
 
 
+namespace MWPhysics
+{
+    class PhysicsSystem;
+}
+
 namespace MechanicsHelper
 {
     osg::Vec3f getLinearInterpolation(osg::Vec3f start, osg::Vec3f end, float percent);
@@ -64,6 +69,21 @@ namespace MechanicsHelper
         float& attackStrength, osg::Vec3f& launchPos, osg::Quat& orient);
     // coop 0.52 : coup reussi sur un joueur distant (sans scripts Lua, donc sans onHit local) prepare pour l'envoi ;
     // le client de la victime applique les degats a reception
+    // Actor moved to another cell by a script (PositionCell): ID_ACTOR_CELL_CHANGE, as in 0.8.1
+    // targetCell/targetPos : the cell and position requested by the script. On a client without authority the
+    // local move of a DedicatedActor is denied (World::moveObject), so the request itself is sent, as in 0.8.1
+    void sendActorCellChangeIfMoved(const MWWorld::Ptr& actor, const ESM::Cell& originalCell, const ESM::Cell& targetCell,
+        const ESM::Position& targetPos);
+
+    // Collision of an item placed in the world when the server asks for it (ID_WORLD_COLLISION_OVERRIDE : all placed
+    // objects, or some refIds), as the item classes did in 0.8.1 (their insertObject no longer exists in 0.52)
+    void addPlacedObjectCollision(const MWWorld::Ptr& ptr, const std::string& mesh, const osg::Quat& rotation,
+        MWPhysics::PhysicsSystem& physics);
+
+    // Destination of a teleport door, replaced if the server sent an override for it (ID_WORLD_DESTINATION_OVERRIDE),
+    // as Door::activate did in 0.8.1
+    ESM::RefId getDoorDestinationCell(const ESM::RefId& destCell);
+
     void sendHitOnRemotePlayer(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
         const osg::Vec3f& hitPosition);
     mwmp::Target getTarget(const MWWorld::Ptr& ptr);

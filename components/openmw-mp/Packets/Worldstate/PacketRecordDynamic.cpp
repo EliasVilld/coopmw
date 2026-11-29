@@ -3,6 +3,9 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/Utils.hpp>
+#include <components/esm/attr.hpp>
+#include <components/esm3/loadmgef.hpp>
+#include <components/esm3/loadskil.hpp>
 
 using namespace mwmp;
 
@@ -280,7 +283,7 @@ void PacketRecordDynamic::Packet(RakNet::BitStream *newBitstream, bool send)
             RW(recordData.mData.mWeight, send);
             RW(recordData.mData.mValue, send);
             RW(recordData.mData.mIsScroll, send);
-            RW(recordData.mData.mSkillId, send);
+            RWAsIndex<int32_t, ESM::Skill>(recordData.mData.mSkillId, send);
             RW(recordData.mData.mEnchant, send);
             RW(recordData.mEnchant, send, true);
             RW(recordData.mScript, send, true);
@@ -665,9 +668,12 @@ void PacketRecordDynamic::Packet(RakNet::BitStream *newBitstream, bool send)
             RW(recordData.mIcon, send, true);
             RW(recordData.mData.mWeight, send);
             RW(recordData.mData.mValue, send);
-            RW(recordData.mData.mEffectID, send);
-            RW(recordData.mData.mAttributes, send);
-            RW(recordData.mData.mSkills, send);
+            for (auto &effectId : recordData.mData.mEffectID)
+                RWAsIndex<int32_t, ESM::MagicEffect>(effectId, send);
+            for (auto &attribute : recordData.mData.mAttributes)
+                RWAsIndex<int32_t, ESM::Attribute>(attribute, send);
+            for (auto &skill : recordData.mData.mSkills)
+                RWAsIndex<int32_t, ESM::Skill>(skill, send);
             RW(recordData.mScript, send, true);
 
             if (!record.baseId.empty())
@@ -949,9 +955,9 @@ void PacketRecordDynamic::ProcessEffects(ESM::EffectList &effectList, bool send)
 
     for (auto &&effect : effectList.mList)
     {
-        RW(effect.mData.mEffectID, send);
-        RW(effect.mData.mAttribute, send);
-        RW(effect.mData.mSkill, send);
+        RWAsIndex<int16_t, ESM::MagicEffect>(effect.mData.mEffectID, send);
+        RWAsIndex<signed char, ESM::Attribute>(effect.mData.mAttribute, send);
+        RWAsIndex<signed char, ESM::Skill>(effect.mData.mSkill, send);
         RW(effect.mData.mRange, send);
         RW(effect.mData.mArea, send);
         RW(effect.mData.mDuration, send);

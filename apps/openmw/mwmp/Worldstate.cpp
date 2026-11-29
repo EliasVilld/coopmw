@@ -1,5 +1,13 @@
 #include <components/openmw-mp/TimedLog.hpp>
 
+#include <sstream>
+
+#include <osg/Image>
+#include <osgDB/ReaderWriter>
+#include <osgDB/Registry>
+
+#include "../mwworld/worldmodel.hpp"
+
 #include "../mwbase/environment.hpp"
 
 #include "../mwgui/windowmanagerimp.hpp"
@@ -11,6 +19,7 @@
 
 #include "Worldstate.hpp"
 #include "Main.hpp"
+#include "LocalPlayer.hpp"
 #include "Networking.hpp"
 #include "PlayerList.hpp"
 #include "DedicatedPlayer.hpp"
@@ -588,6 +597,54 @@ void Worldstate::sendMapExplored(int cellX, int cellY, const std::vector<char>& 
 
     getNetworking()->getWorldstatePacket(ID_WORLD_MAP)->setWorldstate(this);
     getNetworking()->getWorldstatePacket(ID_WORLD_MAP)->Send();
+}
+
+// coop 0.52 (P35) : bloc 0.8.1 de mwrender/globalmap.cpp perdu a la fusion, ramene ici. GlobalMap::exploreCell
+// enregistre la cellule de chaque tuile, indexee par ses coordonnees dans l'image de la carte
+void Worldstate::trackMapTile(int imageX, int imageY, int cellX, int cellY)
+{
+    // P38 : pas avant la connexion au compte (le client traverse la cellule 0, 0 avant d'etre place par le serveur)
+    if (!mwmp::Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    mapTileCells[{ imageX, imageY }] = { cellX, cellY };
+}
+
+// GlobalMap::copyResult : la tuile vient d'etre copiee dans l'image de la carte. L'envoyer au serveur si elle
+// correspond a une cellule connue, pas encore exploree par ce client, et qui n'est pas une cellule sauvage
+void Worldstate::onMapTileCopied(int imageX, int imageY, const osg::Image& image)
+{
+    auto found = mapTileCells.find({ imageX, imageY });
+    if (found == mapTileCells.end())
+        return;
+    const int cellX = found->second.first;
+    const int cellY = found->second.second;
+    mapTileCells.erase(found);
+
+    if (containsExploredMapTile(cellX, cellY))
+        return;
+    markExploredMapTile(cellX, cellY);
+
+    const MWWorld::CellStore& cellStore = MWBase::Environment::get().getWorldModel()->getExterior(
+        ESM::ExteriorCellLocation(cellX, cellY, ESM::Cell::sDefaultWorldspaceId));
+    if (cellStore.getCell()->isEsm4() || cellStore.getCell()->getEsm3().mContextList.empty())
+        return;
+
+    osgDB::ReaderWriter* writer = osgDB::Registry::instance()->getReaderWriterForExtension("png");
+    if (writer == nullptr)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Can't write map tile image: no png writer");
+        return;
+    }
+    std::ostringstream stream;
+    const osgDB::ReaderWriter::WriteResult result = writer->writeImage(image, stream);
+    if (!result.success())
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Can't write map tile image: %s", result.message().c_str());
+        return;
+    }
+    const std::string data = stream.str();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "New global map tile corresponds to cell %i, %i", cellX, cellY);
+    sendMapExplored(cellX, cellY, std::vector<char>(data.begin(), data.end()));
 }
 
 void Worldstate::sendWeather(std::string region, int currentWeather, int nextWeather, int queuedWeather, float transitionFactor)

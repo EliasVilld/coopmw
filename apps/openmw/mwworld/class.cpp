@@ -30,6 +30,7 @@
 #include "worldmodel.hpp"
 
 #include "../mwgui/tooltips.hpp"
+#include "../mwmp/MechanicsHelper.hpp"
 
 #include "../mwmechanics/npcstats.hpp"
 
@@ -49,6 +50,8 @@ namespace MWWorld
     void Class::insertObject(
         const Ptr& ptr, const std::string& mesh, const osg::Quat& rotation, MWPhysics::PhysicsSystem& physics) const
     {
+        // tes3mp addition (coop 0.52) : collision des objets poses, si le serveur la demande (blocs 0.8.1 des classes)
+        MechanicsHelper::addPlacedObjectCollision(ptr, mesh, rotation, physics);
     }
 
     void Class::insertObjectPhysics(

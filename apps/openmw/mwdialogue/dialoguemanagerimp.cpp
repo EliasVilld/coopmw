@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include <components/debug/debuglog.hpp>
+#include <components/misc/strings/lower.hpp>
 
 #include <components/esm3/dialoguestate.hpp>
 #include <components/esm3/esmwriter.hpp>
@@ -139,17 +140,13 @@ namespace MWDialogue
 
         for (const auto& topicId : parseTopicIdsFromText(text))
         {
+            // tes3mp addition (coop 0.52) : envoi AVANT l'insertion, comme en 0.8.1 (apres, isNewTopic etait
+            // toujours faux et aucun sujet appris en dialogue ne partait)
+            if (mActorKnownTopics.count(topicId) && isNewTopic(topicId))
+                mwmp::Main::get().getLocalPlayer()->sendTopic(Misc::StringUtils::lowerCase(topicId.getRefIdString()));
+
             if (mActorKnownTopics.count(topicId))
                 mKnownTopics.insert(topicId);
-
-                /*
-                Start of tes3mp addition
-
-                Send an ID_PLAYER_TOPIC packet every time a new topic becomes known
-            */
-            if (mActorKnownTopics.count(topicId) && isNewTopic(topicId))
-                mwmp::Main::get().getLocalPlayer()->sendTopic(topicId.getRefIdString());
-            /* End of tes3mp addition */
         }
     }
 
@@ -293,7 +290,7 @@ namespace MWDialogue
                     so that packets sent by the Interpreter can have their
                     origin determined by serverside scripts
                 */
-                //interpreterContext.trackContextType(Interpreter::Context::DIALOGUE);
+                interpreterContext.trackContextType(Interpreter::Context::DIALOGUE);
                 /* End of tes3mp addition */
 
                 Interpreter::Interpreter interpreter;

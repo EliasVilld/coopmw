@@ -13,6 +13,7 @@
 #include <components/compiler/extensions.hpp>
 #include <components/compiler/opcodes.hpp>
 #include <components/debug/debuglog.hpp>
+#include <components/misc/strings/lower.hpp>
 #include <components/interpreter/context.hpp>
 #include <components/interpreter/interpreter.hpp>
 #include <components/interpreter/opcodes.hpp>
@@ -53,17 +54,11 @@ namespace MWScript
                 // Invoking Journal with a non-existing index is allowed, and triggers no errors. Seriously? :(
                 try
                 {
+                    // tes3mp (coop 0.52) : envoi AVANT l'ajout local, comme en 0.8.1 ; apres, hasEntry etait
+                    // toujours vrai et rien ne partait
+                    if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && !MWBase::Environment::get().getJournal()->hasEntry(quest, index))
+                        mwmp::Main::get().getLocalPlayer()->sendJournalEntry(quest.getRefIdString(), index, ptr);
                     MWBase::Environment::get().getJournal()->addEntry(quest, index, ptr);
-
-                            /*
-                            Start of tes3mp addition
-
-                            Send an ID_PLAYER_JOURNAL packet every time a new journal entry is added
-                            through a script
-                        */
-                        if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && !MWBase::Environment::get().getJournal()->hasEntry(quest, index))
-                            mwmp::Main::get().getLocalPlayer()->sendJournalEntry(quest.getRefIdString(), index, ptr);
-                        /* End of tes3mp addition */
                 }
                 catch (...)
                 {
@@ -158,19 +153,13 @@ namespace MWScript
                     runtime.getContext().report(
                         "Failed to add topic '" + topic.getRefIdString() + "': topic record not found");
                     return;
-
-                        /*
-                        Start of tes3mp addition
-
-                        Send an ID_PLAYER_TOPIC packet every time a new topic is added
-                        through a script
-                    */
-                    if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() &&
-                        MWBase::Environment::get().getDialogueManager()->isNewTopic(topic))
-                        mwmp::Main::get().getLocalPlayer()->sendTopic(topic.getRefIdString());
-                    /* End of tes3mp addition */
                 }
 
+                // tes3mp (coop 0.52) : envoi d'un nouveau sujet ajoute par script (bloc 0.8.1, devenu inatteignable
+                // apres le return a la fusion) ; identifiant en minuscules, comme en 0.8.1
+                if (mwmp::Main::get().getLocalPlayer()->isLoggedIn()
+                    && MWBase::Environment::get().getDialogueManager()->isNewTopic(topic))
+                    mwmp::Main::get().getLocalPlayer()->sendTopic(Misc::StringUtils::lowerCase(topic.getRefIdString()));
                 MWBase::Environment::get().getDialogueManager()->addTopic(topic);
             }
         };

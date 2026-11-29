@@ -35,6 +35,11 @@
 
 #include "vismask.hpp"
 
+// tes3mp addition: shared map exploration (P35)
+#include "../mwmp/Main.hpp"
+#include "../mwmp/Networking.hpp"
+#include "../mwmp/Worldstate.hpp"
+
 namespace
 {
 
@@ -432,6 +437,9 @@ namespace MWRender
         if (cellX > mMaxX || cellX < mMinX || cellY > mMaxY || cellY < mMinY)
             return;
 
+        // tes3mp addition: remember which cell this tile is, to send it once rendered (copyResult)
+        mwmp::Main::get().getNetworking()->getWorldstate()->trackMapTile(originX, originY - cellSize, cellX, cellY);
+
         requestOverlayTextureUpdate(
             originX, mHeight - originY, cellSize, cellSize, std::move(localMapTexture), false, true);
     }
@@ -626,6 +634,9 @@ namespace MWRender
             }
 
             mOverlayImage->copySubImage(imageDest.mX, imageDest.mY, 0, imageDest.mImage);
+            // tes3mp addition: send a newly explored tile to the server (shared map exploration)
+            mwmp::Main::get().getNetworking()->getWorldstate()->onMapTileCopied(
+                imageDest.mX, imageDest.mY, *imageDest.mImage);
             mPendingImageDest.erase(it);
             return true;
         }

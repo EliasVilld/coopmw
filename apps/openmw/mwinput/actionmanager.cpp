@@ -244,9 +244,7 @@ namespace MWInput
             || MWBase::Environment::get().getWindowManager()->isGuiMode())
             return;
 
-        MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_Rest); // Open rest GUI
-
-            /*
+        /*
             Start of tes3mp addition
 
             Ignore attempts to rest if the player has not logged in on the server yet
@@ -259,14 +257,8 @@ namespace MWInput
 
         mwmp::Main::get().getLocalPlayer()->isUsingBed = false;
         /* End of tes3mp addition */
-            /*
-            Start of tes3mp addition
 
-            Ignore attempts to open inventory if the player has not logged in on the server yet
-        */
-        if (!mwmp::Main::get().getLocalPlayer()->isLoggedIn())
-            return;
-        /* End of tes3mp addition */
+        MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_Rest); // Open rest GUI
     }
 
     void ActionManager::toggleConsole()

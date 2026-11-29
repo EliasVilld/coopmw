@@ -363,13 +363,11 @@ namespace MWScript
                 bool allowSkipping = runtime[0].mInteger != 0;
                 runtime.pop();
 
-                MWBase::Environment::get().getWindowManager()->playVideo(name, allowSkipping);
-
-                    /*
+                /*
                     Start of tes3mp addition
 
                     Send an ID_VIDEO_PLAY packet every time a video is played
-                    through a script
+                    through a script (before playing it: playVideo blocks until the video ends)
                 */
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn())
                 {
@@ -381,6 +379,8 @@ namespace MWScript
                     objectList->sendVideoPlay();
                 }
                 /* End of tes3mp addition */
+
+                MWBase::Environment::get().getWindowManager()->playVideo(name, allowSkipping);
             }
         };
 
@@ -457,30 +457,29 @@ namespace MWScript
                 if (lockLevel == 0)
                 { // no lock level was ever set, set to 100 as default
                     lockLevel = 100;
-
-                        /*
-                        Start of tes3mp addition
-
-                        Send an ID_OBJECT_LOCK packet every time an object is locked
-                        through a script, as long as the lock level being set is not
-                        the one it already has
-                    */
-                    if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.getCellRef().getLockLevel() != lockLevel)
-                    {
-                        mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-                        objectList->reset();
-                        objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
-                        objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
-                        objectList->addObjectLock(ptr, lockLevel);
-                        objectList->sendObjectLock();
-                    }
-                    /* End of tes3mp addition */
                 }
 
                 if (arg0 == 1)
                 {
                     lockLevel = runtime[0].mInteger;
                     runtime.pop();
+                }
+
+                // tes3mp addition (coop 0.52) : envoi apres la lecture du niveau demande, comme en 0.8.1 ; a la fusion,
+                // le bloc etait tombe dans la branche "pas de niveau" (toujours 100, ou rien si deja verrouille)
+                // P29 : aussi quand l'objet est deverrouille avec le meme niveau (Lock sans argument : niveau negatif
+                // garde par unlock), et toujours un niveau positif sur le reseau (negatif = ouvert en 0.8.1)
+                if (mwmp::Main::get().getLocalPlayer()->isLoggedIn()
+                    && (ptr.getCellRef().getLockLevel() != lockLevel || !ptr.getCellRef().isLocked()))
+                {
+                    mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+                    objectList->reset();
+                    objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(
+                        static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    objectList->originClientScript
+                        = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
+                    objectList->addObjectLock(ptr, std::abs(lockLevel));
+                    objectList->sendObjectLock();
                 }
 
                 ptr.getCellRef().lock(lockLevel);

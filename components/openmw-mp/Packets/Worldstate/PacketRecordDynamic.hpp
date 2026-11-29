@@ -14,6 +14,18 @@ namespace mwmp
         virtual void Packet(RakNet::BitStream *newBitstream, bool send);
 
         void ProcessEffects(ESM::EffectList &effectList, bool send);
+
+        // TES3MP 0.8.1 (format du serveur) envoie competences, attributs et effets magiques sous forme d'indices
+        // entiers ; OpenMW 0.52 les garde en RefId. RW d'un RefId l'enverrait comme une chaine et decalerait tout
+        // le reste du paquet (P47).
+        template <class Int, class Table>
+        void RWAsIndex(ESM::RefId &id, bool send)
+        {
+            Int value = send ? static_cast<Int>(Table::refIdToIndex(id)) : Int{};
+            RW(value, send);
+            if (!send)
+                id = Table::indexToRefId(value);
+        }
         void ProcessBodyParts(ESM::PartReferenceList &bodyPartList, bool send);
         void ProcessInventoryList(std::vector<mwmp::Item> &inventory, ESM::InventoryList &inventoryList, bool send);
 

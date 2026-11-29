@@ -1,3 +1,4 @@
+#include <components/misc/resourcehelpers.hpp>
 #include <algorithm>
 #include <components/esm3/esmwriter.hpp>
 #include <components/vfs/pathutil.hpp>
@@ -2057,7 +2058,7 @@ void LocalPlayer::playAnimation()
 
 void LocalPlayer::playSpeech()
 {
-    MWBase::Environment::get().getSoundManager()->say(getPlayerPtr(), VFS::Path::Normalized(sound));
+    MWBase::Environment::get().getSoundManager()->say(getPlayerPtr(), Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // coop 0.52 : say() n'ajoute plus "sound/" (comme OpCommand Say)
 
     MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();
     ESM::RefId caption = MWBase::Environment::get().getDialogueManager()->getVoiceCaption(ESM::RefId::stringRefId(sound));

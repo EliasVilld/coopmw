@@ -194,9 +194,8 @@ void OMW::Engine::executeLocalScripts()
     while (localScripts.getNext(script))
     {
         MWScript::InterpreterContext interpreterContext(&script.second.getRefData().getLocals(), script.second);
-        mScriptManager->run(script.first, interpreterContext);
 
-            /*
+        /*
             Start of tes3mp addition
 
             By comparing its name with a list of script names, check if this script
@@ -209,7 +208,7 @@ void OMW::Engine::executeLocalScripts()
             interpreterContext.sendPackets = true;
         }
         /* End of tes3mp addition */
-            /*
+        /*
             Start of tes3mp addition
 
             Mark this InterpreterContext as having a SCRIPT_LOCAL context
@@ -220,6 +219,8 @@ void OMW::Engine::executeLocalScripts()
         interpreterContext.trackContextType(Interpreter::Context::SCRIPT_LOCAL);
         interpreterContext.trackCurrentScriptName(script.first.getRefIdString());
         /* End of tes3mp addition */
+
+        mScriptManager->run(script.first, interpreterContext);
     }
 }
 

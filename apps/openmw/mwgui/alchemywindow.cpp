@@ -166,33 +166,34 @@ namespace MWGui
                 else
                     winMgr->messageBox(
                         "#{sPotionSuccess} " + mNameEdit->getCaption().asUTF8() + " (" + std::to_string(count) + ")");
+
+                /*
+                    Start of tes3mp addition
+
+                    Send an ID_OBJECT_SOUND packet every time the player makes a sound here
+                */
+                objectList->reset();
+                objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+                objectList->addObjectSound(MWMechanics::getPlayer(), "potion success", 1.0, 1.0);
+                objectList->sendObjectSound();
+                /* End of tes3mp addition */
                 break;
             case MWMechanics::Alchemy::Result_NoEffects:
             case MWMechanics::Alchemy::Result_RandomFailure:
                 winMgr->messageBox("#{sNotifyMessage8}");
                 winMgr->playSound(ESM::RefId::stringRefId("potion fail"));
+
+                /*
+                    Start of tes3mp addition
+
+                    Send an ID_OBJECT_SOUND packet every time the player makes a sound here
+                */
+                objectList->reset();
+                objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+                objectList->addObjectSound(MWMechanics::getPlayer(), "potion fail", 1.0, 1.0);
+                objectList->sendObjectSound();
+                /* End of tes3mp addition */
                 break;
-
-                /*
-                Start of tes3mp addition
-
-                Send an ID_OBJECT_SOUND packet every time the player makes a sound here
-            */
-            objectList->reset();
-            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-            objectList->addObjectSound(MWMechanics::getPlayer(), "potion success", 1.0, 1.0);
-            objectList->sendObjectSound();
-            /* End of tes3mp addition */
-                /*
-                Start of tes3mp addition
-
-                Send an ID_OBJECT_SOUND packet every time the player makes a sound here
-            */
-            objectList->reset();
-            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-            objectList->addObjectSound(MWMechanics::getPlayer(), "potion fail", 1.0, 1.0);
-            objectList->sendObjectSound();
-            /* End of tes3mp addition */
         }
 
         // remove ingredient slots that have been fully used up

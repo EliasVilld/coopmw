@@ -46,9 +46,8 @@ namespace MWWorld
 
         MWBase::Environment::get().getMechanicsManager()->itemTaken(actor, getTarget(), MWWorld::Ptr(), count);
         MWWorld::Ptr newitem = *actor.getClass().getContainerStore(actor).add(getTarget(), count);
-        MWBase::Environment::get().getWorld()->deleteObject(getTarget());
 
-            /*
+        /*
             Start of tes3mp addition
 
             Send an ID_OBJECT_DELETE packet every time an item is taken from the world
@@ -60,6 +59,7 @@ namespace MWWorld
         objectList->addObjectGeneric(getTarget());
         objectList->sendObjectDelete();
         /* End of tes3mp addition */
+        MWBase::Environment::get().getWorld()->deleteObject(getTarget());
         setTarget(newitem);
     }
 }

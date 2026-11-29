@@ -3,6 +3,14 @@
 
 #include <components/openmw-mp/Base/BaseWorldstate.hpp>
 
+#include <map>
+#include <utility>
+
+namespace osg
+{
+    class Image;
+}
+
 namespace mwmp
 {
     class Networking;
@@ -28,6 +36,9 @@ namespace mwmp
         void sendClientGlobal(std::string varName, int value, mwmp::VARIABLE_TYPE variableType);
         void sendClientGlobal(std::string varName, float value);
         void sendMapExplored(int cellX, int cellY, const std::vector<char>& imageData);
+        // coop 0.52 (P35) : tuiles de la carte du monde, depuis GlobalMap::exploreCell et copyResult
+        void trackMapTile(int imageX, int imageY, int cellX, int cellY);
+        void onMapTileCopied(int imageX, int imageY, const osg::Image& image);
         void sendWeather(std::string region, int currentWeather, int nextWeather, int queuedWeather, float transitionFactor);
 
         void sendEnchantmentRecord(const ESM::Enchantment* enchantment);
@@ -42,6 +53,7 @@ namespace mwmp
     private:
 
         std::vector<MapTile> exploredMapTiles;
+        std::map<std::pair<int, int>, std::pair<int, int>> mapTileCells; // image (x, y) -> cell (x, y)
 
         Networking *getNetworking();
 

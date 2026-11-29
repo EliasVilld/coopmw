@@ -47,6 +47,10 @@ namespace MWWorld
 
         void clear();
 
+        /* tes3mp addition : forget one unloaded cell (cell reset by the server), so that it is reloaded from the
+           content files next time ; was Cells::clear(cell) in 0.8.1 */
+        void clearCellStore(const ESM::Cell& cell);
+
         CellStore& getExterior(ESM::ExteriorCellLocation location, bool forceLoad = true) const;
 
         CellStore* findCell(ESM::RefId id, bool forceLoad = true) const;

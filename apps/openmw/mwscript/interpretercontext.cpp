@@ -237,8 +237,6 @@ namespace MWScript
         if (!mLocals)
             throw std::runtime_error("local variables not available in this context");
 
-        mLocals->mLongs.at(index) = value;
-
             /*
             Start of tes3mp addition
 
@@ -262,14 +260,15 @@ namespace MWScript
             objectList->sendClientScriptLocal();
         }
         /* End of tes3mp addition */
+
+        // tes3mp (coop 0.52) : valeur ecrite apres le test et l'envoi, comme en 0.8.1 (sinon rien n'etait envoye)
+        mLocals->mLongs.at(index) = value;
     }
 
     void InterpreterContext::setLocalFloat(int index, float value)
     {
         if (!mLocals)
             throw std::runtime_error("local variables not available in this context");
-
-        mLocals->mFloats.at(index) = value;
 
             /*
             Start of tes3mp addition
@@ -300,6 +299,9 @@ namespace MWScript
             objectList->sendClientScriptLocal();
         }
         /* End of tes3mp addition */
+
+        // tes3mp (coop 0.52) : valeur ecrite apres le test et l'envoi, comme en 0.8.1 (sinon rien n'etait envoye)
+        mLocals->mFloats.at(index) = value;
     }
 
     void InterpreterContext::messageBox(std::string_view message, const std::vector<std::string>& buttons)
@@ -330,8 +332,6 @@ namespace MWScript
 
     void InterpreterContext::setGlobalShort(std::string_view name, int value)
     {
-        MWBase::Environment::get().getWorld()->setGlobalInt(name, value);
-
             /*
             Start of tes3mp addition
 
@@ -351,12 +351,14 @@ namespace MWScript
             mwmp::Main::get().getNetworking()->getWorldstate()->sendClientGlobal(std::string(name), value, mwmp::VARIABLE_TYPE::SHORT);
         }
         /* End of tes3mp addition */
+
+        // tes3mp (coop 0.52) : valeur ecrite apres les tests et l'envoi, comme en 0.8.1 ; ecrite avant, le test
+        // "deja a cette valeur" sortait toujours et aucune globale n'etait envoyee
+        MWBase::Environment::get().getWorld()->setGlobalInt(name, value);
     }
 
     void InterpreterContext::setGlobalLong(std::string_view name, int value)
     {
-        MWBase::Environment::get().getWorld()->setGlobalInt(name, value);
-
             /*
             Start of tes3mp addition
 
@@ -376,12 +378,14 @@ namespace MWScript
             mwmp::Main::get().getNetworking()->getWorldstate()->sendClientGlobal(std::string(name), value, mwmp::VARIABLE_TYPE::LONG);
         }
         /* End of tes3mp addition */
+
+        // tes3mp (coop 0.52) : valeur ecrite apres les tests et l'envoi, comme en 0.8.1 ; ecrite avant, le test
+        // "deja a cette valeur" sortait toujours et aucune globale n'etait envoyee
+        MWBase::Environment::get().getWorld()->setGlobalInt(name, value);
     }
 
     void InterpreterContext::setGlobalFloat(std::string_view name, float value)
     {
-        MWBase::Environment::get().getWorld()->setGlobalFloat(name, value);
-
             /*
             Start of tes3mp addition
 
@@ -406,6 +410,10 @@ namespace MWScript
             mwmp::Main::get().getNetworking()->getWorldstate()->sendClientGlobal(std::string(name), value);
         }
         /* End of tes3mp addition */
+
+        // tes3mp (coop 0.52) : valeur ecrite apres les tests et l'envoi, comme en 0.8.1 ; ecrite avant, le test
+        // "deja a cette valeur" sortait toujours et aucune globale n'etait envoyee
+        MWBase::Environment::get().getWorld()->setGlobalFloat(name, value);
     }
 
     std::vector<std::string> InterpreterContext::getGlobals() const

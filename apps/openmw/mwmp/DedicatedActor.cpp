@@ -1,3 +1,4 @@
+#include <components/misc/resourcehelpers.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
@@ -334,7 +335,7 @@ void DedicatedActor::playSound()
 {
     if (!sound.empty())
     {
-        MWBase::Environment::get().getSoundManager()->say(ptr, VFS::Path::Normalized(sound));
+        MWBase::Environment::get().getSoundManager()->say(ptr, Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // coop 0.52 : say() n'ajoute plus "sound/" (comme OpCommand Say)
 
         MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();
         ESM::RefId caption = MWBase::Environment::get().getDialogueManager()->getVoiceCaption(ESM::RefId::stringRefId(sound));

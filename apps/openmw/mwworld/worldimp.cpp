@@ -2700,6 +2700,11 @@ namespace MWWorld
         MWWorld::CellStore *cellStore = cellController->getCellStore(cell);
         if (cellStore != nullptr)
             cellStore->clearMovesToCells();
+        // Forget the cell, as Cells::clear(cell) did in 0.8.1 (lost in the merge): it is reloaded from the
+        // content files and the server data (cell reset)
+        // (never an active or still initialized cell : its CellStore is referenced by the scene or by mwmp::Cell)
+        if (!isCellActive(cell) && !cellController->isInitializedCell(cell.getShortDescription()))
+            mWorldModel.clearCellStore(cell);
     }
     /* End of tes3mp addition */
 

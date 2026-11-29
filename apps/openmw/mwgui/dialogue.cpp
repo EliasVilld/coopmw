@@ -732,7 +732,10 @@ namespace MWGui
 
             auto t = std::make_unique<Topic>(keyword);
             mKeywordSearch.seed(translationStorage.topicKeyword(keyword), topicId);
-            t->eventTopicActivated += MyGUI::newDelegate(this, &DialogueWindow::onTopicActivated);
+            // tes3mp change (coop 0.52, bloc 0.8.1 perdu a la fusion) : un lien de sujet dans le texte passe, comme
+            // la liste, par un paquet de choix de dialogue que le serveur approuve ou refuse
+            //t->eventTopicActivated += MyGUI::newDelegate(this, &DialogueWindow::onTopicActivated);
+            t->eventTopicActivated += MyGUI::newDelegate(this, &DialogueWindow::sendDialogueChoicePacket);
             mTopicLinks[topicId] = std::move(t);
 
             if (keyword == focusedTopic)

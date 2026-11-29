@@ -8,7 +8,7 @@ unsigned short ScriptController::getPacketOriginFromContextType(unsigned short c
 {
     if (contextType == Interpreter::Context::CONSOLE)
         return mwmp::CLIENT_CONSOLE;
-    else if (contextType == Interpreter::Context::SCRIPT_CONSOLE)
+    else if (contextType == Interpreter::Context::DIALOGUE)
         return mwmp::CLIENT_DIALOGUE;
     else if (contextType == Interpreter::Context::SCRIPT_LOCAL)
         return mwmp::CLIENT_SCRIPT_LOCAL;

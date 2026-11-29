@@ -14,6 +14,7 @@
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/ScriptController.hpp"
+#include "../mwmp/MechanicsHelper.hpp"
 /* End of tes3mp addition */
 
 #include <components/sceneutil/positionattitudetransform.hpp>
@@ -477,8 +478,14 @@ namespace MWScript
                 }
 
                 MWWorld::Ptr base = ptr;
+                const ESM::Cell originalCell = ptr.getCell()->getCell()->getEsm3(); // tes3mp addition (coop 0.52)
                 ptr = world->moveObject(ptr, store, osg::Vec3f(x, y, z));
                 dynamic_cast<MWScript::InterpreterContext&>(runtime.getContext()).updatePtr(base, ptr);
+                { // tes3mp addition (coop 0.52) : cellule et position demandees (voir P23)
+                    ESM::Position targetPos = ptr.getRefData().getPosition();
+                    targetPos.pos[0] = x; targetPos.pos[1] = y; targetPos.pos[2] = z;
+                    MechanicsHelper::sendActorCellChangeIfMoved(ptr, originalCell, store->getCell()->getEsm3(), targetPos);
+                }
 
                 auto rot = ptr.getRefData().getPosition().asRotationVec3();
                 // Convert twice to replicate a Morrowind.exe bug
@@ -610,6 +617,9 @@ namespace MWScript
                         objectList->addObjectPlace(placed);
                         objectList->sendObjectPlace();
                     }
+                    // tes3mp change (coop 0.52, bloc 0.8.1 perdu a la fusion) : l'objet local est retire apres l'envoi ;
+                    // le serveur le renvoie avec son identifiant reseau (sinon : un double chez le lanceur)
+                    MWBase::Environment::get().getWorld()->deleteObject(placed);
                 }
                 /* End of tes3mp addition */
             }
@@ -681,6 +691,9 @@ namespace MWScript
                         objectList->addObjectPlace(placed);
                         objectList->sendObjectPlace();
                     }
+                    // tes3mp change (coop 0.52, bloc 0.8.1 perdu a la fusion) : l'objet local est retire apres l'envoi ;
+                    // le serveur le renvoie avec son identifiant reseau (sinon : un double chez le lanceur)
+                    MWBase::Environment::get().getWorld()->deleteObject(placed);
                 }
                 /* End of tes3mp addition */
             }
@@ -746,6 +759,9 @@ namespace MWScript
                                 objectList->addObjectPlace(ptr);
                                 objectList->sendObjectPlace();
                             }
+                            // tes3mp change (coop 0.52, bloc 0.8.1 perdu a la fusion) : l'objet local est retire apres l'envoi ;
+                            // le serveur le renvoie avec son identifiant reseau (sinon : un double chez le lanceur)
+                            MWBase::Environment::get().getWorld()->deleteObject(ptr);
                         }
                         /* End of tes3mp addition */
                 }

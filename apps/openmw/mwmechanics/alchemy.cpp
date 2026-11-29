@@ -299,15 +299,15 @@ void MWMechanics::Alchemy::removeIngredients()
         {
             iter->getContainerStore()->remove(*iter, 1);
 
-            if (iter->getCellRef().getCount() < 1)
-
-                /*
+            /*
                 Start of tes3mp addition
 
                 Store this item removal for later sending to avoid packet spam
             */
             mwmp::Main::get().getLocalPlayer()->storeItemRemoval(iter->getCellRef().getRefId().getRefIdString(), 1);
             /* End of tes3mp addition */
+
+            if (iter->getCellRef().getCount() < 1)
                 *iter = MWWorld::Ptr();
         }
 
@@ -594,6 +594,9 @@ MWMechanics::Alchemy::Result MWMechanics::Alchemy::create(const std::string& nam
     if (readyStatus != Result_Success)
     {
         mwmp::Main::get().getLocalPlayer()->avoidSendingInventoryPackets = false;
+        // OpenMW 0.52 retire les ingredients d'un melange sans effet : envoyer ces retraits (P46)
+        if (readyStatus == Result_NoEffects)
+            mwmp::Main::get().getLocalPlayer()->sendStoredItemRemovals();
         return readyStatus;
     }
     /* End of tes3mp change (major)*/

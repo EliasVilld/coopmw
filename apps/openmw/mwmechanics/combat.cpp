@@ -149,7 +149,8 @@ namespace MWMechanics
         int x = std::clamp(static_cast<int>(blockerTerm - attackerTerm), iBlockMinChance, iBlockMaxChance);
 
         auto& prng = MWBase::Environment::get().getWorld()->getPrng();
-        if (Misc::Rng::roll0to99(prng) < x)
+        // tes3mp change: the attacker's client rolls the block and sends it, a remote attacker's result is applied here
+        if (MechanicsHelper::resolveBlock(attacker, Misc::Rng::roll0to99(prng) < x))
         {
             MWBase::SoundManager* sndMgr = MWBase::Environment::get().getSoundManager();
             const ESM::RefId skill = shield->getClass().getEquipmentSkill(*shield);
@@ -256,6 +257,7 @@ namespace MWMechanics
         {
             localAttack->type = mwmp::Attack::RANGED;
             localAttack->isHit = true;
+            localAttack->success = true; // unless the hit roll below fails (0.8.1, lost in the merge)
         }
         /* End of tes3mp addition */
         bool validVictim = !victim.isEmpty() && victim.getClass().isActor();
@@ -285,6 +287,8 @@ namespace MWMechanics
                 */
                 if (localAttack)
                     localAttack->success = false;
+                // A remote player has no Lua scripts to receive onHit: send the missed shot (same as melee)
+                MechanicsHelper::sendHitOnRemotePlayer(attacker, victim, damage, hitPosition);
                 /* End of tes3mp addition */
                 MWMechanics::reduceWeaponCondition(damage, false, weapon, attacker);
                 return;
@@ -359,6 +363,8 @@ namespace MWMechanics
 
             MWBase::Environment::get().getLuaManager()->onHit(attacker, victim, weapon, projectile, 0, attackStrength,
                 attackWindUp, damage, true, hitPosition, true, MWMechanics::DamageSourceType::Ranged);
+            // tes3mp addition: a remote player has no Lua scripts to receive onHit, send the hit (same as melee)
+            MechanicsHelper::sendHitOnRemotePlayer(attacker, victim, damage, hitPosition);
         }
         /*
             Start of tes3mp addition

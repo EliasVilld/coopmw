@@ -46,6 +46,7 @@
 #include "CellController.hpp"
 #include "MechanicsHelper.hpp"
 #include "RecordHelper.hpp"
+#include "GymConsole.hpp"
 
 using namespace mwmp;
 
@@ -124,7 +125,7 @@ void Main::optionsDesc(boost::program_options::options_description *desc)
             ("connect", bpo::value<std::string>()->default_value(""),
                         "connect to server (e.g. --connect=127.0.0.1:25565)")
             ("password", bpo::value<std::string>()->default_value(TES3MP_DEFAULT_PASSW),
-                        "сonnect to a secured server. (e.g. --password=AnyPassword");
+                        "Ñonnect to a secured server. (e.g. --password=AnyPassword");
 }
 
 void Main::configure(const boost::program_options::variables_map &variables,
@@ -300,6 +301,8 @@ void Main::frame(float dt)
     get().updateWorld(dt);
 
     get().getGUIController()->update(dt);
+
+    GymConsole::update(dt); // coop 0.52 : commandes du gym, inactives hors tests
 }
 
 void Main::updateWorld(float dt) const
@@ -317,6 +320,7 @@ void Main::updateWorld(float dt) const
         mNetworking->getPlayerPacket(ID_LOADED)->setPlayer(getLocalPlayer());
         mNetworking->getPlayerPacket(ID_PLAYER_BASEINFO)->Send();
         mNetworking->getPlayerPacket(ID_LOADED)->Send();
+        mLocalPlayer->primeStatsCache(); // coop 0.52 (P18) : pas d'envoi des stats par defaut
         mLocalPlayer->updateStatsDynamic(true);
         get().getGUIController()->setChatVisible(true);
     }

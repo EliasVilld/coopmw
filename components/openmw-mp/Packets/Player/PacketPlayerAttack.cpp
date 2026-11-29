@@ -65,4 +65,13 @@ void PacketPlayerAttack::Packet(RakNet::BitStream *newBitstream, bool send)
         RW(player->attack.hitPosition.pos[1], send);
         RW(player->attack.hitPosition.pos[2], send);
     }
+    else if (!send)
+    {
+        // coop 0.52 : these fields are not on the wire without a hit; don't keep the previous hit's values
+        player->attack.damage = 0;
+        player->attack.block = false;
+        player->attack.knockdown = false;
+        player->attack.applyWeaponEnchantment = false;
+        player->attack.applyAmmoEnchantment = false;
+    }
 }

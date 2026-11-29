@@ -8,6 +8,75 @@
 #include <stdexcept>
 #include <variant>
 
+/*
+    coop 0.52 (diagnostic) : sous Windows, joindre la pile d'appels au message de l'exception
+    "RefId is not a string", sinon "Error in frame" ne dit pas d'ou elle vient. dbghelp est charge a la
+    demande ; rien ne s'execute tant que l'exception n'est pas levee.
+*/
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <DbgHelp.h>
+#include <atomic>
+#include <mutex>
+
+namespace
+{
+    std::string coopStackTrace()
+    {
+        using SymInitializeFn = BOOL(WINAPI*)(HANDLE, PCSTR, BOOL);
+        using SymFromAddrFn = BOOL(WINAPI*)(HANDLE, DWORD64, PDWORD64, PSYMBOL_INFO);
+        using SymGetLineFromAddr64Fn = BOOL(WINAPI*)(HANDLE, DWORD64, PDWORD, PIMAGEHLP_LINE64);
+        static std::mutex mutex;
+        static HMODULE dbghelp = nullptr;
+        static SymFromAddrFn symFromAddr = nullptr;
+        static SymGetLineFromAddr64Fn symGetLine = nullptr;
+        std::lock_guard<std::mutex> lock(mutex);
+        HANDLE process = GetCurrentProcess();
+        if (!dbghelp)
+        {
+            dbghelp = LoadLibraryA("dbghelp.dll");
+            if (!dbghelp)
+                return {};
+            auto symInitialize = reinterpret_cast<SymInitializeFn>(GetProcAddress(dbghelp, "SymInitialize"));
+            symFromAddr = reinterpret_cast<SymFromAddrFn>(GetProcAddress(dbghelp, "SymFromAddr"));
+            symGetLine = reinterpret_cast<SymGetLineFromAddr64Fn>(GetProcAddress(dbghelp, "SymGetLineFromAddr64"));
+            if (!symInitialize || !symFromAddr || !symInitialize(process, nullptr, TRUE))
+                symFromAddr = nullptr;
+        }
+        if (!symFromAddr)
+            return {};
+        void* frames[24];
+        const USHORT count = CaptureStackBackTrace(2, 24, frames, nullptr);
+        std::ostringstream out;
+        alignas(SYMBOL_INFO) char buffer[sizeof(SYMBOL_INFO) + 256];
+        for (USHORT i = 0; i < count; ++i)
+        {
+            auto* symbol = reinterpret_cast<SYMBOL_INFO*>(buffer);
+            symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+            symbol->MaxNameLen = 255;
+            const DWORD64 address = reinterpret_cast<DWORD64>(frames[i]);
+            out << "\n    #" << i << ' ';
+            if (symFromAddr(process, address, nullptr, symbol))
+                out << symbol->Name;
+            else
+                out << frames[i];
+            IMAGEHLP_LINE64 line{};
+            line.SizeOfStruct = sizeof(line);
+            DWORD displacement = 0;
+            if (symGetLine && symGetLine(process, address, &displacement, &line))
+                out << " (" << line.FileName << ':' << line.LineNumber << ')';
+        }
+        return out.str();
+    }
+}
+#endif
+
 namespace ESM
 {
     namespace
@@ -25,6 +94,13 @@ namespace ESM
             {
                 std::ostringstream stream;
                 stream << "RefId is not a string: " << v;
+#ifdef _WIN32
+                // Limited to the first occurrences: resolving symbols is slow, and a code path that throws and catches
+                // this exception repeatedly must not cost a stack walk every time
+                static std::atomic<int> stackTraces{ 0 };
+                if (stackTraces.fetch_add(1) < 20)
+                    stream << coopStackTrace();
+#endif
                 throw std::runtime_error(stream.str());
             }
         };

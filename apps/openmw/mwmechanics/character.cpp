@@ -904,6 +904,13 @@ namespace MWMechanics
             || (mAnimation && !mAnimation->hasAnimation(deathStateToAnimGroup(mDeathState))))
             mDeathState = chooseRandomDeathState();
 
+        // tes3mp addition (coop 0.52, d'apres 0.8.1) : un joueur ou acteur distant joue l'animation recue ;
+        // la mort du joueur ou d'un acteur local est envoyee au serveur
+        if (int remoteDeathState; MechanicsHelper::getRemoteDeathState(mPtr, remoteDeathState))
+            mDeathState = static_cast<CharacterState>(remoteDeathState);
+        else
+            MechanicsHelper::sendLocalDeath(mPtr, mDeathState);
+
         // Do not interrupt scripted animation by death
         if (!mAnimation || isScriptedAnimPlaying())
             return;
@@ -1183,8 +1190,18 @@ namespace MWMechanics
         // type.
         else if (groupname == "spellcast" && action == mAttackType + " release")
         {
-            if (mCanCast)
+            /*
+                Start of tes3mp change (major)
+
+                Make the completion of the spellcast animation actually cast spells only for the
+                local player and local actors, relying on Cast packets to cause spells to be cast
+                for dedicated players and actors
+
+                (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+            */
+            if (mCanCast && (mPtr == getPlayer() || mwmp::Main::get().getCellController()->isLocalActor(mPtr)))
                 MWBase::Environment::get().getWorld()->castSpell(mPtr, mCastingScriptedSpell);
+            /* End of tes3mp change (major) */
             mCastingScriptedSpell = false;
             mCanCast = false;
         }
@@ -1590,6 +1607,33 @@ namespace MWMechanics
                     else if (!spellid.empty() && spellCastResult != MWWorld::SpellCastState::PowerAlreadyUsed)
                     {
                         world->breakInvisibility(mPtr);
+
+                        /*
+                            Start of tes3mp addition
+
+                            If this mPtr belongs to a LocalPlayer or LocalActor, get their Cast and prepare
+                            it for sending
+
+                            (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1. Les objets enchantes
+                            sont envoyes par World::castSpell avec le type ITEM, qui lance le sort chez les
+                            autres des reception : ne pas envoyer en plus le debut d'incantation pour eux.)
+                        */
+                        if (mCanCast && !isMagicItem)
+                        {
+                            mwmp::Cast* localCast = MechanicsHelper::getLocalCast(mPtr);
+
+                            if (localCast)
+                            {
+                                MechanicsHelper::resetCast(localCast);
+                                localCast->type = mwmp::Cast::REGULAR;
+                                localCast->spellId = spellid.is<ESM::StringRefId>() ? spellid.getRefIdString()
+                                                                                     : spellid.serializeText();
+                                localCast->pressed = true;
+                                localCast->shouldSend = true;
+                            }
+                        }
+                        /* End of tes3mp addition */
+
                         MWMechanics::CastSpell cast(mPtr, {}, false, mCastingScriptedSpell);
 
                         const std::vector<ESM::IndexedENAMstruct>* effects{ nullptr };
@@ -1664,7 +1708,9 @@ namespace MWMechanics
                             {
                                 startKey = "start";
                                 stopKey = "stop";
-                                if (mCanCast)
+                                // tes3mp change (major) : only local casters cast here, see the "release" key above
+                                if (mCanCast
+                                    && (mPtr == getPlayer() || mwmp::Main::get().getCellController()->isLocalActor(mPtr)))
                                     world->castSpell(mPtr,
                                         mCastingScriptedSpell); // No "release" text key to use, so cast immediately
                                 mCastingScriptedSpell = false;
@@ -1695,8 +1741,9 @@ namespace MWMechanics
 
                     MWBase::LuaManager::ActorControls* actorControls
                         = MWBase::Environment::get().getLuaManager()->getActorControls(mPtr);
-                    const bool aiInactive
-                        = actorControls->mDisableAI || !MWBase::Environment::get().getMechanicsManager()->isAIActive();
+                    // tes3mp change (coop 0.52) : les joueurs distants n'ont pas de controles Lua (id genere)
+                    const bool aiInactive = (actorControls != nullptr && actorControls->mDisableAI)
+                        || !MWBase::Environment::get().getMechanicsManager()->isAIActive();
                     if (mWeaponType != ESM::Weapon::PickProbe && !isRandomAttackAnimation(mCurrentWeapon))
                     {
                         if (weapclass == ESM::WeaponType::Ranged || weapclass == ESM::WeaponType::Thrown)
@@ -2063,6 +2110,9 @@ namespace MWMechanics
                 if (stats.getMovementFlag(MWMechanics::CreatureStats::Flag_ForceMoveJump) && isMoving)
                     movementSettings.mPosition[2] = onground ? 1.f : 0.f;
             }
+
+            // tes3mp addition: movement settings rotations are reset below, so read the movement intent now
+            MechanicsHelper::updateLocalDirection(mPtr, movementSettings.mPosition, movementSettings.mRotation);
 
             osg::Vec3f rot = cls.getRotationVector(mPtr);
             osg::Vec3f vec(movementSettings.asVec3());

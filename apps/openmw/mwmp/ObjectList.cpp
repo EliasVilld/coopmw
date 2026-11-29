@@ -25,12 +25,14 @@
 #include "../mwgui/inventorywindow.hpp"
 #include "../mwgui/windowmanagerimp.hpp"
 
+#include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/aifollow.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/spellcasting.hpp"
 #include "../mwmechanics/summoning.hpp"
 
 #include "../mwrender/animation.hpp"
+#include "../mwworld/worldmodel.hpp"
 
 #include "../mwscript/interpretercontext.hpp"
 
@@ -148,7 +150,7 @@ void ObjectList::addContainerItem(mwmp::BaseObject& baseObject, const std::strin
 
 void ObjectList::addEntireContainer(const MWWorld::Ptr& ptr)
 {
-    LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Adding entire container %s %i-%i", ptr.getCellRef().getRefId().getRefIdString().c_str(),
+    LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Adding entire container %s %i-%i", ptr.getCellRef().getRefId().toDebugString().c_str(),
         ptr.getCellRef().getMpRefNum(), ptr.getCellRef().getMpNum());
 
     MWWorld::ContainerStore& containerStore = ptr.getClass().getContainerStore(ptr);
@@ -185,7 +187,7 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                 ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             bool isCurrentContainer = false;
@@ -385,7 +387,7 @@ void ObjectList::activateObjects(MWWorld::CellStore* cellStore)
             else
             {
                 activatingActorPtr = cellStore->searchExact(baseObject.activatingActor.refNum, baseObject.activatingActor.mpNum, ESM::RefId::stringRefId(baseObject.activatingActor.refId));
-                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object has been activated by actor %s %i-%i", activatingActorPtr.getCellRef().getRefId().getRefIdString().c_str(),
+                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object has been activated by actor %s %i-%i", activatingActorPtr.getCellRef().getRefId().toDebugString().c_str(),
                     activatingActorPtr.getCellRef().getMpRefNum(), activatingActorPtr.getCellRef().getMpNum());
             }
 
@@ -512,7 +514,7 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
 
                 if (!masterPtr.isEmpty())
                 {
-                    LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Actor has master: %s", masterPtr.getCellRef().getRefId().getRefIdString().c_str());
+                    LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Actor has master: %s", masterPtr.getCellRef().getRefId().toDebugString().c_str());
 
                     MWMechanics::AiFollow package(masterPtr);
                     creatureStats.getAiSequence().stack(package, newPtr);
@@ -526,42 +528,52 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
                             anim->addEffect("meshes\\" + fx->mModel.getOriginal(), "", false);
                     }
 
-                    int creatureActorId = newPtr.getClass().getCreatureStats(newPtr).getActorId();
+                    /*
+                        coop 0.52 : en 0.52, la creature d'une invocation est designee par l'effet actif du
+                        maitre (mArg) et par sa carte des creatures invoquees. Si le maitre est controle ici,
+                        relier la creature du serveur a l'effet en attente (summonCreature l'a laisse sans
+                        creature) : elle disparaitra a la fin de l'effet. Pour un maitre distant, son client
+                        s'en charge et enverra la suppression.
+                    */
                     MWMechanics::CreatureStats& masterCreatureStats = masterPtr.getClass().getCreatureStats(masterPtr);
-
-                    std::vector<ESM::ActiveEffect> activeEffects;
-                    ESM::ActiveEffect activeEffect;
-                    activeEffect.mEffectId = ESM::MagicEffect::indexToRefId(baseObject.summonEffectId);
-                    activeEffect.mDuration = baseObject.summonDuration;
-                    activeEffect.mMagnitude = 1;
-                    activeEffects.push_back(activeEffect);
-
-                    LOG_APPEND(TimedLog::LOG_INFO, "-- adding active spell to master with id %s, effect %i, duration %f",
-                        baseObject.summonSpellId.c_str(), baseObject.summonEffectId, baseObject.summonDuration);
-
-                    auto activeSpells = masterCreatureStats.getActiveSpells();
-                    if (!activeSpells.isSpellActive(ESM::RefId::stringRefId(baseObject.summonSpellId)))
-                        activeSpells.addSpell(ESM::RefId::stringRefId(baseObject.summonSpellId), false, activeEffects, "", masterCreatureStats.getActorId());
-
-                    LOG_APPEND(TimedLog::LOG_INFO, "-- setting summoned creatureActorId for %i-%i to %i",
-                        newPtr.getCellRef().getRefNum(), newPtr.getCellRef().getMpNum(), creatureActorId);
-
-                    // Check if this creature is present in the summoner's summoned creature map
-                    auto& creatureMap = masterCreatureStats.getSummonedCreatureMap();
-
+                    MWBase::Environment::get().getWorldModel()->registerPtr(newPtr);
+                    const ESM::RefNum creatureRefNum = newPtr.getCellRef().getRefNum();
                     const ESM::RefId summonEffectRefId = ESM::MagicEffect::indexToRefId(baseObject.summonEffectId);
-                    auto range = creatureMap.equal_range(summonEffectRefId);
-                    bool foundSummonedCreature = (range.first != range.second);
+                    const bool masterIsLocal = masterPtr == MWMechanics::getPlayer()
+                        || Main::get().getCellController()->isLocalActor(masterPtr);
 
-                    // If it is, update its creatureActorId
-                    if (foundSummonedCreature)
+                    if (masterIsLocal)
                     {
-                        masterCreatureStats.setSummonedCreatureActorId(ESM::RefId::stringRefId(baseObject.refId), creatureActorId);
+                        const bool linked = masterCreatureStats.getActiveSpells().linkSummonedCreature(summonEffectRefId, creatureRefNum);
+
+                        auto& creatureMap = masterCreatureStats.getSummonedCreatureMap();
+                        auto range = creatureMap.equal_range(summonEffectRefId);
+                        bool placedInMap = false;
+                        for (auto it = range.first; it != range.second; ++it)
+                        {
+                            if (!it->second.isSet())
+                            {
+                                it->second = creatureRefNum;
+                                placedInMap = true;
+                                break;
+                            }
+                        }
+                        if (!placedInMap)
+                            creatureMap.emplace(summonEffectRefId, creatureRefNum);
+
+                        LOG_APPEND(TimedLog::LOG_INFO, "-- summoned creature %s %i linked to local master's effect %s: %s",
+                            baseObject.refId.c_str(), baseObject.mpNum, summonEffectRefId.toDebugString().c_str(),
+                            linked ? "yes" : "no (effect already gone)");
+
+                        // The effect ended before the creature arrived: remove it right away
+                        if (!linked)
+                            MWBase::Environment::get().getMechanicsManager()->cleanupSummonedCreature(creatureRefNum);
                     }
-                    // If not, add it to the summoned creature map
                     else
                     {
-                        creatureMap.emplace(summonEffectRefId, newPtr.getCellRef().getRefNum());
+                        masterCreatureStats.getSummonedCreatureMap().emplace(summonEffectRefId, creatureRefNum);
+                        LOG_APPEND(TimedLog::LOG_INFO, "-- summoned creature %s %i belongs to remote master",
+                            baseObject.refId.c_str(), baseObject.mpNum);
                     }
 
                     creatureStats.setFriendlyHits(0);
@@ -583,7 +595,7 @@ void ObjectList::deleteObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             // If we are in a container, and it happens to be this object, exit it
@@ -636,7 +648,7 @@ void ObjectList::lockObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             if (baseObject.lockLevel > 0)
@@ -657,7 +669,7 @@ void ObjectList::triggerTrapObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                 ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             if (!baseObject.isDisarmed)
@@ -684,7 +696,7 @@ void ObjectList::scaleObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWBase::Environment::get().getWorld()->scaleObject(ptrFound, baseObject.scale);
@@ -703,7 +715,7 @@ void ObjectList::setObjectStates(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                 ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             if (baseObject.objectState)
@@ -733,7 +745,7 @@ void ObjectList::moveObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWBase::Environment::get().getWorld()->moveObject(ptrFound, osg::Vec3f(baseObject.position.pos[0], baseObject.position.pos[1],
@@ -752,7 +764,7 @@ void ObjectList::restockObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             //ptrFound.getClass().restock(ptrFound);
@@ -778,7 +790,7 @@ void ObjectList::rotateObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWBase::Environment::get().getWorld()->rotateObject(ptrFound,
@@ -797,7 +809,7 @@ void ObjectList::animateObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWBase::MechanicsManager * mechanicsManager = MWBase::Environment::get().getMechanicsManager();
@@ -870,7 +882,7 @@ void ObjectList::setGoldPoolsForObjects(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                 ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             if (ptrFound.getClass().isActor())
@@ -886,7 +898,7 @@ void ObjectList::setGoldPoolsForObjects(MWWorld::CellStore* cellStore)
             else
             {
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Failed to set gold pool on %s %i-%i because it is not an actor!",
-                    ptrFound.getCellRef().getRefId().getRefIdString().c_str(), ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
+                    ptrFound.getCellRef().getRefId().toDebugString().c_str(), ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
             }
         }
     }
@@ -902,7 +914,7 @@ void ObjectList::activateDoors(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWWorld::DoorState doorState = static_cast<MWWorld::DoorState>(baseObject.doorState);
@@ -923,7 +935,7 @@ void ObjectList::setDoorDestinations(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                 ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             ptrFound.getCellRef().setTeleport(baseObject.teleportState);
@@ -989,7 +1001,7 @@ void ObjectList::runConsoleCommands(MWWorld::CellStore* cellStore)
 
                 if (!ptrFound.isEmpty())
                 {
-                    LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+                    LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                         ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
                     windowManager->setConsolePtr(ptrFound);
@@ -1012,7 +1024,7 @@ void ObjectList::makeDialogueChoices(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                 ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             if (ptrFound.getClass().isActor())
@@ -1078,7 +1090,7 @@ void ObjectList::makeDialogueChoices(MWWorld::CellStore* cellStore)
             else
             {
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Failed to make dialogue choice for %s %i-%i because it is not an actor!",
-                    ptrFound.getCellRef().getRefId().getRefIdString().c_str(), ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
+                    ptrFound.getCellRef().getRefId().toDebugString().c_str(), ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
             }
         }
     }
@@ -1094,7 +1106,7 @@ void ObjectList::setClientLocals(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             for (const auto& clientLocal : baseObject.clientLocals)
@@ -1137,7 +1149,7 @@ void ObjectList::setMemberShorts()
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().getRefIdString().c_str(),
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             ESM::RefId scriptId = ptrFound.getClass().getScript(ptrFound);
@@ -1207,7 +1219,7 @@ void ObjectList::addRequestedContainers(MWWorld::CellStore* cellStore, const std
             if (ptrFound.getClass().hasContainerStore(ptrFound))
                 addEntireContainer(ptrFound);
             else
-                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object lacks container store", ptrFound.getCellRef().getRefId().getRefIdString().c_str());
+                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object lacks container store", ptrFound.getCellRef().getRefId().toDebugString().c_str());
         }
     }
 }

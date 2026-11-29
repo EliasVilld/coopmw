@@ -120,6 +120,14 @@ namespace MWMechanics
 
         std::list<ActiveSpellParams> mSpells;
         std::vector<ActiveSpellParams> mQueue;
+        /*
+            Start of tes3mp addition
+
+            (coop 0.52) Spells received from the server (ID_PLAYER_SPELLS_ACTIVE / ID_ACTOR_SPELLS_ACTIVE) wait
+            here instead of mQueue, so that they are not sent back to the server when they become active
+        */
+        std::vector<ActiveSpellParams> mNetworkQueue;
+        /* End of tes3mp addition */
         std::queue<Predicate> mPurges;
         bool mIterating;
         /* Start of tes3mp addition */
@@ -170,6 +178,15 @@ namespace MWMechanics
         /// \note For enchantments, this is the id of the enchanted item, not the enchantment itself
         bool isSpellActive(const ESM::RefId& id) const;
 
+        /*
+            Start of tes3mp addition
+
+            (coop 0.52) Link a summoned creature received from the server to the first summon effect of this
+            kind that has no creature yet, so that the creature is cleaned up when the effect ends
+        */
+        bool linkSummonedCreature(const ESM::RefId& effectId, ESM::RefNum creature);
+        /* End of tes3mp addition */
+
         /// True if the enchantment is active
         bool isEnchantmentActive(const ESM::RefId& id) const;
 
@@ -179,8 +196,10 @@ namespace MWMechanics
 
         /* Start of tes3mp addition */
         void addSpell(const ESM::RefId& id, bool stack, std::vector<ActiveEffect> effects,
-                      const std::string& displayName, int casterActorId);
-        bool removeSpellByTimestamp(const ESM::RefId& id, MWWorld::TimeStamp timestamp);
+                      const std::string& displayName, int casterActorId, int timestampDay, double timestampHour,
+                      bool restored);
+        bool removeSpellByNetworkStamp(
+            const MWWorld::Ptr& ptr, const ESM::RefId& id, int timestampDay, double timestampHour);
         void purgeEffectByArg(short effectId, int effectArg);
         void purgeEffectByArg(const ESM::RefId& effectId, int effectArg);
         float getEffectDuration(short effectId, ESM::RefId sourceId);

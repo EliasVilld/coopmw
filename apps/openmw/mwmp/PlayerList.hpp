@@ -43,6 +43,9 @@ namespace mwmp
 
         static void clearHitAttemptActorId(int actorId);
 
+        // coop 0.52 : lecture seule, pour la sonde du gym (GymProbe)
+        static const std::map<RakNet::RakNetGUID, DedicatedPlayer *>& getPlayers() { return playerList; }
+
     private:
 
         static std::map<RakNet::RakNetGUID, DedicatedPlayer *> playerList;

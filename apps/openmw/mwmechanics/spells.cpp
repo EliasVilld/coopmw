@@ -231,6 +231,23 @@ namespace MWMechanics
             mUsedPowers.emplace_back(spell, timestamp);
         else
             it->second = timestamp;
+
+        /*
+            Start of tes3mp addition
+
+            Send an ID_PLAYER_COOLDOWNS packet every time the local player uses a power, so that the cooldown
+            survives a reconnection (coop 0.52 : bloc perdu dans la fusion ; limite au joueur local, 0.8.1
+            l'envoyait aussi pour les PNJ)
+        */
+        const MWWorld::Ptr player = getPlayer();
+        if (!player.isEmpty() && this == &player.getClass().getCreatureStats(player).getSpells())
+        {
+            const ESM::RefId& id = spell->mId;
+            mwmp::Main::get().getLocalPlayer()->sendCooldownChange(
+                id.is<ESM::StringRefId>() ? id.getRefIdString() : id.serializeText(), timestamp.getDay(),
+                timestamp.getHour());
+        }
+        /* End of tes3mp addition */
     }
 
     /* Start of tes3mp addition */

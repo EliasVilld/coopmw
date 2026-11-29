@@ -142,7 +142,7 @@ namespace MWGui
         if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
-                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().getRefIdString().c_str(), "drag");
+                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().toDebugString().c_str(), "drag");
             return;
         }
         mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
@@ -191,7 +191,7 @@ namespace MWGui
         if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
-                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().getRefIdString().c_str(), "transfer");
+                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().toDebugString().c_str(), "transfer");
             return;
         }
         mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
@@ -279,7 +279,7 @@ namespace MWGui
             MWWorld::Ptr found = MWBase::Environment::get().getWorld()->searchPtrViaUniqueIndex(
                 container.getCellRef().getMpRefNum(), container.getCellRef().getMpNum());
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Container %s opened without a cell, active-cell lookup %s",
-                container.getCellRef().getRefId().getRefIdString().c_str(),
+                container.getCellRef().getRefId().toDebugString().c_str(),
                 (!found.isEmpty() && found.getCell() != nullptr) ? "succeeded" : "failed");
             if (!found.isEmpty() && found.getCell() != nullptr)
             {
@@ -299,7 +299,7 @@ namespace MWGui
         mwmp::Main::get().getLocalPlayer()->storeCurrentContainer(container);
         // coop: trace to understand containers opened without a cell
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Opening container %s %u-%u, cell: %s",
-            container.getCellRef().getRefId().getRefIdString().c_str(), container.getCellRef().getMpRefNum(),
+            container.getCellRef().getRefId().toDebugString().c_str(), container.getCellRef().getMpRefNum(),
             container.getCellRef().getMpNum(), container.getCell() ? "yes" : "NONE");
         /* End of tes3mp addition */
         mPtr = container;
@@ -398,7 +398,7 @@ namespace MWGui
         if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
-                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().getRefIdString().c_str(), "take all");
+                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().toDebugString().c_str(), "take all");
             return;
         }
         mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();

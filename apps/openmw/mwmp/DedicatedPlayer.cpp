@@ -529,10 +529,12 @@ void DedicatedPlayer::addSpellsActive()
         MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
         int casterActorId = MechanicsHelper::getActorId(activeSpell.caster);
 
-        MechanicsHelper::createSpellGfx(getPtr(), activeSpell.params.mEffects);
+        // coop 0.52 : no createSpellGfx here any more. ActiveSpells plays the effect VFX itself when it applies them
+        // and removes them with the effect, while createSpellGfx left looping VFX (fire...) that nothing removed
 
         // Don't do a check for a spell's existence, because active effects from potions need to be applied here too
-        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, casterActorId);
+        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, casterActorId, activeSpell.timestampDay, activeSpell.timestampHour,
+            spellsActiveChanges.action == mwmp::SpellsActiveChanges::SET); // coop 0.52 : restauration par le serveur
     }
 }
 
@@ -546,8 +548,8 @@ void DedicatedPlayer::removeSpellsActive()
         // Remove stacking spells based on their timestamps
         if (activeSpell.isStackingSpell)
         {
-            MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
-            activeSpells.removeSpellByTimestamp(ESM::RefId::stringRefId(activeSpell.id), timestamp);
+            activeSpells.removeSpellByNetworkStamp(getPtr(), ESM::RefId::stringRefId(activeSpell.id),
+                activeSpell.timestampDay, activeSpell.timestampHour);
         }
         else
         {

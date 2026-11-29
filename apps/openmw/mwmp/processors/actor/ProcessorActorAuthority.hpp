@@ -25,6 +25,7 @@ namespace mwmp
             // Never initialize LocalActors in a cell that is no longer loaded, if the server's packet arrived too late
             if (cellController->isActiveWorldCell(actorList.cell))
             {
+                cellController->clearPendingAuthority(actorList.cell);
                 cellController->initializeCell(actorList.cell);
                 mwmp::Cell *cell = cellController->getCell(actorList.cell);
                 if (!cell)
@@ -57,7 +58,9 @@ namespace mwmp
             }
             else
             {
-                LOG_APPEND(TimedLog::LOG_INFO, "- Ignoring it because that cell isn't loaded");
+                // coop 0.52 : la garder pour l'appliquer quand la cellule sera chargee
+                cellController->setPendingAuthority(actorList.cell, guid);
+                LOG_APPEND(TimedLog::LOG_INFO, "- That cell isn't loaded yet: keeping it for when it is");
             }
         }
     };

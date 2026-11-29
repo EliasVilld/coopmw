@@ -214,7 +214,7 @@ void DedicatedActor::setAi()
     ptrCreatureStats->setAiSetting(MWMechanics::AiSetting::Fight, 0);
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "- actor cellRef: %s %i-%i",
-        ptr.getCellRef().getRefId().getRefIdString().c_str(), ptr.getCellRef().getMpRefNum(), ptr.getCellRef().getMpNum());
+        ptr.getCellRef().getRefId().toDebugString().c_str(), ptr.getCellRef().getMpRefNum(), ptr.getCellRef().getMpNum());
 
     if (aiAction == mwmp::BaseActorList::CANCEL)
     {
@@ -271,7 +271,7 @@ void DedicatedActor::setAi()
             if (!targetPtr.isEmpty())
             {
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Has actor target %s %i-%i",
-                    targetPtr.getCellRef().getRefId().getRefIdString().c_str(), aiTarget.refNum, aiTarget.mpNum);
+                    targetPtr.getCellRef().getRefId().toDebugString().c_str(), aiTarget.refNum, aiTarget.mpNum);
             }
             else
             {
@@ -378,10 +378,11 @@ void DedicatedActor::addSpellsActive()
         MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
         int casterActorId = MechanicsHelper::getActorId(activeSpell.caster);
 
-        MechanicsHelper::createSpellGfx(getPtr(), activeSpell.params.mEffects);
+        // coop 0.52 : no createSpellGfx (see DedicatedPlayer::addSpellsActive), ActiveSpells handles the VFX
 
         // Don't do a check for a spell's existence, because active effects from potions need to be applied here too
-        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, casterActorId);
+        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, casterActorId, activeSpell.timestampDay, activeSpell.timestampHour,
+            spellsActiveChanges.action == mwmp::SpellsActiveChanges::SET); // coop 0.52 : restauration par le serveur
     }
 }
 
@@ -394,8 +395,8 @@ void DedicatedActor::removeSpellsActive()
         // Remove stacking spells based on their timestamps
         if (activeSpell.isStackingSpell)
         {
-            MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
-            activeSpells.removeSpellByTimestamp(ESM::RefId::stringRefId(activeSpell.id), timestamp);
+            activeSpells.removeSpellByNetworkStamp(getPtr(), ESM::RefId::stringRefId(activeSpell.id),
+                activeSpell.timestampDay, activeSpell.timestampHour);
         }
         else
         {

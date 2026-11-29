@@ -330,6 +330,27 @@ MWWorld::ContainerStoreIterator MWWorld::ContainerStore::unstack(const Ptr& ptr,
         return end();
     MWWorld::ContainerStoreIterator it = addNewStack(ptr, subtractItems(ptr.getCellRef().getCount(false), count));
 
+    /*
+        Start of tes3mp addition
+
+        Send an ID_PLAYER_INVENTORY packet every time an item stack gets added for a player here,
+        to balance the REMOVE that remove() sends below for the same items
+
+        (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+    */
+    {
+        Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+
+        if (this == &player.getClass().getContainerStore(player))
+        {
+            mwmp::LocalPlayer *localPlayer = mwmp::Main::get().getLocalPlayer();
+
+            if (!localPlayer->avoidSendingInventoryPackets)
+                localPlayer->sendItemChange(ptr, ptr.getCellRef().getCount() - count, mwmp::InventoryChanges::ADD);
+        }
+    }
+    /* End of tes3mp addition */
+
     MWWorld::Ptr newPtr = *it;
     newPtr.getCellRef().unsetRefNum();
     newPtr.getRefData().setLuaScripts(nullptr);

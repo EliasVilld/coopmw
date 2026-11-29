@@ -384,6 +384,36 @@ void LocalPlayer::updateReputation(bool forceUpdate)
     }
 }
 
+// coop 0.52 (P18) : MWNet bloque updateWorld tant que la fenetre de connexion est ouverte. Le premier
+// passage de update() avait donc lieu juste apres la connexion du compte, avant la reception des stats
+// du serveur : il envoyait les attributs et competences par defaut du client, que le serveur enregistrait
+// (en 0.8.1, cet envoi partait avant la connexion et le serveur l'ignorait). On aligne ici les caches de
+// comparaison sur l'etat local, sans rien envoyer : seuls les vrais changements partent ensuite. La
+// creation d'un nouveau personnage force ses propres envois (processCharGen).
+void LocalPlayer::primeStatsCache()
+{
+    const MWWorld::Ptr ptrPlayer = getPlayerPtr();
+    const MWMechanics::NpcStats &ptrNpcStats = ptrPlayer.getClass().getNpcStats(ptrPlayer);
+
+    for (int i = 0; i < 8; ++i)
+    {
+        const ESM::RefId attrId = ESM::Attribute::indexToRefId(i);
+        ptrNpcStats.getAttribute(attrId).writeState(creatureStats.mAttributes[attrId]);
+        npcStats.mSkillIncrease[attrId] = ptrNpcStats.getSkillIncrease(i);
+    }
+
+    for (int i = 0; i < 27; ++i)
+    {
+        const ESM::RefId skillId = ESM::Skill::indexToRefId(i);
+        ptrNpcStats.getSkill(skillId).writeState(npcStats.mSkills[skillId]);
+    }
+
+    creatureStats.mLevel = ptrNpcStats.getLevel();
+    npcStats.mLevelProgress = ptrNpcStats.getLevelProgress();
+    npcStats.mBounty = ptrNpcStats.getBounty();
+    npcStats.mReputation = ptrNpcStats.getReputation();
+}
+
 void LocalPlayer::updatePosition(bool forceUpdate)
 {
     MWBase::World *world = MWBase::Environment::get().getWorld();
@@ -409,10 +439,21 @@ void LocalPlayer::updatePosition(bool forceUpdate)
             isPlayingAnimation = false;
     }
 
-    if (forceUpdate || posIsChanging || posWasChanged)
+    // coop 0.52 : en 0.52 la rotation (controles Lua) et le deplacement physique peuvent finir de s'appliquer apres
+    // l'envoi de la derniere image de mouvement : comparer aussi avec ce qui a ete envoye, sinon le cap ou la position
+    // finale restent faux chez les autres (vu au gym : 14 degres d'ecart apres une rotation a la souris)
+    static float oldPos[3] = {0};
+    const bool driftedSinceSent = std::abs(position.rot[0] - oldRot[0]) > 0.001f
+        || std::abs(position.rot[2] - oldRot[1]) > 0.001f || std::abs(position.pos[0] - oldPos[0]) > 1.f
+        || std::abs(position.pos[1] - oldPos[1]) > 1.f || std::abs(position.pos[2] - oldPos[2]) > 1.f;
+
+    if (forceUpdate || posIsChanging || posWasChanged || driftedSinceSent)
     {
         oldRot[0] = position.rot[0];
         oldRot[1] = position.rot[2];
+        oldPos[0] = position.pos[0];
+        oldPos[1] = position.pos[1];
+        oldPos[2] = position.pos[2];
 
         posWasChanged = posIsChanging;
 
@@ -610,6 +651,13 @@ void LocalPlayer::updateAttackOrCast()
 {
     if (attack.shouldSend)
     {
+        // coop 0.52 : trace lisible des attaques envoyees (verification au gym)
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_PLAYER_ATTACK: type %i, pressed %s, success %s, isHit %s, block %s, damage %f, ranged %s/%s, strength %f, target %s, hit at %.0f,%.0f,%.0f",
+            attack.type, attack.pressed ? "true" : "false", attack.success ? "true" : "false",
+            attack.isHit ? "true" : "false", attack.block ? "true" : "false", attack.damage, attack.rangedWeaponId.c_str(), attack.rangedAmmoId.c_str(),
+            attack.attackStrength,
+            attack.target.isPlayer ? "joueur" : (attack.target.refId.empty() ? "aucune" : attack.target.refId.c_str()),
+            attack.hitPosition.pos[0], attack.hitPosition.pos[1], attack.hitPosition.pos[2]);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->setPlayer(this);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->Send();
 
@@ -617,6 +665,9 @@ void LocalPlayer::updateAttackOrCast()
     }
     else if (cast.shouldSend)
     {
+        // coop 0.52 : trace lisible des lancers envoyes (verification au gym)
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_PLAYER_CAST: type %i, spellId %s, itemId %s, pressed %s, success %s",
+            cast.type, cast.spellId.c_str(), cast.itemId.c_str(), cast.pressed ? "true" : "false", cast.success ? "true" : "false");
         getNetworking()->getPlayerPacket(ID_PLAYER_CAST)->setPlayer(this);
         getNetworking()->getPlayerPacket(ID_PLAYER_CAST)->Send();
 
@@ -754,7 +805,8 @@ void LocalPlayer::addSpellsActive()
         int casterActorId = MechanicsHelper::getActorId(activeSpell.caster);
 
         // Don't do a check for a spell's existence, because active effects from potions need to be applied here too
-        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, casterActorId);
+        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, casterActorId, activeSpell.timestampDay, activeSpell.timestampHour,
+            spellsActiveChanges.action == mwmp::SpellsActiveChanges::SET); // coop 0.52 : restauration par le serveur
     }
 }
 
@@ -861,8 +913,20 @@ void LocalPlayer::removeSpellsActive()
         // Remove stacking spells based on their timestamps
         if (activeSpell.isStackingSpell)
         {
-            MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
-            bool foundSpell = activeSpells.removeSpellByTimestamp(ESM::RefId::stringRefId(activeSpell.id), timestamp);
+            // coop 0.52 : instance recue du serveur (identite reseau), ou ajoutee ici (horodatage envoye a son ajout)
+            bool foundSpell = activeSpells.removeSpellByNetworkStamp(ptrPlayer, ESM::RefId::stringRefId(activeSpell.id),
+                activeSpell.timestampDay, activeSpell.timestampHour);
+            if (!foundSpell)
+            {
+                const ESM::RefId localId
+                    = MechanicsHelper::findLocalActiveSpellByStamp(activeSpell.timestampDay, activeSpell.timestampHour);
+                if (!localId.empty())
+                {
+                    MechanicsHelper::takeActiveSpellStamp(localId);
+                    activeSpells.removeEffectsByActiveSpellId(ptrPlayer, localId);
+                    foundSpell = true;
+                }
+            }
 
             if (!foundSpell)
             {
@@ -1692,6 +1756,10 @@ void LocalPlayer::sendSpellsActiveAddition(const std::string id, bool isStacking
     spell.caster = MechanicsHelper::getTarget(caster);
     spell.params.mEffects = const_cast<MWMechanics::ActiveSpells::ActiveSpellParams&>(params).getEffects();
     spell.params.mDisplayName = params.getDisplayName();
+    // coop 0.52 : horodatage unique de cette instance, renvoye a son retrait (voir MechanicsHelper)
+    const MWWorld::TimeStamp stamp = MechanicsHelper::stampActiveSpellAddition(params.getActiveSpellId());
+    spell.timestampDay = stamp.getDay();
+    spell.timestampHour = stamp.getHour();
     spellsActiveChanges.activeSpells.push_back(spell);
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending active spell addition with stacking %s, timestamp %i %f",
@@ -1739,7 +1807,9 @@ void LocalPlayer::sendCooldownChange(std::string id, int startTimestampDay, floa
     spellCooldown.startTimestampHour = startTimestampHour;
 
     cooldownChanges.push_back(spellCooldown);
-;
+
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_PLAYER_COOLDOWNS for %s, day %i hour %f", id.c_str(),
+        startTimestampDay, startTimestampHour);
     getNetworking()->getPlayerPacket(ID_PLAYER_COOLDOWNS)->setPlayer(this);
     getNetworking()->getPlayerPacket(ID_PLAYER_COOLDOWNS)->Send();
 }

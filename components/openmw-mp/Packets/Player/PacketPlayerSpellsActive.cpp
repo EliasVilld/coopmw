@@ -1,4 +1,5 @@
 #include "PacketPlayerSpellsActive.hpp"
+#include <components/openmw-mp/Packets/ActiveEffectWire.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
 
 using namespace mwmp;
@@ -68,11 +69,17 @@ void PacketPlayerSpellsActive::Packet(RakNet::BitStream *newBitstream, bool send
 
         for (auto&& effect : activeSpell.params.mEffects)
         {
-            RW(effect.mEffectId, send);
-            RW(effect.mArg, send);
-            RW(effect.mMagnitude, send);
-            RW(effect.mDuration, send);
-            RW(effect.mTimeLeft, send);
+            // coop 0.52 : format reseau de 0.8.1 (voir ActiveEffectWire.hpp)
+            ActiveEffectWire wire;
+            if (send)
+                wire = toWire(effect);
+            RW(wire.effectId, send);
+            RW(wire.arg, send);
+            RW(wire.magnitude, send);
+            RW(wire.duration, send);
+            RW(wire.timeLeft, send);
+            if (!send)
+                fromWire(wire, effect);
         }
     }
 }

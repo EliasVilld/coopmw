@@ -419,6 +419,9 @@ namespace MWMechanics
 
                 controls.mChanged = false;
             }
+            // tes3mp addition (coop 0.52, bloc perdu dans la fusion) : debut et fin d'attaque du joueur envoyes
+            if (isPlayer)
+                MechanicsHelper::updatePlayerAttack(ptr, stats.getAttackingOrSpell());
             // For the player we don't need to copy these values to Lua because mwinput doesn't change them.
             // All handling of these player controls was moved from C++ to a built-in Lua script.
             if (!isPlayer)
@@ -867,6 +870,8 @@ namespace MWMechanics
 
                     if (isDamageEffect)
                     {
+                        // tes3mp addition (coop 0.52, d'apres 0.8.1) : le lanceur est le tueur d'un joueur ou acteur local
+                        MechanicsHelper::recordKiller(creature, caster);
                         if (caster.getClass().isNpc() && caster.getClass().getNpcStats(caster).isWerewolf())
                             caster.getClass().getNpcStats(caster).addWerewolfKill();
                         if (caster == player || playerFollowers.find(caster) != playerFollowers.end())
@@ -1270,7 +1275,7 @@ namespace MWMechanics
                     npcStats.setCrimeTime(time(0));
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO,
                         "NPC %s %i-%i has forgiven player's crimes after the player's death",
-                        ptr.getCellRef().getRefId().getRefIdString().c_str(), ptr.getCellRef().getMpRefNum(),
+                        ptr.getCellRef().getRefId().toDebugString().c_str(), ptr.getCellRef().getMpRefNum(),
                         ptr.getCellRef().getMpNum());
                 }
             }

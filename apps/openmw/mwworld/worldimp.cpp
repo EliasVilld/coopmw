@@ -763,7 +763,9 @@ namespace MWWorld
 
             for (auto &mergedRef : cellStore->getMergedRefs())
             {
-                if (Misc::StringUtils::ciEqual(refId.getRefIdString(), mergedRef->mRef.getRefId().getRefIdString()))
+                // coop 0.52 : comparer les RefId (insensible a la casse pour les chaines), pas leur texte :
+                // getRefIdString() leve une exception sur les ids generes, comme le PNJ d'un joueur distant
+                if (mergedRef->mRef.getRefId() == refId)
                 {
                     MWWorld::Ptr ptr(mergedRef, cellStore);
 
@@ -3346,10 +3348,30 @@ namespace MWWorld
             if (inv.getSelectedEnchantItem() != inv.end())
             {
                 const auto& itemPtr = *inv.getSelectedEnchantItem();
+
+                /*
+                    Start of tes3mp addition
+
+                    If this actor is a LocalPlayer or LocalActor, get their Cast and prepare it for sending
+
+                    Set the cast details before going forward, in case it's a one use item that
+                    will get removed (like a scroll)
+
+                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                */
+                mwmp::Cast* localCast = MechanicsHelper::getLocalCast(actor);
+
+                if (localCast)
+                {
+                    MechanicsHelper::resetCast(localCast);
+                    localCast->type = mwmp::Cast::ITEM;
+                    localCast->itemId = itemPtr.getCellRef().getRefId().getRefIdString();
+                    localCast->shouldSend = true;
+                }
+                /* End of tes3mp addition */
+
                 cast.cast(itemPtr);
             }
-
-                /* End of tes3mp addition */
         }
     }
 

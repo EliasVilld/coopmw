@@ -303,6 +303,10 @@ void LocalActor::sendSpellsActiveAddition(const std::string id, bool isStackingS
     spell.caster = MechanicsHelper::getTarget(caster);
     spell.params.mEffects = const_cast<MWMechanics::ActiveSpells::ActiveSpellParams&>(params).getEffects();
     spell.params.mDisplayName = params.getDisplayName();
+    // coop 0.52 : horodatage unique de cette instance (il n'etait pas initialise), renvoye a son retrait
+    const MWWorld::TimeStamp stamp = MechanicsHelper::stampActiveSpellAddition(params.getActiveSpellId());
+    spell.timestampDay = stamp.getDay();
+    spell.timestampHour = stamp.getHour();
     spellsActiveChanges.activeSpells.push_back(spell);
 
     spellsActiveChanges.action = mwmp::SpellsActiveChanges::ADD;

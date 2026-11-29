@@ -672,7 +672,8 @@ namespace MWMechanics
             {
                 if (!target.isInCell())
                     return ESM::ActiveEffect::Flag_Invalid;
-                effect.mArg = summonCreature(effect.mEffectId, target);
+                // tes3mp change (coop 0.52) : sort et duree envoyes avec ID_OBJECT_SPAWN
+                effect.mArg = summonCreature(effect.mEffectId, target, spellParams.getSourceSpellId(), effect.mDuration);
             }
             else if (effect.mEffectId == ESM::MagicEffect::BoundGloves)
             {

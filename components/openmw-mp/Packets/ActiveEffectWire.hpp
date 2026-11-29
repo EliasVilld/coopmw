@@ -1,0 +1,79 @@
+#ifndef OPENMW_ACTIVEEFFECTWIRE_HPP
+#define OPENMW_ACTIVEEFFECTWIRE_HPP
+
+// coop 0.52 : format reseau d'un effet actif, identique a TES3MP 0.8.1 (le serveur est le binaire 0.8.1, qui relit
+// et renvoie ces paquets avec ce format) : int32 effectId (index), int32 arg (index de competence ou d'attribut,
+// -1 sinon), float magnitude, float duration, float timeLeft.
+// En 0.52, ESM::ActiveEffect porte un RefId et un variant<RefId, RefNum> : ecrits tels quels, ils arrivaient
+// illisibles chez les autres joueurs ("MagicEffect 'Empty{}' not found").
+
+#include <cstdint>
+#include <variant>
+
+#include <components/esm/attr.hpp>
+#include <components/esm3/activespells.hpp>
+#include <components/esm3/loadmgef.hpp>
+#include <components/esm3/loadskil.hpp>
+
+namespace mwmp
+{
+    struct ActiveEffectWire
+    {
+        int32_t effectId = -1;
+        int32_t arg = -1;
+        float magnitude = 0.f;
+        float duration = 0.f;
+        float timeLeft = 0.f;
+    };
+
+    inline bool effectTargetsSkill(const ESM::RefId& effectId)
+    {
+        return effectId == ESM::MagicEffect::DrainSkill || effectId == ESM::MagicEffect::DamageSkill
+            || effectId == ESM::MagicEffect::RestoreSkill || effectId == ESM::MagicEffect::FortifySkill
+            || effectId == ESM::MagicEffect::AbsorbSkill;
+    }
+
+    inline bool effectTargetsAttribute(const ESM::RefId& effectId)
+    {
+        return effectId == ESM::MagicEffect::DrainAttribute || effectId == ESM::MagicEffect::DamageAttribute
+            || effectId == ESM::MagicEffect::RestoreAttribute || effectId == ESM::MagicEffect::FortifyAttribute
+            || effectId == ESM::MagicEffect::AbsorbAttribute;
+    }
+
+    inline ActiveEffectWire toWire(const ESM::ActiveEffect& effect)
+    {
+        ActiveEffectWire wire;
+        wire.effectId = ESM::MagicEffect::refIdToIndex(effect.mEffectId);
+        if (const ESM::RefId* arg = std::get_if<ESM::RefId>(&effect.mArg); arg != nullptr && !arg->empty())
+        {
+            if (effectTargetsSkill(effect.mEffectId))
+                wire.arg = ESM::Skill::refIdToIndex(*arg);
+            else if (effectTargetsAttribute(effect.mEffectId))
+                wire.arg = ESM::Attribute::refIdToIndex(*arg);
+        }
+        wire.magnitude = effect.mMagnitude;
+        wire.duration = effect.mDuration;
+        wire.timeLeft = effect.mTimeLeft;
+        return wire;
+    }
+
+    inline void fromWire(const ActiveEffectWire& wire, ESM::ActiveEffect& effect)
+    {
+        effect.mEffectId = ESM::MagicEffect::indexToRefId(wire.effectId);
+        effect.mArg = ESM::RefId();
+        if (wire.arg >= 0)
+        {
+            if (effectTargetsSkill(effect.mEffectId))
+                effect.mArg = ESM::Skill::indexToRefId(wire.arg);
+            else if (effectTargetsAttribute(effect.mEffectId))
+                effect.mArg = ESM::Attribute::indexToRefId(wire.arg);
+        }
+        effect.mMagnitude = wire.magnitude;
+        effect.mMinMagnitude = wire.magnitude;
+        effect.mMaxMagnitude = wire.magnitude;
+        effect.mDuration = wire.duration;
+        effect.mTimeLeft = wire.timeLeft;
+    }
+}
+
+#endif

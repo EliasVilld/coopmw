@@ -3,11 +3,16 @@
 
 #include <components/misc/rng.hpp>
 
+#include <cmath>
+#include <cstdio>
+#include <map>
+
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/world.hpp"
 
 #include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/npcstats.hpp"
 #include "../mwmechanics/combat.hpp"
 #include "../mwmechanics/levelledlist.hpp"
 #include <components/esm3/loadlevlist.hpp>
@@ -24,6 +29,7 @@
 #include "Main.hpp"
 #include "Networking.hpp"
 #include "LocalPlayer.hpp"
+#include "LocalActor.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
 #include "ObjectList.hpp"
@@ -113,7 +119,7 @@ Attack *MechanicsHelper::getLocalAttack(const MWWorld::Ptr& ptr)
     {
         auto* a = mwmp::Main::get().getCellController()->getLocalActor(ptr);
         if (a) return &a->attack;
-        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getLocalAttack: getLocalActor nullptr for %s", ptr.getCellRef().getRefId().getRefIdString().c_str());
+        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getLocalAttack: getLocalActor nullptr for %s", ptr.getCellRef().getRefId().toDebugString().c_str());
     }
     return nullptr;
 }
@@ -126,7 +132,7 @@ Attack *MechanicsHelper::getDedicatedAttack(const MWWorld::Ptr& ptr)
     {
         auto* a = mwmp::Main::get().getCellController()->getDedicatedActor(ptr);
         if (a) return &a->attack;
-        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getDedicatedAttack: getDedicatedActor nullptr for %s", ptr.getCellRef().getRefId().getRefIdString().c_str());
+        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getDedicatedAttack: getDedicatedActor nullptr for %s", ptr.getCellRef().getRefId().toDebugString().c_str());
     }
     return nullptr;
 }
@@ -139,7 +145,7 @@ Cast *MechanicsHelper::getLocalCast(const MWWorld::Ptr& ptr)
     {
         auto* a = mwmp::Main::get().getCellController()->getLocalActor(ptr);
         if (a) return &a->cast;
-        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getLocalCast: getLocalActor nullptr for %s", ptr.getCellRef().getRefId().getRefIdString().c_str());
+        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getLocalCast: getLocalActor nullptr for %s", ptr.getCellRef().getRefId().toDebugString().c_str());
     }
     return nullptr;
 }
@@ -152,7 +158,7 @@ Cast *MechanicsHelper::getDedicatedCast(const MWWorld::Ptr& ptr)
     {
         auto* a = mwmp::Main::get().getCellController()->getDedicatedActor(ptr);
         if (a) return &a->cast;
-        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getDedicatedCast: getDedicatedActor nullptr for %s", ptr.getCellRef().getRefId().getRefIdString().c_str());
+        else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getDedicatedCast: getDedicatedActor nullptr for %s", ptr.getCellRef().getRefId().toDebugString().c_str());
     }
     return nullptr;
 }
@@ -209,6 +215,273 @@ unsigned int MechanicsHelper::getActorId(const mwmp::Target& target)
 
     return actorId;
 }
+
+/*
+    Start of tes3mp addition
+
+    (coop 0.52) Tool wear was never sent in 0.8.1, so a used hammer, lockpick or probe came back new
+    after reconnecting. Replace the tool's stack on the server with one carrying the new charge.
+*/
+void MechanicsHelper::wearTool(const MWWorld::Ptr& tool, int usesLeft, bool sendToServer)
+{
+    mwmp::Item oldTool = getItem(tool, 1);
+    tool.getCellRef().setCharge(usesLeft);
+
+    if (!sendToServer)
+        return;
+
+    mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+
+    if (usesLeft > 0)
+        localPlayer->sendItemChange(getItem(tool, 1), mwmp::InventoryChanges::ADD);
+    localPlayer->sendItemChange(oldTool, mwmp::InventoryChanges::REMOVE);
+}
+/* End of tes3mp addition */
+
+/*
+    Start of tes3mp addition
+
+    (coop 0.52) Killer and death reporting, called from single hooks in the engine
+*/
+void MechanicsHelper::recordKiller(const MWWorld::Ptr& victim, const MWWorld::Ptr& killer)
+{
+    if (victim.isEmpty() || killer.isEmpty())
+        return;
+
+    if (victim == MWMechanics::getPlayer())
+    {
+        mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+        if (isEmptyTarget(localPlayer->killer))
+            localPlayer->killer = getTarget(killer);
+    }
+    else if (mwmp::Main::get().getCellController()->isLocalActor(victim))
+    {
+        mwmp::LocalActor* localActor = mwmp::Main::get().getCellController()->getLocalActor(victim);
+        if (localActor && isEmptyTarget(localActor->killer))
+            localActor->killer = getTarget(killer);
+    }
+}
+
+namespace
+{
+    // Timestamps sent with the additions of this client's active spell instances, by active spell id
+    std::map<ESM::RefId, MWWorld::TimeStamp> sSentActiveSpellStamps;
+}
+
+MWWorld::TimeStamp MechanicsHelper::stampActiveSpellAddition(const ESM::RefId& activeSpellId)
+{
+    MWWorld::TimeStamp stamp = MWBase::Environment::get().getWorld()->getTimeStamp();
+    // Two instances added at the same game time (same frame) still need distinct identities
+    bool taken = true;
+    while (taken)
+    {
+        taken = false;
+        for (const auto& [id, sent] : sSentActiveSpellStamps)
+        {
+            if (sent.getDay() == stamp.getDay() && std::abs(sent.getHour() - stamp.getHour()) < 0.00005f)
+            {
+                stamp = MWWorld::TimeStamp(stamp.getHour() + 0.0001f, stamp.getDay());
+                taken = true;
+                break;
+            }
+        }
+    }
+    // Instances ended otherwise than by expiry (dispel, death...) are never taken back: keep the table bounded
+    if (sSentActiveSpellStamps.size() >= 512)
+        sSentActiveSpellStamps.erase(sSentActiveSpellStamps.begin());
+    sSentActiveSpellStamps[activeSpellId] = stamp;
+    return stamp;
+}
+
+MWWorld::TimeStamp MechanicsHelper::takeActiveSpellStamp(const ESM::RefId& activeSpellId)
+{
+    auto it = sSentActiveSpellStamps.find(activeSpellId);
+    if (it == sSentActiveSpellStamps.end())
+    {
+        // Instance restored by the server (reconnection) or received before taking authority over an actor: its id
+        // carries the token chosen at its addition (see networkActiveSpellId), which the server kept
+        const std::string& key = activeSpellId.getRefIdString();
+        const std::size_t at = key.rfind('@');
+        int day = 0;
+        double hour = 0;
+        if (key.rfind("net:", 0) == 0 && at != std::string::npos && std::sscanf(key.c_str() + at, "@%d:%lf", &day, &hour) == 2)
+            return MWWorld::TimeStamp(static_cast<float>(hour), day);
+        return MWWorld::TimeStamp();
+    }
+    const MWWorld::TimeStamp stamp = it->second;
+    sSentActiveSpellStamps.erase(it);
+    return stamp;
+}
+
+ESM::RefId MechanicsHelper::findLocalActiveSpellByStamp(int day, double hour)
+{
+    for (const auto& [id, sent] : sSentActiveSpellStamps)
+    {
+        if (sent.getDay() == day && std::abs(sent.getHour() - hour) < 0.00005)
+            return id;
+    }
+    return ESM::RefId();
+}
+
+ESM::RefId MechanicsHelper::networkActiveSpellId(const std::string& spellId, int day, double hour)
+{
+    char key[64];
+    std::snprintf(key, sizeof(key), "@%d:%.4f", day, hour);
+    return ESM::RefId::stringRefId("net:" + spellId + key);
+}
+
+void MechanicsHelper::sendSpellsActiveRemoval(const MWWorld::Ptr& ptr, const ESM::RefId& spellId, const ESM::RefId& activeSpellId)
+{
+    const std::string id = spellId.is<ESM::StringRefId>() || spellId.empty() ? spellId.getRefIdString() : spellId.serializeText();
+    const bool stacking = isStackingSpell(id);
+    // The timestamp sent with this instance's addition: it tells the others (and the server) which instance ended
+    const MWWorld::TimeStamp stamp = takeActiveSpellStamp(activeSpellId);
+
+    if (ptr == MWMechanics::getPlayer())
+        mwmp::Main::get().getLocalPlayer()->sendSpellsActiveRemoval(id, stacking, stamp);
+    else if (mwmp::Main::get().getCellController()->isLocalActor(ptr))
+    {
+        if (mwmp::LocalActor* localActor = mwmp::Main::get().getCellController()->getLocalActor(ptr))
+            localActor->sendSpellsActiveRemoval(id, stacking, stamp);
+    }
+}
+
+void MechanicsHelper::sendLocalDeath(const MWWorld::Ptr& ptr, int deathState)
+{
+    if (ptr == MWMechanics::getPlayer())
+    {
+        mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+        if (!localPlayer->waitingForResurrect)
+            localPlayer->sendDeath(static_cast<char>(deathState));
+    }
+    else if (!ptr.getClass().getCreatureStats(ptr).isDeathAnimationFinished()
+        && mwmp::Main::get().getCellController()->isLocalActor(ptr))
+    {
+        if (mwmp::LocalActor* localActor = mwmp::Main::get().getCellController()->getLocalActor(ptr))
+            localActor->sendDeath(static_cast<char>(deathState));
+    }
+}
+
+void MechanicsHelper::updateLocalDirection(const MWWorld::Ptr& ptr, const float position[3], const float rotation[3])
+{
+    ESM::Position* direction = nullptr;
+    if (ptr == MWMechanics::getPlayer())
+        direction = &mwmp::Main::get().getLocalPlayer()->direction;
+    else if (mwmp::Main::get().getCellController()->isLocalActor(ptr))
+    {
+        if (mwmp::LocalActor* localActor = mwmp::Main::get().getCellController()->getLocalActor(ptr))
+            direction = &localActor->direction;
+    }
+    if (!direction)
+        return;
+    for (int i = 0; i < 3; ++i)
+    {
+        direction->pos[i] = position[i];
+        direction->rot[i] = rotation[i];
+    }
+}
+
+bool MechanicsHelper::resolveBlock(const MWWorld::Ptr& attacker, bool rolledBlock)
+{
+    if (mwmp::Attack* localAttack = getLocalAttack(attacker))
+    {
+        localAttack->block = rolledBlock;
+        return rolledBlock;
+    }
+    if (mwmp::Attack* dedicatedAttack = getDedicatedAttack(attacker))
+        return dedicatedAttack->block;
+    return rolledBlock;
+}
+
+void MechanicsHelper::updateRangedAttack(const MWWorld::Ptr& actor, const MWWorld::Ptr& weapon, const MWWorld::Ptr& ammo,
+    float& attackStrength, osg::Vec3f& launchPos, osg::Quat& orient)
+{
+    if (mwmp::Attack* localAttack = getLocalAttack(actor))
+    {
+        // Several projectiles can be in the air at once, so the weapon and ammo travel with each shot
+        localAttack->attackStrength = attackStrength;
+        localAttack->rangedWeaponId = weapon.getCellRef().getRefId().getRefIdString();
+        localAttack->rangedAmmoId = ammo.isEmpty() ? std::string() : ammo.getCellRef().getRefId().getRefIdString();
+        localAttack->projectileOrigin.origin[0] = launchPos.x();
+        localAttack->projectileOrigin.origin[1] = launchPos.y();
+        localAttack->projectileOrigin.origin[2] = launchPos.z();
+        localAttack->projectileOrigin.orientation[0] = orient.x();
+        localAttack->projectileOrigin.orientation[1] = orient.y();
+        localAttack->projectileOrigin.orientation[2] = orient.z();
+        localAttack->projectileOrigin.orientation[3] = orient.w();
+        localAttack->shouldSend = true;
+    }
+    else if (mwmp::Attack* dedicatedAttack = getDedicatedAttack(actor))
+    {
+        attackStrength = dedicatedAttack->attackStrength;
+        launchPos = osg::Vec3f(dedicatedAttack->projectileOrigin.origin[0], dedicatedAttack->projectileOrigin.origin[1],
+            dedicatedAttack->projectileOrigin.origin[2]);
+        orient = osg::Quat(dedicatedAttack->projectileOrigin.orientation[0], dedicatedAttack->projectileOrigin.orientation[1],
+            dedicatedAttack->projectileOrigin.orientation[2], dedicatedAttack->projectileOrigin.orientation[3]);
+    }
+}
+
+void MechanicsHelper::updatePlayerAttack(const MWWorld::Ptr& player, bool attackingOrSpell)
+{
+    if (player.getClass().getNpcStats(player).getDrawState() != MWMechanics::DrawState::Weapon)
+        return;
+
+    mwmp::Attack* localAttack = getLocalAttack(player);
+    if (localAttack == nullptr || localAttack->pressed == attackingOrSpell)
+        return;
+
+    resetAttack(localAttack);
+    localAttack->type = isUsingRangedWeapon(player) ? mwmp::Attack::RANGED : mwmp::Attack::MELEE;
+    localAttack->pressed = attackingOrSpell;
+
+    // Prepare this attack for sending as long as it's not a ranged attack that's being released, because the final
+    // attackStrength for that comes from WeaponAnimation, to have the correct projectile speed
+    if (localAttack->type == mwmp::Attack::MELEE || attackingOrSpell)
+        localAttack->shouldSend = true;
+}
+
+void MechanicsHelper::sendHitOnRemotePlayer(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
+    const osg::Vec3f& hitPosition)
+{
+    // Only when Lua could not deliver onHit to the victim (same content as the block in Npc/Creature::onHit)
+    if (!mwmp::PlayerList::isDedicatedPlayer(victim) || victim.getRefData().getLuaScripts() != nullptr)
+        return;
+
+    mwmp::Attack* localAttack = getLocalAttack(attacker);
+    if (localAttack == nullptr)
+        return;
+
+    localAttack->pressed = false;
+    localAttack->damage = damage;
+    localAttack->knockdown = victim.getClass().getCreatureStats(victim).getKnockedDown();
+    localAttack->hitPosition = getPositionFromVector(hitPosition); // P15 : point d'impact chez la victime
+    assignAttackTarget(localAttack, victim);
+    localAttack->shouldSend = true;
+
+    mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+    objectList->reset();
+    objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+    objectList->addObjectHit(victim, attacker, *localAttack);
+    objectList->sendObjectHit();
+}
+
+bool MechanicsHelper::getRemoteDeathState(const MWWorld::Ptr& ptr, int& deathState)
+{
+    if (mwmp::PlayerList::isDedicatedPlayer(ptr))
+    {
+        deathState = mwmp::PlayerList::getPlayer(ptr)->deathState;
+        return true;
+    }
+    mwmp::CellController* cellController = mwmp::Main::get().getCellController();
+    if (cellController->hasQueuedDeathState(ptr))
+    {
+        deathState = static_cast<int>(cellController->getQueuedDeathState(ptr));
+        cellController->clearQueuedDeathState(ptr);
+        return true;
+    }
+    return false;
+}
+/* End of tes3mp addition */
 
 mwmp::Item MechanicsHelper::getItem(const MWWorld::Ptr& itemPtr, int count)
 {
@@ -364,8 +637,9 @@ bool MechanicsHelper::isTeamMember(const MWWorld::Ptr& playerChecked, const MWWo
 
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
 {
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Processing attack from %s of type %i",
-        std::string(attacker.getClass().getName(attacker)).c_str(), attack.type);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Processing attack from %s of type %i, pressed %s, success %s, block %s, damage %f",
+        std::string(attacker.getClass().getName(attacker)).c_str(), attack.type, attack.pressed ? "true" : "false",
+        attack.success ? "true" : "false", attack.block ? "true" : "false", attack.damage);
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "- pressed: %s", attack.pressed ? "true" : "false");
 
@@ -465,7 +739,7 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
         if (!weaponPtr.isEmpty())
         {
             LOG_APPEND(TimedLog::LOG_VERBOSE, "- weapon: %s\n- isRanged: %s\n- applyWeaponEnchantment: %s\n- applyAmmoEnchantment: %s",
-                weaponPtr.getCellRef().getRefId().getRefIdString().c_str(), isRanged ? "true" : "false", attack.applyWeaponEnchantment ? "true" : "false",
+                weaponPtr.getCellRef().getRefId().toDebugString().c_str(), isRanged ? "true" : "false", attack.applyWeaponEnchantment ? "true" : "false",
                 attack.applyAmmoEnchantment ? "true" : "false");
 
             if (attack.applyWeaponEnchantment)
@@ -526,8 +800,9 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
 
 void MechanicsHelper::processCast(Cast cast, const MWWorld::Ptr& caster)
 {
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Processing cast from %s of type %i",
-        std::string(caster.getClass().getName(caster)).c_str(), cast.type);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Processing cast from %s of type %i, spellId %s, itemId %s, pressed %s, success %s",
+        std::string(caster.getClass().getName(caster)).c_str(), cast.type, cast.spellId.c_str(), cast.itemId.c_str(),
+        cast.pressed ? "true" : "false", cast.success ? "true" : "false");
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "- pressed: %s", cast.pressed ? "true" : "false");
 
@@ -557,12 +832,32 @@ void MechanicsHelper::processCast(Cast cast, const MWWorld::Ptr& caster)
             victim = controller->getDedicatedActor(cast.target.refNum, cast.target.mpNum)->getPtr();
     }
 
+    if (!cast.pressed)
+        LOG_APPEND(TimedLog::LOG_INFO, "- target: %s", victim.isEmpty() ? "none" : victim.getCellRef().getRefId().toDebugString().c_str());
+
     if (cast.type == cast.REGULAR)
     {
         casterStats.getSpells().setSelectedSpell(ESM::RefId::stringRefId(cast.spellId));
 
         if (cast.success)
-            MWBase::Environment::get().getWorld()->castSpell(caster);
+        {
+            /*
+                coop 0.52 : en 0.52, getHitContact ne cherche une cible que parmi les cibles de combat d'IA du
+                lanceur ; un joueur distant n'en a pas, donc le sort rejoue ici ne touchait jamais personne
+                (0.8.1 acceptait n'importe quelle cible dans ce cas). Le lanceur envoie maintenant sa cible :
+                l'utiliser quand elle est connue ici, sinon garder la recherche normale (sorts sur soi, a distance).
+            */
+            const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->get<ESM::Spell>().search(
+                ESM::RefId::stringRefId(cast.spellId));
+            if (spell != nullptr && !victim.isEmpty() && victim != caster)
+            {
+                MWMechanics::CastSpell castSpell(caster, victim, false, false);
+                castSpell.mHitPosition = victim.getRefData().getPosition().asVec3();
+                castSpell.cast(spell);
+            }
+            else
+                MWBase::Environment::get().getWorld()->castSpell(caster);
+        }
 
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- spellId: %s", cast.spellId.c_str());
     }
@@ -587,30 +882,6 @@ void MechanicsHelper::processCast(Cast cast, const MWWorld::Ptr& caster)
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- itemId: %s", cast.itemId.c_str());
         MWBase::Environment::get().getWorld()->castSpell(caster);
         inventoryStore.setSelectedEnchantItem(inventoryStore.end());
-    }
-}
-
-void MechanicsHelper::createSpellGfx(const MWWorld::Ptr& targetPtr, const std::vector<ESM::ActiveEffect>& mEffects)
-{
-    for (auto&& effect : mEffects)
-    {
-        const ESM::MagicEffect* magicEffect = MWBase::Environment::get().getWorld()->getStore().get<ESM::MagicEffect>().find(effect.mEffectId);
-        if (!magicEffect) continue;
-
-        const ESM::Static* castStatic;
-        if (!magicEffect->mHit.empty())
-            castStatic = MWBase::Environment::get().getWorld()->getStore().get<ESM::Static>().find(magicEffect->mHit);
-        else
-            castStatic = MWBase::Environment::get().getWorld()->getStore().get<ESM::Static>().find(ESM::RefId::stringRefId("VFX_DefaultHit"));
-
-        bool loop = (magicEffect->mData.mFlags & ESM::MagicEffect::ContinuousVfx) != 0;
-        // Note: in case of non actor, a free effect should be fine as well
-        MWRender::Animation* anim = MWBase::Environment::get().getWorld()->getAnimation(targetPtr);
-        if (anim && !castStatic->mModel.empty())
-        {
-            anim->addEffect("meshes\\" + castStatic->mModel.getOriginal(), "", loop, "",
-                magicEffect->mParticle.getOriginal());
-        }
     }
 }
 

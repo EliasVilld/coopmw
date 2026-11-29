@@ -30,6 +30,7 @@
 
 #include "../mwrender/animation.hpp"
 
+#include "actorutil.hpp"
 #include "aifollow.hpp"
 #include "creaturestats.hpp"
 
@@ -122,42 +123,56 @@ namespace MWMechanics
         return ESM::RefId();
     }
 
-    ESM::RefNum summonCreature(ESM::RefId effectId, const MWWorld::Ptr& summoner)
+    ESM::RefNum summonCreature(ESM::RefId effectId, const MWWorld::Ptr& summoner, const ESM::RefId& sourceSpellId,
+        float duration)
     {
         const ESM::RefId& creatureID = getSummonedCreature(effectId);
         ESM::RefNum creature;
         if (!creatureID.empty())
         {
+            /*
+                Start of tes3mp change (major)
+
+                (coop 0.52, d'apres 0.8.1) The creature is created by the server for everyone:
+                - summoner controlled by another client (dedicated player or actor) : nothing here, the
+                  creature arrives with an ID_OBJECT_SPAWN packet;
+                - summoner controlled here (local player or local actor) : place the creature to get its
+                  position, send it with an ID_OBJECT_SPAWN packet, then delete it. The server's copy is
+                  linked to this summon effect when it arrives (ObjectList::spawnObjects)
+            */
+            auto* cellController = mwmp::Main::get().getCellController();
+            const bool summonerIsPlayer = summoner == MWMechanics::getPlayer();
+            if (!summonerIsPlayer && !cellController->isLocalActor(summoner))
+                return creature;
+
             try
             {
                 auto world = MWBase::Environment::get().getWorld();
                 MWWorld::ManualRef ref(world->getStore(), creatureID, 1);
                 MWWorld::Ptr placed = world->safePlaceObject(ref.getPtr(), summoner, summoner.getCell(), 0, 120.f);
-                MWBase::Environment::get().getWorldModel()->registerPtr(placed);
-                creature = placed.getCellRef().getRefNum();
 
-                // Make the summoned creature follow its master and help in fights
-                AiFollow package(summoner);
-                placed.getClass().getCreatureStats(placed).getAiSequence().stack(package, placed);
+                mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+                objectList->reset();
+                objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+                const std::string spellId = sourceSpellId.is<ESM::StringRefId>() || sourceSpellId.empty()
+                    ? sourceSpellId.getRefIdString()
+                    : sourceSpellId.serializeText();
+                objectList->addObjectSpawn(
+                    placed, summoner, spellId, ESM::MagicEffect::refIdToIndex(effectId), duration);
+                objectList->sendObjectSpawn();
 
-                MWRender::Animation* anim = world->getAnimation(placed);
-                if (anim)
-                {
-                    const ESM::Static* fx
-                        = world->getStore().get<ESM::Static>().search(ESM::RefId::stringRefId("VFX_Summon_Start"));
-                    if (fx)
-                        anim->addEffect(
-                            Misc::ResourceHelpers::correctMeshPath(fx->mModel.getNormalized()).value(), "", false);
-                }
+                world->deleteObject(placed);
             }
             catch (std::exception& e)
             {
-                Log(Debug::Error) << "Failed to spawn summoned creature: " << e.what();
-                // still insert into creatureMap so we don't try to spawn again every frame, that would spam the warning
-                // log
+                Log(Debug::Error) << "Failed to send summoned creature: " << e.what();
             }
 
+            // Keep the effect without creature until the server's copy arrives
             summoner.getClass().getCreatureStats(summoner).getSummonedCreatureMap().emplace(effectId, creature);
+            return creature;
+            /* End of tes3mp change (major) */
+
         }
         return creature;
     }

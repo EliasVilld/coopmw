@@ -19,7 +19,10 @@ void PacketPlayerSkill::Packet(RakNet::BitStream *newBitstream, bool send)
 
     if (player->exchangeFullInfo)
     {
-        for (int skillIndex = 0; skillIndex < ESM::Skill::Length; ++skillIndex)
+        // coop 0.52 (P18) : TES3MP 0.8.1 ecrit ce tableau d'un bloc ; RakNet en inverse alors tous les octets
+        // (ordre reseau), donc aussi l'ordre des elements. Lu element par element (cles RefId de 0.52), il
+        // faut parcourir les index a rebours pour garder le meme format.
+        for (int skillIndex = ESM::Skill::Length - 1; skillIndex >= 0; --skillIndex)
             RW(player->npcStats.mSkills[ESM::Skill::indexToRefId(skillIndex)], send);
     }
     else

@@ -20,6 +20,7 @@ std::map<std::string, mwmp::Cell *> CellController::cellsInitialized;
 std::map<std::string, std::string> CellController::localActorsToCells;
 std::map<std::string, std::string> CellController::dedicatedActorsToCells;
 std::map<std::string, unsigned int> CellController::queuedDeathStates;
+std::map<std::string, RakNet::RakNetGUID> CellController::pendingAuthorities;
 
 mwmp::CellController::CellController()
 {
@@ -98,12 +99,37 @@ void CellController::initializeCell(const ESM::Cell& cell)
         if (!cellStore) return;
 
         mwmp::Cell *mpCell = new mwmp::Cell(cellStore);
-        mpCell->setAuthority(Main::get().getLocalPlayer()->guid);
-        mpCell->shouldInitializeActors = true;
+        /*
+            coop 0.52 : comme en 0.8.1, pas d'autorite par defaut (chaque client se croyait autorite et controlait
+            les memes PNJ). Si le serveur a deja annonce l'autorite de cette cellule avant son chargement, l'appliquer.
+        */
+        auto pending = pendingAuthorities.find(mapIndex);
+        if (pending != pendingAuthorities.end())
+        {
+            mpCell->setAuthority(pending->second);
+            mpCell->shouldInitializeActors = pending->second == Main::get().getLocalPlayer()->guid;
+            pendingAuthorities.erase(pending);
+            LOG_APPEND(TimedLog::LOG_INFO, "- Applied the authority received before the cell was loaded (%s)",
+                mpCell->shouldInitializeActors ? "me" : "another player");
+        }
         cellsInitialized[mapIndex] = mpCell;
 
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- Successfully initialized mwmp::Cell %s", cell.getShortDescription().c_str());
     }
+}
+
+void CellController::setPendingAuthority(const ESM::Cell& cell, const RakNet::RakNetGUID& guid)
+{
+    // Bounded: announcements for cells crossed by other players pile up otherwise. Only the latest ones matter, and
+    // the server announces the authority again when we load a cell
+    if (pendingAuthorities.size() >= 256)
+        pendingAuthorities.clear();
+    pendingAuthorities[cell.getShortDescription()] = guid;
+}
+
+void CellController::clearPendingAuthority(const ESM::Cell& cell)
+{
+    pendingAuthorities.erase(cell.getShortDescription());
 }
 
 void CellController::uninitializeCell(const ESM::Cell& cell)

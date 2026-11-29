@@ -508,7 +508,7 @@ namespace MWWorld
                 
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Storage: %s owned %s which it gave to %s which isn't %s, which should result in a crash\n",
                     std::string(this->getCell()->getDescription()).c_str(),
-                    object.getBase()->mRef.getRefId().getRefIdString().c_str(),
+                    object.getBase()->mRef.getRefId().toDebugString().c_str(),
                     std::string(found->second->getCell()->getDescription()).c_str(),
                     std::string(from->getCell()->getDescription()).c_str());
             }
@@ -554,7 +554,7 @@ namespace MWWorld
                     Add extra debug for multiplayer purposes
                 */
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Storage: %s's original cell %s gives it from %s to %s\n",
-                    object.getBase()->mRef.getRefId().getRefIdString().c_str(),
+                    object.getBase()->mRef.getRefId().toDebugString().c_str(),
                     std::string(originalCell->getCell()->getDescription()).c_str(),
                     std::string(this->getCell()->getDescription()).c_str(),
                     std::string(cellToMoveTo->getCell()->getDescription()).c_str());

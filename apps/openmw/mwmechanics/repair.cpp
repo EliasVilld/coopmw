@@ -41,7 +41,13 @@ namespace MWMechanics
         // reduce number of uses left
         int uses = mTool.getClass().getItemHealth(mTool);
         uses -= std::min(uses, 1);
-        mTool.getCellRef().setCharge(uses);
+        /*
+            Start of tes3mp change (minor)
+
+            Send the tool's wear to the server (coop 0.52)
+        */
+        MechanicsHelper::wearTool(mTool, uses, true);
+        /* End of tes3mp change (minor) */
 
         MWMechanics::CreatureStats& stats = player.getClass().getCreatureStats(player);
 
@@ -128,7 +134,17 @@ namespace MWMechanics
         {
             MWWorld::ContainerStore& store = player.getClass().getContainerStore(player);
 
+            /*
+                Start of tes3mp change (minor)
+
+                wearTool() already removed the used-up tool on the server (coop 0.52)
+            */
+            mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+            const bool avoided = localPlayer->avoidSendingInventoryPackets;
+            localPlayer->avoidSendingInventoryPackets = true;
             store.remove(mTool, 1);
+            localPlayer->avoidSendingInventoryPackets = avoided;
+            /* End of tes3mp change (minor) */
 
             std::string message = MWBase::Environment::get()
                                       .getESMStore()

@@ -223,7 +223,12 @@ namespace MWMechanics
                 mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
                 objectList->reset();
                 objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-                objectList->addObjectSound(target, magicEffect->mHitSound.getRefIdString(), 1.0f, 1.0f);
+                // coop 0.52 : like 0.8.1 and playEffects() below, fall back on the school's hit sound
+                // when the effect has none (Lock, Open...), instead of sending an empty sound id
+                const ESM::RefId& hitSound = !magicEffect->mHitSound.empty()
+                    ? magicEffect->mHitSound
+                    : MWBase::Environment::get().getESMStore()->get<ESM::Skill>().find(magicEffect->mData.mSchool)->mSchool->mHitSound;
+                objectList->addObjectSound(target, hitSound.getRefIdString(), 1.0f, 1.0f);
                 objectList->sendObjectSound();
                 /* End of tes3mp addition */
             }
@@ -410,15 +415,25 @@ namespace MWMechanics
                         localCast->success = MechanicsHelper::getSpellSuccess(mId.getRefIdString(), mCaster);
                         localCast->pressed = false;
                         localCast->shouldSend = true;
+                        // coop 0.52 : la cible voyage avec le lancer, voir MechanicsHelper::processCast
+                        localCast->target = MechanicsHelper::getTarget(mTarget);
                     }
                     else
-                        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "spellcasting: getLocalCast returned nullptr for %s", mCaster.getCellRef().getRefId().getRefIdString().c_str());
+                        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "spellcasting: getLocalCast returned nullptr for %s", mCaster.getCellRef().getRefId().toDebugString().c_str());
                 }
 
                 // Check success
-                float successChance = getSpellSuccessChance(spell, mCaster, nullptr, true, false);
-                auto& prng = MWBase::Environment::get().getWorld()->getPrng();
-                if (Misc::Rng::roll0to99(prng) >= successChance)
+                // coop 0.52 : comme en 0.8.1, l'echec suit le resultat envoye (lanceur local) ou recu (lanceur
+                // distant), et non un second jet independant : sinon le sort reussit chez l'un et echoue chez l'autre.
+                // Le jet local ne sert que pour un acteur que TES3MP ne gere pas.
+                bool rolledFailure = false;
+                if (!localCast && !dedicatedCast)
+                {
+                    float successChance = getSpellSuccessChance(spell, mCaster, nullptr, true, false);
+                    auto& prng = MWBase::Environment::get().getWorld()->getPrng();
+                    rolledFailure = Misc::Rng::roll0to99(prng) >= successChance;
+                }
+                if ((localCast && !localCast->success) || (dedicatedCast && !dedicatedCast->success) || rolledFailure)
                 {
                     if (mCaster == getPlayer())
                         MWBase::Environment::get().getWindowManager()->messageBox("#{sMagicSkillFail}");

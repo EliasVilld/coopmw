@@ -86,7 +86,7 @@ namespace MWWorld
             This is a common error in multiplayer, so additional logging has been added for it
         */
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Attempt at getting creatureStats for %s %i-%i which is type %u!",
-            ptr.getCellRef().getRefId().getRefIdString().c_str(), ptr.getCellRef().getMpRefNum(), ptr.getCellRef().getMpNum(),
+            ptr.getCellRef().getRefId().toDebugString().c_str(), ptr.getCellRef().getMpRefNum(), ptr.getCellRef().getMpNum(),
             ptr.getClass().getType());
         /* End of tes3mp addition */
     }

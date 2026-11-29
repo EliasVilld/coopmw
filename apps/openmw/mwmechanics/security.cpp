@@ -8,6 +8,9 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ObjectList.hpp"
+#include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/MechanicsHelper.hpp"
+#include "actorutil.hpp"
 /* End of tes3mp addition */
 
 #include "../mwworld/cellstore.hpp"
@@ -103,9 +106,24 @@ namespace MWMechanics
                 resultMessage = "#{sLockFail}";
         }
 
-        lockpick.getCellRef().setCharge(--uses);
+        /*
+            Start of tes3mp change (minor)
+
+            Send the tool's wear to the server, and don't let remove() send the used-up tool with a charge
+            the server never saw (coop 0.52)
+        */
+        const bool isLocalPlayer = mActor == MWMechanics::getPlayer();
+        MechanicsHelper::wearTool(lockpick, --uses, isLocalPlayer);
         if (!uses)
+        {
+            mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+            const bool avoided = localPlayer->avoidSendingInventoryPackets;
+            if (isLocalPlayer)
+                localPlayer->avoidSendingInventoryPackets = true;
             lockpick.getContainerStore()->remove(lockpick, 1);
+            localPlayer->avoidSendingInventoryPackets = avoided;
+        }
+        /* End of tes3mp change (minor) */
     }
 
     void Security::probeTrap(const MWWorld::Ptr& trap, const MWWorld::Ptr& probe, std::string_view& resultMessage,
@@ -166,9 +184,24 @@ namespace MWMechanics
                 resultMessage = "#{sTrapFail}";
         }
 
-        probe.getCellRef().setCharge(--uses);
+        /*
+            Start of tes3mp change (minor)
+
+            Send the tool's wear to the server, and don't let remove() send the used-up tool with a charge
+            the server never saw (coop 0.52)
+        */
+        const bool isLocalPlayer = mActor == MWMechanics::getPlayer();
+        MechanicsHelper::wearTool(probe, --uses, isLocalPlayer);
         if (!uses)
+        {
+            mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+            const bool avoided = localPlayer->avoidSendingInventoryPackets;
+            if (isLocalPlayer)
+                localPlayer->avoidSendingInventoryPackets = true;
             probe.getContainerStore()->remove(probe, 1);
+            localPlayer->avoidSendingInventoryPackets = avoided;
+        }
+        /* End of tes3mp change (minor) */
     }
 
 }

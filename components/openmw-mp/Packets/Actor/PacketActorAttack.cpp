@@ -64,4 +64,13 @@ void PacketActorAttack::Actor(BaseActor &actor, bool send)
         RW(actor.attack.hitPosition.pos[1], send);
         RW(actor.attack.hitPosition.pos[2], send);
     }
+    else if (!send)
+    {
+        // coop 0.52 : these fields are not on the wire without a hit; don't keep the previous hit's values
+        actor.attack.damage = 0;
+        actor.attack.block = false;
+        actor.attack.knockdown = false;
+        actor.attack.applyWeaponEnchantment = false;
+        actor.attack.applyAmmoEnchantment = false;
+    }
 }

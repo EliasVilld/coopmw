@@ -20,6 +20,9 @@ namespace mwmp
         void updateDedicated(float dt);
 
         void initializeCell(const ESM::Cell& cell);
+        // coop 0.52 : autorite annoncee par le serveur pour une cellule pas encore chargee, appliquee au chargement
+        void setPendingAuthority(const ESM::Cell& cell, const RakNet::RakNetGUID& guid);
+        void clearPendingAuthority(const ESM::Cell& cell);
         void uninitializeCell(const ESM::Cell& cell);
         void uninitializeCells();
 
@@ -78,6 +81,7 @@ namespace mwmp
         static std::map<std::string, std::string> localActorsToCells;
         static std::map<std::string, std::string> dedicatedActorsToCells;
         static std::map<std::string, unsigned int> queuedDeathStates;
+        static std::map<std::string, RakNet::RakNetGUID> pendingAuthorities;
     };
 }
 

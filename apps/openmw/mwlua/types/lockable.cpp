@@ -7,6 +7,16 @@
 
 #include "apps/openmw/mwworld/esmstore.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "apps/openmw/mwmp/Main.hpp"
+#include "apps/openmw/mwmp/Networking.hpp"
+#include "apps/openmw/mwmp/ObjectList.hpp"
+/* End of tes3mp addition */
+
 namespace MWLua
 {
 
@@ -34,6 +44,19 @@ namespace MWLua
                 level = object.ptr().getCellRef().getLockLevel();
 
             object.ptr().getCellRef().setLockLevel(level);
+
+            /*
+                Start of tes3mp addition
+
+                (coop 0.52) The Lock spell goes through Lua here. Keep OpenMW's behaviour (the lock applies at once,
+                as mods expect) and tell the server, whose reply sets the same value on every client
+            */
+            mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+            objectList->reset();
+            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+            objectList->addObjectLock(object.ptr(), level);
+            objectList->sendObjectLock();
+            /* End of tes3mp addition */
         };
         lockable["unlock"] = [](const GObject& object) {
             if (!object.ptr().getCellRef().isLocked())
@@ -41,6 +64,19 @@ namespace MWLua
             object.ptr().getCellRef().setLocked(false);
 
             object.ptr().getCellRef().setLockLevel(-object.ptr().getCellRef().getLockLevel());
+
+            /*
+                Start of tes3mp addition
+
+                (coop 0.52) The Open spell goes through Lua here. Keep OpenMW's behaviour (the object unlocks at once)
+                and tell the server, whose reply unlocks it on every client
+            */
+            mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+            objectList->reset();
+            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+            objectList->addObjectLock(object.ptr(), 0);
+            objectList->sendObjectLock();
+            /* End of tes3mp addition */
         };
         lockable["setTrapSpell"] = [](const GObject& object, const sol::object& spellOrId) {
             if (spellOrId == sol::nil)

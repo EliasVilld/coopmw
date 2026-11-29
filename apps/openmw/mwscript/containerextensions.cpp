@@ -134,6 +134,9 @@ namespace MWScript
                 // coop: as in 0.8.1, never for the local player (its changes go through
                 // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
                 // object, rejected by the server as failing its integrity check.
+                // tes3mp change (coop 0.52, P65) : depuis la console, sur un autre conteneur que le joueur, l'ajout ou le
+                // retrait local est laisse a l'echo du serveur (comme en 0.8.1) ; sinon il etait applique deux fois
+                bool waitForServer = false;
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
                     ptr != MWMechanics::getPlayer() &&
                     (!ptr.getClass().isActor() || !mwmp::PlayerList::isDedicatedPlayer(ptr)))
@@ -150,6 +153,7 @@ namespace MWScript
                     objectList->addContainerItem(baseObject, item.getRefIdString(), count, 0);
                     objectList->addBaseObject(baseObject);
                     objectList->sendContainer();
+                    waitForServer = packetOrigin == mwmp::CLIENT_CONSOLE;
                 }
                 /* End of tes3mp addition */
 
@@ -167,6 +171,9 @@ namespace MWScript
                     ptr.getClass().modifyBaseInventory(ptr.getCellRef().getRefId(), item, count);
                     return;
                 }
+
+                if (waitForServer)
+                    return;
 
                 // Calls to unresolved containers affect the base record
                 if (ptr.getClass().getType() == ESM::Container::sRecordId
@@ -331,6 +338,9 @@ namespace MWScript
                 // coop: as in 0.8.1, never for the local player (its changes go through
                 // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
                 // object, rejected by the server as failing its integrity check.
+                // tes3mp change (coop 0.52, P65) : depuis la console, sur un autre conteneur que le joueur, l'ajout ou le
+                // retrait local est laisse a l'echo du serveur (comme en 0.8.1) ; sinon il etait applique deux fois
+                bool waitForServer = false;
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
                     ptr != MWMechanics::getPlayer() &&
                     (!ptr.getClass().isActor() || !mwmp::PlayerList::isDedicatedPlayer(ptr)))
@@ -348,10 +358,11 @@ namespace MWScript
                     objectList->addContainerItem(baseObject, item.getRefIdString(), 0, count);
                     objectList->addBaseObject(baseObject);
                     objectList->sendContainer();
+                    waitForServer = packetOrigin == mwmp::CLIENT_CONSOLE;
                 }
                 /* End of tes3mp addition */
 
-                int numRemoved = store.remove(item, count);
+                int numRemoved = waitForServer ? 0 : store.remove(item, count);
 
                 // Spawn a messagebox (only for items removed from player's inventory)
                 if ((numRemoved > 0) && (ptr == MWMechanics::getPlayer()))

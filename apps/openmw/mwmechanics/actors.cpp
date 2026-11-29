@@ -1224,7 +1224,10 @@ namespace MWMechanics
             {
                 static const int iCrimeThresholdMultiplier
                     = esmStore.get<ESM::GameSetting>().find("iCrimeThresholdMultiplier")->mValue.getInteger();
-                if (playerStats.getBounty() >= cutoff * iCrimeThresholdMultiplier)
+                // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : pas d'attaque pour la prime si le joueur est mort
+                // depuis la derniere tentative d'arrestation
+                if (playerStats.getBounty() >= cutoff * iCrimeThresholdMultiplier
+                    && !mwmp::Main::get().getLocalPlayer()->diedSinceArrestAttempt)
                 {
                     ESM::RefNum playerNum = player.getCellRef().getRefNum();
                     mechanicsManager->startCombat(ptr, player, &cachedAllies.getActorsSidingWith(player));
@@ -1636,7 +1639,7 @@ namespace MWMechanics
 
                 // If dead or no longer in combat, no longer store any actors who attempted to hit us. Also remove for
                 // the player.
-                if (!isPlayer
+                if (!isPlayer && !mwmp::PlayerList::isDedicatedPlayer(actor.getPtr()) // tes3mp (P64)
                     && (actor.getPtr().getClass().getCreatureStats(actor.getPtr()).isDead()
                         || !actor.getPtr().getClass().getCreatureStats(actor.getPtr()).getAiSequence().isInCombat()
                         || !inProcessingRange))
@@ -1645,6 +1648,7 @@ namespace MWMechanics
                     ESM::RefNum playerHitNum = player.getClass().getCreatureStats(player).getHitAttemptActor();
                     if (playerHitNum.isSet() && playerHitNum == actor.getPtr().getCellRef().getRefNum())
                         player.getClass().getCreatureStats(player).setHitAttemptActor({});
+                    mwmp::PlayerList::clearHitAttemptActor(actor.getPtr().getCellRef().getRefNum()); // tes3mp (P64)
                 }
                 /* End of tes3mp change (major)*/
 

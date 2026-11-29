@@ -849,19 +849,26 @@ namespace MWMechanics
     bool friendlyHit(const MWWorld::Ptr& attacker, const MWWorld::Ptr& target, bool complain)
     {
         const MWWorld::Ptr& player = getPlayer();
-        if (attacker != player)
+        // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : coups amis aussi pour les joueurs distants
+        if (attacker != player && !mwmp::PlayerList::isDedicatedPlayer(attacker))
             return false;
 
         std::set<MWWorld::Ptr> followersAttacker;
         MWBase::Environment::get().getMechanicsManager()->getActorsSidingWith(attacker, followersAttacker);
-        if (followersAttacker.find(target) == followersAttacker.end())
+        // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : aussi quand l'attaquant est du cote de la cible (compagnon
+        // d'un autre joueur, allie au joueur local), pour que ce compagnon pardonne
+        std::set<MWWorld::Ptr> followersTarget;
+        MWBase::Environment::get().getMechanicsManager()->getActorsSidingWith(target, followersTarget);
+        if (followersAttacker.find(target) == followersAttacker.end()
+            && followersTarget.find(attacker) == followersTarget.end())
             return false;
 
         MWMechanics::CreatureStats& statsTarget = target.getClass().getCreatureStats(target);
         if (statsTarget.getAiSequence().isInCombat())
             return true;
         statsTarget.friendlyHit();
-        if (statsTarget.getFriendlyHits() >= 4)
+        // tes3mp change (coop 0.52, P64) : plus de coups amis toleres qu'en solo (8 au lieu de 4), comme en 0.8.1
+        if (statsTarget.getFriendlyHits() >= 8)
             return false;
 
         if (complain)

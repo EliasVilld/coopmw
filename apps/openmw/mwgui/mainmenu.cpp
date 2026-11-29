@@ -357,7 +357,10 @@ namespace MWGui
         */
         buttons.emplace_back("newgame");
 
-        if (MWBase::Environment::get().getStateManager()->characterBegin()
+        // (P63) pas de chargement d'une partie solo pendant qu'on est connecte a un serveur : le monde local serait
+        // remplace et desynchronise
+        const bool connected = mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected();
+        if (!connected && MWBase::Environment::get().getStateManager()->characterBegin()
             != MWBase::Environment::get().getStateManager()->characterEnd())
             buttons.emplace_back("loadgame");
         /* End of tes3mp change (major)*/

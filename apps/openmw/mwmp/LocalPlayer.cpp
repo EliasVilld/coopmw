@@ -555,7 +555,7 @@ void LocalPlayer::updateEquipment(bool forceUpdate)
             {
                 equipmentIndexChanges.push_back(slot);
 
-                item.refId = it->getCellRef().getRefId().getRefIdString();
+                item.refId = MechanicsHelper::netId(it->getCellRef().getRefId());
                 item.count = it->getCellRef().getCount();
                 item.charge = it->getCellRef().getCharge();
                 item.enchantmentCharge = it->getCellRef().getEnchantmentCharge();
@@ -591,13 +591,13 @@ void LocalPlayer::updateInventory(bool forceUpdate)
     mwmp::Item item;
 
     auto setItem = [](Item &item, const MWWorld::Ptr &iter) {
-        item.refId = iter.getCellRef().getRefId().getRefIdString();
+        item.refId = MechanicsHelper::netId(iter.getCellRef().getRefId());
         if (item.refId.find("$dynamic") != std::string::npos)
             return true;
         item.count = iter.getCellRef().getCount();
         item.charge = iter.getCellRef().getCharge();
         item.enchantmentCharge = iter.getCellRef().getEnchantmentCharge();
-        item.soul = iter.getCellRef().getSoul().getRefIdString();
+        item.soul = MechanicsHelper::netId(iter.getCellRef().getSoul());
 
         return false;
     };
@@ -1291,7 +1291,7 @@ void LocalPlayer::setEquipment()
         if (!currentItem.refId.empty())
         {
             auto it = std::find_if(ptrInventory.begin(), ptrInventory.end(), [&currentItem](const MWWorld::Ptr &itemPtr) {
-                return Misc::StringUtils::ciEqual(itemPtr.getCellRef().getRefId().getRefIdString(), currentItem.refId);
+                return Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), currentItem.refId);
             });
 
             // If the item is not in our inventory, add it as long as it's not a bound item
@@ -1414,7 +1414,7 @@ void LocalPlayer::setQuickKeys()
             MWWorld::InventoryStore &ptrInventory = ptrPlayer.getClass().getInventoryStore(ptrPlayer);
 
             auto it = std::find_if(ptrInventory.begin(), ptrInventory.end(), [&quickKey](const MWWorld::Ptr &inventoryItem) {
-                return Misc::StringUtils::ciEqual(inventoryItem.getCellRef().getRefId().getRefIdString(), quickKey.itemId);
+                return Misc::StringUtils::ciEqual(MechanicsHelper::netId(inventoryItem.getCellRef().getRefId()), quickKey.itemId);
             });
 
             if (it != ptrInventory.end())
@@ -1594,7 +1594,7 @@ void LocalPlayer::sendInventory()
 
     for (const auto &iter : ptrInventory)
     {
-        item.refId = iter.getCellRef().getRefId().getRefIdString();
+        item.refId = MechanicsHelper::netId(iter.getCellRef().getRefId());
 
         // Skip any items that somehow have clientside-only dynamic IDs
         if (item.refId.find("$dynamic") != std::string::npos)
@@ -1607,7 +1607,7 @@ void LocalPlayer::sendInventory()
         item.count = iter.getCellRef().getCount();
         item.charge = iter.getCellRef().getCharge();
         item.enchantmentCharge = iter.getCellRef().getEnchantmentCharge();
-        item.soul = iter.getCellRef().getSoul().getRefIdString();
+        item.soul = MechanicsHelper::netId(iter.getCellRef().getSoul());
 
         inventoryChanges.items.push_back(item);
     }
@@ -1841,7 +1841,7 @@ void LocalPlayer::sendJournalEntry(const std::string& quest, int index, const MW
     journalItem.type = JournalItem::ENTRY;
     journalItem.quest = quest;
     journalItem.index = index;
-    journalItem.actorRefId = actor.getCellRef().getRefId().getRefIdString();
+    journalItem.actorRefId = MechanicsHelper::netId(actor.getCellRef().getRefId());
     journalItem.hasTimestamp = false;
 
     journalChanges.push_back(journalItem);
@@ -1980,11 +1980,11 @@ void LocalPlayer::sendSelectedSpell(const std::string& newSelectedSpellId)
 
 void LocalPlayer::sendItemUse(const MWWorld::Ptr& itemPtr, bool itemMagicState, char currentDrawState)
 {
-    usedItem.refId = itemPtr.getCellRef().getRefId().getRefIdString();
+    usedItem.refId = MechanicsHelper::netId(itemPtr.getCellRef().getRefId());
     usedItem.count = itemPtr.getCellRef().getCount();
     usedItem.charge = itemPtr.getCellRef().getCharge();
     usedItem.enchantmentCharge = itemPtr.getCellRef().getEnchantmentCharge();
-    usedItem.soul = itemPtr.getCellRef().getSoul().getRefIdString();
+    usedItem.soul = MechanicsHelper::netId(itemPtr.getCellRef().getSoul());
 
     usingItemMagic = itemMagicState;
     itemUseDrawState = currentDrawState;
@@ -2033,7 +2033,7 @@ void LocalPlayer::storeCellState(const ESM::Cell& storedCell, int stateType)
 
 void LocalPlayer::storeCurrentContainer(const MWWorld::Ptr &container)
 {
-    currentContainer.refId = container.getCellRef().getRefId().getRefIdString();
+    currentContainer.refId = MechanicsHelper::netId(container.getCellRef().getRefId());
     currentContainer.refNum = container.getCellRef().getMpRefNum();
     currentContainer.mpNum = container.getCellRef().getMpNum();
 }

@@ -301,6 +301,8 @@ void Main::frame(float dt)
     get().updateWorld(dt);
 
     get().getGUIController()->update(dt);
+    get().getNetworking()->updateClientOnlyModsRefusal();
+    MechanicsHelper::updateScriptedTransforms(dt);
 
     GymConsole::update(dt); // coop 0.52 : commandes du gym, inactives hors tests
 }

@@ -606,7 +606,10 @@ namespace MWScript
                 MWWorld::Ptr actor = R()(runtime);
                 if (!actor.getClass().isActor())
                     return;
+                // tes3mp addition (coop 0.52, P22) : fin de combat envoyee aux autres joueurs, comme StartCombat
+                const bool wasInCombat = actor.getClass().getCreatureStats(actor).getAiSequence().isInCombat();
                 MWBase::Environment::get().getMechanicsManager()->stopCombat(actor);
+                MechanicsHelper::sendStopCombat(actor, wasInCombat);
             }
         };
 

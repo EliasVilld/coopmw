@@ -2,6 +2,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
+#include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/soundmanager.hpp"
 #include "../mwbase/windowmanager.hpp"
 
@@ -186,7 +187,7 @@ void DedicatedActor::setEquipment()
 
         if (it != invStore.end())
         {
-            storeRefId = it->getCellRef().getRefId().getRefIdString();
+            storeRefId = MechanicsHelper::netId(it->getCellRef().getRefId());
 
             if (!Misc::StringUtils::ciEqual(storeRefId, packetRefId)) // if other item equiped
                 invStore.unequipSlot(slot);
@@ -240,6 +241,12 @@ void DedicatedActor::setAi()
 
         MWMechanics::AiWander package(aiDistance, aiDuration, -1, idleList, aiShouldRepeat);
         ptrCreatureStats->getAiSequence().stack(package, ptr, true);
+    }
+    else if (aiAction == mwmp::BaseActorList::COMBAT && !hasAiTarget)
+    {
+        // coop 0.52 (P22) : "combat sans cible" = fin de combat demandee par un script chez un autre joueur
+        LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Stopping combat");
+        MWBase::Environment::get().getMechanicsManager()->stopCombat(ptr);
     }
     else if (hasAiTarget)
     {
@@ -350,7 +357,7 @@ bool DedicatedActor::hasItem(std::string itemId, int charge)
 {
     for (const auto &itemPtr : ptr.getClass().getInventoryStore(ptr))
     {
-        if (::Misc::StringUtils::ciEqual(itemPtr.getCellRef().getRefId().getRefIdString(), itemId) && itemPtr.getCellRef().getCharge() == charge)
+        if (::Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
             return true;
     }
 
@@ -361,7 +368,7 @@ void DedicatedActor::equipItem(std::string itemId, int charge, bool noSound)
 {
     for (const auto &itemPtr : ptr.getClass().getInventoryStore(ptr))
     {
-        if (::Misc::StringUtils::ciEqual(itemPtr.getCellRef().getRefId().getRefIdString(), itemId) && itemPtr.getCellRef().getCharge() == charge)
+        if (::Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
         {
             std::shared_ptr<MWWorld::Action> action = itemPtr.getClass().use(itemPtr);
             action->execute(ptr, noSound);
@@ -424,7 +431,7 @@ void DedicatedActor::setPtr(const MWWorld::Ptr& newPtr)
 {
     ptr = newPtr;
 
-    refId = ptr.getCellRef().getRefId().getRefIdString();
+    refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
     refNum = ptr.getCellRef().getMpRefNum();
     mpNum = ptr.getCellRef().getMpNum();
 

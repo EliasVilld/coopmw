@@ -12,6 +12,8 @@
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/world.hpp"
+#include "../mwbase/windowmanager.hpp"
+#include <components/misc/strings/algorithm.hpp>
 
 #include "../mwclass/npc.hpp"
 
@@ -400,6 +402,9 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
 void Networking::preInit(std::vector<std::string> &content, Files::Collections &collections)
 {
     PacketPreInit::PluginContainer checksums;
+    clientOnlyMods.clear();
+    clientOnlyModsPolicyApplied = false;
+    clientOnlyModsRefusalShown = false;
     std::vector<std::string>::const_iterator it(content.begin());
     for (int idx = 0; it != content.end(); ++it, ++idx)
     {
@@ -408,6 +413,15 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         // MultiDirCollection expects extension WITHOUT leading dot
         if (!ext.empty() && ext[0] == '.')
             ext = ext.substr(1);
+
+        // coop 0.52 : un .omwscripts est un mod Lua purement client, hors de la liste verifiee par le serveur
+        // (voir applyClientOnlyModsPolicy)
+        if (Misc::StringUtils::ciEqual(ext, "omwscripts"))
+        {
+            clientOnlyMods.push_back(*it);
+            LOG_APPEND(TimedLog::LOG_WARN, "client-only mod (not sent for checking): %s\n", it->c_str());
+            continue;
+        }
         const Files::MultiDirCollection& col = collections.getCollection(ext);
         if (col.doesExist(*it))
         {
@@ -565,6 +579,51 @@ Worldstate *Networking::getWorldstate()
 bool Networking::isConnected()
 {
     return connected;
+}
+
+void Networking::applyClientOnlyModsPolicy(bool allowed)
+{
+    // Appele a chaque ID_GAME_SETTINGS : le serveur en envoie plusieurs a la connexion, pas tous avec ses
+    // config.gameSettings. Un paquet sans le reglage vaut "autorise" sans rien figer ; le refus est montre une fois
+    if (allowed || clientOnlyMods.empty())
+    {
+        if (!clientOnlyModsPolicyApplied)
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Client-only mods allowed by the server (%d in use)",
+                (int)clientOnlyMods.size());
+        clientOnlyModsPolicyApplied = true;
+        return;
+    }
+    if (clientOnlyModsRefusalShown)
+        return;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Client-only mods refused by the server (%d in use)",
+        (int)clientOnlyMods.size());
+
+    std::string message = "Connexion refusée par le serveur\n\n"
+                          "Ce serveur n'autorise pas les mods Lua purement client (.omwscripts).\n\n"
+                          "Mods en conflit :";
+    for (const std::string& mod : clientOnlyMods)
+        message += "\n- " + mod;
+    message += "\n\nRetirez-les de votre configuration (lignes content=) pour rejoindre ce serveur.";
+
+    MWBase::Environment::get().getWindowManager()->interactiveMessageBox(message, { "Quitter le serveur" });
+    clientOnlyModsRefusalShown = true;
+}
+
+void Networking::updateClientOnlyModsRefusal()
+{
+    if (!clientOnlyModsRefusalShown)
+        return;
+    if (MWBase::Environment::get().getWindowManager()->readPressedButton() == -1)
+        return;
+
+    clientOnlyModsRefusalShown = false;
+    std::string mods;
+    for (const std::string& mod : clientOnlyMods)
+        mods += (mods.empty() ? "" : ", ") + mod;
+    lastError = "Refuse : mods client seul non autorises (" + mods + ")";
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s", lastError.c_str());
+    disconnect();
+    Main::get().getGUIController()->requestShowBrowser();
 }
 
 void Networking::disconnect()

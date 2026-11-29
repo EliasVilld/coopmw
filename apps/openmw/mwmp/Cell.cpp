@@ -3,6 +3,7 @@
 
 #include "../mwbase/environment.hpp"
 
+#include "../mwmechanics/creaturestats.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/livecellref.hpp"
 #include "../mwworld/worldimp.hpp"
@@ -345,6 +346,11 @@ void Cell::readAi(ActorList& actorList)
 
     if (dedicatedActors.empty()) return;
 
+    // coop 0.52 (P59) : chez l'autorite, l'acteur local passe ici par DedicatedActor::setAi, qui met sa combativite
+    // a 0 (prevu pour les copies d'acteurs distants) ; on la retablit, sinon un StartCombat recu retombait aussitot
+    // et l'acteur gardait une combativite nulle (herite de 0.8.1)
+    const bool localAuthority = hasLocalAuthority();
+
     for (const auto &baseActor : actorList.baseActors)
     {
         std::string mapIndex = Main::get().getCellController()->generateMapIndex(baseActor);
@@ -352,6 +358,8 @@ void Cell::readAi(ActorList& actorList)
         if (dedicatedActors.count(mapIndex) > 0)
         {
             DedicatedActor *actor = dedicatedActors[mapIndex];
+            MWMechanics::CreatureStats& stats = actor->getPtr().getClass().getCreatureStats(actor->getPtr());
+            const MWMechanics::Stat<int> fight = stats.getAiSetting(MWMechanics::AiSetting::Fight);
             actor->aiAction = baseActor.aiAction;
             actor->aiDistance = baseActor.aiDistance;
             actor->aiDuration = baseActor.aiDuration;
@@ -360,10 +368,12 @@ void Cell::readAi(ActorList& actorList)
             actor->hasAiTarget = baseActor.hasAiTarget;
             actor->aiTarget = baseActor.aiTarget;
             actor->setAi();
+            if (localAuthority)
+                stats.setAiSetting(MWMechanics::AiSetting::Fight, fight);
         }
     }
 
-    if (hasLocalAuthority())
+    if (localAuthority)
         uninitializeDedicatedActors(actorList);
 }
 

@@ -370,7 +370,7 @@ void LocalActor::setPtr(const MWWorld::Ptr& newPtr)
 {
     ptr = newPtr;
 
-    refId = ptr.getCellRef().getRefId().getRefIdString();
+    refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
     refNum = ptr.getCellRef().getMpRefNum();
     mpNum = ptr.getCellRef().getMpNum();
 

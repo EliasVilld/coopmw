@@ -65,7 +65,24 @@ namespace MWScript
 
                 if (bed.isEmpty()
                     || !MWBase::Environment::get().getMechanicsManager()->sleepInBed(MWMechanics::getPlayer(), bed))
-                    MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_Rest, bed);
+                /*
+                    Start of tes3mp change (minor)
+
+                    Prevent resting if it has been disabled by the server for the local player
+
+                    (coop 0.52, P60 : bloc 0.8.1 perdu a la fusion ; sans lui, isUsingBed n'etait jamais vrai et un
+                    serveur qui interdit le repos en pleine nature bloquait aussi les lits)
+                */
+                {
+                    if (!mwmp::Main::get().getLocalPlayer()->bedRestAllowed)
+                        MWBase::Environment::get().getWindowManager()->messageBox("You are not allowed to rest in beds.");
+                    else
+                    {
+                        mwmp::Main::get().getLocalPlayer()->isUsingBed = true;
+                        MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_Rest, bed);
+                    }
+                }
+                /* End of tes3mp change (minor) */
             }
         };
 

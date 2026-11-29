@@ -147,15 +147,17 @@ void PlayerList::enableMarkers(const ESM::Cell& cell)
 
     This resets the combat target for a DedicatedPlayer's followers in Actors::update()
 */
-void PlayerList::clearHitAttemptActorId(int actorId)
+void PlayerList::clearHitAttemptActor(ESM::RefNum actor)
 {
+    // coop 0.52 : en 0.52 la tentative de coup est memorisee par RefNum (0.8.1 : identifiant d'acteur)
     for (auto &playerEntry : playerList)
     {
-        if (playerEntry.second == nullptr || playerEntry.second->getPtr().mRef == nullptr)
+        if (playerEntry.second == nullptr || playerEntry.second->getPtr().isEmpty())
             continue;
 
         MWMechanics::CreatureStats &playerCreatureStats = playerEntry.second->getPtr().getClass().getCreatureStats(playerEntry.second->getPtr());
 
-        (void)actorId; // actorId-based lookup replaced by RefNum in master; no-op for now
+        if (actor.isSet() && playerCreatureStats.getHitAttemptActor() == actor)
+            playerCreatureStats.setHitAttemptActor({});
     }
 }

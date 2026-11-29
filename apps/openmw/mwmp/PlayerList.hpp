@@ -41,7 +41,7 @@ namespace mwmp
 
         static void enableMarkers(const ESM::Cell& cell);
 
-        static void clearHitAttemptActorId(int actorId);
+        static void clearHitAttemptActor(ESM::RefNum actor);
 
         // coop 0.52 : lecture seule, pour la sonde du gym (GymProbe)
         static const std::map<RakNet::RakNetGUID, DedicatedPlayer *>& getPlayers() { return playerList; }

@@ -244,7 +244,14 @@ namespace MWGui
 
         // advance time
         MWBase::Environment::get().getMechanicsManager()->rest(2, false);
-        MWBase::Environment::get().getWorld()->advanceTime(2);
+        /*
+            Start of tes3mp change (major)
+
+            Multiplayer requires that time not get advanced here
+            (coop 0.52, P67 : bloc 0.8.1 perdu a la fusion)
+        */
+        //MWBase::Environment::get().getWorld()->advanceTime(2);
+        /* End of tes3mp change (major) */
 
         // go back to game mode
         MWBase::Environment::get().getWindowManager()->removeGuiMode(GM_Training);

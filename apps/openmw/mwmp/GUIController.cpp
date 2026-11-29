@@ -188,8 +188,13 @@ std::vector<std::string> splitString(const std::string &str, char delim = ';')
 void mwmp::GUIController::showCustomMessageBox(const BasePlayer::GUIMessageBox &guiMessageBox)
 {
     MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
-    std::vector<std::string> buttons = splitString(guiMessageBox.buttons);
-    windowManager->interactiveMessageBox(guiMessageBox.label, buttons, false, true);
+    // coop 0.52 (P58) : version qui marque la boite comme venant du serveur, pour que la reponse lui soit renvoyee.
+    // L'appel precedent (texte, boutons, false, true) tombait sur la version d'OpenMW, ou "true" est le bouton
+    // selectionne par defaut : la reponse du joueur n'etait jamais envoyee
+    std::vector<ESM::RefId> buttons;
+    for (const std::string& button : splitString(guiMessageBox.buttons))
+        buttons.push_back(ESM::RefId::stringRefId(button));
+    windowManager->interactiveMessageBox(ESM::RefId::stringRefId(guiMessageBox.label), buttons, false, true);
 }
 
 void mwmp::GUIController::showInputBox(const BasePlayer::GUIMessageBox &guiMessageBox)

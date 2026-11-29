@@ -255,7 +255,15 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
             if (!mWindowManager->isWindowVisible())
             {
                 mSoundManager->pausePlayback();
-                return false;
+                /*
+                    Start of tes3mp change (major)
+
+                    The game cannot be paused in multiplayer, so prevent that from happening even here
+                    (coop 0.52, P61 : bloc 0.8.1 perdu a la fusion ; une fenetre reduite arretait tout, reseau compris)
+                */
+                if (!mwmp::Main::isInitialized())
+                    return false;
+                /* End of tes3mp change (major) */
             }
             else
                 mSoundManager->resumePlayback();

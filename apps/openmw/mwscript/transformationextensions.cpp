@@ -238,6 +238,7 @@ namespace MWScript
                 else if (axis == "w")
                     MWBase::Environment::get().getWorld()->rotateObject(
                         ptr, osg::Vec3f(ax, ay, angle), MWBase::RotationFlag_none);
+                MechanicsHelper::queueScriptedTransform(ptr, false, true); // tes3mp addition (coop 0.52, P26)
             }
         };
 
@@ -384,8 +385,9 @@ namespace MWScript
                     return;
                 }
 
-                dynamic_cast<MWScript::InterpreterContext&>(runtime.getContext())
-                    .updatePtr(ptr, MWBase::Environment::get().getWorld()->moveObjectBy(ptr, newPos - curPos, true));
+                const MWWorld::Ptr moved = MWBase::Environment::get().getWorld()->moveObjectBy(ptr, newPos - curPos, true);
+                dynamic_cast<MWScript::InterpreterContext&>(runtime.getContext()).updatePtr(ptr, moved);
+                MechanicsHelper::queueScriptedTransform(moved, true, false); // tes3mp addition (coop 0.52, P26)
             }
         };
 

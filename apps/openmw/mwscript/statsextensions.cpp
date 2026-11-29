@@ -558,6 +558,10 @@ namespace MWScript
                     return;
 
                 MWMechanics::CreatureStats& creatureStats = ptr.getClass().getCreatureStats(ptr);
+                // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : seulement si la cible a le sort (pas de retrait
+                // envoye au serveur pour un sort absent)
+                if (!creatureStats.getSpells().hasSpell(id))
+                    return;
                 const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->get<ESM::Spell>().find(id);
                 creatureStats.getSpells().remove(spell);
 

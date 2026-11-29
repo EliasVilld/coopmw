@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <new>
 #include <optional>
 #include <stdexcept>
 
@@ -179,7 +180,6 @@ void MWWorld::WorldModel::clearCellStore(const ESM::Cell& cell)
         if (it == mExteriors.end())
             return;
         store = it->second;
-        mExteriors.erase(it);
     }
     else
     {
@@ -187,13 +187,14 @@ void MWWorld::WorldModel::clearCellStore(const ESM::Cell& cell)
         if (it == mInteriors.end())
             return;
         store = it->second;
-        mInteriors.erase(it);
     }
-    for (auto& entry : mIdCache)
-        if (entry.second == store)
-            entry = std::make_pair(ESM::RefId(), static_cast<CellStore*>(nullptr));
-    // The references of the erased store deregister themselves from mPtrRegistry (~LiveCellRefBase)
-    mCells.erase(store->getCell()->getId());
+    // Reset in place (P56): the CellStore keeps its address, so the pointers held elsewhere stay valid (Lua cell
+    // objects, the player's Mark, mIdCache, mInteriors/mExteriors) while its content is dropped, as for a cell never
+    // loaded. The references of the old store deregister themselves from mPtrRegistry (~LiveCellRefBase).
+    // Its own cell description is reused (the one received with the reset only names the cell).
+    Cell cellDescription = *store->getCell();
+    store->~CellStore();
+    new (store) CellStore(std::move(cellDescription), mStore, mReaders);
 }
 /* End of tes3mp addition */
 

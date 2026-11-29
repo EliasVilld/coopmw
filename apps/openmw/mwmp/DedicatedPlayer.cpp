@@ -293,7 +293,7 @@ void DedicatedPlayer::setEquipment()
 
         if (it != invStore.end())
         {
-            ptrItemId = it->getCellRef().getRefId().getRefIdString();
+            ptrItemId = MechanicsHelper::netId(it->getCellRef().getRefId());
 
             if (!Misc::StringUtils::ciEqual(ptrItemId, packetRefId)) // if other item is now equipped
             {
@@ -485,7 +485,7 @@ void DedicatedPlayer::equipItem(std::string itemId, bool noSound)
     if (ptr.isEmpty()) return;
     for (const auto& itemPtr : ptr.getClass().getInventoryStore(ptr))
     {
-        if (::Misc::StringUtils::ciEqual(itemPtr.getCellRef().getRefId().getRefIdString(), itemId))
+        if (::Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), itemId))
         {
             std::shared_ptr<MWWorld::Action> action = itemPtr.getClass().use(itemPtr);
             action->execute(ptr, noSound);

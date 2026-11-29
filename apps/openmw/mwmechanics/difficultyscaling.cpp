@@ -1,5 +1,7 @@
 #include "difficultyscaling.hpp"
 
+#include <algorithm>
+
 #include <components/settings/values.hpp>
 
 
@@ -24,7 +26,16 @@ float scaleDamage(float damage, const MWWorld::Ptr& attacker, const MWWorld::Ptr
     static const float fDifficultyMult
         = MWBase::Environment::get().getESMStore()->get<ESM::GameSetting>().find("fDifficultyMult")->mValue.getFloat();
 
-    const float difficultyTerm = 0.01f * Settings::game().mDifficulty;
+    /*
+        Start of tes3mp change (major)
+
+        Use difficulty setting received from server instead of basing it on client settings
+
+        (coop 0.52, P60 : bloc 0.8.1 perdu a la fusion ; chaque joueur gardait sa propre difficulte)
+    */
+    const int difficultySetting = std::clamp(mwmp::Main::get().getLocalPlayer()->difficulty, -500, 500);
+    const float difficultyTerm = 0.01f * difficultySetting;
+    /* End of tes3mp change (major) */
 
     float x = 0;
     if (victim == player)

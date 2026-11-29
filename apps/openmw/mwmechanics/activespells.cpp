@@ -320,8 +320,12 @@ namespace MWMechanics
         auto* cellController = mwmp::Main::get().getCellController();
         const bool isLocalPlayer = ptr == getPlayer();
         const bool isLocalActor = !isLocalPlayer && cellController->isLocalActor(ptr);
-        for (const auto& spell : mQueue)
+        for (const auto& queued : mQueue)
         {
+            ActiveSpellParams spell = queued;
+            // (coop 0.52, P8) effets nuisibles d'un autre joueur ecartes si le serveur interdit ce PvP
+            if (isLocalPlayer && !MechanicsHelper::removePvpBlockedEffects(ptr, spell))
+                continue;
             const std::size_t before = mSpells.size();
             addToSpells(ptr, spell, context);
             if ((isLocalPlayer || isLocalActor) && mSpells.size() > before)
@@ -789,6 +793,10 @@ namespace MWMechanics
         float restoredTimeLeft = 0.f;
         for (const ActiveSpellParams& spell : mSpells)
         {
+            // Copies recues ont un identifiant texte ; les sorts propres a l'acteur (race, signe) un identifiant
+            // genere, que getRefIdString refuse (exception : retrait abandonne et image interrompue, P55)
+            if (!spell.mActiveSpellId.is<ESM::StringRefId>())
+                continue;
             const std::string& copyId = spell.mActiveSpellId.getRefIdString();
             if (copyId.rfind(base + "#", 0) == 0)
             {

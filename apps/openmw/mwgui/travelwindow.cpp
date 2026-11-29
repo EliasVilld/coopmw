@@ -235,7 +235,14 @@ namespace MWGui
                                               ->mValue.getFloat();
             int hours = static_cast<int>(d / fTravelTimeMult);
             MWBase::Environment::get().getMechanicsManager()->rest(hours, true);
-            MWBase::Environment::get().getWorld()->advanceTime(hours);
+            /*
+                Start of tes3mp change (major)
+
+                Multiplayer requires that time not get advanced here
+                (coop 0.52, P67 : bloc 0.8.1 perdu a la fusion ; l'horloge du voyageur avancait de plusieurs heures)
+            */
+            //MWBase::Environment::get().getWorld()->advanceTime(hours);
+            /* End of tes3mp change (major) */
         }
 
         MWBase::Environment::get().getWindowManager()->removeGuiMode(GM_Travel);

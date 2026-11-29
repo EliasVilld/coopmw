@@ -5,6 +5,7 @@
 
 #include "../mwworld/containerstore.hpp"
 #include "../mwworld/timestamp.hpp"
+#include "../mwmechanics/activespells.hpp"
 
 #include <osg/Quat>
 #include <osg/Vec3f>
@@ -17,6 +18,14 @@ namespace MWPhysics
 
 namespace MechanicsHelper
 {
+    // coop 0.52 (P57) : identifiant d'objet ou d'objet d'inventaire pour un paquet. Un enregistrement cree en jeu
+    // (mod Lua : world.createRecord, objets enchantes avant la reponse du serveur) a un identifiant genere, que
+    // getRefIdString refuse (exception qui interrompt l'image) : forme texte, comme RW(ESM::RefId&)
+    inline std::string netId(const ESM::RefId& id)
+    {
+        return id.is<ESM::StringRefId>() || id.empty() ? id.getRefIdString() : id.serializeText();
+    }
+
     osg::Vec3f getLinearInterpolation(osg::Vec3f start, osg::Vec3f end, float percent);
     ESM::Position getPositionFromVector(osg::Vec3f vector);
 
@@ -77,6 +86,9 @@ namespace MechanicsHelper
 
     // Collision of an item placed in the world when the server asks for it (ID_WORLD_COLLISION_OVERRIDE : all placed
     // objects, or some refIds), as the item classes did in 0.8.1 (their insertObject no longer exists in 0.52)
+    // Collision of a remote player (or of any other actor) disabled by the server (ID_WORLD_COLLISION_OVERRIDE)
+    bool isActorCollisionDisabled(const MWWorld::Ptr& ptr);
+
     void addPlacedObjectCollision(const MWWorld::Ptr& ptr, const std::string& mesh, const osg::Quat& rotation,
         MWPhysics::PhysicsSystem& physics);
 
@@ -99,6 +111,34 @@ namespace MechanicsHelper
     //       team, because it should technically be possible to be allied to someone
     //       who isn't mutually allied to you
     bool isTeamMember(const MWWorld::Ptr& playerChecked, const MWWorld::Ptr& playerWithTeam);
+
+    // coop 0.52 : reglages propres a la coop, envoyes par le serveur dans config.gameSettings (ID_GAME_SETTINGS) et
+    // jamais recopies dans les reglages d'OpenMW du joueur
+    inline constexpr const char* SETTING_ALLOW_PVP = "allow pvp";
+    inline constexpr const char* SETTING_ALLOW_PVP_IN_TEAM = "allow pvp in team";
+    bool isCoopSetting(const std::string& name);
+    // Valeur booleenne d'un reglage de la coop ("false"/"0" = faux), ou defaultValue si le serveur ne l'envoie pas
+    bool getCoopSetting(const std::string& name, bool defaultValue);
+    // P8 : attaque ou sort nuisible d'un joueur sur un autre interdit par les reglages du serveur (PvP, PvP entre
+    // allies). Reglages absents : permis, comme en TES3MP 0.8.1
+    bool isPvpBlocked(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim);
+    // P8 : retire d'un sort qui arrive sur la cible les effets nuisibles d'un lanceur joueur quand le PvP est bloque
+    // (tous les chemins : contact, projectile, zone, mods Lua). Faux s'il ne reste aucun effet
+    bool removePvpBlockedEffects(const MWWorld::Ptr& target, MWMechanics::ActiveSpells::ActiveSpellParams& params);
+
+    // P22 : fin de combat d'un acteur par script (StopCombat), envoyee comme ID_ACTOR_AI "COMBAT sans cible" : le
+    // serveur 0.8.1 le relaie tel quel, un client 0.8.1 l'ignore, le notre arrete le combat (DedicatedActor::setAi).
+    // Pas "CANCEL" : il viderait toute l'IA de l'acteur (un compagnon cesserait de suivre)
+    // wasInCombat : etat local avant l'arret. Un acteur dont un autre joueur a l'autorite n'a pas de combat dans
+    // son IA locale (elle tourne chez l'autorite) : l'arret est alors envoye sans condition, au plus 1 fois par
+    // seconde et par acteur (un script peut appeler StopCombat a chaque image)
+    void sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat);
+
+    // P26 : deplacement ou rotation d'un objet (non acteur) par script, envoye aux autres joueurs au plus toutes les
+    // 0,25 s par objet, toujours avec la derniere valeur (un mod qui anime un objet a chaque image n'inonde pas le
+    // reseau, et l'etat final arrive toujours). updateScriptedTransforms est appele a chaque image
+    void queueScriptedTransform(const MWWorld::Ptr& ptr, bool moved, bool rotated);
+    void updateScriptedTransforms(float dt);
 
     bool getSpellSuccess(std::string spellId, const MWWorld::Ptr& caster);
 

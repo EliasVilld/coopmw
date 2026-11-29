@@ -24,6 +24,8 @@
 #include "mtphysics.hpp"
 #include "trace.h"
 
+#include "../mwmp/MechanicsHelper.hpp"
+
 #include <cmath>
 
 namespace MWPhysics
@@ -122,6 +124,10 @@ namespace MWPhysics
         }
 
         addCollisionMask(getCollisionMask());
+        // tes3mp addition (coop 0.52, bloc 0.8.1 perdu, P64) : le serveur peut couper la collision des joueurs ou des
+        // acteurs (ID_WORLD_COLLISION_OVERRIDE)
+        if (MechanicsHelper::isActorCollisionDisabled(mPtr))
+            enableCollisionBody(false);
         updateCollisionObjectPositionUnsafe();
     }
 

@@ -78,6 +78,10 @@ namespace MWMechanics
         {
             if (!MWBase::Environment::get().getWorld()->getLOS(target, actor))
                 return false;
+            // tes3mp addition (coop 0.52, bloc 0.8.1 perdu, P64) : tentative d'arrestation, le joueur n'est plus "mort
+            // depuis la derniere tentative" ; inventaire et conteneur ouverts fermes
+            mwmp::Main::get().getLocalPlayer()->diedSinceArrestAttempt = false;
+            mwmp::Main::get().getLocalPlayer()->closeInventoryWindows();
             MWBase::Environment::get().getWindowManager()->pushGuiMode(
                 MWGui::GM_Dialogue, actor); // Arrest player when reached
             return true;

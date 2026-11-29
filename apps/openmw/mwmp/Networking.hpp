@@ -47,6 +47,14 @@ namespace mwmp
         bool isConnected();
         void disconnect();
         void setLastError(const std::string& msg) { lastError = msg; }
+
+        // coop 0.52 : mods Lua purement client (.omwscripts). Ils ne font pas partie de la liste de fichiers verifiee
+        // par le serveur (TES3MP 0.8.1 n'a pas de scripts Lua cote client) ; le serveur les autorise ou non par le
+        // reglage "allow client-only mods" de config.gameSettings (autorises s'il ne l'envoie pas)
+        static constexpr const char* CLIENT_ONLY_MODS_SETTING = "allow client-only mods";
+        const std::vector<std::string>& getClientOnlyMods() const { return clientOnlyMods; }
+        void applyClientOnlyModsPolicy(bool allowed);
+        void updateClientOnlyModsRefusal();
         const std::string& getLastError() const { return lastError; }
 
         LocalSystem *getLocalSystem();
@@ -58,6 +66,9 @@ namespace mwmp
     private:
         bool connected;
         std::string lastError;
+        std::vector<std::string> clientOnlyMods;
+        bool clientOnlyModsPolicyApplied = false;
+        bool clientOnlyModsRefusalShown = false;
         std::vector<std::vector<unsigned char>> pendingPackets;
         RakNet::RakPeerInterface *peer;
         RakNet::SystemAddress serverAddr;

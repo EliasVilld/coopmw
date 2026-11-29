@@ -2703,6 +2703,7 @@ namespace MWWorld
         // Forget the cell, as Cells::clear(cell) did in 0.8.1 (lost in the merge): it is reloaded from the
         // content files and the server data (cell reset)
         // (never an active or still initialized cell : its CellStore is referenced by the scene or by mwmp::Cell)
+        // (reset in place: pointers to the CellStore, such as the player's Mark or Lua cell objects, stay valid, P56)
         if (!isCellActive(cell) && !cellController->isInitializedCell(cell.getShortDescription()))
             mWorldModel.clearCellStore(cell);
     }

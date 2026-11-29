@@ -100,6 +100,8 @@ namespace MWGui
 
         getWidget(mBackButton, "BackButton");
         mBackButton->eventMouseButtonClick += MyGUI::newDelegate(this, &RaceDialog::onBackClicked);
+        // tes3mp change (coop 0.52, bloc 0.8.1 perdu) : pas de retour au choix du nom, le nom est celui du compte serveur
+        mBackButton->setVisible(false);
 
         getWidget(mOkButton, "OKButton");
         mOkButton->setCaption(
@@ -231,6 +233,9 @@ namespace MWGui
 
     void RaceDialog::onBackClicked(MyGUI::Widget* /*sender*/)
     {
+        // tes3mp addition (coop 0.52) : idem pour la manette (bouton B), le bouton Retour etant cache
+        if (!mBackButton->getVisible())
+            return;
         eventBack();
     }
 

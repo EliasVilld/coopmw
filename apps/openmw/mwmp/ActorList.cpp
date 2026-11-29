@@ -261,7 +261,7 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
         if (ptr.getCellRef().getMpRefNum() == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
-        actor.refId = ptr.getCellRef().getRefId().getRefIdString();
+        actor.refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
         actor.refNum = ptr.getCellRef().getMpRefNum();
         actor.mpNum = ptr.getCellRef().getMpNum();
 
@@ -276,7 +276,7 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
         if (ptr.getCellRef().getMpRefNum() == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
-        actor.refId = ptr.getCellRef().getRefId().getRefIdString();
+        actor.refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
         actor.refNum = ptr.getCellRef().getMpRefNum();
         actor.mpNum = ptr.getCellRef().getMpNum();
 

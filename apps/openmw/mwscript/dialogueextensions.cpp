@@ -215,7 +215,10 @@ namespace MWScript
                 if (player.getClass().getNpcStats(player).isWerewolf() && !greetWerewolves)
                     return;
 
-                MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_Dialogue, ptr);
+                // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : pas de nouveau dialogue si un dialogue est deja ouvert
+                // (le temps ne s'arrete pas en multijoueur : boucles de salutations sinon)
+                if (!MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_Dialogue))
+                    MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_Dialogue, ptr);
             }
         };
 

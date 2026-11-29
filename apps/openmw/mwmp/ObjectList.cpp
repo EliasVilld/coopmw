@@ -93,7 +93,7 @@ mwmp::BaseObject ObjectList::getBaseObjectFromPtr(const MWWorld::Ptr& ptr)
     else
     {
         baseObject.isPlayer = false;
-        baseObject.refId = ptr.getCellRef().getRefId().getRefIdString();
+        baseObject.refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
         baseObject.refNum = ptr.getCellRef().getMpRefNum();
         baseObject.mpNum = ptr.getCellRef().getMpNum();
     }
@@ -104,11 +104,11 @@ mwmp::BaseObject ObjectList::getBaseObjectFromPtr(const MWWorld::Ptr& ptr)
 void ObjectList::addContainerItem(mwmp::BaseObject& baseObject, const MWWorld::Ptr& itemPtr, int itemCount, int actionCount)
 {
     mwmp::ContainerItem containerItem;
-    containerItem.refId = itemPtr.getCellRef().getRefId().getRefIdString();
+    containerItem.refId = MechanicsHelper::netId(itemPtr.getCellRef().getRefId());
     containerItem.count = itemCount;
     containerItem.charge = itemPtr.getCellRef().getCharge();
     containerItem.enchantmentCharge = itemPtr.getCellRef().getEnchantmentCharge();
-    containerItem.soul = itemPtr.getCellRef().getSoul().getRefIdString();
+    containerItem.soul = MechanicsHelper::netId(itemPtr.getCellRef().getSoul());
     containerItem.actionCount = actionCount;
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "--- Adding container item %s to packet with count %i and actionCount %i",
@@ -120,11 +120,11 @@ void ObjectList::addContainerItem(mwmp::BaseObject& baseObject, const MWWorld::P
 void ObjectList::addContainerItem(mwmp::BaseObject& baseObject, const MWGui::ItemStack& itemStack, int itemCount, int actionCount)
 {
     mwmp::ContainerItem containerItem;
-    containerItem.refId = itemStack.mBase.getCellRef().getRefId().getRefIdString();
+    containerItem.refId = MechanicsHelper::netId(itemStack.mBase.getCellRef().getRefId());
     containerItem.count = itemCount;
     containerItem.charge = itemStack.mBase.getCellRef().getCharge();
     containerItem.enchantmentCharge = itemStack.mBase.getCellRef().getEnchantmentCharge();
-    containerItem.soul = itemStack.mBase.getCellRef().getSoul().getRefIdString();
+    containerItem.soul = MechanicsHelper::netId(itemStack.mBase.getCellRef().getSoul());
     containerItem.actionCount = actionCount;
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "--- Adding container item %s to packet with count %i and actionCount %i",
@@ -256,11 +256,11 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
                     // accounting for charge
                     for (const auto itemPtr : containerStore)
                     {
-                        if (Misc::StringUtils::ciEqual(itemPtr.getCellRef().getRefId().getRefIdString(), containerItem.refId))
+                        if (Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), containerItem.refId))
                         {
                             if (itemPtr.getCellRef().getCharge() == containerItem.charge &&
                                 itemPtr.getCellRef().getEnchantmentCharge() == containerItem.enchantmentCharge &&
-                                Misc::StringUtils::ciEqual(itemPtr.getCellRef().getSoul().getRefIdString(), containerItem.soul))
+                                Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getSoul()), containerItem.soul))
                             {
                                 // Store the sound of the first item in a TAKE_ALL
                                 if (isLocalTakeAll && takeAllSound.empty())
@@ -1271,7 +1271,7 @@ void ObjectList::addObjectHit(const MWWorld::Ptr& ptr, const MWWorld::Ptr& hitti
 
 void ObjectList::addObjectPlace(const MWWorld::Ptr& ptr, bool droppedByPlayer)
 {
-    if (ptr.getCellRef().getRefId().getRefIdString().find("$dynamic") != std::string::npos)
+    if (MechanicsHelper::netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
     {
         MWBase::Environment::get().getWindowManager()->messageBox("You cannot place unsynchronized custom items in multiplayer.");
         return;
@@ -1282,7 +1282,7 @@ void ObjectList::addObjectPlace(const MWWorld::Ptr& ptr, bool droppedByPlayer)
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
     baseObject.charge = ptr.getCellRef().getCharge();
     baseObject.enchantmentCharge = ptr.getCellRef().getEnchantmentCharge();
-    baseObject.soul = ptr.getCellRef().getSoul().getRefIdString();
+    baseObject.soul = MechanicsHelper::netId(ptr.getCellRef().getSoul());
     baseObject.droppedByPlayer = droppedByPlayer;
     baseObject.hasContainer = ptr.getClass().hasContainerStore(ptr);
 
@@ -1302,7 +1302,7 @@ void ObjectList::addObjectPlace(const MWWorld::Ptr& ptr, bool droppedByPlayer)
 
 void ObjectList::addObjectSpawn(const MWWorld::Ptr& ptr)
 {
-    if (ptr.getCellRef().getRefId().getRefIdString().find("$dynamic") != std::string::npos)
+    if (MechanicsHelper::netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
     {
         MWBase::Environment::get().getWindowManager()->messageBox("You're trying to spawn a custom object lacking a server-given refId, "
             "and those cannot be synchronized in multiplayer.");
@@ -1414,6 +1414,27 @@ void ObjectList::addObjectTrap(const MWWorld::Ptr& ptr, const ESM::Position& pos
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
     baseObject.isDisarmed = isDisarmed;
     baseObject.position = pos;
+    addBaseObject(baseObject);
+}
+
+// coop 0.52 (P26) : position et rotation d'un objet deplace par script (SetPos, SetAngle). En 0.8.1, ces paquets ne
+// partaient que du serveur ; il les relaie aussi quand ils viennent d'un client (traitement par defaut : renvoi aux
+// autres joueurs, sans sauvegarde)
+void ObjectList::addObjectMove(const MWWorld::Ptr& ptr)
+{
+    cell = ptr.getCell()->getCell()->getEsm3();
+
+    mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
+    baseObject.position = ptr.getRefData().getPosition();
+    addBaseObject(baseObject);
+}
+
+void ObjectList::addObjectRotate(const MWWorld::Ptr& ptr)
+{
+    cell = ptr.getCell()->getCell()->getEsm3();
+
+    mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
+    baseObject.position = ptr.getRefData().getPosition();
     addBaseObject(baseObject);
 }
 
@@ -1597,6 +1618,18 @@ void ObjectList::sendObjectTrap()
 {
     mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_TRAP)->setObjectList(this);
     mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_TRAP)->Send();
+}
+
+void ObjectList::sendObjectMove()
+{
+    mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_MOVE)->setObjectList(this);
+    mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_MOVE)->Send();
+}
+
+void ObjectList::sendObjectRotate()
+{
+    mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_ROTATE)->setObjectList(this);
+    mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_ROTATE)->Send();
 }
 
 void ObjectList::sendObjectScale()

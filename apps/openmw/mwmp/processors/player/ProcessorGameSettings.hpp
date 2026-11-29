@@ -6,6 +6,9 @@
 #include "apps/openmw/mwgui/windowmanagerimp.hpp"
 
 #include "../PlayerProcessor.hpp"
+#include "../Main.hpp"
+#include "../Networking.hpp"
+#include "../MechanicsHelper.hpp"
 
 namespace mwmp
 {
@@ -52,10 +55,18 @@ namespace mwmp
 
                 MWBase::Environment::get().getWorld()->setPhysicsFramerate(player->physicsFramerate);
 
+                // coop 0.52 : mods Lua purement client, autorises si le serveur n'envoie pas ce reglage. Cle propre a
+                // la coop : jamais recopiee dans les reglages d'OpenMW (elle finirait dans settings.cfg)
+                bool clientOnlyModsAllowed = true;
                 for (auto setting : player->gameSettings)
                 {
+                    if (setting.first == Networking::CLIENT_ONLY_MODS_SETTING)
+                        clientOnlyModsAllowed = setting.second != "false" && setting.second != "0";
+                    if (MechanicsHelper::isCoopSetting(setting.first))
+                        continue; // lu dans player->gameSettings au besoin (MechanicsHelper::getCoopSetting)
                     Settings::Manager::setString(setting.first, GAME_SETTING_CATEGORY, setting.second);
                 }
+                Main::get().getNetworking()->applyClientOnlyModsPolicy(clientOnlyModsAllowed);
 
                 // Only read VR settings for players using a VR build
 #ifdef USE_OPENXR

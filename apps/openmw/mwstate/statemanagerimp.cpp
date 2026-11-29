@@ -1,5 +1,8 @@
 #include "statemanagerimp.hpp"
 
+#include "../mwmp/Main.hpp"
+#include "../mwmp/Networking.hpp"
+
 #include <filesystem>
 
 #include <SDL_clipboard.h>
@@ -370,6 +373,16 @@ void MWState::StateManager::saveGame(std::string_view description, const Slot* s
 
 void MWState::StateManager::quickSave(std::string name)
 {
+    /*
+        Start of tes3mp change (major)
+
+        It should not be possible to quicksave the game in multiplayer, so it has been disabled
+        (coop 0.52, P63 : bloc 0.8.1 perdu a la fusion)
+    */
+    if (mwmp::Main::isInitialized())
+        return;
+    /* End of tes3mp change (major) */
+
     if (!(mState == State_Running
             && MWBase::Environment::get().getWorld()->getGlobalInt(MWWorld::Globals::sCharGenState) == -1 // char gen
             && MWBase::Environment::get().getWindowManager()->isSavingAllowed()))
@@ -706,6 +719,17 @@ void MWState::StateManager::printSavegameFormatError(
 
 void MWState::StateManager::quickLoad()
 {
+    /*
+        Start of tes3mp change (major)
+
+        It should not be possible to quickload the game in multiplayer, so it has been disabled
+        (coop 0.52, P63 : bloc 0.8.1 perdu a la fusion ; charger une partie solo en ligne remplacait le monde local.
+        Hors connexion, le chargement reste permis comme pour le bouton Charger du menu)
+    */
+    if (mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected())
+        return;
+    /* End of tes3mp change (major) */
+
     if (Character* currentCharacter = getCurrentCharacter())
     {
         if (currentCharacter->begin() == currentCharacter->end())

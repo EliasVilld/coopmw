@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <chrono>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 #include <components/misc/strings/algorithm.hpp>
@@ -315,6 +316,8 @@ MWWorld::TimeStamp MechanicsHelper::takeActiveSpellStamp(const ESM::RefId& activ
     auto it = sSentActiveSpellStamps.find(activeSpellId);
     if (it == sSentActiveSpellStamps.end())
     {
+        if (!activeSpellId.is<ESM::StringRefId>())
+            return MWWorld::TimeStamp(); // identifiant genere : ni envoye ici, ni copie reseau (P55)
         // Instance restored by the server (reconnection) or received before taking authority over an actor: its id
         // carries the token chosen at its addition (see networkActiveSpellId), which the server kept
         const std::string& key = activeSpellId.getRefIdString();
@@ -417,8 +420,8 @@ void MechanicsHelper::updateRangedAttack(const MWWorld::Ptr& actor, const MWWorl
     {
         // Several projectiles can be in the air at once, so the weapon and ammo travel with each shot
         localAttack->attackStrength = attackStrength;
-        localAttack->rangedWeaponId = weapon.getCellRef().getRefId().getRefIdString();
-        localAttack->rangedAmmoId = ammo.isEmpty() ? std::string() : ammo.getCellRef().getRefId().getRefIdString();
+        localAttack->rangedWeaponId = MechanicsHelper::netId(weapon.getCellRef().getRefId());
+        localAttack->rangedAmmoId = ammo.isEmpty() ? std::string() : MechanicsHelper::netId(ammo.getCellRef().getRefId());
         localAttack->projectileOrigin.origin[0] = launchPos.x();
         localAttack->projectileOrigin.origin[1] = launchPos.y();
         localAttack->projectileOrigin.origin[2] = launchPos.z();
@@ -492,6 +495,15 @@ void MechanicsHelper::sendActorCellChangeIfMoved(const MWWorld::Ptr& actor, cons
     actorList->sendCellChangeActors();
 }
 
+bool MechanicsHelper::isActorCollisionDisabled(const MWWorld::Ptr& ptr)
+{
+    // Comme 0.8.1 : joueurs distants selon hasPlayerCollision, autres acteurs (joueur local compris) selon hasActorCollision
+    const mwmp::BaseWorldstate* worldstate = mwmp::Main::get().getNetworking()->getWorldstate();
+    if (mwmp::PlayerList::isDedicatedPlayer(ptr))
+        return !worldstate->hasPlayerCollision;
+    return !worldstate->hasActorCollision;
+}
+
 void MechanicsHelper::addPlacedObjectCollision(const MWWorld::Ptr& ptr, const std::string& mesh,
     const osg::Quat& rotation, MWPhysics::PhysicsSystem& physics)
 {
@@ -505,10 +517,19 @@ void MechanicsHelper::addPlacedObjectCollision(const MWWorld::Ptr& ptr, const st
         && type != ESM::Weapon::sRecordId)
         return;
     mwmp::BaseWorldstate* worldstate = mwmp::Main::get().getNetworking()->getWorldstate();
-    // Identifiants sans tenir compte de la casse : le serveur les envoie tels que tapes, le moteur garde ceux des donnees
-    const std::string refId = ptr.getCellRef().getRefId().getRefIdString();
-    const bool enforced = std::any_of(worldstate->enforcedCollisionRefIds.begin(), worldstate->enforcedCollisionRefIds.end(),
-        [&](const std::string& id) { return Misc::StringUtils::ciEqual(id, refId); });
+    // Appele pour chaque objet insere : tests bon marche d'abord
+    if (!worldstate->hasPlacedObjectCollision && worldstate->enforcedCollisionRefIds.empty())
+        return;
+    // Identifiants sans tenir compte de la casse : le serveur les envoie tels que tapes, le moteur garde ceux des donnees.
+    // Un enregistrement cree par un mod Lua a un identifiant genere, que getRefIdString refuse (exception)
+    const ESM::RefId& id = ptr.getCellRef().getRefId();
+    bool enforced = false;
+    if (id.is<ESM::StringRefId>())
+    {
+        const std::string& refId = id.getRefIdString();
+        enforced = std::any_of(worldstate->enforcedCollisionRefIds.begin(), worldstate->enforcedCollisionRefIds.end(),
+            [&](const std::string& enforcedId) { return Misc::StringUtils::ciEqual(enforcedId, refId); });
+    }
     if (!worldstate->hasPlacedObjectCollision && !enforced)
         return;
     physics.addObject(ptr, VFS::Path::Normalized(mesh), rotation,
@@ -586,12 +607,12 @@ mwmp::Item MechanicsHelper::getItem(const MWWorld::Ptr& itemPtr, int count)
     if (itemPtr.getClass().isGold(itemPtr))
         item.refId = MWWorld::ContainerStore::sGoldId.getRefIdString();
     else
-        item.refId = itemPtr.getCellRef().getRefId().getRefIdString();
+        item.refId = MechanicsHelper::netId(itemPtr.getCellRef().getRefId());
 
     item.count = count;
     item.charge = itemPtr.getCellRef().getCharge();
     item.enchantmentCharge = itemPtr.getCellRef().getEnchantmentCharge();
-    item.soul = itemPtr.getCellRef().getSoul().getRefIdString();
+    item.soul = MechanicsHelper::netId(itemPtr.getCellRef().getSoul());
 
     return item;
 }
@@ -731,6 +752,154 @@ bool MechanicsHelper::isTeamMember(const MWWorld::Ptr& playerChecked, const MWWo
     return isTeamMember;
 }
 
+bool MechanicsHelper::isCoopSetting(const std::string& name)
+{
+    return name == SETTING_ALLOW_PVP || name == SETTING_ALLOW_PVP_IN_TEAM
+        || name == mwmp::Networking::CLIENT_ONLY_MODS_SETTING;
+}
+
+bool MechanicsHelper::getCoopSetting(const std::string& name, bool defaultValue)
+{
+    const auto& settings = mwmp::Main::get().getLocalPlayer()->gameSettings;
+    const auto it = settings.find(name);
+    if (it == settings.end())
+        return defaultValue;
+    return it->second != "false" && it->second != "0";
+}
+
+bool MechanicsHelper::isPvpBlocked(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim)
+{
+    if (attacker.isEmpty() || victim.isEmpty() || attacker == victim)
+        return false;
+    const MWWorld::Ptr localPlayer = MWMechanics::getPlayer();
+    const auto isPlayer = [&](const MWWorld::Ptr& ptr) { return ptr == localPlayer || PlayerList::isDedicatedPlayer(ptr); };
+    if (!isPlayer(attacker) || !isPlayer(victim))
+        return false;
+    if (!getCoopSetting(SETTING_ALLOW_PVP, true))
+        return true;
+    const bool sameTeam = isTeamMember(victim, attacker) || isTeamMember(attacker, victim);
+    return sameTeam && !getCoopSetting(SETTING_ALLOW_PVP_IN_TEAM, true);
+}
+
+namespace
+{
+    constexpr float sScriptedTransformInterval = 0.25f;
+
+    struct PendingTransform
+    {
+        bool moved = false;
+        bool rotated = false;
+        float sinceSent = sScriptedTransformInterval; // first change goes out at once
+    };
+
+    std::map<ESM::RefNum, PendingTransform> sPendingTransforms;
+
+    void sendTransform(const MWWorld::Ptr& ptr, PendingTransform& pending)
+    {
+        mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+        if (pending.moved)
+        {
+            objectList->reset();
+            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+            objectList->addObjectMove(ptr);
+            objectList->sendObjectMove();
+        }
+        if (pending.rotated)
+        {
+            objectList->reset();
+            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+            objectList->addObjectRotate(ptr);
+            objectList->sendObjectRotate();
+        }
+        pending.moved = pending.rotated = false;
+        pending.sinceSent = 0.f;
+    }
+}
+
+void MechanicsHelper::queueScriptedTransform(const MWWorld::Ptr& ptr, bool moved, bool rotated)
+{
+    if (ptr.isEmpty() || !ptr.isInCell() || ptr.getClass().isActor() || !mwmp::Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    const ESM::RefNum refNum = ptr.getCellRef().getRefNum();
+    if (!refNum.hasContentFile() && refNum.mIndex == 0)
+        return;
+    PendingTransform& pending = sPendingTransforms[refNum];
+    pending.moved |= moved;
+    pending.rotated |= rotated;
+    if (pending.sinceSent >= sScriptedTransformInterval)
+        sendTransform(ptr, pending);
+}
+
+void MechanicsHelper::updateScriptedTransforms(float dt)
+{
+    for (auto it = sPendingTransforms.begin(); it != sPendingTransforms.end();)
+    {
+        PendingTransform& pending = it->second;
+        pending.sinceSent += dt;
+        if ((pending.moved || pending.rotated) && pending.sinceSent >= sScriptedTransformInterval)
+        {
+            // Looked up again: the object may have changed cell or been unloaded since
+            const MWWorld::Ptr ptr = MWBase::Environment::get().getWorldModel()->getPtr(it->first);
+            if (!ptr.isEmpty() && ptr.isInCell())
+                sendTransform(ptr, pending);
+            else
+                pending.moved = pending.rotated = false;
+        }
+        if (!pending.moved && !pending.rotated && pending.sinceSent > 5.f)
+            it = sPendingTransforms.erase(it);
+        else
+            ++it;
+    }
+}
+
+bool MechanicsHelper::removePvpBlockedEffects(const MWWorld::Ptr& target, MWMechanics::ActiveSpells::ActiveSpellParams& params)
+{
+    const MWWorld::Ptr caster = MWBase::Environment::get().getWorldModel()->getPtr(params.getCaster());
+    if (!isPvpBlocked(caster, target))
+        return true;
+    const auto& store = MWBase::Environment::get().getESMStore()->get<ESM::MagicEffect>();
+    auto& effects = params.getEffects();
+    const std::size_t before = effects.size();
+    effects.erase(std::remove_if(effects.begin(), effects.end(), [&](const MWMechanics::ActiveSpells::ActiveEffect& effect) {
+        const ESM::MagicEffect* magicEffect = store.search(effect.mEffectId);
+        return magicEffect != nullptr && (magicEffect->mData.mFlags & ESM::MagicEffect::Harmful);
+    }), effects.end());
+    if (effects.size() != before)
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Ignored %d harmful effect(s) of %s: PvP not allowed by the server",
+            (int)(before - effects.size()), params.getSourceSpellId().toDebugString().c_str());
+    return !effects.empty();
+}
+
+void MechanicsHelper::sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat)
+{
+    if (actor.isEmpty() || !actor.isInCell() || !mwmp::Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    if (!wasInCombat)
+    {
+        if (!mwmp::Main::get().getCellController()->isDedicatedActor(actor))
+            return;
+        static std::map<ESM::RefNum, std::chrono::steady_clock::time_point> lastSent;
+        const auto now = std::chrono::steady_clock::now();
+        auto& last = lastSent[actor.getCellRef().getRefNum()];
+        if (now - last < std::chrono::seconds(1))
+            return;
+        last = now;
+    }
+    mwmp::BaseActor baseActor;
+    baseActor.refNum = actor.getCellRef().getMpRefNum();
+    baseActor.mpNum = actor.getCellRef().getMpNum();
+    baseActor.aiAction = mwmp::BaseActorList::COMBAT;
+    baseActor.hasAiTarget = false;
+
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(baseActor);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI stop combat about %s %i-%i",
+        actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum);
+    actorList->sendAiActors();
+}
+
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Processing attack from %s of type %i, pressed %s, success %s, block %s, damage %f",
@@ -772,6 +941,13 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
             victim = controller->getDedicatedActor(attack.target.refNum, attack.target.mpNum)->getPtr();
     }
 
+    // P8 : coup d'un joueur sur un joueur interdit par les reglages du serveur : ni degats ni enchantement
+    if (attack.isHit && isPvpBlocked(attacker, victim))
+    {
+        LOG_APPEND(TimedLog::LOG_INFO, "- hit ignored: PvP not allowed by the server for these players");
+        return;
+    }
+
     if (attack.isHit)
     {
         bool isRanged = attack.type == attack.RANGED;
@@ -798,7 +974,7 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
             // no longer exists, add it back temporarily.
             if (isRanged)
             {
-                if (weaponPtr.isEmpty() || !Misc::StringUtils::ciEqual(weaponPtr.getCellRef().getRefId().getRefIdString(), attack.rangedWeaponId))
+                if (weaponPtr.isEmpty() || !Misc::StringUtils::ciEqual(MechanicsHelper::netId(weaponPtr.getCellRef().getRefId()), attack.rangedWeaponId))
                 {
                     weaponPtr = inventoryStore.search(ESM::RefId::stringRefId(attack.rangedWeaponId));
 
@@ -815,7 +991,7 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
                         MWWorld::InventoryStore::Slot_Ammunition);
                     ammoPtr = ammoSlot != inventoryStore.end() ? *ammoSlot : MWWorld::Ptr();
 
-                    if (ammoPtr.isEmpty() || !Misc::StringUtils::ciEqual(ammoPtr.getCellRef().getRefId().getRefIdString(), attack.rangedAmmoId))
+                    if (ammoPtr.isEmpty() || !Misc::StringUtils::ciEqual(MechanicsHelper::netId(ammoPtr.getCellRef().getRefId()), attack.rangedAmmoId))
                     {
                         ammoPtr = inventoryStore.search(ESM::RefId::stringRefId(attack.rangedAmmoId));
 
@@ -966,7 +1142,7 @@ void MechanicsHelper::processCast(Cast cast, const MWWorld::Ptr& caster)
         MWWorld::ContainerStoreIterator it = inventoryStore.begin();
         for (; it != inventoryStore.end(); ++it)
         {
-            if (Misc::StringUtils::ciEqual(it->getCellRef().getRefId().getRefIdString(), cast.itemId))
+            if (Misc::StringUtils::ciEqual(MechanicsHelper::netId(it->getCellRef().getRefId()), cast.itemId))
                 break;
         }
 
@@ -1047,10 +1223,10 @@ MWWorld::Ptr MechanicsHelper::getItemPtrFromStore(const mwmp::Item& item, MWWorl
     for (auto storeIterator = store.begin(); storeIterator != store.end(); ++storeIterator)
     {
         // Enchantment charges are often in the process of refilling themselves, so don't check for them here
-        if (Misc::StringUtils::ciEqual(item.refId, storeIterator->getCellRef().getRefId().getRefIdString()) &&
+        if (Misc::StringUtils::ciEqual(item.refId, MechanicsHelper::netId(storeIterator->getCellRef().getRefId())) &&
             item.count == storeIterator->getCellRef().getCount() &&
             item.charge == storeIterator->getCellRef().getCharge() &&
-            Misc::StringUtils::ciEqual(item.soul, storeIterator->getCellRef().getSoul().getRefIdString()))
+            Misc::StringUtils::ciEqual(item.soul, MechanicsHelper::netId(storeIterator->getCellRef().getSoul())))
         {
             // If we have no closestPtr, set it to the Ptr corresponding to this storeIterator; otherwise, make
             // sure the storeIterator's enchantmentCharge is closer to our goal than that of the previous closestPtr

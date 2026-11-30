@@ -21,6 +21,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ActorList.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/CellController.hpp" // coop 0.52, P86
 #include "../mwgui/windowmanagerimp.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
@@ -217,7 +218,7 @@ namespace MWMechanics
             {
                 MechanicsHelper::resetAttack(localAttack);
                 localAttack->pressed = storage.mAttack;
-                localAttack->shouldSend = true;
+                MechanicsHelper::sendLocalAttackNow(actor, *localAttack); // tes3mp change (coop 0.52, P86): at once like the press, not a frame later
             }
             /* End of tes3mp addition */
         }
@@ -265,7 +266,7 @@ namespace MWMechanics
         if (!canFight(actor, target))
         {
             storage.stopAttack();
-            stats.setAttackingOrSpell(false);
+            if (!mwmp::Main::get().getCellController()->isDedicatedActor(actor)) stats.setAttackingOrSpell(false); // tes3mp change (coop 0.52, P86): a copy's press comes from the authority
 
                 /*
                 Start of tes3mp addition
@@ -394,7 +395,7 @@ namespace MWMechanics
                 {
                     storage.mUseCustomDestination = false;
                     storage.stopAttack();
-                    stats.setAttackingOrSpell(false);
+                    if (!mwmp::Main::get().getCellController()->isDedicatedActor(actor)) stats.setAttackingOrSpell(false); // tes3mp change (coop 0.52, P86): a copy's press comes from the authority
                     currentAction = std::make_unique<ActionFlee>();
                     actionCooldown = currentAction->getActionCooldown();
                     storage.startFleeing();
@@ -707,6 +708,7 @@ namespace MWMechanics
     void AiCombatStorage::updateAttack(const MWWorld::Ptr& actor, CharacterController& characterController,
         const ESM::Weapon* weapon, bool distantCombat, float duration)
     {
+        if (mwmp::Main::get().getCellController()->isDedicatedActor(actor)) return; // tes3mp addition (coop 0.52, P86): a copy attacks only when the authority does
         const MWWorld::Class& actorClass = actor.getClass();
         MWMechanics::CreatureStats& actorStats = actorClass.getCreatureStats(actor);
 
@@ -735,7 +737,7 @@ namespace MWMechanics
                 */
                 mwmp::Attack *localAttack = MechanicsHelper::getLocalAttack(actor);
 
-                if (localAttack && localAttack->pressed != true)
+                if (localAttack) // tes3mp change (coop 0.52, P86): sent even when the release of the previous attack was not
                 {
                     MechanicsHelper::resetAttack(localAttack);
                     localAttack->type = distantCombat ? mwmp::Attack::RANGED : mwmp::Attack::MELEE;

@@ -12,6 +12,11 @@
 #include <osg/Vec3f>
 
 
+namespace MWRender
+{
+    class Animation;
+}
+
 namespace MWPhysics
 {
     class PhysicsSystem;
@@ -40,6 +45,19 @@ namespace MechanicsHelper
     // P81 : record the melee attack type chosen by the character controller of the local player or a local actor,
     // so the copies on other clients play the same one
     void recordLocalAttackType(const MWWorld::Ptr& ptr, const std::string& attackType);
+
+    // P86 : send a local actor's attack packet at once (the release, like the press, so the copies hold it as long)
+    void sendLocalAttackNow(const MWWorld::Ptr& actor, mwmp::Attack& attack);
+
+    // P86 : tell a copied actor (DedicatedActor) that its character controller started winding up an attack, so it
+    // releases the received press after as long as the authority held it (instant: animation without wind up)
+    void notifyDedicatedWindUp(const MWWorld::Ptr& ptr, bool instant);
+
+    // P89 : attack group of a non-bipedal creature (attack1/2/3, swimattack1/2/3) chosen from the melee attack type
+    // (chop, slash, thrust: the one sent by the authority, or received by a copy), so both clients play the same
+    // one; randomGroup (the engine's random choice) is kept when there is no type or no such group
+    std::string chooseCreatureAttackGroup(const MWWorld::Ptr& ptr, std::string_view attackType,
+        const std::string& randomGroup, const MWRender::Animation& animation);
 
     mwmp::Cast *getLocalCast(const MWWorld::Ptr& ptr);
     mwmp::Cast *getDedicatedCast(const MWWorld::Ptr& ptr);

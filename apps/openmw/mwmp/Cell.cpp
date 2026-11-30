@@ -143,7 +143,12 @@ void Cell::updateDedicated(float dt)
 void Cell::applyDedicatedMovement()
 {
     for (auto &actor : dedicatedActors)
+    {
         actor.second->setMovementSettings();
+        // coop 0.52 (P79): the copy's own AiWander sheathes it every frame (draw state "nothing"), so a creature
+        // copy never got ready to attack before a hit gave it its own AiCombat; the authority's draw state wins
+        actor.second->setAnimFlags();
+    }
 }
 
 void Cell::readPositions(ActorList& actorList)
@@ -400,6 +405,8 @@ void Cell::readAttack(ActorList& actorList)
             actor->attack = baseActor.attack;
 
             MechanicsHelper::processAttack(actor->attack, actor->getPtr());
+            if (actor->attack.type == mwmp::Attack::MELEE)
+                actor->receiveAttackPress(); // P86
         }
     }
 }

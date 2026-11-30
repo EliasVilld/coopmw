@@ -6,6 +6,7 @@
 
 #include <components/misc/rng.hpp>
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -62,6 +63,7 @@
 #include "PlayerList.hpp"
 #include "ObjectList.hpp"
 #include "CellController.hpp"
+#include "DedicatedActor.hpp"
 
 using namespace mwmp;
 
@@ -163,6 +165,54 @@ Attack *MechanicsHelper::getDedicatedAttack(const MWWorld::Ptr& ptr)
         else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getDedicatedAttack: getDedicatedActor nullptr for %s", ptr.getCellRef().getRefId().toDebugString().c_str());
     }
     return nullptr;
+}
+
+void MechanicsHelper::sendLocalAttackNow(const MWWorld::Ptr& actor, Attack& attack)
+{
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAttackActor(actor, attack);
+    actorList->sendAttackActors();
+    attack.shouldSend = false;
+}
+
+void MechanicsHelper::notifyDedicatedWindUp(const MWWorld::Ptr& ptr, bool instant)
+{
+    if (!mwmp::Main::get().getCellController()->isDedicatedActor(ptr))
+        return;
+
+    if (DedicatedActor* actor = mwmp::Main::get().getCellController()->getDedicatedActor(ptr))
+        actor->onAttackWindUp(instant);
+}
+
+std::string MechanicsHelper::chooseCreatureAttackGroup(const MWWorld::Ptr& ptr, std::string_view attackType,
+    const std::string& randomGroup, const MWRender::Animation& animation)
+{
+    Attack* dedicatedAttack = getDedicatedAttack(ptr);
+    std::string_view type = dedicatedAttack != nullptr ? std::string_view(dedicatedAttack->attackAnimation) : attackType;
+
+    int index = 0;
+    if (type == "chop")
+        index = 1;
+    else if (type == "slash")
+        index = 2;
+    else if (type == "thrust")
+        index = 3;
+
+    // randomGroup is "attackN" or "swimattackN": keep its prefix (swimming or not)
+    std::string prefix = randomGroup;
+    while (!prefix.empty() && std::isdigit(static_cast<unsigned char>(prefix.back())))
+        prefix.pop_back();
+
+    int count = 0;
+    while (animation.hasAnimation(prefix + std::to_string(count + 1)))
+        ++count;
+
+    if (index == 0 || count == 0)
+        return randomGroup;
+
+    return prefix + std::to_string((index - 1) % count + 1);
 }
 
 void MechanicsHelper::recordLocalAttackType(const MWWorld::Ptr& ptr, const std::string& attackType)
@@ -1064,6 +1114,35 @@ void MechanicsHelper::sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat
     actorList->sendAiActors();
 }
 
+// P75: the attacker aims at a copy that can be late: the victim may have been resurrected, teleported or gone through
+// a door while the hit travelled. Only the victim's owner knows where it is. True when a victim simulated here is not in
+// the attacker's cell (any cell of the same exterior), or is far from the impact point.
+static bool isVictimOutOfReach(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, const osg::Vec3f& hitPosition)
+{
+    if (victim.isEmpty()
+        || (victim != MWMechanics::getPlayer() && !mwmp::Main::get().getCellController()->isLocalActor(victim)))
+        return false;
+
+    // The impact point is on the victim's body (about 130 units high), and a legitimate victim has moved since: 1024
+    // units (about 15 m) cover the fastest normal run (550 units/s) for more than 1.5 s of delay. Resurrections and
+    // teleports go much further.
+    constexpr float maxDistance = 1024.f;
+
+    const MWWorld::Cell& attackerCell = *attacker.getCell()->getCell();
+    const MWWorld::Cell& victimCell = *victim.getCell()->getCell();
+    const bool sameSpace = attacker.getCell() == victim.getCell()
+        || (attackerCell.isExterior() && victimCell.isExterior()
+            && attackerCell.getWorldSpace() == victimCell.getWorldSpace());
+    const float distance = (victim.getRefData().getPosition().asVec3() - hitPosition).length();
+
+    if (sameSpace && distance <= maxDistance)
+        return false;
+
+    LOG_APPEND(TimedLog::LOG_INFO, "- hit ignored: victim out of reach (%s cell, %f units from the impact point)",
+        sameSpace ? "same" : "other", distance);
+    return true;
+}
+
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Processing attack from %s of type %i (%s), pressed %s, success %s, block %s, damage %f",
@@ -1086,7 +1165,9 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
             LOG_APPEND(TimedLog::LOG_VERBOSE, "- animation: %s", attack.attackAnimation.c_str());
     }
 
-    MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(attacker, attack.pressed);
+    // P86 : a copied actor's melee press is held by DedicatedActor::receiveAttackPress (called by Cell::readAttack)
+    if (attack.type != attack.MELEE || !mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
+        MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(attacker, attack.pressed);
 
     MWWorld::Ptr victim;
 
@@ -1112,6 +1193,10 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
         LOG_APPEND(TimedLog::LOG_INFO, "- hit ignored: PvP not allowed by the server for these players");
         return;
     }
+
+    // P75: neither damage nor enchantment for a victim that is no longer where the attacker saw it
+    if (attack.isHit && isVictimOutOfReach(attacker, victim, attack.hitPosition.asVec3()))
+        return;
 
     if (attack.isHit)
     {

@@ -96,8 +96,11 @@ namespace MWWorld
                 actor.getClass().getCreatureStats(actor).getAiSequence().stopCombat();
                 return;
             }
-            else
-                teleported = world->moveObject(actor, &worldModel->getCell(mCellId), mPosition.asVec3(), true, true);
+            /* tes3mp change (coop 0.52, P93): assign the destination cell, lost at the merge */
+            newCellStore = &worldModel->getCell(mCellId);
+            /* tes3mp addition (coop 0.52, P93): let a DedicatedActor's cell change be approved */
+            if (cellController->isDedicatedActor(actor)) cellController->getDedicatedActor(actor)->cell = newCellStore->getCell()->getEsm3();
+            teleported = world->moveObject(actor, newCellStore, mPosition.asVec3(), true, true);
 
                 /*
                 Start of tes3mp addition

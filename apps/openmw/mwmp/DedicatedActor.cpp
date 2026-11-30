@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include <components/misc/resourcehelpers.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
@@ -58,6 +60,8 @@ DedicatedActor::~DedicatedActor()
 
 void DedicatedActor::update(float dt)
 {
+    updateAttackHold(dt); // P86
+
     // Only move and set anim flags if the framerate isn't too low
     if (dt < 0.1)
     {
@@ -66,6 +70,82 @@ void DedicatedActor::update(float dt)
     }
 
     setStatsDynamic();
+}
+
+// P86 : the copy's own AiCombat no longer writes its attack flag (aicombat.cpp); the received press drives it alone.
+// A press is applied at once, but its release waits until the copy has started the wind up (it may still be ending
+// the follow of its previous attack) and held it as long as the authority did, so the attack is neither skipped nor
+// shortened, and the strength (hence the follow animation) matches the authority's
+void DedicatedActor::receiveAttackPress()
+{
+    if (attack.pressed)
+    {
+        attackHold = AttackHold::Pressed;
+        attackHoldTime = 0.f;
+        attackHeldFor = 0.f;
+        attackWindUpTime = 0.f;
+        attackWindUpStarted = false;
+        attackInstant = false;
+        setAttacking(true);
+    }
+    else if (attackHold == AttackHold::Pressed)
+    {
+        attackHold = AttackHold::Released;
+        attackHeldFor = attackInstant ? 0.f : attackHoldTime;
+    }
+}
+
+DedicatedActor::AttackHoldStats DedicatedActor::attackHoldStats;
+
+void DedicatedActor::onAttackWindUp(bool instant)
+{
+    if (attackHold == AttackHold::None || attackWindUpStarted)
+        return;
+
+    attackHoldStats.windUps++;
+    attackHoldStats.maxDelay = std::max(attackHoldStats.maxDelay, attackHoldTime);
+    if (attackHoldTime > 0.25f)
+        attackHoldStats.late++;
+
+    attackWindUpStarted = true;
+    attackWindUpTime = 0.f;
+    attackInstant = instant;
+    if (instant)
+        attackHeldFor = 0.f;
+}
+
+void DedicatedActor::updateAttackHold(float dt)
+{
+    if (attackHold == AttackHold::None)
+        return;
+
+    attackHoldTime += dt;
+    if (attackWindUpStarted)
+        attackWindUpTime += dt;
+
+    // Released on the frame closest to the authority's hold (the frames of both clients do not line up)
+    const bool release
+        = attackHold == AttackHold::Released && attackWindUpStarted && attackWindUpTime + dt / 2 >= attackHeldFor;
+    // The copy never got ready to attack (knocked down, hit...), or the release packet was lost: drop the press
+    const bool expired = (!attackWindUpStarted && attackHoldTime > 2.f) || attackHoldTime > 6.f;
+
+    if (release || expired)
+    {
+        if (expired && !attackWindUpStarted)
+            attackHoldStats.dropped++;
+        if (expired)
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Dropping attack press of %s held %.2f s (wind up %s)",
+                ptr.getCellRef().getRefId().toDebugString().c_str(), attackHoldTime,
+                attackWindUpStarted ? "started" : "not started");
+        attackHold = AttackHold::None;
+        setAttacking(false);
+    }
+}
+
+void DedicatedActor::setAttacking(bool attacking)
+{
+    if (!ptr.isEmpty())
+        MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(ptr, attacking);
 }
 
 void DedicatedActor::setCell(MWWorld::CellStore *cellStore)

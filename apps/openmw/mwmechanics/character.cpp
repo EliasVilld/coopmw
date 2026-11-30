@@ -1555,7 +1555,7 @@ namespace MWMechanics
                 if (!cls.isBipedal(mPtr)
                     && (!mAnimation->hasAnimation(mCurrentWeapon) || isRandomAttackAnimation(mCurrentWeapon)))
                 {
-                    mCurrentWeapon = chooseRandomAttackAnimation();
+                    mCurrentWeapon = MechanicsHelper::chooseCreatureAttackGroup(mPtr, mAttackType, chooseRandomAttackAnimation(), *mAnimation); // tes3mp change (coop 0.52, P89): same group on both clients
                 }
 
                 if (mWeaponType == ESM::Weapon::Spell)
@@ -1563,6 +1563,7 @@ namespace MWMechanics
                     // Unset casting flag, otherwise pressing the mouse button down would
                     // continue casting every frame if there is no animation
                     setAttackingOrSpell(false);
+                    MechanicsHelper::notifyDedicatedWindUp(mPtr, true); // tes3mp addition (coop 0.52, P84): a cast starts at once, like an instant wind up
                     if (mPtr == getPlayer())
                     {
                         // For the player, set the spell we want to cast
@@ -1780,6 +1781,7 @@ namespace MWMechanics
                     }
 
                     mUpperBodyState = UpperBodyState::AttackWindUp;
+                    MechanicsHelper::notifyDedicatedWindUp(mPtr, mWeaponType == ESM::Weapon::PickProbe || isRandomAttackAnimation(mCurrentWeapon)); // tes3mp addition (coop 0.52, P86)
 
                     // Reset the attack results when the attack starts.
                     // Strictly speaking this should probably be done when the attack ends,

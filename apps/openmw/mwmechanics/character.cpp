@@ -46,6 +46,7 @@
 #include "../mwmp/DedicatedPlayer.hpp"
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/AnimLog.hpp"
 /* End of tes3mp addition */
 
 #include "../mwrender/animation.hpp"
@@ -1292,7 +1293,8 @@ namespace MWMechanics
         ESM::WeaponType::Class weapclass = getWeaponType(mWeaponType)->mWeaponClass;
         if (weapclass != ESM::WeaponType::Ranged)
         {
-            if (weapclass != ESM::WeaponType::Thrown)
+            // tes3mp change (coop 0.52, P81) : a copy never rolls its own hit, the authority's hit comes by packet
+            if (weapclass != ESM::WeaponType::Thrown && MechanicsHelper::getDedicatedAttack(mPtr) == nullptr)
             {
                 mAttackSuccess = mPtr.getClass().evaluateHit(mPtr, mAttackVictim, mAttackHitPos);
                 if (!mAttackSuccess)
@@ -1722,16 +1724,6 @@ namespace MWMechanics
                             mUpperBodyState = UpperBodyState::Casting;
                         }
 
-                        /*
-                            Start of tes3mp addition
-
-                            Record the attack animation chosen so we can send it in the next PlayerAttack packet
-                        */
-                        mwmp::Attack *localAttack = MechanicsHelper::getLocalAttack(mPtr);
-
-                        if (localAttack)
-                            localAttack->attackAnimation = mAttackType;
-                        /* End of tes3mp addition */
                     }
                 }
                 else
@@ -1742,12 +1734,16 @@ namespace MWMechanics
                     MWBase::LuaManager::ActorControls* actorControls
                         = MWBase::Environment::get().getLuaManager()->getActorControls(mPtr);
                     // tes3mp change (coop 0.52) : les joueurs distants n'ont pas de controles Lua (id genere)
-                    const bool aiInactive = (actorControls != nullptr && actorControls->mDisableAI)
-                        || !MWBase::Environment::get().getMechanicsManager()->isAIActive();
+                    // tes3mp change (coop 0.52, P81) : the global AI flag is always off in multiplayer, AiCombat still runs
+                    const bool aiInactive = (actorControls != nullptr && actorControls->mDisableAI);
                     if (mWeaponType != ESM::Weapon::PickProbe && !isRandomAttackAnimation(mCurrentWeapon))
                     {
+                        mwmp::Attack* dedicatedAttack = MechanicsHelper::getDedicatedAttack(mPtr); // tes3mp addition (coop 0.52, P81)
                         if (weapclass == ESM::WeaponType::Ranged || weapclass == ESM::WeaponType::Thrown)
                             mAttackType = "shoot";
+                        // tes3mp addition (coop 0.52, P81) : a copy (remote player or actor) plays the received type
+                        else if (dedicatedAttack != nullptr && !dedicatedAttack->attackAnimation.empty())
+                            mAttackType = dedicatedAttack->attackAnimation;
                         else if (mPtr == getPlayer())
                         {
                             if (Settings::game().mBestAttack)
@@ -1773,22 +1769,12 @@ namespace MWMechanics
                             if (mAttackType == "")
                                 mAttackType = getRandomAttackType();
                         }
-                        /* Start of tes3mp addition */
-                        else if (mwmp::Main::get().getCellController()->isDedicatedActor(mPtr))
-                        {
-                            mwmp::Attack *dedicatedAttack = MechanicsHelper::getDedicatedAttack(mPtr);
-                            if (dedicatedAttack)
-                                mAttackType = dedicatedAttack->attackAnimation;
-                        }
-                        else
-                        {
-                            mAttackType = getDesiredAttackType();
-                            if (mAttackType.empty())
-                                mAttackType = getRandomAttackType();
-                        }
-                        /* End of tes3mp addition */
+                        // tes3mp change (coop 0.52, P81) : keep the type set by AiCombat (it is the one sent)
+                        else if (mAttackType.empty())
+                            mAttackType = getRandomAttackType();
 
                         // else if (mPtr != getPlayer()) use mAttackType set by AiCombat
+                        MechanicsHelper::recordLocalAttackType(mPtr, mAttackType); // tes3mp addition (coop 0.52, P81)
                         startKey = mAttackType + ' ' + startKey;
                         stopKey = mAttackType + " max attack";
                     }
@@ -2455,6 +2441,7 @@ namespace MWMechanics
                     movestate = mMovementState;
                 }
             }
+            mwmp::AnimLog::onMoveState(mPtr, movestate, rot.z(), effectiveRotation); // tes3mp addition (coop 0.52, P76)
 
             if (movestate != CharState_None)
             {

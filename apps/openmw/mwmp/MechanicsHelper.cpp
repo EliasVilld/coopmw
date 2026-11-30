@@ -14,6 +14,7 @@
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
+#include "../mwbase/luamanager.hpp" // P6: hit handled by the victim's Lua combat scripts
 #include "../mwbase/world.hpp"
 
 #include "../mwmechanics/creaturestats.hpp"
@@ -45,6 +46,11 @@
 
 #include "../mwworld/class.hpp"
 #include "../mwworld/inventorystore.hpp"
+#include "../mwbase/soundmanager.hpp" // P77
+#include <components/fallback/fallback.hpp>
+#include <components/misc/resourcehelpers.hpp>
+#include <components/esm3/loadcrea.hpp>
+#include <components/esm3/loadnpc.hpp>
 
 #include "MechanicsHelper.hpp"
 #include "Main.hpp"
@@ -157,6 +163,13 @@ Attack *MechanicsHelper::getDedicatedAttack(const MWWorld::Ptr& ptr)
         else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "getDedicatedAttack: getDedicatedActor nullptr for %s", ptr.getCellRef().getRefId().toDebugString().c_str());
     }
     return nullptr;
+}
+
+void MechanicsHelper::recordLocalAttackType(const MWWorld::Ptr& ptr, const std::string& attackType)
+{
+    Attack* localAttack = getLocalAttack(ptr);
+    if (localAttack != nullptr)
+        localAttack->attackAnimation = attackType;
 }
 
 Cast *MechanicsHelper::getLocalCast(const MWWorld::Ptr& ptr)
@@ -561,29 +574,72 @@ ESM::RefId MechanicsHelper::getDoorDestinationCell(const ESM::RefId& destCell)
     return target->getCell()->getId();
 }
 
-void MechanicsHelper::sendHitOnRemotePlayer(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
-    const osg::Vec3f& hitPosition)
+// P77: the hit is applied at the victim's owner, so the attacker would neither hear nor see it land. Replay the
+// cosmetic part of the Lua combat onHit (files/data-mw/scripts/omw/combat/local.lua) on the local copy: damage
+// sound, blood at the impact point, hit recovery. No damage, no armor sound (the armor piece is picked by the victim).
+static void replayHitFeedbackOnCopy(const MWWorld::Ptr& victim, const osg::Vec3f& hitPosition)
 {
-    // Only when Lua could not deliver onHit to the victim (same content as the block in Npc/Creature::onHit)
-    if (!mwmp::PlayerList::isDedicatedPlayer(victim) || victim.getRefData().getLuaScripts() != nullptr)
-        return;
+    MWBase::Environment::get().getSoundManager()->playSound3D(
+        victim, ESM::RefId::stringRefId("Health Damage"), 1.f, 1.f);
+
+    int bloodType = 0;
+    if (victim.getType() == ESM::NPC::sRecordId)
+        bloodType = victim.get<ESM::NPC>()->mBase->mBloodType;
+    else if (victim.getType() == ESM::Creature::sRecordId)
+        bloodType = victim.get<ESM::Creature>()->mBase->mBloodType;
+    std::string texture{ Fallback::Map::getString("Blood_Texture_" + std::to_string(bloodType)) };
+    if (texture.empty())
+        texture = Fallback::Map::getString("Blood_Texture_0");
+    const std::string model{ Fallback::Map::getString("Blood_Model_" + std::to_string(Misc::Rng::rollDice(3))) };
+    if (!model.empty())
+        MWBase::Environment::get().getWorld()->spawnEffect(
+            Misc::ResourceHelpers::correctMeshPath(VFS::Path::Normalized(model)), texture, hitPosition, 1.f, false,
+            false);
+
+    MWMechanics::CreatureStats& stats = victim.getClass().getCreatureStats(victim);
+    if (!stats.getKnockedDown())
+        stats.setHitRecovery(true);
+    LOG_APPEND(TimedLog::LOG_INFO, "- hit feedback replayed on the local copy (sound, blood %s, hit recovery %s)",
+        model.empty() ? "none" : model.c_str(), stats.getKnockedDown() ? "skipped (knocked down)" : "set");
+}
+
+bool MechanicsHelper::redirectHitToVictimOwner(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
+    const osg::Vec3f& hitPosition, bool successful, MWMechanics::DamageSourceType sourceType)
+{
+    if (victim.isEmpty() || victim == MWMechanics::getPlayer())
+        return false;
+    if (!mwmp::PlayerList::isDedicatedPlayer(victim) && !mwmp::Main::get().getCellController()->isDedicatedActor(victim))
+        return false;
 
     mwmp::Attack* localAttack = getLocalAttack(attacker);
+    // A copy attacking a copy: the hit is computed by the attacker's owner, nothing to send from here
     if (localAttack == nullptr)
-        return;
+        return true;
+    // Missed melee strike: already sent by Npc/Creature::hit
+    if (!successful && sourceType != MWMechanics::DamageSourceType::Ranged)
+        return true;
 
     localAttack->pressed = false;
-    localAttack->damage = damage;
-    localAttack->knockdown = victim.getClass().getCreatureStats(victim).getKnockedDown();
-    localAttack->hitPosition = getPositionFromVector(hitPosition); // P15 : point d'impact chez la victime
+    localAttack->isHit = true;
+    localAttack->success = successful;
+    localAttack->damage = successful ? damage : 0.f;
+    localAttack->knockdown = false; // decided by the victim's Lua (applyStagger)
+    localAttack->hitPosition = getPositionFromVector(hitPosition); // P15: impact point at the victim
     assignAttackTarget(localAttack, victim);
     localAttack->shouldSend = true;
+
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Hit on %s redirected to its owner: success %s, raw damage %f",
+        std::string(victim.getClass().getName(victim)).c_str(), successful ? "true" : "false", localAttack->damage);
 
     mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
     objectList->reset();
     objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
     objectList->addObjectHit(victim, attacker, *localAttack);
     objectList->sendObjectHit();
+
+    if (successful && damage > 0.f)
+        replayHitFeedbackOnCopy(victim, hitPosition);
+    return true;
 }
 
 bool MechanicsHelper::getRemoteDeathState(const MWWorld::Ptr& ptr, int& deathState)
@@ -1010,9 +1066,10 @@ void MechanicsHelper::sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat
 
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
 {
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Processing attack from %s of type %i, pressed %s, success %s, block %s, damage %f",
-        std::string(attacker.getClass().getName(attacker)).c_str(), attack.type, attack.pressed ? "true" : "false",
-        attack.success ? "true" : "false", attack.block ? "true" : "false", attack.damage);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Processing attack from %s of type %i (%s), pressed %s, success %s, block %s, damage %f",
+        std::string(attacker.getClass().getName(attacker)).c_str(), attack.type, attack.attackAnimation.c_str(),
+        attack.pressed ? "true" : "false", attack.success ? "true" : "false", attack.block ? "true" : "false",
+        attack.damage);
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "- pressed: %s", attack.pressed ? "true" : "false");
 
@@ -1150,8 +1207,9 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
                 }
             }
 
+            bool blocked = false;
             if (!isRanged)
-                MWMechanics::blockMeleeAttack(attacker, victim, weaponPtr, attack.damage, 1);
+                blocked = MWMechanics::blockMeleeAttack(attacker, victim, weaponPtr, attack.damage, 1);
 
             std::map<std::string, float> damages;
             damages[isHealthDamage ? "health" : "fatigue"] = attack.damage;
@@ -1159,9 +1217,33 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
             const MWMechanics::DamageSourceType sourceType = isRanged
                 ? MWMechanics::DamageSourceType::Ranged
                 : MWMechanics::DamageSourceType::Melee;
-            victim.getClass().onHit(victim, damages,
-                weaponPtr.isEmpty() ? ESM::RefId{} : weaponPtr.getCellRef().getRefId(), attacker, attack.success,
-                sourceType);
+            // P6 (CADRAGE-P5.md, option A): a victim simulated here gets the raw hit through its Lua combat scripts
+            // (armor, difficulty, stagger, sound, blood, mods' handlers), as in OpenMW; a copy is updated directly
+            if (victim == MWMechanics::getPlayer() || mwmp::Main::get().getCellController()->isLocalActor(victim))
+            {
+                int attackType = ESM::Weapon::AT_Chop;
+                if (Misc::StringUtils::ciFind(attack.attackAnimation, "slash") != std::string_view::npos)
+                    attackType = ESM::Weapon::AT_Slash;
+                else if (Misc::StringUtils::ciFind(attack.attackAnimation, "thrust") != std::string_view::npos)
+                    attackType = ESM::Weapon::AT_Thrust;
+                LOG_APPEND(TimedLog::LOG_INFO, "- hit handled by the victim's Lua combat scripts");
+                MWBase::Environment::get().getLuaManager()->onHit(attacker, victim, weaponPtr, ammoPtr, attackType,
+                    attack.attackStrength, attack.attackStrength, attack.damage, isHealthDamage,
+                    attack.hitPosition.asVec3(), attack.success, sourceType);
+            }
+            else
+            {
+                victim.getClass().onHit(victim, damages,
+                    weaponPtr.isEmpty() ? ESM::RefId{} : weaponPtr.getCellRef().getRefId(), attacker, attack.success,
+                    sourceType);
+                // P78: the reaction is decided by the victim's owner and nobody else runs its Lua onHit; a third
+                // client sees the hit only through this packet, so replay the cosmetic part as P77 does
+                if (attack.success && attack.damage > 0.f && !blocked)
+                {
+                    LOG_APPEND(TimedLog::LOG_INFO, "- hit seen as a third client");
+                    replayHitFeedbackOnCopy(victim, attack.hitPosition.asVec3());
+                }
+            }
         }
 
         // Remove temporary items that may have been added above for ranged attacks

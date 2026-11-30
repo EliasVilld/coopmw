@@ -85,6 +85,12 @@ void CellController::updateDedicated(float dt)
         cell.second->updateDedicated(dt);
 }
 
+void CellController::applyDedicatedMovement()
+{
+    for (const auto &cell : cellsInitialized)
+        cell.second->applyDedicatedMovement();
+}
+
 void CellController::initializeCell(const ESM::Cell& cell)
 {
     std::string mapIndex = cell.getShortDescription();

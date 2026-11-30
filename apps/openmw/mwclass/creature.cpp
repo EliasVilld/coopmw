@@ -425,8 +425,6 @@ namespace MWClass
 
         MWBase::Environment::get().getLuaManager()->onHit(ptr, victim, weapon, MWWorld::Ptr(), type, attackStrength,
             attackWindUp, damage, healthdmg, hitPosition, true, MWMechanics::DamageSourceType::Melee);
-        // tes3mp addition (coop 0.52) : un joueur distant n'a pas de scripts Lua, onHit ne l'atteint pas
-        MechanicsHelper::sendHitOnRemotePlayer(ptr, victim, damage, hitPosition);
     }
 
     void Creature::onHit(const MWWorld::Ptr& ptr, const std::map<std::string, float>& damages, ESM::RefId object,

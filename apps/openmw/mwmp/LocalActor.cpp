@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
@@ -18,6 +20,20 @@
 #include "MechanicsHelper.hpp"
 
 using namespace mwmp;
+
+namespace
+{
+    // tes3mp addition (coop 0.52, P82): large enough to ignore the physics jitter of a standing actor
+    bool hasLeftPosition(const ESM::Position& sent, const ESM::Position& current)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            if (std::abs(current.pos[i] - sent.pos[i]) > 1.f || std::abs(current.rot[i] - sent.rot[i]) > 0.01f)
+                return true;
+        }
+        return false;
+    }
+}
 
 LocalActor::LocalActor()
 {
@@ -100,6 +116,10 @@ void LocalActor::updatePosition(bool forceUpdate)
         posIsChanging = direction.pos[0] != 0 || direction.pos[1] != 0 || direction.pos[2] != 0 ||
             direction.rot[0] != 0 || direction.rot[1] != 0 || direction.rot[2] != 0 ||
             !MWBase::Environment::get().getWorld()->isOnGround(ptr);
+
+        // tes3mp addition (coop 0.52, P82): a standing actor can be moved or turned without any movement direction
+        // (script "position", "setpos", "setangle"), so also send it when it has left the last position sent
+        posIsChanging = posIsChanging || hasLeftPosition(position, ptr.getRefData().getPosition());
     }
 
     if (forceUpdate || posIsChanging || posWasChanged)

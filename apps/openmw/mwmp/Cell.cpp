@@ -137,6 +137,15 @@ void Cell::updateDedicated(float dt)
         uninitializeDedicatedActors();
 }
 
+// coop 0.52 (P76): the AI still runs on copies (head tracking, combat target), but whatever it wrote into the
+// movement settings (wander turns and steps) is replaced by the intent received from the authority, otherwise the
+// copy plays a turn or walk animation forever while its position is held by the network
+void Cell::applyDedicatedMovement()
+{
+    for (auto &actor : dedicatedActors)
+        actor.second->setMovementSettings();
+}
+
 void Cell::readPositions(ActorList& actorList)
 {
     initializeDedicatedActors(actorList);

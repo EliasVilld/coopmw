@@ -17,6 +17,7 @@ namespace mwmp
 
         void updateLocal(bool forceUpdate);
         void updateDedicated(float dt);
+        void applyDedicatedMovement();
 
         void readPositions(ActorList& actorList);
         void readAnimFlags(ActorList& actorList);

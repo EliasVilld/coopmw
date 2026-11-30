@@ -42,6 +42,7 @@
 
 #include "apps/openmw/mwmp/LuaCoop.hpp" // tes3mp addition (coop 0.52, P28): openmw.coop
 #include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the running Lua code
+#include "apps/openmw/mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P6): hits on remote actors
 
 namespace MWLua
 {
@@ -691,6 +692,9 @@ namespace MWLua
         const MWWorld::Ptr& ammo, int attackType, float attackStrength, float attackWindUp, float damage, bool isHealth,
         const osg::Vec3f& hitPos, bool successful, MWMechanics::DamageSourceType sourceType)
     {
+        // tes3mp addition (coop 0.52, P6): a hit on an actor simulated by another client is handled by that client
+        if (MechanicsHelper::redirectHitToVictimOwner(attacker, victim, damage, hitPos, successful, sourceType))
+            return;
         mLua.protectedCall([&](LuaUtil::LuaView& view) {
             sol::table damageTable = view.newTable();
             if (isHealth)

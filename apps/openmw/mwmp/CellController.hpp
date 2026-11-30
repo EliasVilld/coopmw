@@ -18,6 +18,8 @@ namespace mwmp
 
         void updateLocal(bool forceUpdate);
         void updateDedicated(float dt);
+        // P76: re-apply the movement received from the authority after the AI ran on the copies
+        void applyDedicatedMovement();
 
         void initializeCell(const ESM::Cell& cell);
         // coop 0.52 : autorite annoncee par le serveur pour une cellule pas encore chargee, appliquee au chargement

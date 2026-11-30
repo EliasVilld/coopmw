@@ -287,8 +287,6 @@ namespace MWMechanics
                 */
                 if (localAttack)
                     localAttack->success = false;
-                // A remote player has no Lua scripts to receive onHit: send the missed shot (same as melee)
-                MechanicsHelper::sendHitOnRemotePlayer(attacker, victim, damage, hitPosition);
                 /* End of tes3mp addition */
                 MWMechanics::reduceWeaponCondition(damage, false, weapon, attacker);
                 return;
@@ -363,8 +361,6 @@ namespace MWMechanics
 
             MWBase::Environment::get().getLuaManager()->onHit(attacker, victim, weapon, projectile, 0, attackStrength,
                 attackWindUp, damage, true, hitPosition, true, MWMechanics::DamageSourceType::Ranged);
-            // tes3mp addition: a remote player has no Lua scripts to receive onHit, send the hit (same as melee)
-            MechanicsHelper::sendHitOnRemotePlayer(attacker, victim, damage, hitPosition);
         }
         /*
             Start of tes3mp addition

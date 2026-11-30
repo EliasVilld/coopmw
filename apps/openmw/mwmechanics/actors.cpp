@@ -1756,6 +1756,9 @@ namespace MWMechanics
             mTimerUpdateHello += duration;
             mTimerDisposeSummonsCorpses += duration;
 
+            // tes3mp addition (coop 0.52, P76): a copy's own AI must not move or turn it, the authority's intent wins
+            mwmp::Main::get().getCellController()->applyDedicatedMovement();
+
             // Animation/movement update
             CharacterController* playerCharacter = nullptr;
             for (Actor& actor : mActors)

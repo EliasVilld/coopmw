@@ -6,6 +6,7 @@
 #include "../mwworld/containerstore.hpp"
 #include "../mwworld/timestamp.hpp"
 #include "../mwmechanics/activespells.hpp"
+#include "../mwmechanics/damagesourcetype.hpp"
 
 #include <osg/Quat>
 #include <osg/Vec3f>
@@ -35,6 +36,10 @@ namespace MechanicsHelper
 
     mwmp::Attack *getLocalAttack(const MWWorld::Ptr& ptr);
     mwmp::Attack *getDedicatedAttack(const MWWorld::Ptr& ptr);
+
+    // P81 : record the melee attack type chosen by the character controller of the local player or a local actor,
+    // so the copies on other clients play the same one
+    void recordLocalAttackType(const MWWorld::Ptr& ptr, const std::string& attackType);
 
     mwmp::Cast *getLocalCast(const MWWorld::Ptr& ptr);
     mwmp::Cast *getDedicatedCast(const MWWorld::Ptr& ptr);
@@ -96,8 +101,13 @@ namespace MechanicsHelper
     // as Door::activate did in 0.8.1
     ESM::RefId getDoorDestinationCell(const ESM::RefId& destCell);
 
-    void sendHitOnRemotePlayer(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
-        const osg::Vec3f& hitPosition);
+    // P5/P6 batch 2 (CADRAGE-P5.md, option A): a hit on an actor simulated by another client (remote player, or NPC
+    // or creature whose cell authority is elsewhere) is not handled by its local copy. If the attacker is local, the
+    // raw hit (before armor) is sent to the victim's client, whose Lua combat scripts apply armor, difficulty,
+    // stagger and the mods' handlers (processAttack). A missed melee strike is already sent by Npc/Creature::hit.
+    // Returns true if the hit belongs to another client (LuaManager::onHit then sends no local Hit event)
+    bool redirectHitToVictimOwner(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
+        const osg::Vec3f& hitPosition, bool successful, MWMechanics::DamageSourceType sourceType);
     mwmp::Target getTarget(const MWWorld::Ptr& ptr);
     void clearTarget(mwmp::Target& target);
     bool isEmptyTarget(const mwmp::Target& target);

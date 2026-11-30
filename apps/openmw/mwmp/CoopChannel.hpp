@@ -27,6 +27,15 @@ namespace mwmp
         // Called for every message received on this channel
         void addListener(const std::string& channel, Listener listener);
 
+        // P28, batch (e): called for every message received, whatever its channel (openmw.coop CoopMessage events)
+        using AnyListener = std::function<void(
+            const std::string& channel, const std::string& sender, const std::string& payload)>;
+        void addAnyListener(AnyListener listener);
+
+        // Once logged in, tells the server scripts that this client is a coop client (channel "coop.hello"): only
+        // coop clients get relayed messages. Called every frame by LocalPlayer
+        void update();
+
         // Handles a received message box if it belongs to the channel (it is then never shown). Called first by
         // ProcessorGUIMessageBox; keeps the state of a real dialog awaiting the player's answer
         bool receive(BasePlayer::GUIMessageBox& box);

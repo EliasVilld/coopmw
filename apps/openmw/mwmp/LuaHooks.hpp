@@ -34,6 +34,15 @@ namespace mwmp
         };
 
         Origin currentOrigin();
+
+        // P5: the scene object of a remote player (DedicatedPlayer, NPC or disguise creature). Such objects are
+        // registered in the Lua world model (they get a RefNum, so Lua objects can name them as attacker or caster)
+        // but have no local scripts, no onActive, and are not listed in nearby (user decision, CADRAGE-P5.md section 7)
+        bool isRemotePlayerObject(const MWWorld::Ptr& ptr);
+
+        // P28, batch (e): whether this client runs the autonomous logic of this cell (openmw.coop isAuthority).
+        // Offline: true. Online: the cell is active here and this client holds its authority
+        bool hasAuthority(const MWWorld::CellStore* cell);
         // Origin of a handler call made on behalf of this actor (activation, item use, drop, placement)
         Origin originOfActor(const MWWorld::Ptr& actor);
         // Origin of the handlers of the local scripts attached to this object

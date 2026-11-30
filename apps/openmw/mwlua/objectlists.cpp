@@ -11,6 +11,8 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/worldmodel.hpp"
 
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P5)
+
 namespace MWLua
 {
 
@@ -54,17 +56,11 @@ namespace MWLua
 
     void ObjectLists::objectAddedToScene(const MWWorld::Ptr& ptr)
     {
-        /* Start of tes3mp addition - skip DedicatedPlayer objects with Generated RefIds */
-        {
-            const ESM::RefId& refId = ptr.getCellRef().getRefId();
-            if (!refId.is<ESM::StringRefId>() && !refId.is<ESM::EmptyRefId>())
-            {
-                Log(Debug::Verbose) << "ObjectLists::objectAddedToScene: skipping non-string RefId " << refId;
-                return;
-            }
-        }
-        /* End of tes3mp addition */
         MWBase::Environment::get().getWorldModel()->registerPtr(ptr);
+        // tes3mp change (coop 0.52, P5): a remote player is registered (it has a RefNum) but not listed in nearby;
+        // objects with a generated record (potions, enchanted items) are listed as in OpenMW
+        if (mwmp::LuaHooks::isRemotePlayerObject(ptr))
+            return;
         ObjectGroup* group = chooseGroup(ptr);
         if (group)
             addToGroup(*group, ptr);

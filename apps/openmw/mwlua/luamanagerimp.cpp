@@ -40,6 +40,7 @@
 #include "types/types.hpp"
 #include "userdataserializer.hpp"
 
+#include "apps/openmw/mwmp/LuaCoop.hpp" // tes3mp addition (coop 0.52, P28): openmw.coop
 #include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the running Lua code
 
 namespace MWLua
@@ -255,6 +256,7 @@ namespace MWLua
         for (const LuaUtil::ScriptsContainerWeakPtr& ptr : mActiveLocalScripts)
             asLocal(ptr)->statsNextFrame();
 
+        mwmp::LuaCoop::deliverPending(*this); // tes3mp addition (coop 0.52, P28): openmw.coop CoopMessage events
         mLuaEvents.finalizeEventBatch();
 
         MWWorld::DateTimeManager& timeManager = *MWBase::Environment::get().getWorld()->getTimeManager();
@@ -733,18 +735,10 @@ namespace MWLua
     {
         if (ptr.isEmpty())
             return;
-        /* Start of tes3mp addition - DedicatedPlayer objects have Generated:0x RefIds
-           that Lua scripts cannot serialize, causing "RefId is not a string" errors */
-        {
-            const ESM::RefId& refId = ptr.getCellRef().getRefId();
-            if (!refId.is<ESM::StringRefId>() && !refId.is<ESM::EmptyRefId>())
-            {
-                Log(Debug::Verbose) << "LuaManager::objectAddedToScene: skipping non-string RefId " << refId;
-                return;
-            }
-        }
-        /* End of tes3mp addition */
         mObjectLists.objectAddedToScene(ptr); // assigns generated RefNum if it is not set yet.
+        // tes3mp change (coop 0.52, P5): a remote player is registered above, but gets no onActive and no local scripts
+        if (mwmp::LuaHooks::isRemotePlayerObject(ptr))
+            return;
         mEngineEvents.addToQueue(EngineEvents::OnActive{ getId(ptr) });
 
         LocalScripts* localScripts = ptr.getRefData().getLuaScripts();

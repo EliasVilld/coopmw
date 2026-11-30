@@ -233,6 +233,22 @@ void mwmp::LuaHooks::containerItemRemoved(const MWWorld::Ptr& item, int count)
     sendContainerChange(container, item, count, false);
 }
 
+bool mwmp::LuaHooks::hasAuthority(const MWWorld::CellStore* cell)
+{
+    if (!isOnline())
+        return true;
+    if (cell == nullptr)
+        return false;
+    mwmp::CellController* cellController = mwmp::Main::get().getCellController();
+    const ESM::Cell& esmCell = cell->getCell()->getEsm3();
+    return cellController->isActiveWorldCell(esmCell) && cellController->hasLocalAuthority(esmCell);
+}
+
+bool mwmp::LuaHooks::isRemotePlayerObject(const MWWorld::Ptr& ptr)
+{
+    return PlayerList::isDedicatedPlayerObject(ptr);
+}
+
 mwmp::LuaHooks::Origin mwmp::LuaHooks::currentOrigin()
 {
     return sOrigin;

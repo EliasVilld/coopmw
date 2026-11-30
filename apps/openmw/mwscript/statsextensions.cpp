@@ -12,6 +12,7 @@
 */
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/Disposition.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/esmstore.hpp"
 
@@ -812,6 +813,7 @@ namespace MWScript
                 if (ptr.getClass().isNpc())
                     ptr.getClass().getNpcStats(ptr).setBaseDisposition(
                         ptr.getClass().getNpcStats(ptr).getBaseDisposition() + value);
+                mwmp::Disposition::onChanged(ptr); // tes3mp addition (coop 0.52, P33)
 
                 // else: must not throw exception (used by an Almalexia dialogue script)
             }
@@ -830,6 +832,7 @@ namespace MWScript
 
                 if (ptr.getClass().isNpc())
                     ptr.getClass().getNpcStats(ptr).setBaseDisposition(value);
+                mwmp::Disposition::onChanged(ptr); // tes3mp addition (coop 0.52, P33)
             }
         };
 

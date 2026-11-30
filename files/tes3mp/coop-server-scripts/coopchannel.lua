@@ -7,15 +7,24 @@
 -- Other scripts register their channels:
 --   CoopChannel.registerHandler("my.channel", function(pid, payload) ... end)
 --   CoopChannel.send(pid, "my.channel", payload)             -- to one player (sender: the server)
---   CoopChannel.sendToOthers(pid, "my.channel", payload)     -- to every logged-in player but pid (sender: pid)
+--   CoopChannel.sendToOthers(pid, "my.channel", payload)     -- to every logged-in coop client but pid (sender: pid)
 -- Built-in channels:
 --   "coop.echo"  : answers the sender with the same payload (test);
---   "coop.relay" : forwards the payload to every other logged-in player on the same channel, sender = player name.
+--   "coop.relay" : forwards the payload to every other logged-in player on the same channel, sender = player name;
+--   "coop.hello" : sent by a coop client once logged in (P28 batch (e)): only coop clients get relayed messages.
+-- Channel without a handler (P28 batch (e), openmw.coop request of a mod): relayed on the same channel to every
+-- coop client, the sender included (sender = player name), so that every client applies it at the echo.
+--   CoopChannel.isCoopClient(pid), CoopChannel.sendToCoopClients(channel, payload, senderName)
 
 CoopChannel = {}
 CoopChannel.ID = 31971
 
 local handlers = {}
+local coopPids = {} -- players whose client sent a message on the channel (coop clients)
+
+function CoopChannel.isCoopClient(pid)
+    return coopPids[pid] == true
+end
 
 function CoopChannel.registerHandler(channel, handler)
     handlers[channel] = handler
@@ -32,11 +41,22 @@ end
 function CoopChannel.sendToOthers(senderPid, channel, payload)
     local senderName = Players[senderPid] ~= nil and Players[senderPid].accountName or ""
     for otherPid, player in pairs(Players) do
-        if otherPid ~= senderPid and player:IsLoggedIn() then
+        if otherPid ~= senderPid and coopPids[otherPid] and player:IsLoggedIn() then
             deliver(otherPid, channel, senderName, payload)
         end
     end
 end
+
+function CoopChannel.sendToCoopClients(channel, payload, senderName)
+    for pid, player in pairs(Players) do
+        if coopPids[pid] and player:IsLoggedIn() then
+            deliver(pid, channel, senderName, payload)
+        end
+    end
+end
+
+CoopChannel.registerHandler("coop.hello", function(pid, payload)
+end)
 
 CoopChannel.registerHandler("coop.echo", function(pid, payload)
     CoopChannel.send(pid, "coop.echo", payload)
@@ -53,10 +73,12 @@ customEventHooks.registerValidator("OnGUIAction", function(eventStatus, pid, idG
     if channel == nil then
         tes3mp.LogMessage(enumerations.log.WARN, "[CoopChannel] malformed message from " .. logicHandler.GetChatName(pid))
     else
+        coopPids[pid] = true
         local handler = handlers[channel]
         if handler == nil then
-            tes3mp.LogMessage(enumerations.log.INFO, "[CoopChannel] no handler for channel " .. channel .. " (from " ..
-                logicHandler.GetChatName(pid) .. ")")
+            tes3mp.LogMessage(enumerations.log.INFO, "[CoopChannel] " .. channel .. " from " ..
+                logicHandler.GetChatName(pid) .. " relayed to the coop clients: " .. payload)
+            CoopChannel.sendToCoopClients(channel, payload, Players[pid] ~= nil and Players[pid].accountName or "")
         else
             tes3mp.LogMessage(enumerations.log.INFO, "[CoopChannel] " .. channel .. " from " ..
                 logicHandler.GetChatName(pid) .. ": " .. payload)
@@ -65,4 +87,8 @@ customEventHooks.registerValidator("OnGUIAction", function(eventStatus, pid, idG
     end
     -- The default handling of OnGUIAction (menus, login) never applies to this id
     return customEventHooks.makeEventStatus(false, false)
+end)
+
+customEventHooks.registerHandler("OnPlayerDisconnect", function(eventStatus, pid)
+    coopPids[pid] = nil
 end)

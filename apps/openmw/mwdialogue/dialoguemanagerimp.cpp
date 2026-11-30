@@ -38,6 +38,7 @@
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/LocalActor.hpp"
+#include "../mwmp/Disposition.hpp"
 #include "../mwgui/dialogue.hpp"
 /* End of tes3mp addition */
 
@@ -180,6 +181,7 @@ namespace MWDialogue
         mGoodbye = false;
         mChoices.clear();
 
+        mwmp::Disposition::onDialogueStart(actor); // tes3mp addition (coop 0.52, P33)
         mActor = actor;
 
         MWMechanics::CreatureStats& creatureStats = actor.getClass().getCreatureStats(actor);
@@ -491,6 +493,7 @@ namespace MWDialogue
             // Clamp new permanent disposition to avoid negative derived disposition (can be caused by intimidate)
             int disposition = std::clamp(mOriginalDisposition + mPermanentDispositionChange, -zero, 100 - zero);
             npcStats.setBaseDisposition(disposition);
+            mwmp::Disposition::onChanged(mActor); // tes3mp addition (coop 0.52, P33)
         }
         mPermanentDispositionChange = 0;
         mOriginalDisposition = 0;

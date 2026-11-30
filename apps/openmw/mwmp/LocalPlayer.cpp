@@ -41,6 +41,8 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "LocalPlayer.hpp"
+#include "CoopChannel.hpp"
+#include "Disposition.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
 #include "PlayerList.hpp"
@@ -125,6 +127,8 @@ void LocalPlayer::update()
         updateBounty();
         updateReputation();
     }
+    CoopChannel::update(); // coop 0.52, P28 batch (e): tells the server scripts this is a coop client
+    Disposition::update(); // coop 0.52, P33: asks the server for the NPC dispositions once logged in
 }
 
 bool LocalPlayer::processCharGen()

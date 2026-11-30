@@ -16,3 +16,11 @@ local ALLOW_PVP_IN_TEAM = false
 table.insert(config.gameSettings, { name = "allow client-only mods", value = ALLOW_CLIENT_ONLY_MODS })
 table.insert(config.gameSettings, { name = "allow pvp", value = ALLOW_PVP })
 table.insert(config.gameSettings, { name = "allow pvp in team", value = ALLOW_PVP_IN_TEAM })
+
+-- Server-only settings, read by the other coop server scripts (never sent to the clients).
+CoopSettings = CoopSettings or {}
+
+-- NPC disposition (custom/npcdisposition.lua, P33): "player" = each player has their own relation with an NPC
+-- (default, as without the script); "shared" = one value per NPC for the whole group (persuasion, bribes, crimes and
+-- scripts of one player change it for all).
+CoopSettings.npcDisposition = "player"

@@ -27,6 +27,7 @@
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/PlayerList.hpp"
 #include "../mwmp/CellController.hpp"
+#include "../mwmp/Disposition.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
@@ -1438,6 +1439,7 @@ namespace MWMechanics
                 dispositionModifier = std::clamp(dispositionModifier, -currentDisposition, 100 - currentDisposition);
                 int baseDisposition = observerStats.getBaseDisposition();
                 observerStats.setBaseDisposition(baseDisposition + dispositionModifier);
+                mwmp::Disposition::onChanged(actor); // tes3mp addition (coop 0.52, P33)
             }
             else if (dispositionModifier != 0 && !applyOnlyIfHostile)
             {

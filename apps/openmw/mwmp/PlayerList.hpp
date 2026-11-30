@@ -38,6 +38,10 @@ namespace mwmp
         static std::vector<RakNet::RakNetGUID> getPlayersInCell(const ESM::Cell& cell);
 
         static bool isDedicatedPlayer(const MWWorld::Ptr &ptr);
+        // coop 0.52, P5: true if this record (generated NPC or disguise creature record) belongs to a remote player;
+        // works before DedicatedPlayer::ptr is set (placeObject adds the object to the scene first)
+        static bool isDedicatedPlayerRecord(const ESM::RefId& recordId);
+        static bool isDedicatedPlayerObject(const MWWorld::Ptr& ptr);
 
         static void enableMarkers(const ESM::Cell& cell);
 

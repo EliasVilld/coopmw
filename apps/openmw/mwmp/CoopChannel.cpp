@@ -1,6 +1,7 @@
 #include "CoopChannel.hpp"
 
 #include <map>
+#include <vector>
 
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
@@ -14,6 +15,12 @@ namespace
     std::multimap<std::string, mwmp::CoopChannel::Listener>& listeners()
     {
         static std::multimap<std::string, mwmp::CoopChannel::Listener> instance;
+        return instance;
+    }
+
+    std::vector<mwmp::CoopChannel::AnyListener>& anyListeners()
+    {
+        static std::vector<mwmp::CoopChannel::AnyListener> instance;
         return instance;
     }
 
@@ -58,6 +65,18 @@ void mwmp::CoopChannel::addListener(const std::string& channel, Listener listene
     listeners().emplace(channel, std::move(listener));
 }
 
+void mwmp::CoopChannel::addAnyListener(AnyListener listener)
+{
+    anyListeners().push_back(std::move(listener));
+}
+
+void mwmp::CoopChannel::update()
+{
+    static bool greeted = false;
+    if (!greeted && isOnline())
+        greeted = send("coop.hello", "");
+}
+
 bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)
 {
     if (box.id != Id)
@@ -86,5 +105,7 @@ bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)
     const auto range = listeners().equal_range(channel);
     for (auto it = range.first; it != range.second; ++it)
         it->second(sender, payload);
+    for (const AnyListener& listener : anyListeners())
+        listener(channel, sender, payload);
     return true;
 }

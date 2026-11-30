@@ -16,6 +16,7 @@
 #include "apps/openmw/mwmechanics/npcstats.hpp"
 #include "apps/openmw/mwworld/class.hpp"
 #include "apps/openmw/mwworld/esmstore.hpp"
+#include "apps/openmw/mwmp/Disposition.hpp" // tes3mp addition (coop 0.52, P33)
 
 #include "../classbindings.hpp"
 #include "../localscripts.hpp"
@@ -294,6 +295,7 @@ namespace MWLua
             verifyPlayer(player);
             verifyNpc(cls);
             cls.getNpcStats(o.ptr()).setBaseDisposition(value);
+            mwmp::Disposition::onChanged(o.ptr()); // tes3mp addition (coop 0.52, P33)
         };
 
         npc["modifyBaseDisposition"] = [](Object& o, const Object& player, int value) {
@@ -305,6 +307,7 @@ namespace MWLua
             verifyNpc(cls);
             auto& stats = cls.getNpcStats(o.ptr());
             stats.setBaseDisposition(stats.getBaseDisposition() + value);
+            mwmp::Disposition::onChanged(o.ptr()); // tes3mp addition (coop 0.52, P33)
         };
 
         npc["createRecordDraft"] = tableToNPC;

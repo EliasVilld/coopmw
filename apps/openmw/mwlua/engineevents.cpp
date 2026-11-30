@@ -34,16 +34,9 @@ namespace MWLua
             // server's echo) never becomes active: Lua handlers would otherwise react to it, then to its echo
             if (ptr.mRef->isDeleted())
                 return;
-            /* Start of tes3mp addition - skip Generated RefIds (DedicatedPlayers) */
-            {
-                const ESM::RefId& refId = ptr.getCellRef().getRefId();
-                if (!refId.is<ESM::StringRefId>() && !refId.is<ESM::EmptyRefId>())
-                {
-                    Log(Debug::Verbose) << "EngineEvents::OnActive: skipping non-string RefId " << refId;
-                    return;
-                }
-            }
-            /* End of tes3mp addition */
+            // tes3mp change (coop 0.52, P5): no onActive for a remote player (no global onActorActive either)
+            if (mwmp::LuaHooks::isRemotePlayerObject(ptr))
+                return;
             if (ptr.getCellRef().getRefId() == "player")
                 mGlobalScripts.playerAdded(GObject(ptr));
             else

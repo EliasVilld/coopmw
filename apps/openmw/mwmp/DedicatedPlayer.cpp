@@ -1,6 +1,8 @@
 #include <components/misc/resourcehelpers.hpp>
 #include <boost/algorithm/clamp.hpp>
 #include <components/esm/attr.hpp>
+#include <components/esm3/loadbsgn.hpp>
+#include <components/esm3/loadrace.hpp>
 #include <components/esm3/loadskil.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/vfs/pathutil.hpp>
@@ -113,6 +115,13 @@ void DedicatedPlayer::update(float dt)
 
     ptrCreatureStats->setAttacked(false);
 
+    // coop 0.52 (P12): the abilities of the copy raise its base values, while the received values already include
+    // them, so apply the received ones again once they have arrived
+    if (creatureStats.mAttributes[ESM::Attribute::Speed].mBase > 0)
+        setAttributes();
+    if (npcStats.mSkills[ESM::Skill::Athletics].mBase > 0)
+        setSkills();
+
     ptrCreatureStats->getAiSequence().stopCombat();
 
     ptrCreatureStats->setAlarmed(false);
@@ -168,6 +177,13 @@ void DedicatedPlayer::setBaseInfo()
     if (!RecordHelper::doesRecordIdExist<ESM::Race>(npc.mRace))
         npc.mRace = ESM::RefId::stringRefId(previousRace);
 
+    // coop 0.52 (P12): npc starts as a copy of the local player's record, whose spell list holds the local abilities
+    // and spells. Keep only the powers of the remote birthsign (race powers are added to the instance itself)
+    npc.mSpells.mList.clear();
+    if (const ESM::BirthSign* sign = MWBase::Environment::get().getESMStore()->get<ESM::BirthSign>().search(
+            ESM::RefId::stringRefId(birthsign)))
+        npc.mSpells.mList = sign->mPowers.mList;
+
     if (!reference)
     {
         npc.mId = RecordHelper::createRecord(npc)->mId;
@@ -181,7 +197,17 @@ void DedicatedPlayer::setBaseInfo()
 
     // Only set equipment if the player isn't disguised as a creature
     if (ptr.getType() == ESM::NPC::sRecordId)
+    {
         setEquipment();
+
+        // coop 0.52 (P12): an existing reference keeps its own spells when its record changes (the birthsign arrives
+        // in a later ID_PLAYER_BASEINFO than the first one), so rebuild them from the race and the record
+        MWMechanics::Spells& spells = ptr.getClass().getCreatureStats(ptr).getSpells();
+        spells.clear();
+        spells.addAllToInstance(
+            MWBase::Environment::get().getESMStore()->get<ESM::Race>().find(npc.mRace)->mPowers.mList);
+        spells.addAllToInstance(npc.mSpells.mList);
+    }
 
     previousRace = npc.mRace.getRefIdString();
 }

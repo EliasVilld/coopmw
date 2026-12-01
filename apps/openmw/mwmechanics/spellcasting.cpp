@@ -467,6 +467,7 @@ namespace MWMechanics
             if (spell->mData.mType == ESM::Spell::ST_Power)
                 stats.getSpells().usePower(spell);
         }
+        else if (mScriptedSpell) MechanicsHelper::prepareScriptedCastRelease(mCaster, mTarget); // tes3mp addition (coop 0.52, P102)
 
         if (!mScriptedSpell && mCaster == getPlayer() && spellIncreasesSkill(spell))
             mCaster.getClass().skillUsageSucceeded(mCaster, school, ESM::Skill::Spellcast_Success);

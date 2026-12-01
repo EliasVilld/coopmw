@@ -1726,7 +1726,8 @@ namespace MWMechanics
                             }
                         }
                     }
-                    else if (aiActive && !isPlayer && isConscious(actor.getPtr())
+                    // tes3mp change (coop 0.52, P95): an actor we have authority over keeps its out-of-range AI
+                    else if ((isLocalActor || aiActive) && !isPlayer && isConscious(actor.getPtr())
                         && !(luaControls && luaControls->mDisableAI))
                     {
                         CreatureStats& stats = actor.getPtr().getClass().getCreatureStats(actor.getPtr());

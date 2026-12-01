@@ -890,6 +890,8 @@ namespace MWMechanics
 
     void CharacterController::playRandomDeath(float startpoint)
     {
+        startpoint = MechanicsHelper::getDeathStartPoint(mPtr, startpoint); // tes3mp addition (coop 0.52, P96)
+
         if (mPtr == getPlayer())
         {
             // The first-person animations do not include death, so we need to

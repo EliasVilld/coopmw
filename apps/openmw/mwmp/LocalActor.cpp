@@ -83,6 +83,10 @@ void LocalActor::update(bool forceUpdate)
         updateSpeech();
         updateAttackOrCast();
     }
+    // tes3mp addition (coop 0.52, P103): a corpse can still be moved or turned by a script or a mod; the flag is also
+    // set on the first forced update of an actor that was already lying dead (P96)
+    else
+        updatePosition(false);
 
     hasSentData = true;
 }
@@ -110,6 +114,8 @@ void LocalActor::updatePosition(bool forceUpdate)
         ESM::Position ptrPosition = ptr.getRefData().getPosition();
         posIsChanging = position.pos[0] != ptrPosition.pos[0] || position.pos[1] != ptrPosition.pos[1] ||
             position.pos[2] != ptrPosition.pos[2];
+        // tes3mp addition (coop 0.52, P103): a corpse turned in place is sent too
+        posIsChanging = posIsChanging || hasLeftPosition(position, ptrPosition);
     }
     else
     {

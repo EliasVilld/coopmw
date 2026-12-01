@@ -52,6 +52,10 @@ namespace mwmp
                 wire.arg = ESM::Attribute::refIdToIndex(*arg);
         }
         wire.magnitude = effect.mMagnitude;
+        // coop 0.52 (P34): a per second effect is sent before its first real tick, so its magnitude is still 0.
+        // Send the middle of the range, which the resistances of the sender have already scaled
+        if (wire.magnitude == 0.f && effect.mDuration > 0.f)
+            wire.magnitude = (effect.mMinMagnitude + effect.mMaxMagnitude) / 2.f;
         wire.duration = effect.mDuration;
         wire.timeLeft = effect.mTimeLeft;
         return wire;
@@ -73,6 +77,10 @@ namespace mwmp
         effect.mMaxMagnitude = wire.magnitude;
         effect.mDuration = wire.duration;
         effect.mTimeLeft = wire.timeLeft;
+        // coop 0.52 (P34): as in 0.8.1, a received effect is applied as it is, the sender has resolved the
+        // protections. Rolling them again would scale the copy twice, or reflect the spell on this client only
+        effect.mFlags = ESM::ActiveEffect::Flag_Ignore_Resistances | ESM::ActiveEffect::Flag_Ignore_Reflect
+            | ESM::ActiveEffect::Flag_Ignore_SpellAbsorption;
     }
 }
 

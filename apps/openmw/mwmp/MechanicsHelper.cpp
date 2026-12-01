@@ -235,6 +235,21 @@ Cast *MechanicsHelper::getLocalCast(const MWWorld::Ptr& ptr)
     return nullptr;
 }
 
+void MechanicsHelper::prepareScriptedCastRelease(const MWWorld::Ptr& caster, const MWWorld::Ptr& target)
+{
+    if (!caster.getClass().isActor())
+        return;
+
+    Cast* localCast = getLocalCast(caster);
+    if (localCast == nullptr)
+        return;
+
+    localCast->success = true;
+    localCast->pressed = false;
+    localCast->shouldSend = true;
+    localCast->target = getTarget(target);
+}
+
 Cast *MechanicsHelper::getDedicatedCast(const MWWorld::Ptr& ptr)
 {
     if (mwmp::PlayerList::isDedicatedPlayer(ptr))
@@ -690,6 +705,15 @@ bool MechanicsHelper::redirectHitToVictimOwner(const MWWorld::Ptr& attacker, con
     if (successful && damage > 0.f)
         replayHitFeedbackOnCopy(victim, hitPosition);
     return true;
+}
+
+float MechanicsHelper::getDeathStartPoint(const MWWorld::Ptr& ptr, float startpoint)
+{
+    mwmp::CellController* cellController = mwmp::Main::get().getCellController();
+    if (ptr.getClass().getCreatureStats(ptr).isDeathAnimationFinished()
+        && (cellController->isLocalActor(ptr) || cellController->isDedicatedActor(ptr)))
+        return 1.f;
+    return startpoint;
 }
 
 bool MechanicsHelper::getRemoteDeathState(const MWWorld::Ptr& ptr, int& deathState)

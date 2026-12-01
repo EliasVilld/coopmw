@@ -171,7 +171,8 @@ namespace MWMechanics
 
                     Send an ID_PLAYER_SPELLBOOK packet every time a spell is purged here
                 */
-                mwmp::Main::get().getLocalPlayer()->sendSpellChange(spell->mId.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
+                if (!getPlayer().isEmpty() && this == &getPlayer().getClass().getCreatureStats(getPlayer()).getSpells()) // tes3mp change (coop 0.52, P97): only the local player's spellbook
+                    mwmp::Main::get().getLocalPlayer()->sendSpellChange(spell->mId.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
                 /* End of tes3mp addition */
                 purged.push_back(spell->mId);
             }

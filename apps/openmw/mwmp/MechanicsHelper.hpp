@@ -62,6 +62,10 @@ namespace MechanicsHelper
     mwmp::Cast *getLocalCast(const MWWorld::Ptr& ptr);
     mwmp::Cast *getDedicatedCast(const MWWorld::Ptr& ptr);
 
+    // coop 0.52 (P102): a scripted spell skips the success roll, and the release with it; send it anyway (always a
+    // success, with its target) so that the copy casts the spell, as for a regular one
+    void prepareScriptedCastRelease(const MWWorld::Ptr& caster, const MWWorld::Ptr& target);
+
     MWWorld::Ptr getPlayerPtr(const mwmp::Target& target);
     unsigned int getActorId(const mwmp::Target& target);
 
@@ -86,6 +90,9 @@ namespace MechanicsHelper
     ESM::RefId networkActiveSpellId(const std::string& spellId, int day, double hour);
     // coop 0.52 : animation de mort recue pour un joueur ou acteur distant (false s'il n'y en a pas)
     bool getRemoteDeathState(const MWWorld::Ptr& ptr, int& deathState);
+    // coop 0.52 (P96): death start point, 1 (end of the animation) for a networked actor whose death animation
+    // is already finished, as in 0.8.1, so a corpse lies down instead of replaying its fall
+    float getDeathStartPoint(const MWWorld::Ptr& ptr, float startpoint);
     // coop 0.52 : debut et fin d'attaque du joueur local (arme degainee) prepares pour l'envoi, comme en 0.8.1
     void updatePlayerAttack(const MWWorld::Ptr& player, bool attackingOrSpell);
     // coop 0.52 : parade decidee par le client de l'attaquant (son jet, envoye dans le paquet d'attaque) ; pour un

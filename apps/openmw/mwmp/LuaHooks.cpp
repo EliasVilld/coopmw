@@ -348,6 +348,19 @@ bool mwmp::LuaHooks::isRemotePlayerObject(const MWWorld::Ptr& ptr)
     return PlayerList::isDedicatedPlayerObject(ptr);
 }
 
+bool mwmp::LuaHooks::isAwaitingServerEcho(const MWWorld::Ptr& ptr)
+{
+    return mwmp::Main::isConnected() && ptr.mRef->isDeleted();
+}
+
+bool mwmp::LuaHooks::isTimeChangeBlocked(const char* what)
+{
+    if (!mwmp::Main::isConnected())
+        return false;
+    warnOnce(std::string(what) + " ignored in multiplayer, time is set by the server");
+    return true;
+}
+
 mwmp::LuaHooks::Origin mwmp::LuaHooks::currentOrigin()
 {
     return sOrigin;

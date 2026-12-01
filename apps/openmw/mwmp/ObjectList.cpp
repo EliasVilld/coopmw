@@ -1,4 +1,5 @@
 #include "ObjectList.hpp"
+#include "GymConsole.hpp"
 #include "Main.hpp"
 #include "LuaHooks.hpp"
 #include "Networking.hpp"
@@ -881,8 +882,8 @@ void ObjectList::playObjectSounds(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            // tes3mp change (coop 0.52, T47): INFO, the only trace of a received sound (checked by the gym)
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Playing sound %s on %s", baseObject.soundId.c_str(),
+            // tes3mp change (coop 0.52, T47, T55): the only trace of a received sound, INFO under the gym only
+            LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "Playing sound %s on %s", baseObject.soundId.c_str(),
                 objectDescription.c_str());
             bool playAtPosition = false;
             if (ptrFound.isInCell()) {

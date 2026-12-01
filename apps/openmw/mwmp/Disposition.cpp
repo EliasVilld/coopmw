@@ -1,6 +1,7 @@
 #include "Disposition.hpp"
 
 #include <map>
+#include <mutex>
 #include <sstream>
 
 #include <components/openmw-mp/TimedLog.hpp>
@@ -20,6 +21,16 @@
 
 namespace
 {
+    // Guards known() and pending(): onChanged also runs on the Lua thread (T55, F3)
+    std::mutex sMutex;
+
+    // Values changed locally, sent by update() on the main thread; the last change of an NPC wins
+    std::map<std::string, int>& pending()
+    {
+        static std::map<std::string, int> instance;
+        return instance;
+    }
+
     // Last value known per NPC key: received from the server, or sent by this client
     std::map<std::string, int>& known()
     {
@@ -88,7 +99,10 @@ namespace
             {
                 continue;
             }
-            known()[key] = value;
+            {
+                std::lock_guard<std::mutex> lock(sMutex);
+                known()[key] = value;
+            }
             applyIfLoaded(key, value);
         }
     }
@@ -110,6 +124,7 @@ std::string mwmp::Disposition::keyOf(const MWWorld::Ptr& actor)
 
 std::optional<int> mwmp::Disposition::knownValue(const std::string& key)
 {
+    std::lock_guard<std::mutex> lock(sMutex);
     const auto it = known().find(key);
     if (it == known().end())
         return std::nullopt;
@@ -118,15 +133,14 @@ std::optional<int> mwmp::Disposition::knownValue(const std::string& key)
 
 void mwmp::Disposition::onChanged(const MWWorld::Ptr& actor)
 {
+    if (!Main::isConnected())
+        return;
     const std::string key = keyOf(actor);
     if (key.empty())
         return;
     const int value = actor.getClass().getNpcStats(actor).getBaseDisposition();
-    const auto it = known().find(key);
-    if (it != known().end() && it->second == value)
-        return;
-    if (CoopChannel::send(Channel, key + "\t" + std::to_string(value)))
-        known()[key] = value;
+    std::lock_guard<std::mutex> lock(sMutex);
+    pending()[key] = value; // sent from the main thread, like openmw.coop requests (T55, F3)
 }
 
 namespace
@@ -136,15 +150,38 @@ namespace
 
 void mwmp::Disposition::update()
 {
-    if (sRequested || !Main::get().getLocalPlayer()->isLoggedIn())
+    if (!Main::get().getLocalPlayer()->isLoggedIn())
         return;
-    sRequested = CoopChannel::send(Channel, "?");
+    if (!sRequested)
+        sRequested = CoopChannel::send(Channel, "?");
+
+    std::map<std::string, int> changes;
+    {
+        std::lock_guard<std::mutex> lock(sMutex);
+        changes.swap(pending());
+    }
+    for (const auto& [key, value] : changes)
+    {
+        {
+            std::lock_guard<std::mutex> lock(sMutex);
+            const auto it = known().find(key);
+            if (it != known().end() && it->second == value)
+                continue;
+        }
+        if (CoopChannel::send(Channel, key + "	" + std::to_string(value)))
+        {
+            std::lock_guard<std::mutex> lock(sMutex);
+            known()[key] = value;
+        }
+    }
 }
 
 void mwmp::Disposition::reset()
 {
+    std::lock_guard<std::mutex> lock(sMutex);
     sRequested = false;
     known().clear();
+    pending().clear();
 }
 
 void mwmp::Disposition::onDialogueStart(const MWWorld::Ptr& actor)

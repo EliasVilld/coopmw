@@ -6,6 +6,16 @@
 
 #include <sol/forward.hpp>
 
+namespace osg
+{
+    class Vec3f;
+}
+
+namespace MWWorld
+{
+    class Ptr;
+}
+
 namespace MWLua
 {
     struct Context;
@@ -35,6 +45,11 @@ namespace mwmp
 
         // Turns the messages received since the last call into CoopMessage events. Called by LuaManager::update
         void deliverPending(MWLua::LuaManager& manager);
+
+        // T55 (F2): sends the local event "CoopHitFeedback" {hitPos} to an actor copy hit by this client, handled by
+        // scripts/omw/coop/hitfeedback.lua (sound, blood and stagger through I.Combat, so mods apply). False when Lua
+        // is not ready
+        bool sendHitFeedback(const MWWorld::Ptr& victim, const osg::Vec3f& hitPos);
 
         // Wire format of a payload (exposed for tests). encode throws std::runtime_error on a refused value
         std::string encode(const sol::object& value);

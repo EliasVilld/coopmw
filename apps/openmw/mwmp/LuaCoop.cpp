@@ -20,6 +20,7 @@
 #include "CoopChannel.hpp"
 #include "LocalPlayer.hpp"
 #include "LuaHooks.hpp"
+#include "GymConsole.hpp"
 #include "Main.hpp"
 
 // Wire format of a non-string payload: "lua1:" followed by one value:
@@ -51,6 +52,7 @@ namespace
     MWLua::LuaEvents* sGlobalEvents = nullptr;
     const LuaUtil::UserdataSerializer* sGlobalSerializer = nullptr;
     LuaUtil::LuaState* sLua = nullptr;
+    MWLua::LuaManager* sManager = nullptr;
 
     bool isOnline()
     {
@@ -236,6 +238,7 @@ sol::table mwmp::LuaCoop::initPackage(const MWLua::Context& context)
 {
     registerListener();
     sLua = context.mLua;
+    sManager = context.mLuaManager;
     if (context.mType == MWLua::Context::Global)
     {
         sGlobalEvents = context.mLuaEvents;
@@ -310,8 +313,20 @@ void mwmp::LuaCoop::deliverPending(MWLua::LuaManager& manager)
                 sGlobalEvents->addGlobalEvent({ sEventName, LuaUtil::serialize(data, sGlobalSerializer) });
             if (!player.isEmpty())
                 manager.sendLocalEvent(player, sEventName, data);
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "openmw.coop: CoopMessage on %s from '%s'",
+            LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "openmw.coop: CoopMessage on %s from '%s'",
                 message.mChannel.c_str(), message.mSender.c_str());
         }
     });
+}
+
+bool mwmp::LuaCoop::sendHitFeedback(const MWWorld::Ptr& victim, const osg::Vec3f& hitPos)
+{
+    if (sLua == nullptr || sManager == nullptr)
+        return false;
+    sLua->protectedCall([&](LuaUtil::LuaView& view) {
+        sol::table data = view.newTable();
+        data["hitPos"] = hitPos;
+        sManager->sendLocalEvent(victim, "CoopHitFeedback", data);
+    });
+    return true;
 }

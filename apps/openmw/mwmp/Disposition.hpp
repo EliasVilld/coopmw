@@ -20,13 +20,15 @@ namespace mwmp
         constexpr const char* Channel = "npc.disposition";
 
         // Engine hook: the base disposition of this actor has just changed permanently (script, Lua, crime, end
-        // of dialogue). Sends it when it differs from the last known value. Ignored for players and offline
+        // of dialogue). Queued (may run on the Lua thread), sent by update() when it differs from the last known
+        // value. Ignored for players and offline
         void onChanged(const MWWorld::Ptr& actor);
 
         // Engine hook: a dialogue starts with this actor; applies the value received from the server, if any
         void onDialogueStart(const MWWorld::Ptr& actor);
 
-        // Called every frame by LocalPlayer::update: once logged in, asks the server for this player's values
+        // Called every frame by LocalPlayer::update: once logged in, sends the queued changes and asks the server for
+        // this player's values
         // (payload "?"; the server also learns that this client understands the coop channel)
         void update();
 

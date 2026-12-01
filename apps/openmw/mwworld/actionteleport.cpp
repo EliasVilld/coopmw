@@ -89,7 +89,6 @@ namespace MWWorld
                 so their cell change is approved in World::moveObject()
             */
             MWWorld::CellStore *newCellStore;
-            mwmp::CellController *cellController = mwmp::Main::get().getCellController();
 
             if (actor.getClass().getCreatureStats(actor).getAiSequence().isInCombat(world->getPlayerPtr()))
             {
@@ -99,7 +98,7 @@ namespace MWWorld
             /* tes3mp change (coop 0.52, P93): assign the destination cell, lost at the merge */
             newCellStore = &worldModel->getCell(mCellId);
             /* tes3mp addition (coop 0.52, P93): let a DedicatedActor's cell change be approved */
-            if (cellController->isDedicatedActor(actor)) cellController->getDedicatedActor(actor)->cell = newCellStore->getCell()->getEsm3();
+            MechanicsHelper::onCopyCellChange(actor, newCellStore);
             teleported = world->moveObject(actor, newCellStore, mPosition.asVec3(), true, true);
 
                 /*

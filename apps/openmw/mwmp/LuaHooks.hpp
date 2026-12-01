@@ -47,6 +47,14 @@ namespace mwmp
         // but have no local scripts, no onActive, and are not listed in nearby (user decision, CADRAGE-P5.md section 7)
         bool isRemotePlayerObject(const MWWorld::Ptr& ptr);
 
+        // P32: in multiplayer, an object placed, sent and deleted in the same frame awaits the server's echo and
+        // never becomes active. False in single player (OpenMW unchanged, T55 F4)
+        bool isAwaitingServerEcho(const MWWorld::Ptr& ptr);
+
+        // P69, P71: world time and simulation speed are set by the server in multiplayer. True when connected, with
+        // one warning per function (a mod calling every frame does not flood the log) (T55 F9)
+        bool isTimeChangeBlocked(const char* what);
+
         // P28, batch (e): whether this client runs the autonomous logic of this cell (openmw.coop isAuthority).
         // Offline: true. Online: the cell is active here and this client holds its authority
         bool hasAuthority(const MWWorld::CellStore* cell);

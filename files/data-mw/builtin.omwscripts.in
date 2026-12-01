@@ -5,6 +5,7 @@ GLOBAL: scripts/omw/cellhandlers.lua
 GLOBAL: scripts/omw/combat/global.lua
 PLAYER: scripts/omw/combat/settingspage.lua
 NPC,CREATURE,PLAYER: scripts/omw/combat/local.lua
+NPC,CREATURE: scripts/omw/coop/hitfeedback.lua
 PLAYER: scripts/omw/music/music.lua
 MENU: scripts/omw/music/settings.lua
 PLAYER: scripts/omw/playerskillhandlers.lua

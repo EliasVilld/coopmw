@@ -67,6 +67,7 @@
 #include "PlayerList.hpp"
 #include "ObjectList.hpp"
 #include "CellController.hpp"
+#include "LuaCoop.hpp"
 #include "DedicatedActor.hpp"
 
 using namespace mwmp;
@@ -689,8 +690,15 @@ ESM::RefId MechanicsHelper::getDoorDestinationCell(const ESM::RefId& destCell)
 // P77: the hit is applied at the victim's owner, so the attacker would neither hear nor see it land. Replay the
 // cosmetic part of the Lua combat onHit (files/data-mw/scripts/omw/combat/local.lua) on the local copy: damage
 // sound, blood at the impact point, hit recovery. No damage, no armor sound (the armor piece is picked by the victim).
+// T55 (F2): an actor copy has its local scripts (P5): the event CoopHitFeedback goes through I.Combat, so a mod
+// changing these effects applies to it. A remote player has no local scripts: replayed here.
 static void replayHitFeedbackOnCopy(const MWWorld::Ptr& victim, const osg::Vec3f& hitPosition)
 {
+    if (MechanicsHelper::isCopy(victim) && mwmp::LuaCoop::sendHitFeedback(victim, hitPosition))
+    {
+        LOG_APPEND(TimedLog::LOG_INFO, "- hit feedback replayed on the local copy (Lua event CoopHitFeedback)");
+        return;
+    }
     MWBase::Environment::get().getSoundManager()->playSound3D(
         victim, ESM::RefId::stringRefId("Health Damage"), 1.f, 1.f);
 
@@ -711,7 +719,7 @@ static void replayHitFeedbackOnCopy(const MWWorld::Ptr& victim, const osg::Vec3f
     MWMechanics::CreatureStats& stats = victim.getClass().getCreatureStats(victim);
     if (!stats.getKnockedDown())
         stats.setHitRecovery(true);
-    LOG_APPEND(TimedLog::LOG_INFO, "- hit feedback replayed on the local copy (sound, blood %s, hit recovery %s)",
+    LOG_APPEND(TimedLog::LOG_INFO, "- hit feedback replayed on the local copy (C++: sound, blood %s, hit recovery %s)",
         model.empty() ? "none" : model.c_str(), stats.getKnockedDown() ? "skipped (knocked down)" : "set");
 }
 
@@ -973,7 +981,8 @@ namespace
 
     // P68/P70: gives the cached value read by the engine the wanted value without touching the player's settings
     // (settings.cfg): their entry is put back as it was (or removed if they had none). False if the setting is
-    // unknown or of an unhandled type (bool, int, float)
+    // unknown or of an unhandled type (bool, int, float). Depends on Settings::Manager internals (mUserSettings):
+    // to review at the next change of OpenMW settings (T55, F8)
     bool setCachedOnly(const std::string& name, const std::string& value)
     {
         auto& userSettings = Settings::Manager::mUserSettings;
@@ -1585,4 +1594,16 @@ MWWorld::Ptr MechanicsHelper::getItemPtrFromStore(const mwmp::Item& item, MWWorl
     }
 
     return closestPtr;
+}
+
+bool MechanicsHelper::isCopy(const MWWorld::Ptr& actor)
+{
+    return mwmp::Main::get().getCellController()->isDedicatedActor(actor);
+}
+
+void MechanicsHelper::onCopyCellChange(const MWWorld::Ptr& actor, MWWorld::CellStore* cell)
+{
+    mwmp::CellController* cellController = mwmp::Main::get().getCellController();
+    if (cellController->isDedicatedActor(actor))
+        cellController->getDedicatedActor(actor)->cell = cell->getCell()->getEsm3();
 }

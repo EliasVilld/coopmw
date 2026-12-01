@@ -39,6 +39,11 @@ namespace MechanicsHelper
 
     bool isUsingRangedWeapon(const MWWorld::Ptr& ptr);
 
+    // coop 0.52 (T55, F11): a copy of an actor whose authority is another client (DedicatedActor)
+    bool isCopy(const MWWorld::Ptr& actor);
+    // coop 0.52 (P93): a copy teleported to another cell records it on its DedicatedActor (cell change approved)
+    void onCopyCellChange(const MWWorld::Ptr& actor, MWWorld::CellStore* cell);
+
     mwmp::Attack *getLocalAttack(const MWWorld::Ptr& ptr);
     mwmp::Attack *getDedicatedAttack(const MWWorld::Ptr& ptr);
 

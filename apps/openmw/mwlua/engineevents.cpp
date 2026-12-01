@@ -30,10 +30,7 @@ namespace MWLua
             MWWorld::Ptr ptr = getPtr(event.mObject);
             if (ptr.isEmpty())
                 return;
-            // tes3mp addition (coop 0.52, P32): an object placed, sent and deleted in the same frame (awaiting the
-            // server's echo) never becomes active: Lua handlers would otherwise react to it, then to its echo
-            if (ptr.mRef->isDeleted())
-                return;
+            if (mwmp::LuaHooks::isAwaitingServerEcho(ptr)) return; // tes3mp addition (coop 0.52, P32): no onActive before the server's echo
             // tes3mp change (coop 0.52, P5): no onActive for a remote player (no global onActorActive either)
             if (mwmp::LuaHooks::isRemotePlayerObject(ptr))
                 return;

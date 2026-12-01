@@ -7,11 +7,21 @@
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "LocalPlayer.hpp"
+#include "GymConsole.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
 
 namespace
 {
+    // Payload as logged: at most 200 characters, the size of the rest given (a mod may send up to 4 KB) (T55, F6)
+    std::string preview(const std::string& payload)
+    {
+        constexpr std::size_t limit = 200;
+        if (payload.size() <= limit)
+            return payload;
+        return payload.substr(0, limit) + "... (" + std::to_string(payload.size()) + " bytes)";
+    }
+
     std::multimap<std::string, mwmp::CoopChannel::Listener>& listeners()
     {
         static std::multimap<std::string, mwmp::CoopChannel::Listener> instance;
@@ -56,7 +66,7 @@ bool mwmp::CoopChannel::send(const std::string& channel, const std::string& payl
     packet->Send();
 
     localPlayer->guiMessageBox = saved;
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[COOP] sent on %s: %s", channel.c_str(), payload.c_str());
+    LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "[COOP] sent on %s: %s", channel.c_str(), preview(payload).c_str());
     return true;
 }
 
@@ -114,8 +124,8 @@ bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)
     const std::string sender = message.substr(first + 1, second - first - 1);
     const std::string payload = message.substr(second + 1);
 
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[COOP] received on %s from '%s': %s", channel.c_str(), sender.c_str(),
-        payload.c_str());
+    LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "[COOP] received on %s from '%s': %s", channel.c_str(),
+        sender.c_str(), preview(payload).c_str());
 
     const auto range = listeners().equal_range(channel);
     for (auto it = range.first; it != range.second; ++it)

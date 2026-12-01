@@ -41,9 +41,7 @@
 
     Include additional headers for multiplayer purposes
 */
-#include <components/debug/debuglog.hpp>
-
-#include "apps/openmw/mwmp/Main.hpp"
+#include "apps/openmw/mwmp/LuaHooks.hpp"
 /*
     End of tes3mp addition
 */
@@ -89,18 +87,7 @@ namespace MWLua
             if (hours <= 0.0f)
                 throw std::runtime_error("Time may only be advanced forward");
 
-            /*
-                Start of tes3mp addition
-
-                World time is driven by the server in multiplayer: a local advance would only desync this client
-                (coop 0.52, P69, same rule as travel, training, waiting and jail)
-            */
-            if (mwmp::Main::isConnected())
-            {
-                Log(Debug::Warning) << "Multiplayer: world.advanceTime ignored, time is set by the server";
-                return;
-            }
-            /* End of tes3mp addition */
+            if (mwmp::LuaHooks::isTimeChangeBlocked("world.advanceTime")) return; // tes3mp addition (coop 0.52, P69): time is set by the server
 
             context.mLuaManager->addAction([world, hours] {
                 world->advanceTime(hours);
@@ -109,32 +96,11 @@ namespace MWLua
         };
 
         api["setGameTimeScale"] = [timeManager](const FiniteFloat scale) {
-            /*
-                Start of tes3mp addition
-
-                The time scale is sent by the server in multiplayer (ID_WORLD_TIME) (coop 0.52, P69)
-            */
-            if (mwmp::Main::isConnected())
-            {
-                Log(Debug::Warning) << "Multiplayer: world.setGameTimeScale ignored, time scale is set by the server";
-                return;
-            }
-            /* End of tes3mp addition */
+            if (mwmp::LuaHooks::isTimeChangeBlocked("world.setGameTimeScale")) return; // tes3mp addition (coop 0.52, P69): sent by the server (ID_WORLD_TIME)
             timeManager->setGameTimeScale(scale);
         };
         api["setSimulationTimeScale"] = [context, timeManager](const FiniteFloat scale) {
-            /*
-                Start of tes3mp addition
-
-                A slowed or sped-up simulation on one client only would desync it from the others: the actors it
-                has authority over would move at another speed for everyone (coop 0.52, P71)
-            */
-            if (mwmp::Main::isConnected())
-            {
-                Log(Debug::Warning) << "Multiplayer: world.setSimulationTimeScale ignored";
-                return;
-            }
-            /* End of tes3mp addition */
+            if (mwmp::LuaHooks::isTimeChangeBlocked("world.setSimulationTimeScale")) return; // tes3mp addition (coop 0.52, P71): one client's speed would desync its actors
             context.mLuaManager->addAction([scale, timeManager] { timeManager->setSimulationTimeScale(scale); });
         };
 

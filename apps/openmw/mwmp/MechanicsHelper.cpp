@@ -32,6 +32,10 @@
 #include <components/esm3/loadmisc.hpp>
 #include <components/esm3/loadrepa.hpp>
 #include <components/esm3/loadweap.hpp>
+#include <components/esm3/loadlock.hpp>
+#include <components/esm3/loadprob.hpp>
+#include "../mwmechanics/drawstate.hpp"
+#include "../mwworld/player.hpp"
 #include <components/vfs/pathutil.hpp>
 #include <components/settings/settings.hpp>
 #include <components/settings/values.hpp>
@@ -157,6 +161,35 @@ Attack *MechanicsHelper::getLocalAttack(const MWWorld::Ptr& ptr)
 bool MechanicsHelper::isAIEnabled()
 {
     return mwmp::Main::isConnected() || MWBase::Environment::get().getMechanicsManager()->isAIActive();
+}
+
+void MechanicsHelper::useQuickKeyItem(const MWWorld::Ptr& item, bool magic)
+{
+    mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+    if (magic)
+    {
+        localPlayer->sendItemUse(item, true, static_cast<char>(MWMechanics::DrawState::Spell));
+        return;
+    }
+
+    const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+    MWWorld::InventoryStore& store = player.getClass().getInventoryStore(player);
+    if (!store.isEquipped(item))
+    {
+        const unsigned int type = item.getType();
+        const bool shouldDraw = type == static_cast<unsigned int>(ESM::Weapon::sRecordId)
+            || type == static_cast<unsigned int>(ESM::Probe::sRecordId)
+            || type == static_cast<unsigned int>(ESM::Lockpick::sRecordId);
+        localPlayer->sendItemUse(item, false,
+            static_cast<char>(shouldDraw ? MWMechanics::DrawState::Weapon : MWMechanics::DrawState::Nothing));
+        return;
+    }
+
+    // Already equipped: nothing to ask the server; as in single player, an item in the right hand is drawn (the
+    // stance reaches the other players through the animation flags, as with ToggleWeapon)
+    const MWWorld::ConstContainerStoreIterator rightHand = store.getSlot(MWWorld::InventoryStore::Slot_CarriedRight);
+    if (rightHand != store.end() && item == *rightHand)
+        MWBase::Environment::get().getWorld()->getPlayer().setDrawState(MWMechanics::DrawState::Weapon);
 }
 
 Attack *MechanicsHelper::getDedicatedAttack(const MWWorld::Ptr& ptr)
@@ -290,6 +323,20 @@ MWWorld::Ptr MechanicsHelper::getPlayerPtr(const Target& target)
 unsigned int MechanicsHelper::getActorId(const mwmp::Target& target)
 {
     int actorId = -1;
+    MWWorld::Ptr targetPtr = getTargetActorPtr(target);
+
+    if (!targetPtr.isEmpty())
+    {
+        actorId = targetPtr.getClass().getCreatureStats(targetPtr).getActorId();
+    }
+
+    return actorId;
+}
+
+// (coop 0.52, P101) The actor a Target designates on this client. Unlike an actor id, it cannot be mistaken for
+// another actor: actor ids are local counters and may collide between the local player and a player copy
+MWWorld::Ptr MechanicsHelper::getTargetActorPtr(const mwmp::Target& target)
+{
     MWWorld::Ptr targetPtr;
 
     if (target.isPlayer)
@@ -313,12 +360,7 @@ unsigned int MechanicsHelper::getActorId(const mwmp::Target& target)
         }
     }
 
-    if (!targetPtr.isEmpty())
-    {
-        actorId = targetPtr.getClass().getCreatureStats(targetPtr).getActorId();
-    }
-
-    return actorId;
+    return targetPtr;
 }
 
 /*

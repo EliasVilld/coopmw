@@ -551,6 +551,7 @@ namespace MWLua
         const MWWorld::Ptr& target, const std::vector<int>& effects, bool ignoreReflect, bool ignoreSpellAbsorption,
         bool stackable, bool isReflect)
     {
+        mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfSpell(caster, target)); // tes3mp addition (coop 0.52, P7)
         if (!target.isEmpty() && !effects.empty())
         {
             mLua.protectedCall([&](LuaUtil::LuaView& view) {

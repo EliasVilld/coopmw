@@ -623,7 +623,7 @@ namespace MWMechanics
 
     /* Start of tes3mp addition */
     void ActiveSpells::addSpell(const ESM::RefId& id, bool stack, std::vector<ActiveEffect> effects,
-                                const std::string& displayName, int casterActorId, int timestampDay, double timestampHour,
+                                const std::string& displayName, const MWWorld::Ptr& caster, int timestampDay, double timestampHour,
                                 bool restored)
     {
         ESM::ActiveSpells::ActiveSpellParams esmParams;
@@ -637,6 +637,9 @@ namespace MWMechanics
             + (restored ? "~#" : "#") + std::to_string(++copyCounter));
         esmParams.mEffects = std::move(effects);
         esmParams.mDisplayName = displayName;
+        // tes3mp addition (coop 0.52, P101): keep the caster, so absorb effects credit it and caster-linked effects end with it
+        if (!caster.isEmpty())
+            esmParams.mCaster = caster.getCellRef().getRefNum();
         // coop 0.52 : effet recu du serveur (sort, potion, ingredient, objet...). Temporaire : il prend fin avec sa
         // duree ou avec le paquet de retrait ; Flag_SpellStore le faisait rejeter s'il ne venait pas du livre de sorts
         esmParams.mFlags = stack ? static_cast<ESM::ActiveSpells::Flags>(

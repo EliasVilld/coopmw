@@ -196,7 +196,7 @@ namespace MWMechanics
 
         /* Start of tes3mp addition */
         void addSpell(const ESM::RefId& id, bool stack, std::vector<ActiveEffect> effects,
-                      const std::string& displayName, int casterActorId, int timestampDay, double timestampHour,
+                      const std::string& displayName, const MWWorld::Ptr& caster, int timestampDay, double timestampHour,
                       bool restored);
         bool removeSpellByNetworkStamp(
             const MWWorld::Ptr& ptr, const ESM::RefId& id, int timestampDay, double timestampHour);

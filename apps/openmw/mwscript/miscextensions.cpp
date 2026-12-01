@@ -306,37 +306,38 @@ namespace MWScript
                         return;
                     }
 
-                        /*
-                        Start of tes3mp addition
-
-                        Send an ID_OBJECT_STATE packet whenever an object should be disabled, as long as the
-                        player is logged in on the server and  if triggered from a clientside script  our
-                        last packet regarding its state did not already attempt to disable it (to prevent
-                        packet spam)
-                    */
-                    if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell())
-                    {
-                        unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
-
-                        if (packetOrigin == mwmp::CLIENT_CONSOLE || packetOrigin == mwmp::CLIENT_DIALOGUE ||
-                            ptr.getRefData().getLastCommunicatedState() != MWWorld::RefData::StateCommunication::Disabled)
-                        {
-                            ptr.getRefData().setLastCommunicatedState(MWWorld::RefData::StateCommunication::Disabled);
-
-                            mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-                            objectList->reset();
-                            objectList->packetOrigin = packetOrigin;
-                            objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
-                            objectList->addObjectState(ptr, false);
-                            objectList->sendObjectState();
-                        }
-                    }
-                    /* End of tes3mp addition */
                 }
                 else
                 {
                     ptr = R()(runtime);
                 }
+                // tes3mp change (coop 0.52, P104): send for implicit references too, as 0.8.1 did
+                /*
+                    Start of tes3mp addition
+
+                    Send an ID_OBJECT_STATE packet whenever an object should be disabled, as long as the
+                    player is logged in on the server and  if triggered from a clientside script  our
+                    last packet regarding its state did not already attempt to disable it (to prevent
+                    packet spam)
+                */
+                if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell())
+                {
+                    unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+
+                    if (packetOrigin == mwmp::CLIENT_CONSOLE || packetOrigin == mwmp::CLIENT_DIALOGUE ||
+                        ptr.getRefData().getLastCommunicatedState() != MWWorld::RefData::StateCommunication::Disabled)
+                    {
+                        ptr.getRefData().setLastCommunicatedState(MWWorld::RefData::StateCommunication::Disabled);
+
+                        mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
+                        objectList->reset();
+                        objectList->packetOrigin = packetOrigin;
+                        objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
+                        objectList->addObjectState(ptr, false);
+                        objectList->sendObjectState();
+                    }
+                }
+                /* End of tes3mp addition */
                 MWBase::Environment::get().getWorld()->disable(ptr);
             }
         };

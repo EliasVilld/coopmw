@@ -46,6 +46,10 @@ namespace MechanicsHelper
     // AI flag stays off (0.8.1 legacy) while local actors run their AI, so this is true; offline, the real flag.
     bool isAIEnabled();
 
+    // P117: a quick key on an item or a magic item asks the server to use it, with the same arguments as TES3MP 0.8.1
+    // (draw the weapon only for a weapon or tool not yet equipped; a magic item is chosen as the cast source)
+    void useQuickKeyItem(const MWWorld::Ptr& item, bool magic);
+
     // P81 : record the melee attack type chosen by the character controller of the local player or a local actor,
     // so the copies on other clients play the same one
     void recordLocalAttackType(const MWWorld::Ptr& ptr, const std::string& attackType);
@@ -72,6 +76,7 @@ namespace MechanicsHelper
 
     MWWorld::Ptr getPlayerPtr(const mwmp::Target& target);
     unsigned int getActorId(const mwmp::Target& target);
+    MWWorld::Ptr getTargetActorPtr(const mwmp::Target& target); // coop 0.52 (P101)
 
     mwmp::Item getItem(const MWWorld::Ptr& itemPtr, int count);
 

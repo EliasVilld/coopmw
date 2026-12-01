@@ -2,10 +2,15 @@
 #define OPENMW_MWMP_LUAHOOKS_HPP
 
 #include <functional>
+#include <string_view>
+#include <vector>
+
+#include <components/esm/refid.hpp>
+
+#include "../mwworld/ptr.hpp"
 
 namespace MWWorld
 {
-    class Ptr;
     class CellStore;
 }
 
@@ -50,6 +55,10 @@ namespace mwmp
         // Origin of the handlers of the local scripts attached to this object
         Origin originOfScripts(const MWWorld::Ptr& owner);
 
+        // P7: origin of the handlers receiving the magic effects of a spell: on an object (Lock, Open), the caster's,
+        // so that the caster's client alone shares the result; on an actor, unchanged
+        Origin originOfSpell(const MWWorld::Ptr& caster, const MWWorld::Ptr& target);
+
         // Sets the current origin for its lifetime
         class OriginScope
         {
@@ -79,6 +88,11 @@ namespace mwmp
         // Scale changed by Lua (after the local operation)
         void objectScaled(const MWWorld::Ptr& ptr, float scale);
 
+        // P7: lock level (0: unlock) about to be set by Lua (before the local operation); sent by the client that
+        // shares the write. False: another client shares it, nothing is applied here until the server's echo (a
+        // replayed spell rolls its own magnitude, a late autonomous write would differ from the authority's)
+        bool objectLockChanging(const MWWorld::Ptr& ptr, int level);
+
         // World object removed by Lua (before the local removal)
         void objectDeleted(const MWWorld::Ptr& ptr);
 
@@ -102,6 +116,106 @@ namespace mwmp
 
         // P115: forgets the objects awaiting an echo of the previous server (back to the server browser)
         void reset();
+
+        // P111: mwscript global written by Lua (before the write). Sent as ID_CLIENT_SCRIPT_GLOBAL when its value
+        // changes (a float: when its integer part changes) and the server synchronizes it (clientVariableScopes), as
+        // the mwscript hooks do. Origin: LocalPlayer and Autonomous send (every client writes the same value, as a
+        // global mwscript does; an unchanged value sends nothing), RemotePlayer waits for the other client's packet
+        void globalVariableSetting(std::string_view name, float value);
+
+        // P111: around a Lua write of the mwscript local variables of a placed object: the values that changed are sent
+        // as ID_CLIENT_SCRIPT_LOCAL when the server synchronizes this script (synchronizedClientScriptIds), the client
+        // that shares the write chosen as for any other world write (origin, cell authority)
+        class LocalVariablesScope
+        {
+        public:
+            LocalVariablesScope(const MWWorld::Ptr& ptr, const ESM::RefId& script);
+            ~LocalVariablesScope();
+            LocalVariablesScope(const LocalVariablesScope&) = delete;
+            LocalVariablesScope& operator=(const LocalVariablesScope&) = delete;
+
+        private:
+            MWWorld::Ptr mPtr;
+            bool mActive = false;
+            std::vector<int> mShorts;
+            std::vector<int> mLongs;
+            std::vector<float> mFloats;
+        };
+
+        // P112: progress of the local player written by Lua, sent as the matching mwscript instruction sends it. It
+        // belongs to the local player, whatever the code that writes it (no arbitration by cell); writes on another
+        // player stay local. Network packets never go through the Lua bindings, so nothing is sent twice.
+        // Quest stage set (after the write)
+        void journalIndexSet(const ESM::RefId& quest, int index);
+        // Quest flagged finished or not: no 0.8.1 packet, kept local (warning)
+        void questFinishedSet();
+        // Topic added (before the addition): sent if new
+        void topicAdding(const ESM::RefId& topic);
+
+        // P112: around a journal entry added by Lua: sent if the entry is new and valid (addEntry did not throw)
+        class JournalEntryScope
+        {
+        public:
+            JournalEntryScope(const ESM::RefId& quest, int index, const MWWorld::Ptr& actor);
+            ~JournalEntryScope();
+            JournalEntryScope(const JournalEntryScope&) = delete;
+            JournalEntryScope& operator=(const JournalEntryScope&) = delete;
+
+        private:
+            ESM::RefId mQuest;
+            int mIndex;
+            MWWorld::Ptr mActor;
+            bool mActive = false;
+        };
+
+        // P112: around a Lua write of a faction of the local player (rank, joining, reputation, expulsion): what
+        // changed is sent (ID_PLAYER_FACTION). Leaving a faction stays local: 0.8.1 has no packet for it (rank -1
+        // would leave a broken membership on reception and on the next login)
+        class FactionScope
+        {
+        public:
+            FactionScope(const MWWorld::Ptr& ptr, const ESM::RefId& faction);
+            ~FactionScope();
+            FactionScope(const FactionScope&) = delete;
+            FactionScope& operator=(const FactionScope&) = delete;
+
+        private:
+            ESM::RefId mFaction;
+            bool mActive = false;
+            int mRank = -1;
+            bool mExpelled = false;
+            int mReputation = 0;
+        };
+
+        // P112: around a Lua write of the spells of the local player (add, remove, clear): each spell gained or lost
+        // is sent (ID_PLAYER_SPELLBOOK)
+        class SpellbookScope
+        {
+        public:
+            explicit SpellbookScope(const MWWorld::Ptr& ptr);
+            ~SpellbookScope();
+            SpellbookScope(const SpellbookScope&) = delete;
+            SpellbookScope& operator=(const SpellbookScope&) = delete;
+
+        private:
+            bool mActive = false;
+            std::vector<ESM::RefId> mSpells;
+        };
+
+        // P114: the first ID_PLAYER_JOURNAL after logging in is the whole journal of the character, loaded by the
+        // server (FinishLogin, EndCharGen; sent even when empty). Its entries do not call onQuestUpdate: they are not
+        // progress, and mods would replay their quest logic for every quest. Later packets (live progress, entries of
+        // another player with a shared journal) still call it. Placed around the processing of every journal packet
+        class InitialJournalScope
+        {
+        public:
+            InitialJournalScope();
+            ~InitialJournalScope();
+            InitialJournalScope(const InitialJournalScope&) = delete;
+            InitialJournalScope& operator=(const InitialJournalScope&) = delete;
+        };
+        // P114: whether onQuestUpdate is muted (initial journal being loaded)
+        bool questUpdatesMuted();
     }
 }
 

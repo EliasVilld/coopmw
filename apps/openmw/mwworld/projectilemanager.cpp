@@ -67,6 +67,7 @@
     Include additional headers for multiplayer purposes
 */
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/GymConsole.hpp" // tes3mp addition (coop 0.52, T69)
 /* End of tes3mp addition */
 
 namespace
@@ -613,6 +614,7 @@ namespace MWWorld
             if (projectile->getHitWater())
                 mRendering->emitWaterRipple(hitPosition);
 
+            mwmp::GymConsole::logShotHit("arrow", caster, target, hitPosition); // tes3mp addition (coop 0.52, T69)
             MWMechanics::projectileHit(caster, target, bow, projectileRef.getPtr(), hitPosition,
                 projectileState.mAttackStrength, projectileState.mAttackWindUp);
             projectileState.mToDelete = true;
@@ -648,6 +650,7 @@ namespace MWWorld
                 hitNormal = projectile->velocity();
                 hitNormal.normalize();
             }
+            mwmp::GymConsole::logShotHit("bolt", caster, target, hitPos); // tes3mp addition (coop 0.52, T69)
             MWBase::Environment::get().getLuaManager()->magicProjectileHit(
                 magicBoltState.mSpellId, caster, magicBoltState.mItem, target, hitPos, hitNormal);
 

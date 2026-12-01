@@ -17,6 +17,7 @@
 #include "apps/openmw/mwworld/esmstore.hpp"
 #include "apps/openmw/mwworld/globals.hpp"
 #include "apps/openmw/mwworld/player.hpp"
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P112)
 
 namespace MWLua
 {
@@ -331,7 +332,10 @@ namespace MWLua
             if (!self.mMutable)
                 throw std::runtime_error("Value can only be changed in global or player scripts!");
             context.mLuaManager->addAction(
-                [self, stage] { MWBase::Environment::get().getJournal()->setJournalIndex(self.mQuestId, stage); },
+                [self, stage] {
+                    MWBase::Environment::get().getJournal()->setJournalIndex(self.mQuestId, stage);
+                    mwmp::LuaHooks::journalIndexSet(self.mQuestId, stage); // tes3mp addition (coop 0.52, P112)
+                },
                 "setQuestStageAction");
         };
         quest["stage"] = sol::property(getQuestStage, setQuestStage);
@@ -350,7 +354,10 @@ namespace MWLua
                 if (!q.mMutable)
                     throw std::runtime_error("Value can only be changed in global or player scripts!");
                 context.mLuaManager->addAction(
-                    [q, finished, journal] { journal->getOrStartQuest(q.mQuestId).setFinished(finished); },
+                    [q, finished, journal] {
+                        journal->getOrStartQuest(q.mQuestId).setFinished(finished);
+                        mwmp::LuaHooks::questFinishedSet(); // tes3mp addition (coop 0.52, P112)
+                    },
                     "setQuestFinishedAction");
             });
         quest["addJournalEntry"] = [context](const Quest& q, int stage, sol::optional<GObject> actor) {
@@ -363,6 +370,7 @@ namespace MWLua
                     MWWorld::Ptr actorPtr;
                     if (actor)
                         actorPtr = actor->ptr();
+                    mwmp::LuaHooks::JournalEntryScope coopScope(q.mQuestId, stage, actorPtr); // tes3mp addition (coop 0.52, P112)
                     MWBase::Environment::get().getJournal()->addEntry(q.mQuestId, stage, actorPtr);
                 },
                 "addJournalEntryAction");
@@ -415,6 +423,7 @@ namespace MWLua
             if (dialogueRecord->mType != ESM::Dialogue::Topic)
                 throw std::runtime_error("Failed to add topic \"" + std::string(topicId) + "\": record is not a topic");
 
+            mwmp::LuaHooks::topicAdding(topic); // tes3mp addition (coop 0.52, P112)
             MWBase::Environment::get().getDialogueManager()->addTopic(topic);
         };
         player["sendMenuEvent"] = [context](const Object& object, std::string eventName, const sol::object& eventData) {

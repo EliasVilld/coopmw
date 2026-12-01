@@ -39,7 +39,13 @@ namespace mwmp
 
                 if (!itemPtr.isEmpty())
                 {
-                    MWBase::Environment::get().getWindowManager()->getInventoryWindow()->useItem(itemPtr);
+                    // P117: a magic item (quick key) is only equipped if it can be and is not yet, as in single
+                    // player; a scroll is not read and a ring already worn is not equipped again
+                    const bool useIt = !player->usingItemMagic
+                        || (!itemPtr.getClass().getEquipmentSlots(itemPtr).first.empty()
+                            && !inventoryStore.isEquipped(itemPtr));
+                    if (useIt)
+                        MWBase::Environment::get().getWindowManager()->getInventoryWindow()->useItem(itemPtr);
 
                     if (player->usingItemMagic)
                     {
@@ -51,6 +57,9 @@ namespace mwmp
                         }
 
                         inventoryStore.setSelectedEnchantItem(storeIterator);
+                        // P117: reset WindowManager::mSelectedSpell too, or the previous spell stays the cast source
+                        if (storeIterator != inventoryStore.end())
+                            MWBase::Environment::get().getWindowManager()->setSelectedEnchantItem(*storeIterator);
                     }
 
                     if (player->itemUseDrawState != static_cast<int>(MWMechanics::DrawState::Nothing))

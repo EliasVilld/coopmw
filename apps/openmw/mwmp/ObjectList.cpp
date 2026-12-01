@@ -823,7 +823,7 @@ void ObjectList::rotateObjects(MWWorld::CellStore* cellStore)
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWBase::Environment::get().getWorld()->rotateObject(ptrFound,
-                                                                osg::Vec3f(baseObject.position.rot[0], baseObject.position.rot[1], baseObject.position.rot[2]), MWBase::RotationFlag_none);
+                                                                osg::Vec3f(baseObject.position.rot[0], baseObject.position.rot[1], baseObject.position.rot[2]), MWBase::RotationFlag_inverseOrder); // coop 0.52, P106: 0.8.1 default order, as SetAngle x/y/z
         }
     }
 }

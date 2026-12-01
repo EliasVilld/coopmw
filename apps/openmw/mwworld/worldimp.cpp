@@ -26,6 +26,7 @@
 #include "../mwmp/DedicatedActor.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/RecordHelper.hpp"
+#include "../mwmp/GymConsole.hpp" // tes3mp addition (coop 0.52, T69)
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
 /* End of tes3mp addition */
@@ -3340,6 +3341,7 @@ namespace MWWorld
 
         const ESM::RefId& selectedSpell = stats.getSpells().getSelectedSpell();
 
+        mwmp::GymConsole::logShotHit("touch", actor, target, hitPosition); // tes3mp addition (coop 0.52, T69)
         MWMechanics::CastSpell cast(actor, target, false, scriptedSpell);
         cast.mHitPosition = hitPosition;
 
@@ -3403,6 +3405,7 @@ namespace MWWorld
 
         if (result.mHit)
         {
+            mwmp::GymConsole::logShotHit("arrow", actor, result.mHitObject, result.mHitPos); // tes3mp addition (coop 0.52, T69)
             MWMechanics::projectileHit(
                 actor, result.mHitObject, bow, projectile, result.mHitPos, attackStrength, attackWindUp);
             return;

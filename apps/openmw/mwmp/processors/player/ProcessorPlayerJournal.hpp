@@ -2,6 +2,7 @@
 #define OPENMW_PROCESSORPLAYERJOURNAL_HPP
 
 #include "../PlayerProcessor.hpp"
+#include "../../LuaHooks.hpp"
 
 namespace mwmp
 {
@@ -23,6 +24,7 @@ namespace mwmp
             }
             else if (player != nullptr)
             {
+                LuaHooks::InitialJournalScope initialJournal; // coop 0.52, P114
                 static_cast<LocalPlayer*>(player)->addJournalItems();
             }
         }

@@ -1,15 +1,24 @@
 #include "LuaHooks.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <set>
 #include <string>
 #include <vector>
 
+#include <components/misc/strings/lower.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
+#include "../mwbase/dialoguemanager.hpp"
 #include "../mwbase/environment.hpp"
+#include "../mwbase/journal.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/npcstats.hpp"
+#include "../mwmechanics/spells.hpp"
+#include "../mwscript/locals.hpp"
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/containerstore.hpp"
@@ -23,6 +32,7 @@
 #include "Networking.hpp"
 #include "ObjectList.hpp"
 #include "PlayerList.hpp"
+#include "Worldstate.hpp"
 
 namespace
 {
@@ -42,6 +52,10 @@ namespace
     }
 
     mwmp::LuaHooks::Origin sOrigin = mwmp::LuaHooks::Autonomous;
+
+    // P114: true from the start and from the return to the server browser until the first journal packet
+    bool sInitialJournalPending = true;
+    bool sQuestUpdatesMuted = false;
 
     // What to do with a write made by Lua in this cell, given the origin of the running code
     enum class Decision
@@ -265,6 +279,20 @@ void mwmp::LuaHooks::objectScaled(const MWWorld::Ptr& ptr, float scale)
     objectList->sendObjectScale();
 }
 
+bool mwmp::LuaHooks::objectLockChanging(const MWWorld::Ptr& ptr, int level)
+{
+    if (ptr.isEmpty() || !ptr.isInCell() || isLocalOnly(ptr))
+        return true;
+    const Decision decision = decide(ptr.getCell(), "lock/unlock");
+    if (decision == Decision::Send)
+    {
+        mwmp::ObjectList* objectList = newObjectList();
+        objectList->addObjectLock(ptr, level);
+        objectList->sendObjectLock();
+    }
+    return decision != Decision::Echo;
+}
+
 void mwmp::LuaHooks::objectDeleted(const MWWorld::Ptr& ptr)
 {
     if (ptr.isEmpty() || !ptr.isInCell() || isLocalOnly(ptr) || !shouldShare(ptr.getCell(), "remove"))
@@ -342,6 +370,13 @@ mwmp::LuaHooks::Origin mwmp::LuaHooks::originOfScripts(const MWWorld::Ptr& owner
     return !owner.isEmpty() && owner == MWMechanics::getPlayer() ? LocalPlayer : Autonomous;
 }
 
+mwmp::LuaHooks::Origin mwmp::LuaHooks::originOfSpell(const MWWorld::Ptr& caster, const MWWorld::Ptr& target)
+{
+    if (target.isEmpty() || target.getClass().isActor())
+        return currentOrigin();
+    return originOfActor(caster);
+}
+
 mwmp::LuaHooks::OriginScope::OriginScope(unsigned char origin)
     : mPrevious(sOrigin)
 {
@@ -365,6 +400,7 @@ void mwmp::LuaHooks::reset()
 {
     sPendingEchoes.clear();
     sReducedStacks.clear();
+    sInitialJournalPending = true;
 }
 
 bool mwmp::LuaHooks::adoptEcho(MWWorld::CellStore* cell, const mwmp::BaseObject& baseObject)
@@ -448,4 +484,191 @@ void mwmp::LuaHooks::update()
             + ptr.getCellRef().getRefId().toDebugString() + ")");
         MWBase::Environment::get().getWorld()->deleteObject(ptr);
     }
+}
+
+void mwmp::LuaHooks::globalVariableSetting(std::string_view name, float value)
+{
+    if (!isOnline() || sOrigin == RemotePlayer)
+        return;
+    const MWBase::World* world = MWBase::Environment::get().getWorld();
+    const std::string id = Misc::StringUtils::lowerCase(name);
+    const char type = world->getGlobalVariableType(id);
+    if (type != 'f' && type != 's' && type != 'l')
+        return;
+    if (!mwmp::Main::isValidPacketGlobal(id))
+    {
+        warnOnce("mwscript global " + id + " written by Lua kept local: the server does not synchronize it");
+        return;
+    }
+    Worldstate* worldstate = mwmp::Main::get().getNetworking()->getWorldstate();
+    if (type == 'f')
+    {
+        const float oldValue = world->getGlobalFloat(id);
+        if (std::floor(oldValue) != std::floor(value))
+            worldstate->sendClientGlobal(id, value);
+        return;
+    }
+    const int newValue = static_cast<int>(value);
+    if (world->getGlobalInt(id) != newValue)
+        worldstate->sendClientGlobal(
+            id, newValue, type == 's' ? mwmp::VARIABLE_TYPE::SHORT : mwmp::VARIABLE_TYPE::LONG);
+}
+
+mwmp::LuaHooks::LocalVariablesScope::LocalVariablesScope(const MWWorld::Ptr& ptr, const ESM::RefId& script)
+{
+    if (ptr.isEmpty() || !ptr.isInCell() || !isOnline() || !mwmp::Main::isValidPacketScript(script.getRefIdString()))
+        return;
+    if (!shouldShare(ptr.getCell(), "mwscript local variable write"))
+        return;
+    mPtr = ptr;
+    mActive = true;
+    const MWScript::Locals& locals = ptr.getRefData().getLocals();
+    mShorts.assign(locals.mShorts.begin(), locals.mShorts.end());
+    mLongs.assign(locals.mLongs.begin(), locals.mLongs.end());
+    mFloats.assign(locals.mFloats.begin(), locals.mFloats.end());
+}
+
+mwmp::LuaHooks::LocalVariablesScope::~LocalVariablesScope()
+{
+    if (!mActive)
+        return;
+    const MWScript::Locals& locals = mPtr.getRefData().getLocals();
+    mwmp::ObjectList* objectList = newObjectList();
+    for (size_t i = 0; i < mShorts.size() && i < locals.mShorts.size(); ++i)
+        if (locals.mShorts[i] != mShorts[i])
+            objectList->addClientScriptLocal(mPtr, static_cast<int>(i), locals.mShorts[i], mwmp::VARIABLE_TYPE::SHORT);
+    for (size_t i = 0; i < mLongs.size() && i < locals.mLongs.size(); ++i)
+        if (locals.mLongs[i] != mLongs[i])
+            objectList->addClientScriptLocal(mPtr, static_cast<int>(i), locals.mLongs[i], mwmp::VARIABLE_TYPE::LONG);
+    for (size_t i = 0; i < mFloats.size() && i < locals.mFloats.size(); ++i)
+        if (std::floor(locals.mFloats[i]) != std::floor(mFloats[i]))
+            objectList->addClientScriptLocal(mPtr, static_cast<int>(i), locals.mFloats[i]);
+    if (!objectList->baseObjects.empty())
+        objectList->sendClientScriptLocal();
+}
+
+namespace
+{
+    bool isLocalPlayerOnline(const MWWorld::Ptr& ptr)
+    {
+        if (!isOnline())
+            return false;
+        if (ptr != MWMechanics::getPlayer())
+        {
+            if (mwmp::PlayerList::isDedicatedPlayer(ptr))
+                warnOnce("progress of another player written by Lua kept local");
+            return false;
+        }
+        return true;
+    }
+}
+
+void mwmp::LuaHooks::journalIndexSet(const ESM::RefId& quest, int index)
+{
+    if (isOnline())
+        mwmp::Main::get().getLocalPlayer()->sendJournalIndex(quest.getRefIdString(), index);
+}
+
+void mwmp::LuaHooks::questFinishedSet()
+{
+    if (isOnline())
+        warnOnce("quest finished flag written by Lua kept local: no 0.8.1 packet carries it");
+}
+
+void mwmp::LuaHooks::topicAdding(const ESM::RefId& topic)
+{
+    if (isOnline() && MWBase::Environment::get().getDialogueManager()->isNewTopic(topic))
+        mwmp::Main::get().getLocalPlayer()->sendTopic(Misc::StringUtils::lowerCase(topic.getRefIdString()));
+}
+
+mwmp::LuaHooks::JournalEntryScope::JournalEntryScope(const ESM::RefId& quest, int index, const MWWorld::Ptr& actor)
+    : mQuest(quest)
+    , mIndex(index)
+    , mActor(actor.isEmpty() ? MWMechanics::getPlayer() : actor)
+{
+    mActive = isOnline() && !MWBase::Environment::get().getJournal()->hasEntry(quest, index);
+}
+
+mwmp::LuaHooks::JournalEntryScope::~JournalEntryScope()
+{
+    // Entry not added: invalid index (addEntry threw)
+    if (mActive && MWBase::Environment::get().getJournal()->hasEntry(mQuest, mIndex))
+        mwmp::Main::get().getLocalPlayer()->sendJournalEntry(mQuest.getRefIdString(), mIndex, mActor);
+}
+
+mwmp::LuaHooks::FactionScope::FactionScope(const MWWorld::Ptr& ptr, const ESM::RefId& faction)
+    : mFaction(faction)
+{
+    if (ptr.isEmpty() || !ptr.getClass().isNpc() || !isLocalPlayerOnline(ptr))
+        return;
+    mActive = true;
+    const MWMechanics::NpcStats& stats = ptr.getClass().getNpcStats(ptr);
+    mRank = stats.getFactionRank(faction);
+    mExpelled = stats.getExpelled(faction);
+    mReputation = stats.getFactionReputation(faction);
+}
+
+mwmp::LuaHooks::FactionScope::~FactionScope()
+{
+    if (!mActive)
+        return;
+    const MWWorld::Ptr player = MWMechanics::getPlayer();
+    const MWMechanics::NpcStats& stats = player.getClass().getNpcStats(player);
+    mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+    const std::string id = mFaction.getRefIdString();
+    const int rank = stats.getFactionRank(mFaction);
+    if (rank != mRank)
+    {
+        if (rank < 0)
+            warnOnce("faction left by Lua kept local: no 0.8.1 packet removes a faction");
+        else
+            localPlayer->sendFactionRank(id, rank);
+    }
+    if (rank >= 0 && stats.getExpelled(mFaction) != mExpelled)
+        localPlayer->sendFactionExpulsionState(id, stats.getExpelled(mFaction));
+    if (stats.getFactionReputation(mFaction) != mReputation)
+        localPlayer->sendFactionReputation(id, stats.getFactionReputation(mFaction));
+}
+
+mwmp::LuaHooks::SpellbookScope::SpellbookScope(const MWWorld::Ptr& ptr)
+{
+    if (ptr.isEmpty() || !ptr.getClass().isActor() || !isLocalPlayerOnline(ptr))
+        return;
+    mActive = true;
+    for (const ESM::Spell* spell : ptr.getClass().getCreatureStats(ptr).getSpells())
+        mSpells.push_back(spell->mId);
+}
+
+mwmp::LuaHooks::SpellbookScope::~SpellbookScope()
+{
+    if (!mActive)
+        return;
+    const MWWorld::Ptr player = MWMechanics::getPlayer();
+    const MWMechanics::Spells& spells = player.getClass().getCreatureStats(player).getSpells();
+    mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+    for (const ESM::Spell* spell : spells)
+        if (std::find(mSpells.begin(), mSpells.end(), spell->mId) == mSpells.end())
+            localPlayer->sendSpellChange(spell->mId.getRefIdString(), mwmp::SpellbookChanges::ADD);
+    for (const ESM::RefId& id : mSpells)
+        if (!spells.hasSpell(id))
+            localPlayer->sendSpellChange(id.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
+}
+
+mwmp::LuaHooks::InitialJournalScope::InitialJournalScope()
+{
+    if (!sInitialJournalPending)
+        return;
+    sInitialJournalPending = false;
+    sQuestUpdatesMuted = true;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Initial journal: onQuestUpdate muted while it is loaded (P114)");
+}
+
+mwmp::LuaHooks::InitialJournalScope::~InitialJournalScope()
+{
+    sQuestUpdatesMuted = false;
+}
+
+bool mwmp::LuaHooks::questUpdatesMuted()
+{
+    return sQuestUpdatesMuted;
 }

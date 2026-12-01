@@ -42,6 +42,10 @@ namespace MechanicsHelper
     mwmp::Attack *getLocalAttack(const MWWorld::Ptr& ptr);
     mwmp::Attack *getDedicatedAttack(const MWWorld::Ptr& ptr);
 
+    // P120 : what scripts and the character controller should read as "AI enabled". In multiplayer the global
+    // AI flag stays off (0.8.1 legacy) while local actors run their AI, so this is true; offline, the real flag.
+    bool isAIEnabled();
+
     // P81 : record the melee attack type chosen by the character controller of the local player or a local actor,
     // so the copies on other clients play the same one
     void recordLocalAttackType(const MWWorld::Ptr& ptr, const std::string& attackType);

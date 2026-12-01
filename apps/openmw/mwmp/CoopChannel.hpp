@@ -36,6 +36,11 @@ namespace mwmp
         // coop clients get relayed messages. Called every frame by LocalPlayer
         void update();
 
+        // P115: coop.hello sent to the current server; reset() forgets it (and the last real dialog) when the client
+        // goes back to the server browser, so a reconnection greets again
+        bool isGreeted();
+        void reset();
+
         // Handles a received message box if it belongs to the channel (it is then never shown). Called first by
         // ProcessorGUIMessageBox; keeps the state of a real dialog awaiting the player's answer
         bool receive(BasePlayer::GUIMessageBox& box);

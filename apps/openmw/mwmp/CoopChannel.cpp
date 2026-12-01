@@ -70,11 +70,26 @@ void mwmp::CoopChannel::addAnyListener(AnyListener listener)
     anyListeners().push_back(std::move(listener));
 }
 
+namespace
+{
+    bool sGreeted = false; // coop.hello sent to the current server
+}
+
 void mwmp::CoopChannel::update()
 {
-    static bool greeted = false;
-    if (!greeted && isOnline())
-        greeted = send("coop.hello", "");
+    if (!sGreeted && isOnline())
+        sGreeted = send("coop.hello", "");
+}
+
+bool mwmp::CoopChannel::isGreeted()
+{
+    return sGreeted;
+}
+
+void mwmp::CoopChannel::reset()
+{
+    sGreeted = false;
+    lastDialog() = BasePlayer::GUIMessageBox();
 }
 
 bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)

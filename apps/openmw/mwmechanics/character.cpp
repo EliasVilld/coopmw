@@ -1737,8 +1737,8 @@ namespace MWMechanics
                     MWBase::LuaManager::ActorControls* actorControls
                         = MWBase::Environment::get().getLuaManager()->getActorControls(mPtr);
                     // tes3mp change (coop 0.52) : les joueurs distants n'ont pas de controles Lua (id genere)
-                    // tes3mp change (coop 0.52, P81) : the global AI flag is always off in multiplayer, AiCombat still runs
-                    const bool aiInactive = (actorControls != nullptr && actorControls->mDisableAI);
+                    const bool aiInactive = (actorControls != nullptr && actorControls->mDisableAI)
+                        || !MechanicsHelper::isAIEnabled(); // tes3mp change (coop 0.52, P120)
                     if (mWeaponType != ESM::Weapon::PickProbe && !isRandomAttackAnimation(mCurrentWeapon))
                     {
                         mwmp::Attack* dedicatedAttack = MechanicsHelper::getDedicatedAttack(mPtr); // tes3mp addition (coop 0.52, P81)

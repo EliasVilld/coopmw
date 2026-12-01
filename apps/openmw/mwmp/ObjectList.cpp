@@ -1,5 +1,6 @@
 #include "ObjectList.hpp"
 #include "Main.hpp"
+#include "LuaHooks.hpp"
 #include "Networking.hpp"
 #include "MechanicsHelper.hpp"
 #include "LocalPlayer.hpp"
@@ -34,6 +35,7 @@
 
 #include "../mwrender/animation.hpp"
 #include "../mwworld/worldmodel.hpp"
+#include "../mwworld/scene.hpp"
 
 #include "../mwscript/interpretercontext.hpp"
 
@@ -45,6 +47,24 @@
 #include "../mwworld/timestamp.hpp"
 
 using namespace mwmp;
+
+namespace
+{
+    // coop 0.52, P105: an object moved by a script (SetPos, Lua) into another exterior cell on the sender's client is
+    // named in its new cell, while here it is still in the former one, among the active cells
+    MWWorld::Ptr searchActiveCells(const BaseObject& baseObject)
+    {
+        if (baseObject.refNum == 0 && baseObject.mpNum == 0)
+            return {};
+        for (MWWorld::CellStore* cellStore : MWBase::Environment::get().getWorldScene()->getActiveCells())
+        {
+            MWWorld::Ptr ptr = cellStore->searchExact(baseObject.refNum, baseObject.mpNum, ESM::RefId::stringRefId(baseObject.refId));
+            if (!ptr.isEmpty())
+                return ptr;
+        }
+        return {};
+    }
+}
 
 ObjectList::ObjectList()
 {
@@ -432,6 +452,8 @@ void ObjectList::placeObjects(MWWorld::CellStore* cellStore)
         MWWorld::Ptr ptrFound = cellStore->searchExact(0, baseObject.mpNum);
 
         // Only create this object if it doesn't already exist
+        if (ptrFound.isEmpty() && LuaHooks::adoptEcho(cellStore, baseObject)) // coop 0.52, P107: object made by Lua
+            continue;
         if (ptrFound.isEmpty())
         {
             try
@@ -494,6 +516,8 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
         MWWorld::Ptr ptrFound = cellStore->searchExact(0, baseObject.mpNum);
 
         // Only create this object if it doesn't already exist
+        if (ptrFound.isEmpty() && LuaHooks::adoptEcho(cellStore, baseObject)) // coop 0.52, P107: actor made by Lua
+            continue;
         if (ptrFound.isEmpty())
         {
             MWWorld::ManualRef ref(MWBase::Environment::get().getWorld()->getStore(), ESM::RefId::stringRefId(baseObject.refId), 1);
@@ -743,6 +767,8 @@ void ObjectList::moveObjects(MWWorld::CellStore* cellStore)
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- cellRef: %s %i-%i", baseObject.refId.c_str(), baseObject.refNum, baseObject.mpNum);
 
         MWWorld::Ptr ptrFound = cellStore->searchExact(baseObject.refNum, baseObject.mpNum, ESM::RefId::stringRefId(baseObject.refId));
+        if (ptrFound.isEmpty())
+            ptrFound = searchActiveCells(baseObject); // coop 0.52, P105: moved into another cell by its sender
 
         if (!ptrFound.isEmpty())
         {
@@ -788,6 +814,8 @@ void ObjectList::rotateObjects(MWWorld::CellStore* cellStore)
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- cellRef: %s %i-%i", baseObject.refId.c_str(), baseObject.refNum, baseObject.mpNum);
 
         MWWorld::Ptr ptrFound = cellStore->searchExact(baseObject.refNum, baseObject.mpNum, ESM::RefId::stringRefId(baseObject.refId));
+        if (ptrFound.isEmpty())
+            ptrFound = searchActiveCells(baseObject); // coop 0.52, P105: moved into another cell by its sender
 
         if (!ptrFound.isEmpty())
         {
@@ -853,7 +881,9 @@ void ObjectList::playObjectSounds(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "- Playing sound %s on %s", baseObject.soundId.c_str(), objectDescription.c_str());
+            // tes3mp change (coop 0.52, T47): INFO, the only trace of a received sound (checked by the gym)
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Playing sound %s on %s", baseObject.soundId.c_str(),
+                objectDescription.c_str());
             bool playAtPosition = false;
             if (ptrFound.isInCell()) {
                 ESM::RefId localCellId = Main::get().getLocalPlayer()->cell.mId; // ESM::Cell::mId is ESM::RefId

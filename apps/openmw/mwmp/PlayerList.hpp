@@ -31,6 +31,8 @@ namespace mwmp
 
         static void deletePlayer(RakNet::RakNetGUID guid);
         static void cleanUp();
+        // P115: deletes every remote player copy (world still loaded: their references are removed from it)
+        static void reset();
 
         static DedicatedPlayer *getPlayer(RakNet::RakNetGUID guid);
         static DedicatedPlayer *getPlayer(const MWWorld::Ptr &ptr);

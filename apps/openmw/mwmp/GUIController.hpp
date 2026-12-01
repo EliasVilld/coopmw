@@ -52,6 +52,8 @@ namespace mwmp
         void showServerBrowser();
         void requestShowBrowser();
         void destroyServerBrowser();
+        /// Connects from the shown server browser, as its Connect button does (gym, P115); false if not shown
+        bool connectFromBrowser(const std::string& addr);
 
         /// Returns 0 if there was no events
         bool pressedKey(int key);

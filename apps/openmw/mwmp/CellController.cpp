@@ -169,6 +169,15 @@ void CellController::uninitializeCells()
     }
 }
 
+void CellController::reset()
+{
+    uninitializeCells();
+    localActorsToCells.clear();
+    dedicatedActorsToCells.clear();
+    queuedDeathStates.clear();
+    pendingAuthorities.clear();
+}
+
 void CellController::readPositions(ActorList& actorList)
 {
     std::string mapIndex = actorList.cell.getShortDescription();

@@ -89,8 +89,7 @@ local function getActivePlaylistByPriority(playlists)
 end
 
 local function isInCombat(fightingActors)
-    -- tes3mp change (coop 0.52, P98): the AI flag is always off in multiplayer, which must not mute combat music
-    return next(fightingActors) ~= nil and (debug.isAIEnabled() or require('openmw.coop').isOnline())
+    return next(fightingActors) ~= nil and debug.isAIEnabled()
 end
 
 local functions = {

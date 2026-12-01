@@ -129,12 +129,22 @@ void mwmp::Disposition::onChanged(const MWWorld::Ptr& actor)
         known()[key] = value;
 }
 
+namespace
+{
+    bool sRequested = false; // dispositions asked to the current server
+}
+
 void mwmp::Disposition::update()
 {
-    static bool requested = false;
-    if (requested || !Main::get().getLocalPlayer()->isLoggedIn())
+    if (sRequested || !Main::get().getLocalPlayer()->isLoggedIn())
         return;
-    requested = CoopChannel::send(Channel, "?");
+    sRequested = CoopChannel::send(Channel, "?");
+}
+
+void mwmp::Disposition::reset()
+{
+    sRequested = false;
+    known().clear();
 }
 
 void mwmp::Disposition::onDialogueStart(const MWWorld::Ptr& actor)

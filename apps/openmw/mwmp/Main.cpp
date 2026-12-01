@@ -37,6 +37,7 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "Main.hpp"
+#include "LuaHooks.hpp"
 #include "Networking.hpp"
 #include "LocalSystem.hpp"
 #include "LocalPlayer.hpp"
@@ -47,6 +48,8 @@
 #include "MechanicsHelper.hpp"
 #include "RecordHelper.hpp"
 #include "GymConsole.hpp"
+#include "CoopChannel.hpp"
+#include "Disposition.hpp"
 
 using namespace mwmp;
 
@@ -235,6 +238,19 @@ void Main::requestReturnToBrowser()
     sPendingReturnToBrowser = true;
 }
 
+void Main::resetCoopState()
+{
+    assert(pMain);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Back to the server browser: coop state of the previous server cleared");
+    PlayerList::reset();
+    pMain->mCellController->reset();
+    delete pMain->mLocalPlayer;
+    pMain->mLocalPlayer = new LocalPlayer();
+    CoopChannel::reset();
+    Disposition::reset();
+    LuaHooks::reset();
+}
+
 void Main::postInit()
 {
     pMain->mGUIController->setupChat();
@@ -267,7 +283,10 @@ void Main::frame(float dt)
 {
     // Skip all world-dependent calls when not in-game (e.g. after cleanup() on disconnect)
     if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_NoGame)
+    {
+        GymConsole::update(dt); // P115: gym commands also in the server browser
         return;
+    }
 
     /*
         Start of tes3mp addition
@@ -303,6 +322,7 @@ void Main::frame(float dt)
     get().getGUIController()->update(dt);
     get().getNetworking()->updateClientOnlyModsRefusal();
     MechanicsHelper::updateScriptedTransforms(dt);
+    LuaHooks::update(); // coop 0.52, P107: objects made by Lua without an echo
 
     GymConsole::update(dt); // coop 0.52 : commandes du gym, inactives hors tests
 }

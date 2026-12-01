@@ -110,6 +110,14 @@ void mwmp::GUIController::requestShowBrowser()
     Main::requestReturnToBrowser();
 }
 
+bool mwmp::GUIController::connectFromBrowser(const std::string& addr)
+{
+    if (mServerBrowser == nullptr || !mServerBrowser->isVisible())
+        return false;
+    mServerBrowser->doConnect(addr);
+    return true;
+}
+
 void mwmp::GUIController::destroyServerBrowser()
 {
     // Null out mChat - cleanup() will destroy its MyGUI widgets via windowManager->clear().

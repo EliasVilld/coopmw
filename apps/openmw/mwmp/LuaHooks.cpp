@@ -1,7 +1,9 @@
 #include "LuaHooks.hpp"
 
+#include <chrono>
 #include <set>
 #include <string>
+#include <vector>
 
 #include <components/openmw-mp/TimedLog.hpp>
 
@@ -12,9 +14,11 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/containerstore.hpp"
 #include "../mwworld/ptr.hpp"
+#include "../mwworld/worldmodel.hpp"
 
 #include "CellController.hpp"
 #include "LocalPlayer.hpp"
+#include "MechanicsHelper.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
 #include "ObjectList.hpp"
@@ -107,6 +111,60 @@ namespace
         return true;
     }
 
+    // P107: objects created by Lua on this client, kept until the server's echo of their placement or spawn
+    struct PendingEcho
+    {
+        ESM::RefNum refNum;
+        std::chrono::steady_clock::time_point deadline;
+    };
+    std::vector<PendingEcho> sPendingEchoes;
+    // The echo of another client's placement can differ: autonomous logic often places relative to a player, whose
+    // position is not exactly the same on every client
+    constexpr float sAdoptRadius = 256.f;
+    constexpr std::chrono::seconds sEchoTimeout{ 5 };
+
+    void waitForEcho(const MWWorld::Ptr& ptr)
+    {
+        MWBase::Environment::get().getWorldModel()->registerPtr(ptr);
+        sPendingEchoes.push_back({ ptr.getCellRef().getRefNum(), std::chrono::steady_clock::now() + sEchoTimeout });
+    }
+
+    // P108: stacks lowered by Lua since the last frame, shared by update()
+    std::vector<ESM::RefNum> sReducedStacks;
+
+    // P108: the object leaves the server's world where it was (deletion in sourceCell) and comes back as a new placement
+    // where it is now, with its current count: no 0.8.1 packet changes the count or the cell of a placed object (as a
+    // pickup followed by a drop). The local copy gives way to the echo: kept, adopting it, when the server numbered it
+    // and it stays in an active cell (P107: the mod's handle stays valid); removed when it comes from a content file
+    // (the echo of the deletion finds it by its reference number) or lies in a cell this client does not run
+    void sendReplacement(const MWWorld::Ptr& ptr, const MWWorld::CellStore* sourceCell)
+    {
+        if (::MechanicsHelper::netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
+        {
+            warnOnce("change of the count or cell of an object with an unsynchronized record kept local");
+            return;
+        }
+        mwmp::ObjectList* objectList = newObjectList();
+        objectList->addObjectGeneric(ptr);
+        objectList->cell = sourceCell->getCell()->getEsm3();
+        objectList->sendObjectDelete();
+
+        objectList = newObjectList();
+        objectList->addObjectPlace(ptr);
+        objectList->baseObjects.back().refNum = 0; // a new placement: the server gives the number
+        objectList->baseObjects.back().mpNum = 0;
+        objectList->sendObjectPlace();
+
+        MWBase::World* world = MWBase::Environment::get().getWorld();
+        if (ptr.getCellRef().hasContentFile() || !world->isCellActive(ptr.getCell()->getCell()->getEsm3()))
+            world->deleteObject(ptr);
+        else
+        {
+            ptr.getCellRef().setMpNum(0);
+            waitForEcho(ptr);
+        }
+    }
+
     void sendContainerChange(const MWWorld::Ptr& container, const MWWorld::Ptr& item, int count, bool add)
     {
         mwmp::ObjectList* objectList = newObjectList();
@@ -124,21 +182,24 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
 {
     if (ptr.isEmpty() || !ptr.isInCell())
         return;
-    const Decision decision = decide(ptr.getCell(), "teleport");
+    // P108: a known object leaving its cell is shared by whoever shares the cell it leaves
+    const bool changesCell = !isLocalOnly(ptr) && sourceCell != nullptr && sourceCell != ptr.getCell();
+    const Decision decision = decide(changesCell ? sourceCell : ptr.getCell(), "teleport");
     if (decision == Decision::KeepLocal)
         return;
     if (decision == Decision::Echo)
     {
-        // Another client shares this write: a new object would be doubled by its echo, so the local copy goes
+        // Another client shares this write: a new object waits for its echo, which it adopts (P107)
         if (isLocalOnly(ptr))
-            MWBase::Environment::get().getWorld()->deleteObject(ptr);
+            waitForEcho(ptr);
         return;
     }
 
     if (isLocalOnly(ptr))
     {
         // New object in the world: placement request to the server, which sends it back to everyone (sender included)
-        // with its network number; the local copy is removed so that it is not doubled (like PlaceAt in mwscript)
+        // with its network number. Unlike PlaceAt in mwscript, the local object is kept and adopts the echo (P107):
+        // a Lua mod keeps a handle on it (scripts added, scale, id saved)
         mwmp::ObjectList* objectList = newObjectList();
         if (ptr.getClass().isActor())
         {
@@ -154,7 +215,7 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
                 return; // object with an unsynchronized record: stays local
             objectList->sendObjectPlace();
         }
-        MWBase::Environment::get().getWorld()->deleteObject(ptr);
+        waitForEcho(ptr);
         return;
     }
 
@@ -167,8 +228,10 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
         objectList->addObjectRotate(ptr);
         objectList->sendObjectRotate();
     }
+    else if (ptr.getClass().isActor())
+        warnOnce("teleport of an existing actor to another cell is not synchronized");
     else
-        warnOnce("teleport of an existing object to another cell is not synchronized");
+        sendReplacement(ptr, sourceCell); // P108
 }
 
 void mwmp::LuaHooks::objectStateChanged(const MWWorld::Ptr& ptr, bool enabled)
@@ -213,6 +276,14 @@ void mwmp::LuaHooks::objectDeleted(const MWWorld::Ptr& ptr)
     mwmp::ObjectList* objectList = newObjectList();
     objectList->addObjectGeneric(ptr);
     objectList->sendObjectDelete();
+}
+
+void mwmp::LuaHooks::objectCountReduced(const MWWorld::Ptr& ptr)
+{
+    if (ptr.isEmpty() || !ptr.isInCell() || ptr.getContainerStore() != nullptr || !ptr.getCellRef().getRefNum().isSet()
+        || isLocalOnly(ptr) || !shouldShare(ptr.getCell(), "partial removal of a stack"))
+        return;
+    sReducedStacks.push_back(ptr.getCellRef().getRefNum());
 }
 
 void mwmp::LuaHooks::containerItemAdded(const MWWorld::Ptr& container, const MWWorld::Ptr& item, int count)
@@ -288,4 +359,93 @@ std::function<void()> mwmp::LuaHooks::bindOrigin(std::function<void()> action)
         OriginScope scope(origin);
         action();
     };
+}
+
+void mwmp::LuaHooks::reset()
+{
+    sPendingEchoes.clear();
+    sReducedStacks.clear();
+}
+
+bool mwmp::LuaHooks::adoptEcho(MWWorld::CellStore* cell, const mwmp::BaseObject& baseObject)
+{
+    if (sPendingEchoes.empty() || baseObject.mpNum == 0)
+        return false;
+    MWWorld::WorldModel* worldModel = MWBase::Environment::get().getWorldModel();
+    const ESM::RefId refId = ESM::RefId::stringRefId(baseObject.refId);
+    const osg::Vec3f echoPosition = baseObject.position.asVec3();
+    auto best = sPendingEchoes.end();
+    MWWorld::Ptr bestPtr;
+    float bestDistance = sAdoptRadius;
+    for (auto it = sPendingEchoes.begin(); it != sPendingEchoes.end(); ++it)
+    {
+        const MWWorld::Ptr ptr = worldModel->getPtr(it->refNum);
+        if (ptr.isEmpty() || ptr.getCell() != cell || ptr.getCellRef().getMpNum() != 0 || ptr.getCellRef().getCount() == 0
+            || ptr.getCellRef().getRefId() != refId)
+            continue;
+        const float distance = (ptr.getRefData().getPosition().asVec3() - echoPosition).length();
+        if (distance <= bestDistance)
+        {
+            best = it;
+            bestPtr = ptr;
+            bestDistance = distance;
+        }
+    }
+    if (best == sPendingEchoes.end())
+        return false;
+    sPendingEchoes.erase(best);
+
+    bestPtr.getCellRef().setMpNum(baseObject.mpNum);
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    // Every client keeps the position and rotation shared through the server
+    if (bestDistance > 0.01f)
+        bestPtr = world->moveObject(bestPtr, cell, echoPosition);
+    const ESM::Position& position = bestPtr.getRefData().getPosition();
+    if (position.rot[0] != baseObject.position.rot[0] || position.rot[1] != baseObject.position.rot[1]
+        || position.rot[2] != baseObject.position.rot[2])
+        world->rotateObject(bestPtr, baseObject.position.asRotationVec3(), MWBase::RotationFlag_none);
+    LOG_APPEND(TimedLog::LOG_INFO, "-- Lua object %s adopted the echo %u (moved by %.1f)", baseObject.refId.c_str(),
+        baseObject.mpNum, bestDistance);
+    return true;
+}
+
+void mwmp::LuaHooks::update()
+{
+    MWWorld::WorldModel* worldModel = MWBase::Environment::get().getWorldModel();
+    if (!sReducedStacks.empty())
+    {
+        const std::vector<ESM::RefNum> stacks = std::move(sReducedStacks);
+        sReducedStacks.clear();
+        for (const ESM::RefNum& refNum : stacks)
+        {
+            const MWWorld::Ptr ptr = worldModel->getPtr(refNum);
+            // Skipped: already shared this frame (local-only after its first replacement), removed, or deleted through
+            // another hook
+            if (ptr.isEmpty() || !ptr.isInCell() || ptr.getCellRef().getCount() <= 0 || isLocalOnly(ptr)
+                || ptr.getRefData().getLastCommunicatedState() == MWWorld::RefData::StateCommunication::Deleted)
+                continue;
+            sendReplacement(ptr, ptr.getCell());
+        }
+    }
+
+    if (sPendingEchoes.empty())
+        return;
+    const auto now = std::chrono::steady_clock::now();
+    for (auto it = sPendingEchoes.begin(); it != sPendingEchoes.end();)
+    {
+        if (it->deadline > now)
+        {
+            ++it;
+            continue;
+        }
+        const MWWorld::Ptr ptr = worldModel->getPtr(it->refNum);
+        it = sPendingEchoes.erase(it);
+        if (ptr.isEmpty() || !ptr.isInCell() || ptr.getCellRef().getMpNum() != 0 || ptr.getCellRef().getCount() == 0)
+            continue;
+        // No echo: the server refused the placement, or this client made the object differently from the one that
+        // shared it (it would double the shared one): as before P107, the local copy goes
+        warnOnce("object created without an echo from the server removed ("
+            + ptr.getCellRef().getRefId().toDebugString() + ")");
+        MWBase::Environment::get().getWorld()->deleteObject(ptr);
+    }
 }

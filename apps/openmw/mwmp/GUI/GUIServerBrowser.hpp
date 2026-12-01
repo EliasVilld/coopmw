@@ -36,6 +36,9 @@ namespace mwmp
 
         void refresh();
 
+        // Same path as the Connect button (gym command "connect", P115)
+        void doConnect(const std::string& addr);
+
     private:
         MyGUI::ListBox*      mServerList;
         MyGUI::TextBox*      mColHeaderPlayers;
@@ -72,7 +75,6 @@ namespace mwmp
         void startQuery();
         void populateList();
         void updateDetails(size_t index);
-        void doConnect(const std::string& addr);
 
         void onFrame(float dt) override;
     };

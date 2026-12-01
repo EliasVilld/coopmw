@@ -808,12 +808,14 @@ namespace MWClass
 
             // First handle the attacked actor
             if (!stats.getHitAttemptActor().isSet()
-                && (statsAttacker.getAiSequence().isInCombat(ptr) || attacker == MWMechanics::getPlayer()))
+                && (statsAttacker.getAiSequence().isInCombat(ptr) || attacker == MWMechanics::getPlayer()
+                    || mwmp::PlayerList::isDedicatedPlayer(attacker)) && !MechanicsHelper::isTeamMember(attacker, ptr)) // tes3mp change (coop 0.52, P116)
                 stats.setHitAttemptActor(attacker.getCellRef().getRefNum());
 
             // Next handle the attacking actor
             if (!statsAttacker.getHitAttemptActor().isSet()
-                && (statsAttacker.getAiSequence().isInCombat(ptr) || attacker == MWMechanics::getPlayer()))
+                && (statsAttacker.getAiSequence().isInCombat(ptr) || attacker == MWMechanics::getPlayer()
+                    || mwmp::PlayerList::isDedicatedPlayer(attacker)) && !MechanicsHelper::isTeamMember(ptr, attacker)) // tes3mp change (coop 0.52, P116)
                 statsAttacker.setHitAttemptActor(ptr.getCellRef().getRefNum());
 
             /* End of tes3mp change (minor)*/

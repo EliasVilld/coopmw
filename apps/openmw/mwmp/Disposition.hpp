@@ -30,6 +30,9 @@ namespace mwmp
         // (payload "?"; the server also learns that this client understands the coop channel)
         void update();
 
+        // P115: forgets the values of the previous server and asks again after a reconnection
+        void reset();
+
         // NPC key of this actor, empty for a player or a non-NPC
         std::string keyOf(const MWWorld::Ptr& actor);
 

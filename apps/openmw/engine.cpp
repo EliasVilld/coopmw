@@ -1196,6 +1196,11 @@ void OMW::Engine::go()
             game world from here (the main loop) rather than from the GUI
             callback, so that newGame()'s cleanup() runs at a safe point.
         */
+        // tes3mp addition (coop 0.52, P115): newGame() and cleanup() below clear the Lua state: stop the background Lua GC first (it runs
+        // between frames, see frame()), otherwise both threads collect at once and the client hangs
+        if (mwmp::Main::isInitialized() && (mwmp::Main::isNewGamePending() || mwmp::Main::isPendingReturnToBrowser()))
+            mLuaWorker->finishGc();
+
         if (mwmp::Main::isInitialized() && mwmp::Main::isNewGamePending())
         {
             mwmp::Main::clearNewGamePending();
@@ -1207,6 +1212,7 @@ void OMW::Engine::go()
         {
             mwmp::Main::clearPendingReturnToBrowser();
             mwmp::Main::get().getGUIController()->destroyServerBrowser();
+            mwmp::Main::resetCoopState(); // tes3mp addition (coop 0.52, P115): nothing of the previous server kept
             mStateManager->cleanup();
             mwmp::Main::postInit();
             mWindowManager->pushGuiMode(MWGui::GM_MainMenu);

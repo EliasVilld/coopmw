@@ -59,6 +59,19 @@ void PlayerList::cleanUp()
         delete playerEntry.second;
 }
 
+void PlayerList::reset()
+{
+    for (auto &playerEntry : playerList)
+    {
+        if (playerEntry.second == nullptr)
+            continue;
+        if (playerEntry.second->reference)
+            playerEntry.second->deleteReference();
+        delete playerEntry.second;
+    }
+    playerList.clear();
+}
+
 DedicatedPlayer *PlayerList::getPlayer(RakNet::RakNetGUID guid)
 {
     return playerList[guid];

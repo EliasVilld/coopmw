@@ -78,6 +78,10 @@ namespace mwmp
 
         int getCellSize() const;
 
+        // P115: every cell, actor and pending table of the previous server forgotten (back to the server browser)
+        void reset();
+        static size_t getInitializedCellCount() { return cellsInitialized.size(); }
+
     private:
         static std::map<std::string, mwmp::Cell *> cellsInitialized;
         static std::map<std::string, std::string> localActorsToCells;

@@ -154,6 +154,11 @@ Attack *MechanicsHelper::getLocalAttack(const MWWorld::Ptr& ptr)
     return nullptr;
 }
 
+bool MechanicsHelper::isAIEnabled()
+{
+    return mwmp::Main::isConnected() || MWBase::Environment::get().getMechanicsManager()->isAIActive();
+}
+
 Attack *MechanicsHelper::getDedicatedAttack(const MWWorld::Ptr& ptr)
 {
     if (mwmp::PlayerList::isDedicatedPlayer(ptr))

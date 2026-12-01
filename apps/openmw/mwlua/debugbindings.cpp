@@ -10,6 +10,8 @@
 #include "../mwrender/postprocessor.hpp"
 #include "../mwrender/renderingmanager.hpp"
 
+#include "apps/openmw/mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P120)
+
 #include <components/resource/resourcesystem.hpp>
 #include <components/resource/scenemanager.hpp>
 #include <components/shader/shadermanager.hpp>
@@ -44,7 +46,7 @@ namespace MWLua
         api["isGodMode"] = []() { return MWBase::Environment::get().getWorld()->getGodModeState(); };
 
         api["toggleAI"] = []() { MWBase::Environment::get().getMechanicsManager()->toggleAI(); };
-        api["isAIEnabled"] = []() { return MWBase::Environment::get().getMechanicsManager()->isAIActive(); };
+        api["isAIEnabled"] = []() { return MechanicsHelper::isAIEnabled(); }; // tes3mp change (coop 0.52, P120)
 
         api["toggleCollision"] = []() { MWBase::Environment::get().getWorld()->toggleCollisionMode(); };
         api["isCollisionEnabled"] = []() {

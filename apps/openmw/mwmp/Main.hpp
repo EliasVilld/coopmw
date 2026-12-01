@@ -44,6 +44,8 @@ namespace mwmp
         static bool isPendingReturnToBrowser();
         static void clearPendingReturnToBrowser();
         static void requestReturnToBrowser();
+        // P115: back to the server browser, before the world is cleaned up: forgets everything of the previous server
+        static void resetCoopState();
 
         static bool isValidPacketScript(std::string scriptId);
         static bool isValidPacketGlobal(std::string globalId);

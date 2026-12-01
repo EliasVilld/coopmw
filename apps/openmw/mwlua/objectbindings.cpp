@@ -470,6 +470,7 @@ namespace MWLua
                         throw std::runtime_error("Can't remove " + std::to_string(countToRemove) + " of "
                             + std::to_string(currentCount) + " items");
                     ptr.getCellRef().setCount(rawCount - signedCountToRemove); // Immediately change count
+                    if (!ptr.getContainerStore() && currentCount > countToRemove) mwmp::LuaHooks::objectCountReduced(ptr); // tes3mp addition (coop 0.52, P108): sent once per frame
                     if (!ptr.getContainerStore() && currentCount > countToRemove)
                         return std::nullopt;
                     // Delayed action to trigger side effects
@@ -504,6 +505,7 @@ namespace MWLua
                     const MWWorld::Ptr& ptr = object.ptr();
                     MWWorld::Ptr splitted = ptr.getClass().copyToCell(ptr, *cell, count);
                     splitted.getRefData().disable();
+                    splitted.getCellRef().setMpNum(0); // tes3mp addition (coop 0.52, P108): a new object, not the stack's copy
 
                     std::optional<DelayedRemovalFn> delayedRemovalFn = removeFn(ptr, count);
                     if (delayedRemovalFn.has_value())

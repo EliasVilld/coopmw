@@ -42,6 +42,7 @@
 
 #include "apps/openmw/mwmp/LuaCoop.hpp" // tes3mp addition (coop 0.52, P28): openmw.coop
 #include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the running Lua code
+#include "apps/openmw/mwmp/LuaState.hpp" // tes3mp addition (coop 0.52, P113): Lua mod state kept online
 #include "apps/openmw/mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P6): hits on remote actors
 
 namespace MWLua
@@ -381,6 +382,8 @@ namespace MWLua
         mInGameConsoleMessages.clear();
 
         applyDelayedActions();
+
+        mwmp::LuaState::synchronizedUpdate(*this); // tes3mp addition (coop 0.52, P113): capture, or restore by reload
 
         if (mReloadAllScriptsRequested)
         {
@@ -946,6 +949,7 @@ namespace MWLua
             scripts->save(data);
             localData[id] = std::move(data);
         }
+        mwmp::LuaState::beforeReload(*this, globalData, localData); // tes3mp addition (coop 0.52, P113): restored state
 
         initConfiguration(true);
 

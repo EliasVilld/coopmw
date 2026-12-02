@@ -321,19 +321,6 @@ MWWorld::Ptr MechanicsHelper::getPlayerPtr(const Target& target)
     return nullptr;
 }
 
-unsigned int MechanicsHelper::getActorId(const mwmp::Target& target)
-{
-    int actorId = -1;
-    MWWorld::Ptr targetPtr = getTargetActorPtr(target);
-
-    if (!targetPtr.isEmpty())
-    {
-        actorId = targetPtr.getClass().getCreatureStats(targetPtr).getActorId();
-    }
-
-    return actorId;
-}
-
 // (coop 0.52, P101) The actor a Target designates on this client. Unlike an actor id, it cannot be mistaken for
 // another actor: actor ids are local counters and may collide between the local player and a player copy
 MWWorld::Ptr MechanicsHelper::getTargetActorPtr(const mwmp::Target& target)
@@ -351,13 +338,13 @@ MWWorld::Ptr MechanicsHelper::getTargetActorPtr(const mwmp::Target& target)
         {
             auto* la = controller->getLocalActor(target.refNum, target.mpNum);
             if (la) targetPtr = la->getPtr();
-            else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "MechanicsHelper::getActorId: getLocalActor nullptr for %i-%i", target.refNum, target.mpNum);
+            else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "MechanicsHelper::getTargetActorPtr: getLocalActor nullptr for %i-%i", target.refNum, target.mpNum);
         }
         else if (controller->isDedicatedActor(target.refNum, target.mpNum))
         {
             auto* da = controller->getDedicatedActor(target.refNum, target.mpNum);
             if (da) targetPtr = da->getPtr();
-            else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "MechanicsHelper::getActorId: getDedicatedActor nullptr for %i-%i", target.refNum, target.mpNum);
+            else LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "MechanicsHelper::getTargetActorPtr: getDedicatedActor nullptr for %i-%i", target.refNum, target.mpNum);
         }
     }
 
@@ -478,6 +465,15 @@ ESM::RefId MechanicsHelper::networkActiveSpellId(const std::string& spellId, int
     char key[64];
     std::snprintf(key, sizeof(key), "@%d:%.4f", day, hour);
     return ESM::RefId::stringRefId("net:" + spellId + key);
+}
+
+void MechanicsHelper::sendActionSound(const MWWorld::Ptr& actor, const ESM::RefId& soundId)
+{
+    mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+    objectList->reset();
+    objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+    objectList->addObjectSound(actor, soundId.getRefIdString(), 1.0, 1.0);
+    objectList->sendObjectSound();
 }
 
 void MechanicsHelper::sendSpellsActiveRemoval(const MWWorld::Ptr& ptr, const ESM::RefId& spellId, const ESM::RefId& activeSpellId)

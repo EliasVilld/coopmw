@@ -130,9 +130,6 @@ namespace MWMechanics
         /* End of tes3mp addition */
         std::queue<Predicate> mPurges;
         bool mIterating;
-        /* Start of tes3mp addition */
-        int mActorId = 0;
-        /* End of tes3mp addition */
 
         void addToSpells(const MWWorld::Ptr& ptr, const ActiveSpellParams& spell, UpdateContext& context);
 
@@ -203,8 +200,6 @@ namespace MWMechanics
         void purgeEffectByArg(short effectId, int effectArg);
         void purgeEffectByArg(const ESM::RefId& effectId, int effectArg);
         float getEffectDuration(short effectId, ESM::RefId sourceId);
-        int getActorId() const;
-        void setActorId(int actorId);
         /* End of tes3mp addition */
     };
 }

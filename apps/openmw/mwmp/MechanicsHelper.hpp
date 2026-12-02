@@ -80,7 +80,6 @@ namespace MechanicsHelper
     void prepareScriptedCastRelease(const MWWorld::Ptr& caster, const MWWorld::Ptr& target);
 
     MWWorld::Ptr getPlayerPtr(const mwmp::Target& target);
-    unsigned int getActorId(const mwmp::Target& target);
     MWWorld::Ptr getTargetActorPtr(const mwmp::Target& target); // coop 0.52 (P101)
 
     mwmp::Item getItem(const MWWorld::Ptr& itemPtr, int count);
@@ -94,6 +93,8 @@ namespace MechanicsHelper
     void recordKiller(const MWWorld::Ptr& victim, const MWWorld::Ptr& killer);
     // coop 0.52 : envoie la mort du joueur local ou d'un acteur local avec l'animation choisie
     void sendLocalDeath(const MWWorld::Ptr& ptr, int deathState);
+    // coop 0.52 (P109) : son d'action du joueur local (ramassage, recolte...) envoye aux autres
+    void sendActionSound(const MWWorld::Ptr& actor, const ESM::RefId& soundId);
     // coop 0.52 : fin d'un sort actif du joueur local ou d'un acteur local, envoyee au serveur
     void sendSpellsActiveRemoval(const MWWorld::Ptr& ptr, const ESM::RefId& spellId, const ESM::RefId& activeSpellId);
     // coop 0.52 : identite reseau d'une instance de sort actif. Le format 0.8.1 n'a que l'horodatage de l'ajout : il

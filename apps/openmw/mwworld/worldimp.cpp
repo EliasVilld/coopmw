@@ -697,37 +697,6 @@ namespace MWWorld
         throw std::runtime_error(error);
     }
 
-    Ptr World::searchPtrViaActorId(int actorId)
-    {
-        /*
-            Start of tes3mp addition
-
-            Make it possible to find dedicated players here as well
-        */
-        mwmp::DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::getPlayer(actorId);
-        if (dedicatedPlayer != nullptr)
-            return dedicatedPlayer->getPtr();
-        /* End of tes3mp addition */
-
-        // Search all active cells
-        for (CellStore* cellStore : mWorldScene->getActiveCells())
-        {
-            Ptr found;
-            cellStore->forEach([&](const Ptr& ptr) {
-                if (ptr.getClass().isActor()
-                    && ptr.getClass().getCreatureStats(ptr).getActorId() == actorId)
-                {
-                    found = ptr;
-                    return false;
-                }
-                return true;
-            });
-            if (!found.isEmpty())
-                return found;
-        }
-        return Ptr();
-    }
-
     /*
         Start of tes3mp addition
 

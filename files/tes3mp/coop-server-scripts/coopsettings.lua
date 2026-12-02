@@ -24,3 +24,11 @@ CoopSettings = CoopSettings or {}
 -- (default, as without the script); "shared" = one value per NPC for the whole group (persuasion, bribes, crimes and
 -- scripts of one player change it for all).
 CoopSettings.npcDisposition = "player"
+
+-- Lua mod state (custom/coopluastate.lua, P113): PLAYER scripts whose onSave state is game progression, kept by
+-- the server per account instead of on the player's machine (script paths, e.g. "scripts/ncgdmw/player.lua").
+-- Every other PLAYER script keeps its state on the player's machine; GLOBAL scripts are always kept here.
+CoopSettings.luaStateServerScripts = {}
+-- How often the clients capture the Lua mod state (onSave), in minutes (decimals allowed, 0.5 = 30 s). What changed
+-- since the last capture is lost if the game closes abruptly. Admin command: /luastateperiod [minutes].
+CoopSettings.luaStateSavePeriod = 1

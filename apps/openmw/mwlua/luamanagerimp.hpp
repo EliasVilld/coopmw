@@ -26,6 +26,8 @@
 #include "object.hpp"
 #include "objectlists.hpp"
 
+namespace mwmp { class LuaState; } // tes3mp addition (coop 0.52, P113): Lua mod state kept online
+
 namespace MWLua
 {
     // \brief LuaManager is the central interface through which the engine invokes lua scripts.
@@ -35,6 +37,7 @@ namespace MWLua
     // and the lua world.
     class LuaManager : public MWBase::LuaManager
     {
+        friend class mwmp::LuaState; // tes3mp addition (coop 0.52, P113): captures and restores the Lua mod state
     public:
         LuaManager(const VFS::Manager* vfs, const std::filesystem::path& libsDir);
         LuaManager(const LuaManager&) = delete;

@@ -30,6 +30,13 @@ function CoopChannel.registerHandler(channel, handler)
     handlers[channel] = handler
 end
 
+-- Payload as logged: at most 200 characters, the size of the rest given (P113: state chunks of 3000 characters)
+local function preview(payload)
+    payload = payload or ""
+    if #payload <= 200 then return payload end
+    return string.sub(payload, 1, 200) .. "... (" .. #payload .. " bytes)"
+end
+
 local function deliver(pid, channel, sender, payload)
     tes3mp.MessageBox(pid, CoopChannel.ID, channel .. "\n" .. (sender or "") .. "\n" .. (payload or ""))
 end
@@ -77,11 +84,11 @@ customEventHooks.registerValidator("OnGUIAction", function(eventStatus, pid, idG
         local handler = handlers[channel]
         if handler == nil then
             tes3mp.LogMessage(enumerations.log.INFO, "[CoopChannel] " .. channel .. " from " ..
-                logicHandler.GetChatName(pid) .. " relayed to the coop clients: " .. payload)
+                logicHandler.GetChatName(pid) .. " relayed to the coop clients: " .. preview(payload))
             CoopChannel.sendToCoopClients(channel, payload, Players[pid] ~= nil and Players[pid].accountName or "")
         else
             tes3mp.LogMessage(enumerations.log.INFO, "[CoopChannel] " .. channel .. " from " ..
-                logicHandler.GetChatName(pid) .. ": " .. payload)
+                logicHandler.GetChatName(pid) .. ": " .. preview(payload))
             handler(pid, payload)
         end
     end

@@ -9,6 +9,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/ObjectList.hpp"
+#include "../mwmp/MechanicsHelper.hpp"
 /* End of tes3mp addition */
 
 #include "../mwbase/environment.hpp"
@@ -51,8 +52,11 @@ void MWWorld::Action::execute(const Ptr& actor, bool noSound)
         }
 
         if (mKeepSound && actor == MWMechanics::getPlayer())
+        {
             MWBase::Environment::get().getSoundManager()->playSound(
                 mSoundId, 1.0, 1.0, MWSound::Type::Sfx, envType, mSoundOffset);
+            MechanicsHelper::sendActionSound(actor, mSoundId); // tes3mp addition (coop 0.52, P109)
+        }
         else
         {
             bool local = mTarget.isEmpty() || !mTarget.isInCell(); // no usable target

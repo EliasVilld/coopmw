@@ -703,6 +703,8 @@ namespace MWMechanics
                                 }
                                 for (const auto& effect : params.mEffects)
                                     onMagicEffectRemoved(ptr, params, effect);
+                                MechanicsHelper::sendSpellsActiveRemoval(
+                                    ptr, params.getSourceSpellId(), params.getActiveSpellId()); // tes3mp addition (coop 0.52, P110)
                             }
                             else
                                 ++spellIt;
@@ -726,6 +728,9 @@ namespace MWMechanics
                                     else
                                         effectIt = spellIt->mEffects.erase(effectIt);
                                     onMagicEffectRemoved(ptr, *spellIt, effect);
+                                    if (spellIt->mEffects.empty()) // tes3mp addition (coop 0.52, P110)
+                                        MechanicsHelper::sendSpellsActiveRemoval(
+                                            ptr, spellIt->getSourceSpellId(), spellIt->getActiveSpellId());
                                 }
                                 else
                                     ++effectIt;
@@ -916,16 +921,6 @@ namespace MWMechanics
             }
         }
         return 0.f;
-    }
-
-    int ActiveSpells::getActorId() const
-    {
-        return mActorId;
-    }
-
-    void ActiveSpells::setActorId(int actorId)
-    {
-        mActorId = actorId;
     }
     /* End of tes3mp addition */
 }

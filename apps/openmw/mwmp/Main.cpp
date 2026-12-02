@@ -38,6 +38,7 @@
 
 #include "Main.hpp"
 #include "LuaHooks.hpp"
+#include "LuaState.hpp" // coop 0.52, P113
 #include "Networking.hpp"
 #include "LocalSystem.hpp"
 #include "LocalPlayer.hpp"
@@ -249,6 +250,7 @@ void Main::resetCoopState()
     CoopChannel::reset();
     Disposition::reset();
     LuaHooks::reset();
+    LuaState::reset(); // coop 0.52, P113: Lua mod state of the previous server forgotten
 }
 
 void Main::postInit()

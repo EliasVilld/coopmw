@@ -97,5 +97,9 @@ customEventHooks.registerValidator("OnGUIAction", function(eventStatus, pid, idG
 end)
 
 customEventHooks.registerHandler("OnPlayerDisconnect", function(eventStatus, pid)
+    if coopPids[pid] then
+        tes3mp.LogMessage(enumerations.log.INFO, "[CoopChannel] " .. tostring(tes3mp.GetName(pid)) .. " (" .. pid ..
+            ") left the coop")
+    end
     coopPids[pid] = nil
 end)

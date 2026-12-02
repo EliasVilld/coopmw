@@ -1212,6 +1212,7 @@ void OMW::Engine::go()
         {
             mwmp::Main::clearPendingReturnToBrowser();
             mwmp::Main::get().getGUIController()->destroyServerBrowser();
+            mwmp::Main::leaveServer(*mLuaManager, "browser"); // tes3mp addition (coop 0.52, T77): final capture, disconnection
             mwmp::Main::resetCoopState(); // tes3mp addition (coop 0.52, P115): nothing of the previous server kept
             mStateManager->cleanup();
             mwmp::Main::postInit();
@@ -1258,6 +1259,9 @@ void OMW::Engine::go()
 
         frameRateLimiter.limit();
     }
+
+    // tes3mp addition (coop 0.52, T77): quitting while online leaves the server the same way (final capture first)
+    if (mwmp::Main::isConnected()) { mLuaWorker->finishGc(); mwmp::Main::leaveServer(*mLuaManager, "quit"); }
 
     mLuaWorker->join();
 

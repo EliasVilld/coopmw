@@ -359,6 +359,7 @@ void LocalActor::sendSpellsActiveRemoval(const std::string id, bool isStackingSp
     spell.timestampHour = timestamp.getHour();
     spellsActiveChanges.activeSpells.push_back(spell);
 
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending spells active removal of %s for %s", id.c_str(), refId.c_str());
     spellsActiveChanges.action = mwmp::SpellsActiveChanges::REMOVE;
 
     ActorList actorList;

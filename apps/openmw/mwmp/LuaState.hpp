@@ -1,6 +1,7 @@
 #ifndef OPENMW_MWMP_LUASTATE_HPP
 #define OPENMW_MWMP_LUASTATE_HPP
 
+#include <string>
 #include <unordered_map>
 
 #include <components/esm3/refnum.hpp>
@@ -34,6 +35,9 @@ namespace mwmp
             std::unordered_map<ESM::RefNum, ESM::LuaScripts>& local);
 
         // Back to the server browser: forgets the state of the previous server
+        // T77 (T64-2): last local capture of the personal state when leaving the server; returns what was done
+        static std::string finalCapture(MWLua::LuaManager& lua);
+
         static void reset();
     };
 }

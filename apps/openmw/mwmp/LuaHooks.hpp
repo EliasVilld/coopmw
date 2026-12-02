@@ -42,6 +42,11 @@ namespace mwmp
 
         Origin currentOrigin();
 
+        // P127: a crime committed while handling what another player did on this client (its Open spell replayed
+        // here, with OpenMW's "vanilla compatible crime" falling back on the nearby player) is not the local
+        // player's: the caster's own client commits it. True when the crime must be dropped (logged).
+        bool refusesCrime(const MWWorld::Ptr& player);
+
         // P5: the scene object of a remote player (DedicatedPlayer, NPC or disguise creature). Such objects are
         // registered in the Lua world model (they get a RefNum, so Lua objects can name them as attacker or caster)
         // but have no local scripts, no onActive, and are not listed in nearby (user decision, CADRAGE-P5.md section 7)

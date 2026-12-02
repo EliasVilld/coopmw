@@ -471,6 +471,7 @@ namespace MWLua
             if (faction != "" && factionId == ESM::RefId())
                 throw std::runtime_error("Faction does not exist");
 
+            if (mwmp::LuaHooks::refusesCrime(o.ptr())) return false; // tes3mp addition (coop 0.52, P127)
             MWWorld::Ptr victimObj = nullptr;
             if (victim.has_value())
                 victimObj = victim->ptrOrEmpty();

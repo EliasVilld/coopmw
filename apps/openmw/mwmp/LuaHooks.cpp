@@ -44,10 +44,11 @@ namespace
     }
 
     // One warning per kind of write (a mod writing every frame does not flood the log)
+    std::set<std::string> sWarned; // cleared by reset() (T77, P133)
+
     void warnOnce(const std::string& what)
     {
-        static std::set<std::string> warned;
-        if (warned.insert(what).second)
+        if (sWarned.insert(what).second)
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Lua (P28): %s", what.c_str());
     }
 
@@ -383,6 +384,15 @@ mwmp::LuaHooks::Origin mwmp::LuaHooks::originOfScripts(const MWWorld::Ptr& owner
     return !owner.isEmpty() && owner == MWMechanics::getPlayer() ? LocalPlayer : Autonomous;
 }
 
+bool mwmp::LuaHooks::refusesCrime(const MWWorld::Ptr& player)
+{
+    if (currentOrigin() != RemotePlayer)
+        return false;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Crime of %s dropped: caused by another player, committed by its client",
+        player.isEmpty() ? "-" : player.getCellRef().getRefId().toDebugString().c_str());
+    return true;
+}
+
 mwmp::LuaHooks::Origin mwmp::LuaHooks::originOfSpell(const MWWorld::Ptr& caster, const MWWorld::Ptr& target)
 {
     if (target.isEmpty() || target.getClass().isActor())
@@ -414,6 +424,7 @@ void mwmp::LuaHooks::reset()
     sPendingEchoes.clear();
     sReducedStacks.clear();
     sInitialJournalPending = true;
+    sWarned.clear(); // T77 (P133)
 }
 
 bool mwmp::LuaHooks::adoptEcho(MWWorld::CellStore* cell, const mwmp::BaseObject& baseObject)

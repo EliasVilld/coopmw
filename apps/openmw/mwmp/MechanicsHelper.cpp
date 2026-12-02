@@ -476,8 +476,23 @@ void MechanicsHelper::sendActionSound(const MWWorld::Ptr& actor, const ESM::RefI
     objectList->sendObjectSound();
 }
 
+static bool sSpellsActiveRemovalMuted = false;
+
+MechanicsHelper::SpellsActiveRemovalMute::SpellsActiveRemovalMute()
+    : mPrevious(sSpellsActiveRemovalMuted)
+{
+    sSpellsActiveRemovalMuted = true;
+}
+
+MechanicsHelper::SpellsActiveRemovalMute::~SpellsActiveRemovalMute()
+{
+    sSpellsActiveRemovalMuted = mPrevious;
+}
+
 void MechanicsHelper::sendSpellsActiveRemoval(const MWWorld::Ptr& ptr, const ESM::RefId& spellId, const ESM::RefId& activeSpellId)
 {
+    if (sSpellsActiveRemovalMuted)
+        return;
     const std::string id = spellId.is<ESM::StringRefId>() || spellId.empty() ? spellId.getRefIdString() : spellId.serializeText();
     const bool stacking = isStackingSpell(id);
     // The timestamp sent with this instance's addition: it tells the others (and the server) which instance ended
@@ -1084,6 +1099,9 @@ namespace
 
     std::map<ESM::RefNum, PendingTransform> sPendingTransforms;
 
+    // Last "stop combat" sent per copied actor (sendStopCombat, at most one per second)
+    std::map<ESM::RefNum, std::chrono::steady_clock::time_point> sStopCombatLastSent;
+
     void sendTransform(const MWWorld::Ptr& ptr, PendingTransform& pending)
     {
         mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
@@ -1101,6 +1119,8 @@ namespace
             objectList->addObjectRotate(ptr);
             objectList->sendObjectRotate();
         }
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[TRANSFORM] sent%s%s of %s after %.2f s", pending.moved ? " move" : "",
+            pending.rotated ? " rotate" : "", ptr.getCellRef().getRefId().toDebugString().c_str(), pending.sinceSent);
         pending.moved = pending.rotated = false;
         pending.sinceSent = 0.f;
     }
@@ -1168,9 +1188,8 @@ void MechanicsHelper::sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat
     {
         if (!mwmp::Main::get().getCellController()->isDedicatedActor(actor))
             return;
-        static std::map<ESM::RefNum, std::chrono::steady_clock::time_point> lastSent;
         const auto now = std::chrono::steady_clock::now();
-        auto& last = lastSent[actor.getCellRef().getRefNum()];
+        auto& last = sStopCombatLastSent[actor.getCellRef().getRefNum()];
         if (now - last < std::chrono::seconds(1))
             return;
         last = now;
@@ -1602,4 +1621,13 @@ void MechanicsHelper::onCopyCellChange(const MWWorld::Ptr& actor, MWWorld::CellS
     mwmp::CellController* cellController = mwmp::Main::get().getCellController();
     if (cellController->isDedicatedActor(actor))
         cellController->getDedicatedActor(actor)->cell = cell->getCell()->getEsm3();
+}
+
+// T77 (P133): nothing of the previous server kept after the return to the server browser (pending scripted
+// transforms would be sent for the object with the same RefNum in the next world)
+void MechanicsHelper::resetCoopState()
+{
+    sPendingTransforms.clear();
+    sSentActiveSpellStamps.clear();
+    sStopCombatLastSent.clear();
 }

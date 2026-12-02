@@ -13,8 +13,13 @@
 --                     "period <seconds>"                    capture period (sent again on a change)
 --                     "scripts <path>;<path>..."            CoopSettings.luaStateServerScripts
 --                     "data <player|global> <i>/<n> <chunk>", then "end"   answer to "get"
+--                     "reset <local|server> <path>"         /luastatereset (T77): drop this script's kept state
 -- Capture period: CoopSettings.luaStateSavePeriod, in minutes (default 1); admin command /luastateperiod [minutes]
 -- (until the next server restart).
+-- Reset (T77, T64-q): /luastatereset <path> drops the player's own kept state of one script (its local file, on its
+-- machine); /luastatereset server <path> (admin) drops the state kept here (global, and players' server scripts):
+-- every coop client leaves the path out of its captures until its next connection, the host sends the global state
+-- again without it. The mod starts again from onInit at the next connection.
 -- Storage: data/custom/coopluastate.json ({ global = b64, players = { [account] = b64 } }).
 
 local FILE = "custom/coopluastate.json"
@@ -159,4 +164,30 @@ customCommandHooks.registerCommand("luastateperiod", function(pid, cmd)
         end
     end
     tes3mp.SendMessage(pid, color.Green .. "Lua state capture period: " .. periodSeconds() / 60 .. " min\n", false)
+end)
+
+customCommandHooks.registerCommand("luastatereset", function(pid, cmd)
+    local server = cmd[2] == "server"
+    local path = server and cmd[3] or cmd[2]
+    if path == nil or path == "" then
+        tes3mp.SendMessage(pid, "Use: /luastatereset <script path> or /luastatereset server <script path>\n", false)
+        return
+    end
+    if server then
+        if not Players[pid]:IsAdmin() then
+            tes3mp.LogMessage(enumerations.log.INFO, "[CoopLuaState] server reset of " .. path .. " refused to " ..
+                logicHandler.GetChatName(pid) .. " (not an admin)")
+            tes3mp.SendMessage(pid, color.Red .. "Admin only.\n", false)
+            return
+        end
+        for _, p in ipairs(order) do
+            if Players[p] ~= nil and Players[p]:IsLoggedIn() then
+                CoopChannel.send(p, CHANNEL, "reset server " .. path)
+            end
+        end
+    else
+        CoopChannel.send(pid, CHANNEL, "reset local " .. path)
+    end
+    tes3mp.LogMessage(enumerations.log.INFO, "[CoopLuaState] " .. (server and "server" or "local") .. " reset of " ..
+        path .. " by " .. logicHandler.GetChatName(pid))
 end)

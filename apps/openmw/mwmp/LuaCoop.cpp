@@ -330,3 +330,9 @@ bool mwmp::LuaCoop::sendHitFeedback(const MWWorld::Ptr& victim, const osg::Vec3f
     });
     return true;
 }
+
+void mwmp::LuaCoop::reset()
+{
+    std::lock_guard<std::mutex> lock(sMutex);
+    sPending.clear();
+}

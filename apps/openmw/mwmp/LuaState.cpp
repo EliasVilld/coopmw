@@ -66,6 +66,10 @@ namespace
         std::string mLastLocal, mLastServerPlayer, mLastGlobal;
         unsigned mSeq = 0;
         bool mListening = false;
+        // T77 (T64-q): paths reset by /luastatereset, left out of every capture until the next connection, and the
+        // resets not applied yet ("local" or "server", path)
+        std::set<std::string> mExcluded;
+        std::vector<std::pair<std::string, std::string>> mPendingResets;
     };
 
     State& state()
@@ -288,7 +292,9 @@ namespace
     void sendToServer(const char* kind, const std::string& blob)
     {
         State& s = state();
-        const std::string b64 = Base64::Base64::Encode(blob);
+        // T77: an empty state (all scripts reset) is sent as an empty chunk; Base64::Encode overruns on less than
+        // 2 bytes (in_len - 2 wraps around)
+        const std::string b64 = blob.empty() ? std::string() : Base64::Base64::Encode(blob);
         const std::size_t n = std::max<std::size_t>(1, (b64.size() + ChunkSize - 1) / ChunkSize);
         ++s.mSeq;
         for (std::size_t i = 0; i < n; ++i)
@@ -347,6 +353,18 @@ namespace
                     (kind == "global" ? st.mGlobalB64 : st.mServerPlayerB64).clear();
                 (kind == "global" ? st.mGlobalB64 : st.mServerPlayerB64) += chunk;
             }
+            else if (payload.rfind("reset ", 0) == 0)
+            {
+                // T77 (T64-q): "reset <local|server> <path>", applied at the next capture (main thread, Lua idle)
+                std::istringstream in(payload.substr(6));
+                std::string kind, path;
+                in >> kind;
+                std::getline(in, path);
+                if (!path.empty() && path[0] == ' ')
+                    path.erase(0, 1);
+                if ((kind == "local" || kind == "server") && !path.empty())
+                    st.mPendingResets.emplace_back(kind, std::string(VFS::Path::Normalized(path).value()));
+            }
             else if (payload == "end" && st.mStep == Step::Requested)
                 st.mRequestTime = Clock::time_point(); // answer complete: restore at the next frame
         });
@@ -396,9 +414,29 @@ namespace
         lua.reloadAllScripts();
     }
 
-    void capture(const SavedMap& player, const SavedMap& global)
+    // T77 (T64-q): resets asked by the server, then paths excluded until the next connection
+    void applyResets(SavedMap& player, SavedMap& global)
     {
         State& s = state();
+        for (const auto& [kind, path] : s.mPendingResets)
+        {
+            const bool removed = player.count(path) || global.count(path);
+            s.mExcluded.insert(path);
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[LUASTATE] reset %s %s: %s", kind.c_str(), path.c_str(),
+                removed ? "removed" : "not kept");
+        }
+        s.mPendingResets.clear();
+        for (const std::string& path : s.mExcluded)
+        {
+            player.erase(path);
+            global.erase(path);
+        }
+    }
+
+    void capture(SavedMap player, SavedMap global)
+    {
+        State& s = state();
+        applyResets(player, global);
         SavedMap personal, serverPlayer;
         for (const auto& [path, saved] : player)
             (s.mServerScripts.count(path) ? serverPlayer : personal)[path] = saved;
@@ -467,7 +505,7 @@ void mwmp::LuaState::synchronizedUpdate(MWLua::LuaManager& lua)
             break;
         case Step::Running:
         {
-            if (now < s.mNextCapture)
+            if (now < s.mNextCapture && s.mPendingResets.empty())
                 break;
             s.mNextCapture = now + std::chrono::milliseconds(static_cast<long long>(s.mPeriodSec * 1000));
             auto* playerScripts = dynamic_cast<MWLua::PlayerScripts*>(lua.mPlayer.getRefData().getLuaScripts());
@@ -500,6 +538,38 @@ void mwmp::LuaState::beforeReload(
     s.mRestoreGlobal.clear();
     s.mStep = Step::Running;
     s.mNextCapture = Clock::now() + std::chrono::milliseconds(static_cast<long long>(s.mPeriodSec * 1000));
+}
+
+std::string mwmp::LuaState::finalCapture(MWLua::LuaManager& lua)
+{
+    // T77 (T64-2): last capture of the personal state when leaving the server (return to the browser, quit). Local
+    // only (decision T64-2): nothing is sent, the connection may already be closed. Only once the state was
+    // restored, otherwise an empty state would overwrite the file
+    State& s = state();
+    if (s.mStep != Step::Running)
+        return "skipped (state not restored)";
+    if (lua.mPlayer.isEmpty())
+        return "skipped (no player)";
+    auto* playerScripts = dynamic_cast<MWLua::PlayerScripts*>(lua.mPlayer.getRefData().getLuaScripts());
+    ESM::LuaScripts playerData;
+    if (playerScripts)
+        playerScripts->save(playerData);
+    SavedMap player = toMap(lua.mConfiguration, playerData), global;
+    applyResets(player, global);
+    SavedMap personal;
+    for (const auto& [path, saved] : player)
+    {
+        if (!s.mServerScripts.count(path))
+            personal[path] = saved;
+    }
+    const std::string localBlob = encode(personal, simulationTime());
+    auto body = [](const std::string& b) { return b.size() > 12 ? b.substr(12) : b; };
+    const std::string count = std::to_string(personal.size()) + " personal script(s)";
+    if (body(localBlob) == body(s.mLastLocal))
+        return count + " unchanged";
+    writeLocal(localBlob);
+    s.mLastLocal = localBlob;
+    return count + " written";
 }
 
 void mwmp::LuaState::reset()

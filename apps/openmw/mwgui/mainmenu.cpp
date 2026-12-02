@@ -173,7 +173,7 @@ namespace MWGui
         if (mwmp::Main::isConnected())
         {
             MWBase::Environment::get().getWindowManager()->removeGuiMode(MWGui::GM_MainMenu);
-            mwmp::Main::get().getNetworking()->disconnect();
+            mwmp::Main::requestReturnToBrowser(); // tes3mp change (coop 0.52, T77): one way out, see Main::leaveServer
             return;
         }
         /* End of tes3mp change (minor) */

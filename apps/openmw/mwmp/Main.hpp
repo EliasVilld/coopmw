@@ -6,6 +6,11 @@
 #include <filesystem>
 #include <components/files/collections.hpp>
 
+namespace MWLua
+{
+    class LuaManager;
+}
+
 namespace mwmp
 {
     class GUIController;
@@ -46,6 +51,10 @@ namespace mwmp
         static void requestReturnToBrowser();
         // P115: back to the server browser, before the world is cleaned up: forgets everything of the previous server
         static void resetCoopState();
+        // T77: the one way out of a server (return to the browser, ESC "New game", kick, lost connection, quit):
+        // final local capture of the Lua mod state, then the disconnection if still connected. Called by the
+        // engine's main loop while Lua is idle, before resetCoopState
+        static void leaveServer(MWLua::LuaManager& lua, const char* why);
 
         static bool isValidPacketScript(std::string scriptId);
         static bool isValidPacketGlobal(std::string globalId);

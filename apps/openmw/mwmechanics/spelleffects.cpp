@@ -20,6 +20,8 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/ObjectList.hpp"
+#include "../mwmp/MechanicsHelper.hpp" // coop 0.52, P128
+#include "../mwmp/PlayerList.hpp" // coop 0.52, P128
 /* End of tes3mp addition */
 
 #include "../mwbase/environment.hpp"
@@ -375,7 +377,8 @@ namespace
         }
         // Notify the target actor they've been hit
         bool isHarmful = magicEffect->mData.mFlags & ESM::MagicEffect::Harmful;
-        if (target.getClass().isActor() && target != caster && !caster.isEmpty() && isHarmful)
+        if (target.getClass().isActor() && target != caster && !caster.isEmpty() && isHarmful
+            && !mwmp::PlayerList::isDedicatedPlayer(target) && !MechanicsHelper::isCopy(target)) // tes3mp change (coop 0.52, P128): the owner notifies its copy
             target.getClass().onHit(target, {}, {}, caster, true, MWMechanics::DamageSourceType::Magical);
         // Apply resistances
         if (!(effect.mFlags & ESM::ActiveEffect::Flag_Ignore_Resistances))

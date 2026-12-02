@@ -46,6 +46,7 @@ namespace mwmp
 
         bool isConnected();
         void disconnect();
+        void dropForTest(); // T77 (P123): gym only
         void setLastError(const std::string& msg) { lastError = msg; }
 
         // coop 0.52 : mods Lua purement client (.omwscripts). Ils ne font pas partie de la liste de fichiers verifiee

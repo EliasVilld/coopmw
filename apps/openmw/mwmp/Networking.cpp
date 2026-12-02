@@ -28,6 +28,7 @@
 
 #include <SDL_messagebox.h>
 #include <RakSleep.h>
+#include <chrono>
 #include <iomanip>
 #include <components/version/version.hpp>
 
@@ -308,16 +309,74 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
     commitHashString.erase(std::remove(commitHashString.begin(), commitHashString.end(), '\r'), commitHashString.end());
     sstr << commitHashString;
 
-    if (peer->Connect(master.ToString(false), master.GetPort(), sstr.str().c_str(), (int) sstr.str().size(), 0, 0, 3, 500, 0) != RakNet::CONNECTION_ATTEMPT_STARTED)
-        errmsg = "Connection attempt failed.\n";
+    auto startAttempt = [&]() {
+        const RakNet::ConnectionAttemptResult result = peer->Connect(master.ToString(false), master.GetPort(),
+            sstr.str().c_str(), (int) sstr.str().size(), 0, 0, 3, 500, 0);
+        // a retry while the previous attempt is still running keeps waiting for its answer
+        return result == RakNet::CONNECTION_ATTEMPT_STARTED || result == RakNet::CONNECTION_ATTEMPT_ALREADY_IN_PROGRESS
+            || result == RakNet::ALREADY_CONNECTED_TO_ENDPOINT;
+    };
+    // T77: packets left from the previous connection (its own end, after a disconnection from this side) belong to
+    // it, not to this attempt
+    for (RakNet::Packet *packet = peer->Receive(); packet; peer->DeallocatePacket(packet), packet = peer->Receive())
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Packet %i of the previous connection dropped", packet->data[0]);
 
     bool queue = true;
+    if (!startAttempt())
+    {
+        errmsg = "Connection attempt failed.\n";
+        queue = false;
+    }
+
+    // T77 (P123): every answer ends the wait (before, an unexpected one, such as ID_ALREADY_CONNECTED, left the
+    // client waiting forever). ID_ALREADY_CONNECTED: the server still holds our previous connection (kick or drop
+    // not acknowledged yet, up to 10 s): try again until it is closed
+    const auto start = std::chrono::steady_clock::now();
+    constexpr auto AlreadyConnectedRetry = std::chrono::seconds(15);
+    constexpr auto Deadline = std::chrono::seconds(30);
     while (queue)
     {
-        for (RakNet::Packet *packet = peer->Receive(); packet; peer->DeallocatePacket(packet), packet = peer->Receive())
+        if (std::chrono::steady_clock::now() - start > Deadline)
+        {
+            errmsg = "No answer from the server.";
+            break;
+        }
+        RakSleep(10);
+        for (RakNet::Packet *packet = peer->Receive(); queue && packet; peer->DeallocatePacket(packet), packet = peer->Receive())
         {
             switch (packet->data[0])
             {
+                case ID_ALREADY_CONNECTED:
+                case ID_CONNECTION_LOST:
+                {
+                    // The server answered: our previous connection, not closed there yet, refuses the new one
+                    if (std::chrono::steady_clock::now() - start < AlreadyConnectedRetry)
+                    {
+                        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,
+                            "The server still holds our previous connection (identifier %i): retrying",
+                            packet->data[0]);
+                        RakSleep(500);
+                        if (!startAttempt())
+                        {
+                            errmsg = "Connection attempt failed.";
+                            queue = false;
+                        }
+                    }
+                    else
+                    {
+                        errmsg = packet->data[0] == ID_CONNECTION_LOST ? "Connection lost during connection attempt." : "The server still holds the previous connection of this client. Try again.";
+                        queue = false;
+                    }
+                    break;
+                }
+                case ID_IP_RECENTLY_CONNECTED:
+                    errmsg = "Connection refused: this address connected too recently. Try again in a few seconds.";
+                    queue = false;
+                    break;
+                case ID_NO_FREE_INCOMING_CONNECTIONS:
+                    errmsg = "The server is full.";
+                    queue = false;
+                    break;
                 case ID_CONNECTION_ATTEMPT_FAILED:
                 {
                     errmsg = "Connection failed. The server may be offline or a firewall is blocking the connection.";
@@ -355,10 +414,6 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
                     break;
                 case ID_CONNECTION_BANNED:
                     errmsg = "You have been banned from this server.";
-                    queue = false;
-                    break;
-                case ID_CONNECTION_LOST:
-                    errmsg = "Connection lost during connection attempt.";
                     queue = false;
                     break;
                 default:
@@ -630,6 +685,19 @@ void Networking::updateClientOnlyModsRefusal()
     lastError = "Refuse : mods client seul non autorises (" + mods + ")";
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s", lastError.c_str());
     disconnect();
+    Main::get().getGUIController()->requestShowBrowser();
+}
+
+void Networking::dropForTest()
+{
+    // T77 (P123, gym "drop"): the connection is closed without notifying the server, which keeps it until its
+    // timeout (as a crash or a lost acknowledgement would), then back to the browser
+    if (connected)
+    {
+        peer->CloseConnection(serverAddr, false, 0);
+        connected = false;
+    }
+    MechanicsHelper::restorePlayerGameSettings(); // P70
     Main::get().getGUIController()->requestShowBrowser();
 }
 

@@ -39,6 +39,7 @@
 #include "Main.hpp"
 #include "LuaHooks.hpp"
 #include "LuaState.hpp" // coop 0.52, P113
+#include "LuaCoop.hpp"
 #include "Networking.hpp"
 #include "LocalSystem.hpp"
 #include "LocalPlayer.hpp"
@@ -239,6 +240,16 @@ void Main::requestReturnToBrowser()
     sPendingReturnToBrowser = true;
 }
 
+void Main::leaveServer(MWLua::LuaManager& lua, const char* why)
+{
+    assert(pMain);
+    const std::string capture = LuaState::finalCapture(lua);
+    const bool wasConnected = pMain->mNetworking->isConnected();
+    pMain->mNetworking->disconnect();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[LEAVE] %s: final capture %s%s", why, capture.c_str(),
+        wasConnected ? ", disconnected" : "");
+}
+
 void Main::resetCoopState()
 {
     assert(pMain);
@@ -251,6 +262,8 @@ void Main::resetCoopState()
     Disposition::reset();
     LuaHooks::reset();
     LuaState::reset(); // coop 0.52, P113: Lua mod state of the previous server forgotten
+    LuaCoop::reset(); // T77 (P133)
+    MechanicsHelper::resetCoopState(); // T77 (P133)
 }
 
 void Main::postInit()

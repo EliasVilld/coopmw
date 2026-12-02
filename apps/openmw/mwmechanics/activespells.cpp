@@ -776,6 +776,7 @@ namespace MWMechanics
     {
         mQueue.clear();
         mNetworkQueue.clear();
+        MechanicsHelper::SpellsActiveRemovalMute mute; // tes3mp addition (coop 0.52, P132): no removal sent by clear()
         purge([](const ActiveSpellParams& params) { return true; }, ptr);
     }
 

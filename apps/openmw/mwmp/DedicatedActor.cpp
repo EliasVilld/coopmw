@@ -422,6 +422,7 @@ void DedicatedActor::playSound()
 {
     if (!sound.empty())
     {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Actor %s says %s", refId.c_str(), sound.c_str());
         MWBase::Environment::get().getSoundManager()->say(ptr, Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // coop 0.52 : say() n'ajoute plus "sound/" (comme OpCommand Say)
 
         MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();

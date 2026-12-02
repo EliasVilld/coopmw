@@ -13,6 +13,12 @@
 #include <components/translation/translation.hpp>
 #include <components/misc/resourcehelpers.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
+#include <components/sceneutil/positionattitudetransform.hpp>
+
+#include <osg/Matrixd>
+
+#include <algorithm>
+#include <cmath>
 
 #include "../mwworld/action.hpp"
 #include "../mwbase/world.hpp"
@@ -51,6 +57,53 @@ using namespace mwmp;
 
 namespace
 {
+    // coop 0.52, P135: receivers apply a rotation in the inverse order (0.8.1 format, rotateObjects), while SetAngle
+    // u/v/w and Lua teleport rotate in the direct order. When the stored angles, read in the inverse order, do not
+    // give the node's orientation, send inverse-order angles that do.
+    osg::Quat makeInverseOrderQuat(float x, float y, float z)
+    {
+        return osg::Quat(x, osg::Vec3f(-1, 0, 0)) * osg::Quat(y, osg::Vec3f(0, -1, 0))
+            * osg::Quat(z, osg::Vec3f(0, 0, -1));
+    }
+
+    bool sameRotation(const osg::Quat& a, const osg::Quat& b)
+    {
+        const double dot = a.x() * b.x() + a.y() * b.y() + a.z() * b.z() + a.w() * b.w();
+        return std::abs(dot) > 1.0 - 1e-5;
+    }
+
+    void toInverseOrderAngles(const MWWorld::Ptr& ptr, ESM::Position& position)
+    {
+        const SceneUtil::PositionAttitudeTransform* node = ptr.getRefData().getBaseNode();
+        if (node == nullptr || ptr.getClass().isActor())
+            return;
+        const osg::Quat& attitude = node->getAttitude();
+        if (sameRotation(attitude, makeInverseOrderQuat(position.rot[0], position.rot[1], position.rot[2])))
+            return;
+
+        // attitude = Rz(-z) * Ry(-y) * Rx(-x) with column vectors; osg::Matrix is its transpose
+        osg::Matrixd m;
+        m.makeRotate(attitude);
+        const double beta = std::asin(std::clamp(-m(0, 2), -1.0, 1.0));
+        const double alpha = std::atan2(m(1, 2), m(2, 2));
+        const double gamma = std::atan2(m(0, 1), m(0, 0));
+        const float x = static_cast<float>(-alpha);
+        const float y = static_cast<float>(-beta);
+        const float z = static_cast<float>(-gamma);
+        if (!sameRotation(attitude, makeInverseOrderQuat(x, y, z)))
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "[ROTATE] no inverse-order angles found for %s, sent as stored",
+                ptr.getCellRef().getRefId().toDebugString().c_str());
+            return;
+        }
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[ROTATE] %s sent in inverse order: %.3f %.3f %.3f -> %.3f %.3f %.3f",
+            ptr.getCellRef().getRefId().toDebugString().c_str(), position.rot[0], position.rot[1], position.rot[2], x,
+            y, z);
+        position.rot[0] = x;
+        position.rot[1] = y;
+        position.rot[2] = z;
+    }
+
     // coop 0.52, P105: an object moved by a script (SetPos, Lua) into another exterior cell on the sender's client is
     // named in its new cell, while here it is still in the former one, among the active cells
     MWWorld::Ptr searchActiveCells(const BaseObject& baseObject)
@@ -882,15 +935,21 @@ void ObjectList::playObjectSounds(MWWorld::CellStore* cellStore)
 
         if (!ptrFound.isEmpty())
         {
-            // tes3mp change (coop 0.52, T47, T55): the only trace of a received sound, INFO under the gym only
-            LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "Playing sound %s on %s", baseObject.soundId.c_str(),
-                objectDescription.c_str());
             bool playAtPosition = false;
             if (ptrFound.isInCell()) {
                 ESM::RefId localCellId = Main::get().getLocalPlayer()->cell.mId; // ESM::Cell::mId is ESM::RefId
                 ESM::RefId soundCellId = ptrFound.getCell()->getCell()->getId();
                 playAtPosition = localCellId == soundCellId;
             }
+
+            // tes3mp change (coop 0.52, T47, T55, T72): the only trace of a received sound, INFO under the gym only;
+            // volume, mode and distance to the local player for the gym (T65-2)
+            const MWWorld::Ptr localPtr = MWBase::Environment::get().getWorld()->getPlayerPtr();
+            const float soundDistance = (ptrFound.getRefData().getPosition().asVec3()
+                - localPtr.getRefData().getPosition().asVec3()).length();
+            LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "Playing sound %s on %s volume=%.2f mode=%s distance=%d",
+                baseObject.soundId.c_str(), objectDescription.c_str(), baseObject.volume,
+                playAtPosition ? "position" : "object", static_cast<int>(soundDistance));
 
             if (playAtPosition) {
                 MWBase::Environment::get().getSoundManager()->playSound3D(ptrFound.getRefData().getPosition().asVec3(),
@@ -1466,6 +1525,7 @@ void ObjectList::addObjectRotate(const MWWorld::Ptr& ptr)
 
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
     baseObject.position = ptr.getRefData().getPosition();
+    toInverseOrderAngles(ptr, baseObject.position); // coop 0.52, P135
     addBaseObject(baseObject);
 }
 

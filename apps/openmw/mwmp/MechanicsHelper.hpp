@@ -97,6 +97,15 @@ namespace MechanicsHelper
     void sendActionSound(const MWWorld::Ptr& actor, const ESM::RefId& soundId);
     // coop 0.52 : fin d'un sort actif du joueur local ou d'un acteur local, envoyee au serveur
     void sendSpellsActiveRemoval(const MWWorld::Ptr& ptr, const ESM::RefId& spellId, const ESM::RefId& activeSpellId);
+    // P132 (T70): ActiveSpells::clear (load, death, rebuild of the player) sends nothing. The server is
+    // the source on loading (its SET restores the spells: removals sent here erased them), and every client clears
+    // its copy of a dying actor itself.
+    struct SpellsActiveRemovalMute
+    {
+        SpellsActiveRemovalMute();
+        ~SpellsActiveRemovalMute();
+        bool mPrevious;
+    };
     // coop 0.52 : identite reseau d'une instance de sort actif. Le format 0.8.1 n'a que l'horodatage de l'ajout : il
     // est unique par instance chez l'emetteur, renvoye tel quel au retrait, et sert d'identifiant chez le recepteur
     MWWorld::TimeStamp stampActiveSpellAddition(const ESM::RefId& activeSpellId);
@@ -176,6 +185,9 @@ namespace MechanicsHelper
     // P70: gives the player back their own values for the settings enforced by the server (new settings packet,
     // connection to another server, disconnection)
     void restorePlayerGameSettings();
+
+    // T77 (P133): static coop state cleared at the return to the server browser
+    void resetCoopState();
     // P8 : attaque ou sort nuisible d'un joueur sur un autre interdit par les reglages du serveur (PvP, PvP entre
     // allies). Reglages absents : permis, comme en TES3MP 0.8.1
     bool isPvpBlocked(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim);

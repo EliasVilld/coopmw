@@ -697,7 +697,7 @@ namespace MWLua
         const osg::Vec3f& hitPos, bool successful, MWMechanics::DamageSourceType sourceType)
     {
         // tes3mp addition (coop 0.52, P6): a hit on an actor simulated by another client is handled by that client
-        if (MechanicsHelper::redirectHitToVictimOwner(attacker, victim, damage, hitPos, successful, sourceType))
+        if (MechanicsHelper::redirectHitToVictimOwner(attacker, victim, damage, hitPos, successful, sourceType, isHealth))
             return;
         mLua.protectedCall([&](LuaUtil::LuaView& view) {
             sol::table damageTable = view.newTable();

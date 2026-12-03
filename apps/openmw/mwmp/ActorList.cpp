@@ -95,6 +95,7 @@ void ActorList::addAiActor(const MWWorld::Ptr& actorPtr, const MWWorld::Ptr& tar
     baseActor.mpNum = actorPtr.getCellRef().getMpNum();
     baseActor.aiAction = aiAction;
     baseActor.aiTarget = MechanicsHelper::getTarget(targetPtr);
+    baseActor.hasAiTarget = !targetPtr.isEmpty(); // coop 0.52 (P138): left uninitialised in 0.8.1, read as "stop combat"
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Preparing to send ID_ACTOR_AI about %s %i-%i\n- action: %i",
         actorPtr.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum, aiAction);

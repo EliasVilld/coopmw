@@ -21,6 +21,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ActorList.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/PlayerList.hpp" // coop 0.52, P116
 #include "../mwgui/windowmanagerimp.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
@@ -288,7 +289,7 @@ namespace MWMechanics
             bool targetSidesWithPlayer
                 = (std::find(playerFollowersAndEscorters.begin(), playerFollowersAndEscorters.end(), target)
                     != playerFollowersAndEscorters.end());
-            if ((target == MWMechanics::getPlayer() || targetSidesWithPlayer)
+            if ((target == MWMechanics::getPlayer() || targetSidesWithPlayer || mwmp::PlayerList::isDedicatedPlayer(target)) // tes3mp change (coop 0.52, P116, D1): any player, as in solo
                 && (hitAttemptMatchesTarget(actor, target) || hitAttemptMatchesTarget(target, actor)))
                 forceFlee = true;
             else // Otherwise end combat

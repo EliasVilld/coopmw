@@ -51,9 +51,30 @@ namespace MechanicsHelper
     // AI flag stays off (0.8.1 legacy) while local actors run their AI, so this is true; offline, the real flag.
     bool isAIEnabled();
 
-    // P117: a quick key on an item or a magic item asks the server to use it, with the same arguments as TES3MP 0.8.1
-    // (draw the weapon only for a weapon or tool not yet equipped; a magic item is chosen as the cast source)
+    // P145: true when this client runs the AI of the actor: offline, or an actor we have authority over. The global
+    // AI flag stays off online, which must not turn off collision avoidance for our own actors.
+    bool isAIRunHere(const MWWorld::Ptr& ptr);
+
+    // P145, D3 (user decision): "tai" and debug.toggleAI would turn the AI of every copied actor back on, against
+    // the cell authority. True (logged) when the toggle is refused because we are online.
+    bool isAIToggleBlocked();
+
+    // P138: a local actor entering combat on its own (engageCombat, hit, crime) tells the other players; their copy
+    // only goes into combat on ID_ACTOR_AI (combat music, AI.getTargets of the copy)
+    void sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
+
+    // P117, P118: a quick key on an item or a magic item, used at once as in single player (OpenMW 0.52)
     void useQuickKeyItem(const MWWorld::Ptr& item, bool magic);
+
+    // P118 (user decision of 03/12: every use feels instant): the local player uses an item at once, as in single
+    // player (mods see the same pipeline); InventoryWindow::useItem then tells the server with the 0.8.1
+    // ID_PLAYER_ITEM_USE packet, so the server scripts see the use. A server validator cannot undo it.
+    void notifyItemUse(const MWWorld::Ptr& item);
+    // P118: echo of ID_PLAYER_ITEM_USE for a use already made here (by refId: the item count it carries is the one
+    // before the use): true, the echo is ignored (no second use)
+    bool isEchoOfToldItemUse(const std::string& refId);
+    // P118: an echo nobody asked for (a server script that makes the player use an item), applied as in 0.8.1
+    void onItemUseEcho(const MWWorld::Ptr& item, bool magic, char drawState);
 
     // P81 : record the melee attack type chosen by the character controller of the local player or a local actor,
     // so the copies on other clients play the same one
@@ -155,8 +176,9 @@ namespace MechanicsHelper
     // raw hit (before armor) is sent to the victim's client, whose Lua combat scripts apply armor, difficulty,
     // stagger and the mods' handlers (processAttack). A missed melee strike is already sent by Npc/Creature::hit.
     // Returns true if the hit belongs to another client (LuaManager::onHit then sends no local Hit event)
+    // T80: isHealth (health or fatigue damage) for the local prediction of the hit sound (HitResult::predict)
     bool redirectHitToVictimOwner(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
-        const osg::Vec3f& hitPosition, bool successful, MWMechanics::DamageSourceType sourceType);
+        const osg::Vec3f& hitPosition, bool successful, MWMechanics::DamageSourceType sourceType, bool isHealth = true);
     mwmp::Target getTarget(const MWWorld::Ptr& ptr);
     void clearTarget(mwmp::Target& target);
     bool isEmptyTarget(const mwmp::Target& target);

@@ -45,7 +45,10 @@ namespace MWLua
         api["toggleGodMode"] = []() { MWBase::Environment::get().getWorld()->toggleGodMode(); };
         api["isGodMode"] = []() { return MWBase::Environment::get().getWorld()->getGodModeState(); };
 
-        api["toggleAI"] = []() { MWBase::Environment::get().getMechanicsManager()->toggleAI(); };
+        api["toggleAI"] = []() {
+            if (!MechanicsHelper::isAIToggleBlocked()) // tes3mp change (coop 0.52, D3)
+                MWBase::Environment::get().getMechanicsManager()->toggleAI();
+        };
         api["isAIEnabled"] = []() { return MechanicsHelper::isAIEnabled(); }; // tes3mp change (coop 0.52, P120)
 
         api["toggleCollision"] = []() { MWBase::Environment::get().getWorld()->toggleCollisionMode(); };

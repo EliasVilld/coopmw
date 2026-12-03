@@ -358,8 +358,6 @@ void Cell::readAi(ActorList& actorList)
 {
     initializeDedicatedActors(actorList);
 
-    if (dedicatedActors.empty()) return;
-
     // coop 0.52 (P59) : chez l'autorite, l'acteur local passe ici par DedicatedActor::setAi, qui met sa combativite
     // a 0 (prevu pour les copies d'acteurs distants) ; on la retablit, sinon un StartCombat recu retombait aussitot
     // et l'acteur gardait une combativite nulle (herite de 0.8.1)
@@ -385,6 +383,9 @@ void Cell::readAi(ActorList& actorList)
             if (localAuthority)
                 stats.setAiSetting(MWMechanics::AiSetting::Fight, fight);
         }
+        else
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "ID_ACTOR_AI about %s %i-%i ignored: no such actor here", // P138
+                baseActor.refId.c_str(), baseActor.refNum, baseActor.mpNum);
     }
 
     if (localAuthority)

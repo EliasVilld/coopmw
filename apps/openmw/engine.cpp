@@ -51,6 +51,8 @@
 */
 #include <components/openmw-mp/TimedLog.hpp>
 #include "mwmp/Main.hpp"
+#include "mwmp/HitResult.hpp" // coop 0.52, T80
+#include "mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P134)
 #include "mwmp/GUIController.hpp"
 #include "mwmp/LocalPlayer.hpp"
 /* End of tes3mp addition */
@@ -424,6 +426,8 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
     mViewer->renderingTraversals();
 
     mLuaWorker->finishUpdate(frameStart, frameNumber, *stats);
+    mwmp::HitResult::flush(); // tes3mp addition (coop 0.52, T80): hit results leave in the frame that computed them
+    mwmp::LuaHooks::flushLuaThreadSends(); // tes3mp addition (coop 0.52, P134): packets of the Lua writes made on the Lua thread
 
     // The Lua state is unused until the next frame starts: the worker collects
     // garbage through the frame tail and the framerate-limiter sleep.

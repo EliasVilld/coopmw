@@ -3,6 +3,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 #include <components/misc/strings/algorithm.hpp>
+#include <components/misc/strings/lower.hpp>
 
 #include <components/misc/rng.hpp>
 
@@ -16,6 +17,8 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/luamanager.hpp" // P6: hit handled by the victim's Lua combat scripts
+#include "../mwbase/windowmanager.hpp" // P118
+#include "../mwgui/inventorywindow.hpp" // P118
 #include "../mwbase/world.hpp"
 
 #include "../mwmechanics/creaturestats.hpp"
@@ -68,6 +71,7 @@
 #include "ObjectList.hpp"
 #include "CellController.hpp"
 #include "LuaCoop.hpp"
+#include "HitResult.hpp"
 #include "DedicatedActor.hpp"
 
 using namespace mwmp;
@@ -164,33 +168,138 @@ bool MechanicsHelper::isAIEnabled()
     return mwmp::Main::isConnected() || MWBase::Environment::get().getMechanicsManager()->isAIActive();
 }
 
+bool MechanicsHelper::isAIRunHere(const MWWorld::Ptr& ptr)
+{
+    if (!mwmp::Main::isConnected())
+        return true;
+    return mwmp::Main::get().getCellController()->isLocalActor(ptr);
+}
+
+bool MechanicsHelper::isAIToggleBlocked()
+{
+    if (!mwmp::Main::isConnected())
+        return false;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "AI toggling is not available in coop");
+    return true;
+}
+
+void MechanicsHelper::sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr& target)
+{
+    if (!mwmp::Main::isConnected() || actor.isEmpty() || target.isEmpty() || !actor.isInCell()
+        || !mwmp::Main::get().getLocalPlayer()->isLoggedIn()
+        || !mwmp::Main::get().getCellController()->isLocalActor(actor))
+        return;
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(actor, target, mwmp::BaseActorList::COMBAT);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI start combat of %s against %s",
+        actor.getCellRef().getRefId().toDebugString().c_str(), target.getCellRef().getRefId().toDebugString().c_str());
+    actorList->sendAiActors();
+}
+
 void MechanicsHelper::useQuickKeyItem(const MWWorld::Ptr& item, bool magic)
 {
-    mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
-    if (magic)
-    {
-        localPlayer->sendItemUse(item, true, static_cast<char>(MWMechanics::DrawState::Spell));
-        return;
-    }
-
+    // P118: the single player code of QuickKeysMenu::activateQuickKey (OpenMW 0.52); InventoryWindow::useItem tells
+    // the server
+    MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+    MWWorld::Player& worldPlayer = MWBase::Environment::get().getWorld()->getPlayer();
     const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
     MWWorld::InventoryStore& store = player.getClass().getInventoryStore(player);
-    if (!store.isEquipped(item))
+    if (!magic)
     {
-        const unsigned int type = item.getType();
-        const bool shouldDraw = type == static_cast<unsigned int>(ESM::Weapon::sRecordId)
-            || type == static_cast<unsigned int>(ESM::Probe::sRecordId)
-            || type == static_cast<unsigned int>(ESM::Lockpick::sRecordId);
-        localPlayer->sendItemUse(item, false,
-            static_cast<char>(shouldDraw ? MWMechanics::DrawState::Weapon : MWMechanics::DrawState::Nothing));
+        if (!store.isEquipped(item))
+            windowManager->useItem(item);
+        // change draw state only if the item is in player's right hand
+        const MWWorld::ConstContainerStoreIterator rightHand
+            = store.getSlot(MWWorld::InventoryStore::Slot_CarriedRight);
+        if (rightHand != store.end() && item == *rightHand)
+            worldPlayer.setDrawState(MWMechanics::DrawState::Weapon);
         return;
     }
 
-    // Already equipped: nothing to ask the server; as in single player, an item in the right hand is drawn (the
-    // stance reaches the other players through the animation flags, as with ToggleWeapon)
-    const MWWorld::ConstContainerStoreIterator rightHand = store.getSlot(MWWorld::InventoryStore::Slot_CarriedRight);
-    if (rightHand != store.end() && item == *rightHand)
-        MWBase::Environment::get().getWorld()->getPlayer().setDrawState(MWMechanics::DrawState::Weapon);
+    // equip, if it can be equipped and isn't yet equipped
+    if (!item.getClass().getEquipmentSlots(item).first.empty() && !store.isEquipped(item))
+    {
+        windowManager->useItem(item);
+        // make sure that item was successfully equipped
+        if (!store.isEquipped(item))
+            return;
+    }
+    MWWorld::ContainerStoreIterator it = store.begin();
+    for (; it != store.end(); ++it)
+        if (*it == item)
+            break;
+    if (it == store.end())
+        return;
+    store.setSelectedEnchantItem(it);
+    // to reset WindowManager::mSelectedSpell immediately
+    windowManager->setSelectedEnchantItem(*it);
+    worldPlayer.setDrawState(MWMechanics::DrawState::Spell);
+}
+
+namespace
+{
+    // P118: uses already made here and told to the server, waiting for their echo (lower case refId, time sent)
+    std::vector<std::pair<std::string, std::chrono::steady_clock::time_point>> sToldItemUses;
+    constexpr std::chrono::seconds sToldItemUseTimeout{ 5 };
+    // P118: set while an echo nobody asked for is applied, so that use is not told back to the server
+    bool sApplyingServerItemUse = false;
+
+    std::string itemUseKey(const MWWorld::Ptr& item)
+    {
+        return Misc::StringUtils::lowerCase(item.getCellRef().getRefId().getRefIdString());
+    }
+}
+
+void MechanicsHelper::notifyItemUse(const MWWorld::Ptr& item)
+{
+    if (sApplyingServerItemUse || !mwmp::Main::isConnected())
+        return;
+    const auto now = std::chrono::steady_clock::now();
+    // A refused use gets no echo: forgotten after the timeout (an echo later than that means a lost connection)
+    std::erase_if(sToldItemUses, [&](const auto& told) { return now - told.second > sToldItemUseTimeout; });
+    sToldItemUses.emplace_back(itemUseKey(item), now);
+    mwmp::Main::get().getLocalPlayer()->sendItemUse(item);
+}
+
+bool MechanicsHelper::isEchoOfToldItemUse(const std::string& refId)
+{
+    const std::string key = Misc::StringUtils::lowerCase(refId);
+    const auto now = std::chrono::steady_clock::now();
+    const auto told = std::find_if(sToldItemUses.begin(), sToldItemUses.end(),
+        [&](const auto& entry) { return entry.first == key && now - entry.second <= sToldItemUseTimeout; });
+    if (told != sToldItemUses.end())
+    {
+        sToldItemUses.erase(told);
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Item use echo of a use already made here, ignored (P118)");
+        return true;
+    }
+    return false;
+}
+
+void MechanicsHelper::onItemUseEcho(const MWWorld::Ptr& item, bool magic, char drawState)
+{
+    // Asked by a server script: applied as in 0.8.1 (P117 rules for a magic item)
+    const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+    MWWorld::InventoryStore& store = player.getClass().getInventoryStore(player);
+    const bool useIt = !magic || (!item.getClass().getEquipmentSlots(item).first.empty() && !store.isEquipped(item));
+    sApplyingServerItemUse = true;
+    if (useIt)
+        MWBase::Environment::get().getWindowManager()->getInventoryWindow()->useItem(item);
+    sApplyingServerItemUse = false;
+    if (magic)
+    {
+        MWWorld::ContainerStoreIterator it = store.begin();
+        for (; it != store.end(); ++it)
+            if (*it == item)
+                break;
+        store.setSelectedEnchantItem(it);
+        if (it != store.end())
+            MWBase::Environment::get().getWindowManager()->setSelectedEnchantItem(*it);
+    }
+    if (drawState != static_cast<char>(MWMechanics::DrawState::Nothing))
+        player.getClass().getNpcStats(player).setDrawState(static_cast<MWMechanics::DrawState>(drawState));
 }
 
 Attack *MechanicsHelper::getDedicatedAttack(const MWWorld::Ptr& ptr)
@@ -698,44 +807,10 @@ ESM::RefId MechanicsHelper::getDoorDestinationCell(const ESM::RefId& destCell)
     return target->getCell()->getId();
 }
 
-// P77: the hit is applied at the victim's owner, so the attacker would neither hear nor see it land. Replay the
-// cosmetic part of the Lua combat onHit (files/data-mw/scripts/omw/combat/local.lua) on the local copy: damage
-// sound, blood at the impact point, hit recovery. No damage, no armor sound (the armor piece is picked by the victim).
-// T55 (F2): an actor copy has its local scripts (P5): the event CoopHitFeedback goes through I.Combat, so a mod
-// changing these effects applies to it. A remote player has no local scripts: replayed here.
-static void replayHitFeedbackOnCopy(const MWWorld::Ptr& victim, const osg::Vec3f& hitPosition)
-{
-    if (MechanicsHelper::isCopy(victim) && mwmp::LuaCoop::sendHitFeedback(victim, hitPosition))
-    {
-        LOG_APPEND(TimedLog::LOG_INFO, "- hit feedback replayed on the local copy (Lua event CoopHitFeedback)");
-        return;
-    }
-    MWBase::Environment::get().getSoundManager()->playSound3D(
-        victim, ESM::RefId::stringRefId("Health Damage"), 1.f, 1.f);
-
-    int bloodType = 0;
-    if (victim.getType() == ESM::NPC::sRecordId)
-        bloodType = victim.get<ESM::NPC>()->mBase->mBloodType;
-    else if (victim.getType() == ESM::Creature::sRecordId)
-        bloodType = victim.get<ESM::Creature>()->mBase->mBloodType;
-    std::string texture{ Fallback::Map::getString("Blood_Texture_" + std::to_string(bloodType)) };
-    if (texture.empty())
-        texture = Fallback::Map::getString("Blood_Texture_0");
-    const std::string model{ Fallback::Map::getString("Blood_Model_" + std::to_string(Misc::Rng::rollDice(3))) };
-    if (!model.empty())
-        MWBase::Environment::get().getWorld()->spawnEffect(
-            Misc::ResourceHelpers::correctMeshPath(VFS::Path::Normalized(model)), texture, hitPosition, 1.f, false,
-            false);
-
-    MWMechanics::CreatureStats& stats = victim.getClass().getCreatureStats(victim);
-    if (!stats.getKnockedDown())
-        stats.setHitRecovery(true);
-    LOG_APPEND(TimedLog::LOG_INFO, "- hit feedback replayed on the local copy (C++: sound, blood %s, hit recovery %s)",
-        model.empty() ? "none" : model.c_str(), stats.getKnockedDown() ? "skipped (knocked down)" : "set");
-}
-
+// P77, D4 (T80): the attacker hears and sees the hit land through the hit result sent by the victim's owner
+// (mwmp/HitResult.cpp), not by a replay of its own: one result per hit, with the damage after armor and its armor piece.
 bool MechanicsHelper::redirectHitToVictimOwner(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, float damage,
-    const osg::Vec3f& hitPosition, bool successful, MWMechanics::DamageSourceType sourceType)
+    const osg::Vec3f& hitPosition, bool successful, MWMechanics::DamageSourceType sourceType, bool isHealth)
 {
     if (victim.isEmpty() || victim == MWMechanics::getPlayer())
         return false;
@@ -758,6 +833,9 @@ bool MechanicsHelper::redirectHitToVictimOwner(const MWWorld::Ptr& attacker, con
     localAttack->hitPosition = getPositionFromVector(hitPosition); // P15: impact point at the victim
     assignAttackTarget(localAttack, victim);
     localAttack->shouldSend = true;
+    // T80 (latency): the local player's hit leaves now, not at the next frame's network update
+    if (attacker == MWMechanics::getPlayer())
+        mwmp::Main::get().getLocalPlayer()->updateAttackOrCast();
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Hit on %s redirected to its owner: success %s, raw damage %f",
         std::string(victim.getClass().getName(victim)).c_str(), successful ? "true" : "false", localAttack->damage);
@@ -768,8 +846,7 @@ bool MechanicsHelper::redirectHitToVictimOwner(const MWWorld::Ptr& attacker, con
     objectList->addObjectHit(victim, attacker, *localAttack);
     objectList->sendObjectHit();
 
-    if (successful && damage > 0.f)
-        replayHitFeedbackOnCopy(victim, hitPosition);
+    mwmp::HitResult::predict(attacker, victim, successful, damage, isHealth, sourceType); // T80: sure hit sound only
     return true;
 }
 
@@ -1416,13 +1493,7 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
                 victim.getClass().onHit(victim, damages,
                     weaponPtr.isEmpty() ? ESM::RefId{} : weaponPtr.getCellRef().getRefId(), attacker, attack.success,
                     sourceType);
-                // P78: the reaction is decided by the victim's owner and nobody else runs its Lua onHit; a third
-                // client sees the hit only through this packet, so replay the cosmetic part as P77 does
-                if (attack.success && attack.damage > 0.f && !blocked)
-                {
-                    LOG_APPEND(TimedLog::LOG_INFO, "- hit seen as a third client");
-                    replayHitFeedbackOnCopy(victim, attack.hitPosition.asVec3());
-                }
+                // P78, D4 (T80): sounds, blood and reaction come with the hit result sent by the victim's owner
             }
         }
 

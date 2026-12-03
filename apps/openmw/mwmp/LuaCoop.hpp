@@ -30,8 +30,10 @@ namespace mwmp
     //   coop.request(channel, payload) -> sends payload to the server scripts on this channel (CoopChannel). A server
     //                                     script handling the channel decides; otherwise the server relays it to
     //                                     every coop client, the sender included. Offline: delivered locally.
+    //                                     The engine's channels coop.hitresult and coop.hello are refused (D4).
     // Received messages become the event "CoopMessage" {channel, sender, payload}, sent to the global scripts and
     // to the local player's scripts (sender: account name, "" for the server or offline).
+    // The engine's own channel "coop.hitresult" (mwmp/HitResult.hpp) reaches CoopMessage too: mods may read it.
     //
     // Payload: nil, boolean, number, string or a table of these (keys: string, number or boolean), at most
     // MaxPayloadSize bytes once serialized; functions, userdata (game objects, vectors...), cyclic tables and strings
@@ -48,10 +50,6 @@ namespace mwmp
         // T77 (P133): messages received from the previous server and not delivered yet are dropped
         void reset();
 
-        // T55 (F2): sends the local event "CoopHitFeedback" {hitPos} to an actor copy hit by this client, handled by
-        // scripts/omw/coop/hitfeedback.lua (sound, blood and stagger through I.Combat, so mods apply). False when Lua
-        // is not ready
-        bool sendHitFeedback(const MWWorld::Ptr& victim, const osg::Vec3f& hitPos);
 
         // Wire format of a payload (exposed for tests). encode throws std::runtime_error on a refused value
         std::string encode(const sol::object& value);

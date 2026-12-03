@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <components/misc/strings/lower.hpp>
@@ -37,6 +39,11 @@
 namespace
 {
     constexpr const char* sLuaOrigin = "OpenMW Lua";
+
+    // P134: static initialization runs on the main thread, before the Lua worker exists
+    const std::thread::id sMainThread = std::this_thread::get_id();
+    std::mutex sLuaThreadSendsMutex;
+    std::vector<std::function<void()>> sLuaThreadSends;
 
     bool isOnline()
     {
@@ -529,13 +536,15 @@ void mwmp::LuaHooks::globalVariableSetting(std::string_view name, float value)
     {
         const float oldValue = world->getGlobalFloat(id);
         if (std::floor(oldValue) != std::floor(value))
-            worldstate->sendClientGlobal(id, value);
+            sendFromLua([worldstate, id, value] { worldstate->sendClientGlobal(id, value); });
         return;
     }
     const int newValue = static_cast<int>(value);
     if (world->getGlobalInt(id) != newValue)
-        worldstate->sendClientGlobal(
-            id, newValue, type == 's' ? mwmp::VARIABLE_TYPE::SHORT : mwmp::VARIABLE_TYPE::LONG);
+        sendFromLua([worldstate, id, newValue, type] {
+            worldstate->sendClientGlobal(
+                id, newValue, type == 's' ? mwmp::VARIABLE_TYPE::SHORT : mwmp::VARIABLE_TYPE::LONG);
+        });
 }
 
 mwmp::LuaHooks::LocalVariablesScope::LocalVariablesScope(const MWWorld::Ptr& ptr, const ESM::RefId& script)
@@ -556,19 +565,39 @@ mwmp::LuaHooks::LocalVariablesScope::~LocalVariablesScope()
 {
     if (!mActive)
         return;
+    // The changes are read now; the shared object list is filled and sent on the main thread (P134)
+    struct Change
+    {
+        int index;
+        int intValue;
+        float floatValue;
+        int type; // -1: float
+    };
+    std::vector<Change> changes;
     const MWScript::Locals& locals = mPtr.getRefData().getLocals();
-    mwmp::ObjectList* objectList = newObjectList();
     for (size_t i = 0; i < mShorts.size() && i < locals.mShorts.size(); ++i)
         if (locals.mShorts[i] != mShorts[i])
-            objectList->addClientScriptLocal(mPtr, static_cast<int>(i), locals.mShorts[i], mwmp::VARIABLE_TYPE::SHORT);
+            changes.push_back({ static_cast<int>(i), locals.mShorts[i], 0.f, mwmp::VARIABLE_TYPE::SHORT });
     for (size_t i = 0; i < mLongs.size() && i < locals.mLongs.size(); ++i)
         if (locals.mLongs[i] != mLongs[i])
-            objectList->addClientScriptLocal(mPtr, static_cast<int>(i), locals.mLongs[i], mwmp::VARIABLE_TYPE::LONG);
+            changes.push_back({ static_cast<int>(i), locals.mLongs[i], 0.f, mwmp::VARIABLE_TYPE::LONG });
     for (size_t i = 0; i < mFloats.size() && i < locals.mFloats.size(); ++i)
         if (std::floor(locals.mFloats[i]) != std::floor(mFloats[i]))
-            objectList->addClientScriptLocal(mPtr, static_cast<int>(i), locals.mFloats[i]);
-    if (!objectList->baseObjects.empty())
+            changes.push_back({ static_cast<int>(i), 0, locals.mFloats[i], -1 });
+    if (changes.empty())
+        return;
+    sendFromLua([ptr = mPtr, changes = std::move(changes)] {
+        mwmp::ObjectList* objectList = newObjectList();
+        for (const Change& change : changes)
+        {
+            if (change.type < 0)
+                objectList->addClientScriptLocal(ptr, change.index, change.floatValue);
+            else
+                objectList->addClientScriptLocal(
+                    ptr, change.index, change.intValue, static_cast<mwmp::VARIABLE_TYPE>(change.type));
+        }
         objectList->sendClientScriptLocal();
+    });
 }
 
 namespace
@@ -590,7 +619,9 @@ namespace
 void mwmp::LuaHooks::journalIndexSet(const ESM::RefId& quest, int index)
 {
     if (isOnline())
-        mwmp::Main::get().getLocalPlayer()->sendJournalIndex(quest.getRefIdString(), index);
+        sendFromLua([quest = quest.getRefIdString(), index] {
+            mwmp::Main::get().getLocalPlayer()->sendJournalIndex(quest, index);
+        });
 }
 
 void mwmp::LuaHooks::questFinishedSet()
@@ -602,7 +633,9 @@ void mwmp::LuaHooks::questFinishedSet()
 void mwmp::LuaHooks::topicAdding(const ESM::RefId& topic)
 {
     if (isOnline() && MWBase::Environment::get().getDialogueManager()->isNewTopic(topic))
-        mwmp::Main::get().getLocalPlayer()->sendTopic(Misc::StringUtils::lowerCase(topic.getRefIdString()));
+        sendFromLua([topic = Misc::StringUtils::lowerCase(topic.getRefIdString())] {
+            mwmp::Main::get().getLocalPlayer()->sendTopic(topic);
+        });
 }
 
 mwmp::LuaHooks::JournalEntryScope::JournalEntryScope(const ESM::RefId& quest, int index, const MWWorld::Ptr& actor)
@@ -617,7 +650,9 @@ mwmp::LuaHooks::JournalEntryScope::~JournalEntryScope()
 {
     // Entry not added: invalid index (addEntry threw)
     if (mActive && MWBase::Environment::get().getJournal()->hasEntry(mQuest, mIndex))
-        mwmp::Main::get().getLocalPlayer()->sendJournalEntry(mQuest.getRefIdString(), mIndex, mActor);
+        sendFromLua([quest = mQuest.getRefIdString(), index = mIndex, actor = mActor] {
+            mwmp::Main::get().getLocalPlayer()->sendJournalEntry(quest, index, actor);
+        });
 }
 
 mwmp::LuaHooks::FactionScope::FactionScope(const MWWorld::Ptr& ptr, const ESM::RefId& faction)
@@ -638,20 +673,26 @@ mwmp::LuaHooks::FactionScope::~FactionScope()
         return;
     const MWWorld::Ptr player = MWMechanics::getPlayer();
     const MWMechanics::NpcStats& stats = player.getClass().getNpcStats(player);
-    mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
     const std::string id = mFaction.getRefIdString();
     const int rank = stats.getFactionRank(mFaction);
-    if (rank != mRank)
-    {
-        if (rank < 0)
-            warnOnce("faction left by Lua kept local: no 0.8.1 packet removes a faction");
-        else
+    const bool expelled = stats.getExpelled(mFaction);
+    const int reputation = stats.getFactionReputation(mFaction);
+    const bool rankSent = rank != mRank && rank >= 0;
+    const bool expelledSent = rank >= 0 && expelled != mExpelled;
+    const bool reputationSent = reputation != mReputation;
+    if (rank != mRank && rank < 0)
+        warnOnce("faction left by Lua kept local: no 0.8.1 packet removes a faction");
+    if (!rankSent && !expelledSent && !reputationSent)
+        return;
+    sendFromLua([=] {
+        mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+        if (rankSent)
             localPlayer->sendFactionRank(id, rank);
-    }
-    if (rank >= 0 && stats.getExpelled(mFaction) != mExpelled)
-        localPlayer->sendFactionExpulsionState(id, stats.getExpelled(mFaction));
-    if (stats.getFactionReputation(mFaction) != mReputation)
-        localPlayer->sendFactionReputation(id, stats.getFactionReputation(mFaction));
+        if (expelledSent)
+            localPlayer->sendFactionExpulsionState(id, expelled);
+        if (reputationSent)
+            localPlayer->sendFactionReputation(id, reputation);
+    });
 }
 
 mwmp::LuaHooks::SpellbookScope::SpellbookScope(const MWWorld::Ptr& ptr)
@@ -669,13 +710,20 @@ mwmp::LuaHooks::SpellbookScope::~SpellbookScope()
         return;
     const MWWorld::Ptr player = MWMechanics::getPlayer();
     const MWMechanics::Spells& spells = player.getClass().getCreatureStats(player).getSpells();
-    mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+    std::vector<std::pair<std::string, int>> changes;
     for (const ESM::Spell* spell : spells)
         if (std::find(mSpells.begin(), mSpells.end(), spell->mId) == mSpells.end())
-            localPlayer->sendSpellChange(spell->mId.getRefIdString(), mwmp::SpellbookChanges::ADD);
+            changes.emplace_back(spell->mId.getRefIdString(), mwmp::SpellbookChanges::ADD);
     for (const ESM::RefId& id : mSpells)
         if (!spells.hasSpell(id))
-            localPlayer->sendSpellChange(id.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
+            changes.emplace_back(id.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
+    if (changes.empty())
+        return;
+    sendFromLua([changes = std::move(changes)] {
+        mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+        for (const auto& [id, action] : changes)
+            localPlayer->sendSpellChange(id, action);
+    });
 }
 
 mwmp::LuaHooks::InitialJournalScope::InitialJournalScope()
@@ -695,4 +743,32 @@ mwmp::LuaHooks::InitialJournalScope::~InitialJournalScope()
 bool mwmp::LuaHooks::questUpdatesMuted()
 {
     return sQuestUpdatesMuted;
+}
+
+void mwmp::LuaHooks::sendFromLua(std::function<void()> send)
+{
+    if (std::this_thread::get_id() == sMainThread)
+    {
+        send();
+        return;
+    }
+    std::lock_guard<std::mutex> lock(sLuaThreadSendsMutex);
+    sLuaThreadSends.push_back(std::move(send));
+}
+
+void mwmp::LuaHooks::flushLuaThreadSends()
+{
+    std::vector<std::function<void()>> sends;
+    {
+        std::lock_guard<std::mutex> lock(sLuaThreadSendsMutex);
+        if (sLuaThreadSends.empty())
+            return;
+        sends.swap(sLuaThreadSends);
+    }
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua thread sends flushed on the main thread: %zu (P134)", sends.size());
+    // Left the server in the meantime: nothing to send
+    if (!isOnline())
+        return;
+    for (const std::function<void()>& send : sends)
+        send();
 }

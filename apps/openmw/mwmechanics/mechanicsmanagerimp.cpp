@@ -28,6 +28,7 @@
 #include "../mwmp/PlayerList.hpp"
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/Disposition.hpp"
+#include "../mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P138)
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
@@ -1779,6 +1780,7 @@ namespace MWMechanics
             }
         }
         stats.getAiSequence().stack(MWMechanics::AiCombat(target), ptr);
+        MechanicsHelper::sendStartCombat(ptr, target); // tes3mp addition (coop 0.52, P138)
         if (target == getPlayer())
         {
             // if guard starts combat with player, guards pursuing player should do the same

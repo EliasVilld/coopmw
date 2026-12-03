@@ -63,7 +63,9 @@ bool mwmp::CoopChannel::send(const std::string& channel, const std::string& payl
 
     PlayerPacket* packet = Main::get().getNetworking()->getPlayerPacket(ID_GUI_MESSAGEBOX);
     packet->setPlayer(localPlayer);
+    packet->setPriority(IMMEDIATE_PRIORITY); // T80: hit results and mods' messages at once
     packet->Send();
+    packet->setPriority(HIGH_PRIORITY);
 
     localPlayer->guiMessageBox = saved;
     LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "[COOP] sent on %s: %s", channel.c_str(), preview(payload).c_str());

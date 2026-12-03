@@ -14,6 +14,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ActorList.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/CellController.hpp" // tes3mp addition (coop 0.52, P138)
 /* End of tes3mp addition */
 
 #include <components/compiler/extensions.hpp>
@@ -585,7 +586,8 @@ namespace MWScript
                     cell authority or not; the server can decide if it wants to comply with them by
                     forwarding them to the cell authority
                 */
-                if (!target.isEmpty() && !alreadyInCombatWithTarget)
+                // tes3mp change (coop 0.52, P138): for a local actor, startCombat has already sent it
+                if (!target.isEmpty() && !alreadyInCombatWithTarget && !mwmp::Main::get().getCellController()->isLocalActor(actor))
                 {
                     mwmp::ActorList *actorList = mwmp::Main::get().getNetworking()->getActorList();
                     actorList->reset();
@@ -618,6 +620,8 @@ namespace MWScript
         public:
             void execute(Interpreter::Runtime& runtime) override
             {
+                if (MechanicsHelper::isAIToggleBlocked()) // tes3mp addition (coop 0.52, D3)
+                    return runtime.getContext().report("AI toggling is not available in coop");
                 bool enabled = MWBase::Environment::get().getMechanicsManager()->toggleAI();
 
                 runtime.getContext().report(enabled ? "AI -> On" : "AI -> Off");

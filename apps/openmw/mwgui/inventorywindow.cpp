@@ -28,6 +28,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P118)
 #include "../mwworld/cellstore.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
@@ -678,6 +679,7 @@ namespace MWGui
                 ptr.getRefData().getLocals().setVarByInt(script, "pcskipequip", 1);
         }
 
+        MechanicsHelper::notifyItemUse(ptr); // tes3mp addition (coop 0.52, P118): the server is told, the use stays instant
         std::unique_ptr<MWWorld::Action> action = ptr.getClass().use(ptr, force);
 
         MWWorld::InventoryStore& invStore = mPtr.getClass().getInventoryStore(mPtr);
@@ -980,8 +982,8 @@ namespace MWGui
             Instead of unilaterally using an item, send an ID_PLAYER_ITEM_USE packet and let the server
             decide if the item actually gets used
         */
-        //useItem(model.getItem(cycled).mBase);
-        mwmp::Main::get().getLocalPlayer()->sendItemUse(model.getItem(cycled).mBase);
+        useItem(model.getItem(cycled).mBase); // tes3mp change (coop 0.52, P118): instant, useItem tells the server
+        //mwmp::Main::get().getLocalPlayer()->sendItemUse(model.getItem(cycled).mBase);
         /* End of tes3mp change (major)*/
     }
 

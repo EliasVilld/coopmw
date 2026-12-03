@@ -664,7 +664,10 @@ void LocalPlayer::updateAttackOrCast()
             attack.target.isPlayer ? "joueur" : (attack.target.refId.empty() ? "aucune" : attack.target.refId.c_str()),
             attack.hitPosition.pos[0], attack.hitPosition.pos[1], attack.hitPosition.pos[2]);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->setPlayer(this);
+        // T80 (latency): a landed hit is computed by the victim's client, it leaves at once
+        getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->setPriority(attack.isHit ? IMMEDIATE_PRIORITY : HIGH_PRIORITY);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->Send();
+        getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->setPriority(HIGH_PRIORITY);
 
         attack.shouldSend = false;
     }

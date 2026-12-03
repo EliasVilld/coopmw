@@ -229,6 +229,12 @@ namespace mwmp
         };
         // P114: whether onQuestUpdate is muted (initial journal being loaded)
         bool questUpdatesMuted();
+
+        // P134: one rule for the packets that Lua writes send. On the main thread (delayed actions, no Lua worker) the
+        // send runs at once; on the Lua worker thread it waits in a common queue, emptied by flushLuaThreadSends on
+        // the main thread right after the worker finished its update (no concurrent use of the networking state)
+        void sendFromLua(std::function<void()> send);
+        void flushLuaThreadSends();
     }
 }
 

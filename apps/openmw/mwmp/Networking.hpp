@@ -39,6 +39,9 @@ namespace mwmp
         ObjectPacket *getObjectPacket(RakNet::MessageID id);
         WorldstatePacket *getWorldstatePacket(RakNet::MessageID id);
 
+        // T80 (latency): RakNet's average round trip to the server, in ms (transport only, -1 when unknown)
+        int averagePing() { return peer != nullptr ? peer->GetAveragePing(serverAddr) : -1; }
+
         RakNet::SystemAddress serverAddress()
         {
             return serverAddr;

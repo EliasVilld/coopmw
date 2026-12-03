@@ -1411,7 +1411,7 @@ namespace MWMechanics
 
     void Actors::predictAndAvoidCollisions(float duration) const
     {
-        if (!MWBase::Environment::get().getMechanicsManager()->isAIActive())
+        if (!MechanicsHelper::isAIEnabled()) // tes3mp change (coop 0.52, P145)
             return;
 
         const float minGap = 10.f;
@@ -1447,6 +1447,8 @@ namespace MWMechanics
             const MWWorld::Ptr& ptr = cached.mPtr;
             if (ptr == player)
                 continue; // Don't interfere with player controls.
+            if (!MechanicsHelper::isAIRunHere(ptr)) // tes3mp addition (coop 0.52, P145): copies move by packets
+                continue;
 
             const float maxSpeed = cached.mMaxSpeed;
             if (maxSpeed == 0.0)

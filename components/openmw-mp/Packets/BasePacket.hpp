@@ -15,6 +15,9 @@ namespace mwmp
     class BasePacket
     {
     public:
+        // T80 (latency): a client may send a packet at once (IMMEDIATE_PRIORITY) instead of at the next RakNet update
+        void setPriority(PacketPriority value) { priority = value; }
+
         explicit BasePacket(RakNet::RakPeerInterface *peer);
 
         virtual ~BasePacket() = default;

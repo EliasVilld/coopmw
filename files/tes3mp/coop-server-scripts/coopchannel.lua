@@ -73,6 +73,12 @@ CoopChannel.registerHandler("coop.relay", function(pid, payload)
     CoopChannel.sendToOthers(pid, "coop.relay", payload)
 end)
 
+-- D4 (T80): the result of a hit, sent by the client that simulates the victim only (mwmp/HitResult.cpp), replayed once
+-- by every other coop client on its copy of the victim; never back to the sender
+CoopChannel.registerHandler("coop.hitresult", function(pid, payload)
+    CoopChannel.sendToOthers(pid, "coop.hitresult", payload)
+end)
+
 customEventHooks.registerValidator("OnGUIAction", function(eventStatus, pid, idGui, data)
     if idGui ~= CoopChannel.ID then return end
 

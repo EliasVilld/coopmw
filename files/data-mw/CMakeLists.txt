@@ -31,6 +31,7 @@ set(BUILTIN_DATA_MW_FILES
     scripts/omw/combat/local.lua
     scripts/omw/combat/settingspage.lua
     scripts/omw/coop/hitfeedback.lua
+    scripts/omw/coop/hitresult.lua
     scripts/omw/music/helpers.lua
     scripts/omw/music/music.lua
     scripts/omw/music/settings.lua

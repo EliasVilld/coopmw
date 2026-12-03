@@ -1638,6 +1638,7 @@ void ObjectList::sendObjectActivate()
 void ObjectList::sendObjectHit()
 {
     mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_HIT)->setObjectList(this);
+    mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_HIT)->setPriority(IMMEDIATE_PRIORITY); // T80: latency of a hit
     mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_HIT)->Send();
 }
 

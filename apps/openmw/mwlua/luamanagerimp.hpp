@@ -202,6 +202,7 @@ namespace MWLua
             const MWWorld::Ptr& target, const std::string& name, const std::optional<sol::table>& data = std::nullopt);
 
         bool isSynchronizedUpdateRunning() const { return mRunningSynchronizedUpdates; }
+        LuaUtil::LuaStorage& coopGlobalStorage() { return mGlobalStorage; } // tes3mp addition (coop 0.52, D4): read by mwmp/HitResult
 
     private:
         void initConfiguration(bool reload);

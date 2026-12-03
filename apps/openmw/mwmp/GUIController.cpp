@@ -452,6 +452,11 @@ void mwmp::GUIController::updatePlayersMarkers(MWGui::LocalMapBase *localMapBase
     localMapBase->redraw();
 }
 
+size_t mwmp::GUIController::drawnPlayerMarkers(MWGui::LocalMapBase *localMapBase) const
+{
+    return localMapBase->mPlayerMarkerWidgets.size();
+}
+
 void mwmp::GUIController::setGlobalMapMarkerTooltip(MWGui::MapWindow *mapWindow, MyGUI::Widget *markerWidget, int x, int y)
 {
     ESM::RefId cellId = ESM::RefId::esm3ExteriorCell(x, y);

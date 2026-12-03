@@ -612,6 +612,8 @@ void DedicatedPlayer::updateMarker()
     }
     else
     {
+        // Coop 0.52 (P150): rebuild the marker, the one kept since it was removed has a stale cell and position
+        marker = gui->createMarker(guid);
         gui->mPlayerMarkers.addMarker(marker, true);
     }
 }

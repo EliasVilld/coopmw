@@ -531,6 +531,10 @@ void LocalPlayer::updateCell(bool forceUpdate)
         {
             mwmp::PlayerList::enableMarkers(*ptrCell);
         }
+
+        // Coop 0.52 (P150): redraw the other players' markers on the maps of the new cell (the widgets drawn for
+        // the previous cell stayed until a marker changed)
+        Main::get().getGUIController()->mPlayerMarkers.eventMarkersChanged();
     }
 }
 

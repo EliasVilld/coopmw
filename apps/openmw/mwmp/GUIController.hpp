@@ -71,6 +71,8 @@ namespace mwmp
 
         void updatePlayersMarkers(MWGui::LocalMapBase *localMapBase);
         void updateGlobalMapMarkerTooltips(MWGui::MapWindow *pWindow);
+        // Gym (T83b): player marker widgets drawn on this local map
+        size_t drawnPlayerMarkers(MWGui::LocalMapBase *localMapBase) const;
 
         ESM::CustomMarker createMarker(const RakNet::RakNetGUID &guid);
         PlayerMarkerCollection mPlayerMarkers;

@@ -15,7 +15,8 @@
 --                     "data <player|global> <i>/<n> <chunk>", then "end"   answer to "get"
 --                     "reset <local|server> <path>"         /luastatereset (T77): drop this script's kept state
 -- Capture period: CoopSettings.luaStateSavePeriod, in minutes (default 1); admin command /luastateperiod [minutes]
--- (until the next server restart).
+-- (until the next server restart). Server scripts: CoopSettings.luaStateServerScripts; admin command
+-- /luastatescripts [path;path... | none] (until the next server restart, sent to the clients that log in afterwards).
 -- Reset (T77, T64-q): /luastatereset <path> drops the player's own kept state of one script (its local file, on its
 -- machine); /luastatereset server <path> (admin) drops the state kept here (global, and players' server scripts):
 -- every coop client leaves the path out of its captures until its next connection, the host sends the global state
@@ -28,6 +29,7 @@ local CHUNK = 3000
 
 local data = nil
 local periodOverride = nil -- minutes, set by /luastateperiod
+local scriptsOverride = nil -- list of paths, set by /luastatescripts
 local order = {}    -- pids in the order they asked for their state (coop clients); order[1] is the host
 local pending = {}  -- pending[pid][kind] = { seq, n, parts, count }
 
@@ -70,7 +72,7 @@ local function periodSeconds()
 end
 
 local function serverScripts()
-    local list = (CoopSettings ~= nil and CoopSettings.luaStateServerScripts) or {}
+    local list = scriptsOverride or (CoopSettings ~= nil and CoopSettings.luaStateServerScripts) or {}
     return table.concat(list, ";")
 end
 
@@ -164,6 +166,22 @@ customCommandHooks.registerCommand("luastateperiod", function(pid, cmd)
         end
     end
     tes3mp.SendMessage(pid, color.Green .. "Lua state capture period: " .. periodSeconds() / 60 .. " min\n", false)
+end)
+
+customCommandHooks.registerCommand("luastatescripts", function(pid, cmd)
+    if not Players[pid]:IsAdmin() then
+        tes3mp.SendMessage(pid, color.Red .. "Admin only.\n", false)
+        return
+    end
+    if cmd[2] ~= nil then
+        scriptsOverride = {}
+        if cmd[2] ~= "none" then
+            for path in string.gmatch(cmd[2], "[^;]+") do table.insert(scriptsOverride, path) end
+        end
+        tes3mp.LogMessage(enumerations.log.INFO, "[CoopLuaState] server scripts set to '" .. serverScripts() ..
+            "' by " .. logicHandler.GetChatName(pid))
+    end
+    tes3mp.SendMessage(pid, color.Green .. "Lua state server scripts: " .. serverScripts() .. "\n", false)
 end)
 
 customCommandHooks.registerCommand("luastatereset", function(pid, cmd)

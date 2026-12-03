@@ -17,6 +17,8 @@ namespace mwmp
     public:
         // T80 (latency): a client may send a packet at once (IMMEDIATE_PRIORITY) instead of at the next RakNet update
         void setPriority(PacketPriority value) { priority = value; }
+        // T91 (latency): timestamped "[NET] send" log line for each packet sent (gym command nettrace)
+        static bool trace;
 
         explicit BasePacket(RakNet::RakPeerInterface *peer);
 

@@ -118,7 +118,7 @@ add_openmw_dir (mwbase
 
 add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer PlayerList LocalActor DedicatedActor ActorList
     ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController GymConsole
-    LuaHooks LuaCoop CoopChannel Disposition AnimLog LuaState HitResult
+    LuaHooks LuaCoop CoopChannel Disposition Crime AnimLog LuaState HitResult SpellPrediction
     )
 
 add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection GUIDialogList TextInputDialog

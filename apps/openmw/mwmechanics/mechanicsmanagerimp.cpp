@@ -29,6 +29,7 @@
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/Disposition.hpp"
 #include "../mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P138)
+#include "../mwmp/Crime.hpp" // tes3mp addition (coop 0.52, T83-4)
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
@@ -1460,6 +1461,7 @@ namespace MWMechanics
                 {
                     observerStats.getAiSequence().stack(AiPursue(player), actor);
                 }
+                mwmp::Crime::onPursuit(actor, player, player.getClass().getNpcStats(player).getBounty() + bounty); // tes3mp addition (coop 0.52, T83-4)
             }
             else
             {

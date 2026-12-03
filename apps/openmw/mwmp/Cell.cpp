@@ -13,6 +13,7 @@
 #include "Networking.hpp"
 #include "LocalPlayer.hpp"
 #include "CellController.hpp"
+#include "Crime.hpp"
 #include "MechanicsHelper.hpp"
 
 using namespace mwmp;
@@ -259,6 +260,7 @@ void Cell::readDeath(ActorList& actorList)
         if (dedicatedActors.count(mapIndex) > 0)
         {
             DedicatedActor *actor = dedicatedActors[mapIndex];
+            Crime::onCopyDeath(actor->getPtr(), baseActor.killer); // coop 0.52 (P129): murder reported to the killer
             actor->creatureStats.mDead = true;
             actor->creatureStats.mDynamic[0].mCurrent = 0;
 

@@ -34,6 +34,7 @@
 #include "../mwmp/DedicatedPlayer.hpp"
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/Crime.hpp" // tes3mp addition (coop 0.52, P129)
 #include "../mwmp/ObjectList.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
@@ -1235,7 +1236,10 @@ namespace MWMechanics
                     creatureStats.setHitAttemptActor(playerNum);
                 }
                 else
+                {
                     creatureStats.getAiSequence().stack(AiPursue(player), ptr);
+                    mwmp::Crime::onPursuit(ptr, player, playerStats.getBounty()); // tes3mp addition (coop 0.52, T83-4)
+                }
                 creatureStats.setAlarmed(true);
                 npcStats.setCrimeId(world->getPlayer().getNewCrimeId());
             }

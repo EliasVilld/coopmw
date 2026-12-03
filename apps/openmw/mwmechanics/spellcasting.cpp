@@ -22,6 +22,8 @@
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/Crime.hpp" // tes3mp addition (coop 0.52, P129)
+#include "../mwmp/SpellPrediction.hpp" // tes3mp addition (coop 0.52, P147)
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -179,6 +181,8 @@ namespace MWMechanics
         }
         if (!found)
             return;
+        if (targetIsDedicatedActor) mwmp::Crime::onSpellHitCopy(mCaster, target, effects, range); // tes3mp addition (coop 0.52, P129)
+        if (targetIsDedicatedActor) mwmp::SpellPrediction::onTouchHitCopy(mCaster, target, mId, mItem, effects, range, exploded); // tes3mp addition (coop 0.52, P147)
 
         bool castByPlayer = (!mCaster.isEmpty() && mCaster == getPlayer());
 

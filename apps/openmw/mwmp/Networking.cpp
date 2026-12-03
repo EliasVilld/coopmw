@@ -214,6 +214,20 @@ Networking::Networking(): peer(RakNet::RakPeerInterface::GetInstance()), systemP
 
     connected = 0;
     ProcessorInitializer();
+
+    /*
+        T91 (latency): packets of an action the player waits for (spell, active effect, item taken or dropped,
+        door, activation, container) wake CrabNet's update thread at once instead of waiting up to its 10 ms tick
+        (15.6 ms under Windows). Client side only, protocol unchanged; CrabNet keeps the send order (one FIFO of
+        buffered commands), IMMEDIATE_PRIORITY only wakes the thread.
+    */
+    for (RakNet::MessageID id : { ID_PLAYER_CAST, ID_PLAYER_SPELLS_ACTIVE })
+        playerPacketController.GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
+    for (RakNet::MessageID id : { ID_ACTOR_CAST, ID_ACTOR_SPELLS_ACTIVE })
+        actorPacketController.GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
+    for (RakNet::MessageID id : { ID_OBJECT_ACTIVATE, ID_OBJECT_PLACE, ID_OBJECT_SPAWN, ID_OBJECT_DELETE,
+             ID_OBJECT_LOCK, ID_OBJECT_TRAP, ID_DOOR_STATE, ID_CONTAINER })
+        objectPacketController.GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
 }
 
 Networking::~Networking()
@@ -560,6 +574,8 @@ void Networking::receiveMessage(RakNet::Packet *packet)
 {
     if (packet->length < 2)
         return;
+    if (BasePacket::trace) // T91: gym command nettrace
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[NET] recv id=%u", (unsigned)packet->data[0]);
 
     if (systemPacketController.ContainsPacket(packet->data[0]))
     {

@@ -2,6 +2,7 @@
 #include <PacketPriority.h>
 #include <RakPeer.h>
 #include "BasePacket.hpp"
+#include <components/openmw-mp/TimedLog.hpp>
 
 using namespace mwmp;
 
@@ -52,10 +53,14 @@ uint32_t BasePacket::RequestData(RakNet::RakNetGUID targetGuid)
     return peer->Send(bsSend, HIGH_PRIORITY, RELIABLE_ORDERED, orderChannel, targetGuid, false);
 }
 
+bool BasePacket::trace = false;
+
 uint32_t BasePacket::Send(RakNet::AddressOrGUID destination)
 {
     bsSend->ResetWritePointer();
     Packet(bsSend, true);
+    if (trace)
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[NET] send id=%u priority=%d", (unsigned)packetID, (int)priority);
     return peer->Send(bsSend, priority, reliability, orderChannel, destination, false);
 }
 
@@ -63,6 +68,8 @@ uint32_t BasePacket::Send(bool toOther)
 {
     bsSend->ResetWritePointer();
     Packet(bsSend, true);
+    if (trace)
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[NET] send id=%u priority=%d", (unsigned)packetID, (int)priority);
     return peer->Send(bsSend, priority, reliability, orderChannel, guid, toOther);
 }
 

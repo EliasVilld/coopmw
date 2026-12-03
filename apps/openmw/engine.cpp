@@ -380,6 +380,7 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
             ScopedProfile<UserStatsType::Gui> profile(frameStart, frameNumber, *timer, *stats);
             mWindowManager->update(frametime);
         }
+        mwmp::Main::flushFrameSends(); // tes3mp addition (coop 0.52, T91): attack or cast leaves in the frame that set it
     }
     catch (const std::exception& e)
     {

@@ -40,6 +40,8 @@ namespace mwmp
         static void destroy();
         static const Main &get();
         static void frame(float dt);
+        // T91 (latency): the local player's attack or cast prepared by this frame's mechanics leaves in this frame
+        static void flushFrameSends();
 
         // Deferred connect: called by in-game server browser after init()
         static bool connectTo(const std::string &host, unsigned short port);

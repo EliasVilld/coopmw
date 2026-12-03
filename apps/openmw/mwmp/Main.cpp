@@ -342,6 +342,15 @@ void Main::frame(float dt)
     GymConsole::update(dt); // coop 0.52 : commandes du gym, inactives hors tests
 }
 
+void Main::flushFrameSends()
+{
+    if (pMain == nullptr || !pMain->mPostInitDone
+        || MWBase::Environment::get().getStateManager()->getState() != MWBase::StateManager::State_Running)
+        return;
+    // Before T91 a cast (or an attack press) set by the mechanics waited for the next frame's LocalPlayer::update
+    get().getLocalPlayer()->updateAttackOrCast();
+}
+
 void Main::updateWorld(float dt) const
 {
 

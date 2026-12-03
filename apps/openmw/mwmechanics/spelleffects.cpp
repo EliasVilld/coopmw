@@ -48,6 +48,8 @@
 #include "../mwworld/player.hpp"
 #include "../mwworld/worldmodel.hpp"
 
+#include "../mwmp/SpellPrediction.hpp" // tes3mp addition (coop 0.52, P147)
+
 namespace
 {
     enum Stats
@@ -1399,7 +1401,7 @@ namespace MWMechanics
                 bool isEquipment = spellParams.hasFlag(ESM::ActiveSpells::Flag_Equipment);
 
                 if (!spellParams.hasFlag(ESM::ActiveSpells::Flag_Lua))
-                    playEffects(target, *magicEffect, (isTemporary || (isEquipment && playNonLooping)));
+                    playEffects(target, *magicEffect, (isTemporary || (isEquipment && playNonLooping)) && !mwmp::SpellPrediction::consume(target, spellParams, effect)); // tes3mp change (coop 0.52, P147): hit already predicted by this caster
 
                 if (effect.mEffectId == ESM::MagicEffect::Soultrap && !target.getClass().isNpc()
                     && target.getType() == ESM::Creature::sRecordId

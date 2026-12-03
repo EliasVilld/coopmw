@@ -21,6 +21,7 @@
 #include "../mwgui/windowmanagerimp.hpp"
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/Crime.hpp" // tes3mp addition (coop 0.52, P130)
 /* End of tes3mp addition */
 #include "creaturestats.hpp"
 #include "npcstats.hpp"
@@ -61,6 +62,8 @@ namespace MWMechanics
         if (target.getClass().getNpcStats(target).getBounty() <= 0)
             return true;
 
+        if (mwmp::Crime::deferArrest(target)) return false; // tes3mp addition (coop 0.52, P130): 0.8.1 block, player in dialogue or jail
+
         actor.getClass().getCreatureStats(actor).setDrawState(DrawState::Nothing);
 
         // Set the target destination
@@ -78,6 +81,7 @@ namespace MWMechanics
         {
             if (!MWBase::Environment::get().getWorld()->getLOS(target, actor))
                 return false;
+            if (mwmp::Crime::arrestRemotePlayer(actor, target)) return true; // tes3mp addition (coop 0.52, T83-4)
             // tes3mp addition (coop 0.52, bloc 0.8.1 perdu, P64) : tentative d'arrestation, le joueur n'est plus "mort
             // depuis la derniere tentative" ; inventaire et conteneur ouverts fermes
             mwmp::Main::get().getLocalPlayer()->diedSinceArrestAttempt = false;

@@ -20,7 +20,7 @@
 #include "CoopChannel.hpp"
 #include "LocalPlayer.hpp"
 #include "LuaHooks.hpp"
-#include "GymConsole.hpp"
+#include "ClientExtension.hpp"
 #include "HitResult.hpp"
 #include "Main.hpp"
 
@@ -322,7 +322,7 @@ void mwmp::LuaCoop::deliverPending(MWLua::LuaManager& manager)
                 sGlobalEvents->addGlobalEvent({ sEventName, LuaUtil::serialize(data, sGlobalSerializer) });
             if (!player.isEmpty())
                 manager.sendLocalEvent(player, sEventName, data);
-            LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "openmw.coop: CoopMessage on %s from '%s'",
+            LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "openmw.coop: CoopMessage on %s from '%s'",
                 message.mChannel.c_str(), message.mSender.c_str());
         }
     });

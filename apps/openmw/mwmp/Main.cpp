@@ -49,7 +49,7 @@
 #include "CellController.hpp"
 #include "MechanicsHelper.hpp"
 #include "RecordHelper.hpp"
-#include "GymConsole.hpp"
+#include "ClientExtension.hpp"
 #include "CoopChannel.hpp"
 #include "Disposition.hpp"
 
@@ -299,7 +299,7 @@ void Main::frame(float dt)
     // Skip all world-dependent calls when not in-game (e.g. after cleanup() on disconnect)
     if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_NoGame)
     {
-        GymConsole::update(dt); // P115: gym commands also in the server browser
+        ClientExtension::update(dt); // P115: the client extension is also updated in the server browser
         return;
     }
 
@@ -339,7 +339,7 @@ void Main::frame(float dt)
     MechanicsHelper::updateScriptedTransforms(dt);
     LuaHooks::update(); // coop 0.52, P107: objects made by Lua without an echo
 
-    GymConsole::update(dt); // coop 0.52 : commandes du gym, inactives hors tests
+    ClientExtension::update(dt); // tes3mp addition (coop 0.52): optional client extension, no-op by default
 }
 
 void Main::flushFrameSends()

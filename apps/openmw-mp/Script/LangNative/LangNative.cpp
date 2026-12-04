@@ -3,6 +3,8 @@
 #endif
 
 #include <stdexcept>
+#include <filesystem>
+#include <fstream>
 #include "LangNative.hpp"
 #include <Script/SystemInterface.hpp>
 #include <Script/Script.hpp>
@@ -20,15 +22,16 @@ bool SetScript(lib_t lib, const char *name, R value)
 
 void LangNative::LoadProgram(const char *filename)
 {
-    FILE *file = fopen(filename, "rb");
+    const auto path = std::filesystem::u8path(filename);
+    std::ifstream file(path, std::ios::binary);
 
     if (!file)
         throw std::runtime_error("Script not found: " + std::string(filename));
 
-    fclose(file);
+    file.close();
 
 #ifdef _WIN32
-    lib = LoadLibrary(filename);
+    lib = LoadLibraryW(path.c_str());
 #else
     lib = dlopen(filename, RTLD_LAZY);
 #endif
@@ -42,7 +45,7 @@ void LangNative::LoadProgram(const char *filename)
         const char *prefix = SystemInterface<const char *>(lib, "prefix").result;
         std::string pf(prefix);
 
-        for (const auto &function : ScriptFunctions::functions)
+        for (const auto &function : ScriptFunctions::runtimeFunctions)
             if (!SetScript(lib, std::string(pf + function.name).c_str(), function.func.voidAddr()))
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Script function pointer not found: %s", function.name);
     }

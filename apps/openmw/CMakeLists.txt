@@ -117,9 +117,20 @@ add_openmw_dir (mwbase
     )
 
 add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer PlayerList LocalActor DedicatedActor ActorList
-    ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController GymConsole
+    ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController ClientExtension
     LuaHooks LuaCoop CoopChannel Disposition Crime AnimLog LuaState HitResult SpellPrediction
     )
+
+# tes3mp addition (coop 0.52): optional client extension. Empty: the no-op ClientExtensionNone.cpp is built; otherwise
+# the .cpp/.hpp files of this directory replace it (they implement mwmp::ClientExtension).
+set(TES3MP_CLIENT_EXTENSION_DIR "" CACHE PATH "Directory of optional client extension sources")
+if (TES3MP_CLIENT_EXTENSION_DIR)
+    file(GLOB TES3MP_CLIENT_EXTENSION_FILES CONFIGURE_DEPENDS
+        "${TES3MP_CLIENT_EXTENSION_DIR}/*.cpp" "${TES3MP_CLIENT_EXTENSION_DIR}/*.hpp")
+    list(APPEND OPENMW_FILES ${TES3MP_CLIENT_EXTENSION_FILES})
+else()
+    add_openmw_dir (mwmp ClientExtensionNone)
+endif()
 
 add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection GUIDialogList TextInputDialog
     GUIServerBrowser MasterQuery
@@ -217,6 +228,10 @@ endif()
 include_directories(
     ${FFmpeg_INCLUDE_DIRS}
 )
+
+if (TES3MP_CLIENT_EXTENSION_DIR)
+    target_include_directories(openmw-lib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mwmp)
+endif()
 
 target_link_libraries(openmw-lib
     # CMake's built-in OSG finder does not use pkgconfig, so we have to

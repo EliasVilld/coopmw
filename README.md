@@ -1,95 +1,88 @@
-TES3MP
-======
+TES3MP on OpenMW 0.52
+=====================
 
-TES3MP is an open-source multiplayer fork of [OpenMW](https://gitlab.com/OpenMW/openmw), the open-world RPG engine that supports playing Morrowind by Bethesda Softworks. You need to own Morrowind to play it.
+Play Morrowind together. This project takes up [TES3MP](https://github.com/TES3MP/TES3MP), the multiplayer fork of
+[OpenMW](https://gitlab.com/OpenMW/openmw) whose last release (0.8.1) is built on OpenMW 0.47, and brings it to the
+current OpenMW engine. You need to own Morrowind to play it.
 
-Stock OpenMW 0.52 is a single-player engine. TES3MP adds a dedicated server, a multiplayer client, an in-game server browser, synchronized gameplay systems, and a server-side Lua API.
-
-* TES3MP version: 1.0.0
-* OpenMW base version: 0.52.0
-* Network protocol version: 10
+* OpenMW base version: 0.52
 * License: GPLv3 with additional allowed terms (see [LICENSE](LICENSE))
 * Upstream engine: [OpenMW on GitLab](https://gitlab.com/OpenMW/openmw)
-* Maintainer: Gabriel Max ([dev-zetta](https://github.com/dev-zetta))
 
-Current status
---------------
+Goals
+-----
 
-TES3MP 1.0.0 is the first major release of this maintained fork. It updates the engine base from OpenMW 0.47 to 0.52 while preserving TES3MP's multiplayer architecture and server scripting API.
+* **Cooperative multiplayer that works in detail**: what a player does in the world is seen the same way by every player.
+* **Follow OpenMW**: keep up with new OpenMW releases.
+* **Support OpenMW mods** that can work in multiplayer, without modifying them (see [Mod compatibility](#mod-compatibility)).
+* **Install next to OpenMW, or on top of a matching OpenMW setup**, and keep playing existing single-player games and mods
+  with the same client: single-player and multiplayer from one menu.
 
-The underlying OpenMW engine supports completing the main quests in Morrowind, Tribunal, and Bloodmoon. Multiplayer adds more state and authority boundaries than single-player OpenMW, so server scripts, load order, content files, and TES3MP versions must match between the server and every client. A local server is recommended when testing gameplay or diagnosing synchronization problems.
+Status
+------
 
-The major changes since TES3MP 0.8.1 include:
+Work in progress, before a first beta. Client, server and network protocol are developed together in this repository:
+compatibility with TES3MP 0.8.1 servers and clients is **not** a goal. The server Lua API of TES3MP 0.8.1 (CoreScripts) is
+kept and extended, so existing server scripts remain the starting point.
 
-* the OpenMW 0.52 engine, rendering, input, Lua, navigation, and content-format improvements;
-* a C++20 and Qt 6 migration of the TES3MP client, server browser, and dedicated server;
-* an in-game server-browser flow and a convenience client launcher;
-* a vendored CrabNet networking dependency for reproducible builds;
-* a sol2-based server Lua binding layer and bundled 0.8.1 CoreScripts brought forward for 1.0.0;
-* extensive startup, cell, actor, object, dialogue, death, and NPC AI crash fixes;
-* corrected multiplayer melee and hand-to-hand damage propagation;
-* restored TES3MP chat shortcuts on OpenMW 0.52, including F2 and Y;
-* real-time multiplayer simulation while inventory, dialogue, and other local GUI windows are open; and
-* server-driven resurrection without the default single-player jail/menu interruption.
+Synchronized today, with the server as the authority:
 
-See the [TES3MP changelog](tes3mp-changelog.md) for the detailed release history and OpenMW's [engine changelog](CHANGELOG.md) for upstream changes.
+* players: movement, combat, spells, animations, equipment, stats, death and respawn;
+* NPCs and creatures: position, AI, combat, equipment, stats, death;
+* cells, weather, time, containers, doors, traps, object state, map exploration;
+* dialogue, journal, topics, factions, reputation, bounties, kill counts;
+* OpenMW Lua mods: world and player writes made by mod scripts, and the saved state of each mod.
 
-Multiplayer features
---------------------
+Approach
+--------
 
-TES3MP provides synchronization and server authority for:
+* **The server decides.** As in TES3MP 0.8.1, a client sends a request, the server validates it and sends the result back
+  to every player. For each cell, one client has authority over the actors and world logic there and shares the result.
+* **OpenMW stays OpenMW.** OpenMW is developed by another team. Our changes to its code are one-line hooks, each marked
+  `tes3mp addition` or `tes3mp change`, and the multiplayer logic lives in `apps/openmw/mwmp/`. This keeps upstream updates
+  easy to bring in (merge or cherry-pick), and keeps our changes easy to read for the OpenMW team. Fixes to bugs that also
+  exist in single-player are allowed and marked the same way.
+* **Lua mods without patches.** Writes made by OpenMW Lua scripts (objects, actors, player progression) are turned into
+  network packets; logic that every client runs is shared by the cell authority; mods can talk to the server through a
+  generic channel. Rules that only make sense for one player (advancing or pausing time, saving or loading the game) are
+  refused online with a warning.
+* **Single-player behaviour is the reference.** A game rule in multiplayer behaves as in single-player OpenMW 0.52, except
+  where several players make it impossible (one shared clock, no pause).
+* **Tested with automated clients.** Changes are checked by scenarios played by scripted clients on a local server.
 
-* player movement, combat, spells, animations, equipment, stats, death, and respawning;
-* NPC and creature position, AI, combat, equipment, spells, stats, and death;
-* cells, weather, time, containers, doors, traps, object state, and world map exploration;
-* dialogue, journals, factions, reputation, bounties, kill counts, and other quest state;
-* custom records and selected client-side script variables; and
-* persistent player and world state implemented by server-side Lua scripts.
+Setup
+-----
 
-Servers can customize or replace much of the multiplayer behavior through the API and bundled [CoreScripts](files/tes3mp/core-scripts). TES3MP does not turn an unmodified OpenMW executable into a multiplayer client, and OpenMW save games are not a substitute for server-managed state.
+Player installation instructions will be published with the first beta. Planned:
 
-Compatibility and known limitations
------------------------------------
+* install next to an existing OpenMW, or on top of an OpenMW setup of the same base version;
+* own folder for settings and saves (`My Games/TES3MP`), never writing into OpenMW's folders;
+* read OpenMW's content list and saves, to play them in single-player.
 
-All clients and the server must use the same TES3MP release, network protocol, content files, and load order. A hit sound or attack animation alone does not prove that authoritative damage was accepted by the server.
+Building from source: see [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md).
 
-Mods created for the original Morrowind engine can be hit-or-miss in OpenMW because its script compiler is stricter and some mods depend on original-engine quirks. Multiplayer also requires synchronization support for stateful scripts and mechanics. Client-side script variables must be explicitly synchronized when a server needs them; synchronizing every variable would create excessive packet traffic.
+Playing with mods
+-----------------
 
-Getting started
----------------
+* Content files (`.esm`, `.esp`, `.omwaddon`) must be identical and in the same order on the server and on every client;
+  the server checks them at connection.
+* Lua-only mods (`.omwscripts`) may run on a single client if the server allows client-only mods.
+* All clients and the server must use the same release of this project.
 
-* [Quick start](QUICKSTART.md)
-* [Build instructions](BUILD_INSTRUCTIONS.md)
-* [OpenMW installation documentation](https://openmw.readthedocs.io/en/latest/manuals/installation/index.html)
-* [TES3MP credits](tes3mp-credits.md)
-* [Legacy TES3MP wiki](https://github.com/TES3MP/TES3MP/wiki)
-* [TES3MP community Discord](https://discord.gg/ECJk293)
-* [TES3MP section on the OpenMW forums](https://forum.openmw.org/viewforum.php?f=45)
+Mod compatibility
+-----------------
 
-Local server testing
---------------------
+Measured with popular OpenMW mods. No mod is modified; issues are either gaps on our side or multiplayer rules. Details,
+causes and what remains to be done: [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
 
-After building the client and server, start an isolated localhost test with one command:
-
-```bash
-./run-tes3mp-local.sh
-```
-
-The launcher synchronizes CoreScripts, creates persistent client and server test state under `.tes3mp-test`, starts the server on `127.0.0.1:25565`, launches the client without the single-player intro and chargen sequence, and stops the server when the game closes. A new test client profile is seeded from the current OpenMW profile so its display, input, camera, and Lua settings are preserved. On the first run the launcher also detects the Morrowind data directory from OpenMW's configuration or asks for it and remembers the answer. Either source can be supplied explicitly:
-
-```bash
-./run-tes3mp-local.sh \
-    --data-dir "/path/to/Morrowind/Data Files" \
-    --client-profile "/path/to/existing/openmw/profile" \
-    --server-profile "/path/to/existing/corescripts/server"
-```
-
-To run only the isolated server, use `./run-tes3mp-server.sh`. Run either script with `--help` for configuration overrides. Start with identical vanilla content and load order on both sides before adding mods.
-
-The data path
--------------
-
-The data path tells TES3MP/OpenMW where to find the Morrowind files. The launcher can usually detect a properly installed copy, including one installed under Wine. Use the same content list and order for the client and local server test.
+| Mod | State |
+|---|---|
+| Questman, Skyrim Style Quest Notifications, Pursuit, Daisy's Lua Multimark (legacy), Max Yari's Script Services, Morrowind Optimization Patch, Tamriel Rebuilt + Tamriel Data, Unofficial Morrowind Official Plugins Patched | Compatible |
+| NCGDMW Lua Edition | Compatible (skill decay also counts time away) |
+| Signpost Fast Travel | Compatible (travel does not advance time) |
+| Go Home!, Sun's Dusk, Mercy: Combat AI Overhaul | Partial |
+| Corporeal Carryable Containers | Incompatible (records created at run time are not shared yet) |
+| Dynamic Timescale, Pause Control | Incompatible by design (no effect online, nothing breaks) |
 
 Default multiplayer controls
 ----------------------------
@@ -97,19 +90,37 @@ Default multiplayer controls
 * `Y`: focus chat and begin writing a message.
 * `F2`: cycle or hide the chat window.
 
-These keys are configured in the `[Chat]` section of `tes3mp-client-default.cfg`. During gameplay, a configured TES3MP chat shortcut takes priority over an OpenMW action bound to the same key; rebind the OpenMW action if both functions are needed.
+These keys are configured in the `[Chat]` section of `tes3mp-client-default.cfg`. During gameplay, a configured chat
+shortcut takes priority over an OpenMW action bound to the same key; rebind the OpenMW action if both are needed.
 
 Contributing
 ------------
 
-Bug reports should identify the TES3MP version, operating system, server scripts, content list and order, whether the problem reproduces on a local server, and whether it reproduces in stock OpenMW 0.52 single-player.
+Bug reports should give the version, operating system, server scripts, content list and order, whether the problem happens
+on a local server, and whether it also happens in single-player OpenMW 0.52.
 
-Keep changes focused and discuss large multiplayer or protocol changes before implementation. Include the relevant build checks and, for synchronization changes, results from a matching local client/server test.
+Keep changes focused. Changes to OpenMW code should stay one-line hooks marked as above, with the logic in
+`apps/openmw/mwmp/`. Discuss large multiplayer or protocol changes before implementing them.
 
 Credits and licenses
 --------------------
 
-TES3MP was founded and developed by David Cernat and Stanislav Zhukov on top of OpenMW. See [tes3mp-credits.md](tes3mp-credits.md) and [AUTHORS.md](AUTHORS.md) for the full contributor lists.
+* **OpenMW**: the engine, by the OpenMW team and contributors ([AUTHORS.md](AUTHORS.md)).
+* **TES3MP**: founded and developed by David Cernat and Stanislav Zhukov on top of OpenMW
+  ([tes3mp-credits.md](tes3mp-credits.md)).
+* **TES3MP 1.0.0 port to OpenMW 0.52** by Gabriel Max ([dev-zetta](https://github.com/dev-zetta)), the starting point of
+  this repository.
+* **This project**: maintained by [Elias Villd](https://github.com/EliasVilld).
+
+This program is free software under the GNU General Public License version 3, with additional allowed terms inherited from
+OpenMW; see [LICENSE](LICENSE).
+
+**The Elder Scrolls III: Morrowind** and its trademarks belong to Bethesda Softworks / ZeniMax Media. No game file is
+included; you need your own copy of Morrowind. This project is not affiliated with or endorsed by Bethesda, ZeniMax, the
+OpenMW team or the original TES3MP team.
+
+**Mods** named in this repository belong to their authors. None is included, redistributed or modified here; get them from
+their own pages.
 
 Font licenses:
 

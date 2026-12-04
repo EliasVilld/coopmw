@@ -1,5 +1,5 @@
 #include "ObjectList.hpp"
-#include "GymConsole.hpp"
+#include "ClientExtension.hpp"
 #include "Main.hpp"
 #include "LuaHooks.hpp"
 #include "Networking.hpp"
@@ -947,7 +947,7 @@ void ObjectList::playObjectSounds(MWWorld::CellStore* cellStore)
             const MWWorld::Ptr localPtr = MWBase::Environment::get().getWorld()->getPlayerPtr();
             const float soundDistance = (ptrFound.getRefData().getPosition().asVec3()
                 - localPtr.getRefData().getPosition().asVec3()).length();
-            LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "Playing sound %s on %s volume=%.2f mode=%s distance=%d",
+            LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Playing sound %s on %s volume=%.2f mode=%s distance=%d",
                 baseObject.soundId.c_str(), objectDescription.c_str(), baseObject.volume,
                 playAtPosition ? "position" : "object", static_cast<int>(soundDistance));
 

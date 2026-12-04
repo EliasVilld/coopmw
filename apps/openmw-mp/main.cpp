@@ -149,9 +149,9 @@ int main(int argc, char *argv[])
     Settings::Manager mgr;
     Files::ConfigurationManager cfgMgr;
 
-    breakpad(boost::filesystem::path(cfgMgr.getLogPath()).string());
-
     auto variables = launchOptions(argc, argv, cfgMgr);
+    // tes3mp change (coop 0.52, T106): breakpad after the options, so that dumps follow --user-data
+    breakpad(boost::filesystem::path(cfgMgr.getLogPath()).string());
     loadSettings(cfgMgr);
 
     std::string versionStr(Version::getVersion());

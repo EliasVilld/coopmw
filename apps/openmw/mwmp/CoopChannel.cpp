@@ -7,7 +7,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "LocalPlayer.hpp"
-#include "GymConsole.hpp"
+#include "ClientExtension.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
 
@@ -68,7 +68,7 @@ bool mwmp::CoopChannel::send(const std::string& channel, const std::string& payl
     packet->setPriority(HIGH_PRIORITY);
 
     localPlayer->guiMessageBox = saved;
-    LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "[COOP] sent on %s: %s", channel.c_str(), preview(payload).c_str());
+    LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "[COOP] sent on %s: %s", channel.c_str(), preview(payload).c_str());
     return true;
 }
 
@@ -126,7 +126,7 @@ bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)
     const std::string sender = message.substr(first + 1, second - first - 1);
     const std::string payload = message.substr(second + 1);
 
-    LOG_MESSAGE_SIMPLE(GymConsole::traceLevel(), "[COOP] received on %s from '%s': %s", channel.c_str(),
+    LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "[COOP] received on %s from '%s': %s", channel.c_str(),
         sender.c_str(), preview(payload).c_str());
 
     const auto range = listeners().equal_range(channel);

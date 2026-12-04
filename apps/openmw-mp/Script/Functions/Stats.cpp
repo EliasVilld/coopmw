@@ -62,9 +62,13 @@ const char *StatsFunctions::GetSkillName(unsigned short skillId) noexcept
     if (skillId >= ESM::Skill::Length)
         return "invalid";
 
-    static std::string skillName;
-    skillName = ESM::Skill::indexToRefId(skillId).getRefIdString();
-    return skillName.c_str();
+    // tes3mp change (coop 0.52, T106): the 0.8.1 names (ESM::Skill::sSkillNames), not the 0.52 RefIds ("MediumArmor",
+    // "HandToHand"...): they are the keys of the player files and of the CoreScripts (BasePlayer:SaveSkills)
+    static const char *const skillNames[ESM::Skill::Length] = { "Block", "Armorer", "Mediumarmor", "Heavyarmor",
+        "Bluntweapon", "Longblade", "Axe", "Spear", "Athletics", "Enchant", "Destruction", "Alteration", "Illusion",
+        "Conjuration", "Mysticism", "Restoration", "Alchemy", "Unarmored", "Security", "Sneak", "Acrobatics",
+        "Lightarmor", "Shortblade", "Marksman", "Mercantile", "Speechcraft", "Handtohand" };
+    return skillNames[skillId];
 }
 
 const char *StatsFunctions::GetName(unsigned short pid) noexcept

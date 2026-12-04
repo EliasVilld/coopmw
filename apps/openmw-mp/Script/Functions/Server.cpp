@@ -162,6 +162,11 @@ void ServerFunctions::SetServerPassword(const char *password) noexcept
     mwmp::Networking::getPtr()->setServerPassword(password);
 }
 
+void ServerFunctions::SetMaxPlayers(unsigned int maxPlayers) noexcept
+{
+    mwmp::Networking::getPtr()->setMaxConnections(maxPlayers);
+}
+
 void ServerFunctions::SetDataFileEnforcementState(bool state) noexcept
 {
     mwmp::Networking::getPtr()->setDataFileEnforcementState(state);

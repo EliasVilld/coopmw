@@ -40,7 +40,7 @@ void PacketGameSettings::Packet(RakNet::BitStream *newBitstream, bool send)
     else
     {
         player->gameSettings.clear();
-        for (unsigned int n = 0; n < gameSettingCount; n++)
+        for (unsigned int n = 0, end = boundCount(gameSettingCount); n < end; n++)
         {
             RW(mapIndex, send, false);
             RW(mapValue, send, false);
@@ -64,7 +64,7 @@ void PacketGameSettings::Packet(RakNet::BitStream *newBitstream, bool send)
     else
     {
         player->vrSettings.clear();
-        for (unsigned int n = 0; n < vrSettingCount; n++)
+        for (unsigned int n = 0, end = boundCount(vrSettingCount); n < end; n++)
         {
             RW(mapIndex, send, false);
             RW(mapValue, send, false);

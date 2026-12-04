@@ -30,8 +30,10 @@ namespace mwmp
         std::pair<RakNet::SystemAddress, QueryData> update(const RakNet::SystemAddress& addr);
 
         // Ping all servers in parallel. Returns map of "host:port" -> ms (-1 = no response).
+        // T108a: answers, when given, receives the "TES3MP|<version>|<protocol>" answer of each server that sent one
         static std::map<std::string, int> pingServers(
-            const std::vector<std::pair<std::string, unsigned short>>& targets);
+            const std::vector<std::pair<std::string, unsigned short>>& targets,
+            std::map<std::string, std::string>* answers = nullptr);
 
         int status() const { return mStatus; }
 

@@ -28,7 +28,7 @@ void PacketWorldCollisionOverride::Packet(RakNet::BitStream *newBitstream, bool 
     if (!send)
     {
         worldstate->enforcedCollisionRefIds.clear();
-        worldstate->enforcedCollisionRefIds.resize(enforcedCollisionCount);
+        worldstate->enforcedCollisionRefIds.resize(boundCount(enforcedCollisionCount));
     }
 
     for (auto &&enforcedCollisionRefId : worldstate->enforcedCollisionRefIds)

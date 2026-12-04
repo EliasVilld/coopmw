@@ -2,6 +2,7 @@
 #include "../Packets/Player/PacketChatMessage.hpp"
 #include "../Packets/Player/PacketPlayerCharGen.hpp"
 #include "../Packets/Player/PacketGUIBoxes.hpp"
+#include "../Packets/Player/PacketCoopChannel.hpp"
 #include "../Packets/Player/PacketLoaded.hpp"
 #include "../Packets/Player/PacketGameSettings.hpp"
 #include "../Packets/Player/PacketPlayerSpellsActive.hpp"
@@ -57,6 +58,7 @@ mwmp::PlayerPacketController::PlayerPacketController(RakNet::RakPeerInterface *p
     AddPacket<PacketDisconnect>(&packets, peer);
     AddPacket<PacketChatMessage>(&packets, peer);
     AddPacket<PacketGUIBoxes>(&packets, peer);
+    AddPacket<PacketCoopChannel>(&packets, peer);
     AddPacket<PacketLoaded>(&packets, peer);
     AddPacket<PacketGameSettings>(&packets, peer);
     AddPacket<PacketPlayerSpellsActive>(&packets, peer);

@@ -32,6 +32,7 @@
     {"SetGameMode",                     ServerFunctions::SetGameMode},\
     {"SetHostname",                     ServerFunctions::SetHostname},\
     {"SetServerPassword",               ServerFunctions::SetServerPassword},\
+    {"SetMaxPlayers",                   ServerFunctions::SetMaxPlayers},\
     {"SetDataFileEnforcementState",     ServerFunctions::SetDataFileEnforcementState},\
     {"SetScriptErrorIgnoringState",     ServerFunctions::SetScriptErrorIgnoringState},\
     {"SetRuleString",                   ServerFunctions::SetRuleString},\
@@ -250,6 +251,15 @@ public:
     * \return void
     */
     static void SetServerPassword(const char *password) noexcept;
+
+    /**
+    * \brief Set the maximum number of players (T108b). Players already connected stay; a new connection beyond it
+    *        is refused as "server full".
+    *
+    * \param maxPlayers The maximum number of players.
+    * \return void
+    */
+    static void SetMaxPlayers(unsigned int maxPlayers) noexcept;
 
     /**
     * \brief Set the data file enforcement state of the server.

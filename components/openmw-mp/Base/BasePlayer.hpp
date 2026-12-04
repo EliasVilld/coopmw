@@ -188,6 +188,17 @@ namespace mwmp
 
         GUIMessageBox guiMessageBox;
 
+        // T108c: message of the coop channel (ID_COOP_CHANNEL). Client -> server: channel and payload; server ->
+        // client: channel, sender (a player's account name, empty for the server itself) and payload
+        struct CoopChannelMessage
+        {
+            std::string channel;
+            std::string sender;
+            std::string payload;
+        };
+
+        CoopChannelMessage coopChannel;
+
         // Track only the indexes of the attributes that have been changed,
         // with the attribute values themselves being stored in creatureStats.mAttributes
         std::vector<uint8_t> attributeIndexChanges;

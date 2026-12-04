@@ -24,7 +24,7 @@ void PacketActorSpellsActive::Actor(BaseActor &actor, bool send)
     if (!send)
     {
         actor.spellsActiveChanges.activeSpells.clear();
-        actor.spellsActiveChanges.activeSpells.resize(count);
+        actor.spellsActiveChanges.activeSpells.resize(boundCount(count));
     }
 
     for (auto&& activeSpell : actor.spellsActiveChanges.activeSpells)
@@ -63,7 +63,7 @@ void PacketActorSpellsActive::Actor(BaseActor &actor, bool send)
         if (!send)
         {
             activeSpell.params.mEffects.clear();
-            activeSpell.params.mEffects.resize(effectCount);
+            activeSpell.params.mEffects.resize(boundCount(effectCount));
         }
 
         for (auto&& effect : activeSpell.params.mEffects)

@@ -41,7 +41,6 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "LocalPlayer.hpp"
-#include "CoopChannel.hpp"
 #include "Disposition.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
@@ -127,7 +126,6 @@ void LocalPlayer::update()
         updateBounty();
         updateReputation();
     }
-    CoopChannel::update(); // coop 0.52, P28 batch (e): tells the server scripts this is a coop client
     Disposition::update(); // coop 0.52, P33: asks the server for the NPC dispositions once logged in
 }
 
@@ -1298,7 +1296,7 @@ void LocalPlayer::setClass()
             MWBase::Environment::get().getMechanicsManager()->setPlayerClass(charClass.mId);
         }
         else
-            LOG_APPEND(TimedLog::LOG_INFO, "- Ignored invalid default class %s", charClass.mId.getRefIdString().c_str());
+            LOG_APPEND(TimedLog::LOG_INFO, "- Ignored invalid default class %s", charClass.mId.toDebugString().c_str());
     }
 }
 
@@ -1659,7 +1657,11 @@ void LocalPlayer::sendClass()
     const ESM::NPC *npcBase = world->getPlayerPtr().get<ESM::NPC>()->mBase;
     const ESM::Class *esmClass = world->getStore().get<ESM::Class>().find(npcBase->mClass);
 
-    if (npcBase->mClass.getRefIdString().find("$dynamic") != std::string::npos) // custom class
+    // coop 0.52 (P179): a class made in the class creation dialog has a generated id ("Generated:0x2"), on which
+    // getRefIdString() throws; the exception came back every frame and character generation never finished
+    if (npcBase->mClass.is<ESM::GeneratedRefId>()
+        || (npcBase->mClass.is<ESM::StringRefId>()
+            && npcBase->mClass.getRefIdString().find("$dynamic") != std::string::npos)) // custom class
     {
         charClass.mId = ESM::RefId{};
         charClass.mName = esmClass->mName;

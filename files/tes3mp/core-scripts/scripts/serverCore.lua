@@ -170,7 +170,7 @@ function OnServerInit()
 
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnServerInit\"")
 
-    local expectedVersionPrefix = "1.0.0"
+    local expectedVersionPrefix = "0.9" -- MWNet coop: our server is TES3MP 0.9 (protocol 13 and later)
     local serverVersion = tes3mp.GetServerVersion()
 
     if string.sub(serverVersion, 1, string.len(expectedVersionPrefix)) ~= expectedVersionPrefix then
@@ -685,6 +685,13 @@ end
 function OnGUIAction(pid, idGui, data)
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnGUIAction\" for " .. logicHandler.GetChatName(pid))
     eventHandler.OnGUIAction(pid, idGui, data)
+end
+
+-- MWNet coop (protocol 13): a message of the coop channel (ID_COOP_CHANNEL) from a client. No default handling: the
+-- scripts register their handler with customEventHooks (custom/coopchannel.lua)
+function OnCoopChannel(pid, channel, payload)
+    local eventStatus = customEventHooks.triggerValidators("OnCoopChannel", {pid, channel, payload})
+    customEventHooks.triggerHandlers("OnCoopChannel", eventStatus, {pid, channel, payload})
 end
 
 function OnMpNumIncrement(currentMpNum)

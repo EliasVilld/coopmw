@@ -38,7 +38,7 @@ void PacketPlayerAttribute::Packet(RakNet::BitStream *newBitstream, bool send)
         if (!send)
         {
             player->attributeIndexChanges.clear();
-            player->attributeIndexChanges.resize(count);
+            player->attributeIndexChanges.resize(boundCount(count));
         }
 
         for (auto &&attributeIndex : player->attributeIndexChanges)

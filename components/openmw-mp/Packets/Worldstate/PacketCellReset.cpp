@@ -23,7 +23,7 @@ void PacketCellReset::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         worldstate->cellsToReset.clear();
-        worldstate->cellsToReset.resize(cellCount);
+        worldstate->cellsToReset.resize(boundCount(cellCount));
     }
 
     for (auto &&cellToReset : worldstate->cellsToReset)

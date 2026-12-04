@@ -22,7 +22,7 @@ void PacketPlayerBook::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         player->bookChanges.clear();
-        player->bookChanges.resize(count);
+        player->bookChanges.resize(boundCount(count));
     }
 
     for (auto &&book : player->bookChanges)

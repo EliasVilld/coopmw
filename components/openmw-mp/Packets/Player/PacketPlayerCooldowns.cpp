@@ -22,7 +22,7 @@ void PacketPlayerCooldowns::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         player->cooldownChanges.clear();
-        player->cooldownChanges.resize(count);
+        player->cooldownChanges.resize(boundCount(count));
     }
 
     for (auto &&spell : player->cooldownChanges)

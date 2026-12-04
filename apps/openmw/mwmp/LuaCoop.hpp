@@ -30,7 +30,7 @@ namespace mwmp
     //   coop.request(channel, payload) -> sends payload to the server scripts on this channel (CoopChannel). A server
     //                                     script handling the channel decides; otherwise the server relays it to
     //                                     every coop client, the sender included. Offline: delivered locally.
-    //                                     The engine's channels coop.hitresult and coop.hello are refused (D4).
+    //                                     The engine's channel coop.hitresult is refused (D4).
     // Received messages become the event "CoopMessage" {channel, sender, payload}, sent to the global scripts and
     // to the local player's scripts (sender: account name, "" for the server or offline).
     // The engine's own channel "coop.hitresult" (mwmp/HitResult.hpp) reaches CoopMessage too: mods may read it.

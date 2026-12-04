@@ -23,7 +23,7 @@ void PacketClientScriptSettings::Packet(RakNet::BitStream *newBitstream, bool se
     if (!send)
     {
         worldstate->synchronizedClientScriptIds.clear();
-        worldstate->synchronizedClientScriptIds.resize(clientScriptsCount);
+        worldstate->synchronizedClientScriptIds.resize(boundCount(clientScriptsCount));
     }
 
     for (auto &&clientScriptId : worldstate->synchronizedClientScriptIds)
@@ -41,7 +41,7 @@ void PacketClientScriptSettings::Packet(RakNet::BitStream *newBitstream, bool se
     if (!send)
     {
         worldstate->synchronizedClientGlobalIds.clear();
-        worldstate->synchronizedClientGlobalIds.resize(clientGlobalsCount);
+        worldstate->synchronizedClientGlobalIds.resize(boundCount(clientGlobalsCount));
     }
 
     for (auto &&clientGlobalId : worldstate->synchronizedClientGlobalIds)

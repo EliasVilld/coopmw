@@ -24,7 +24,7 @@ void PacketPlayerFaction::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         player->factionChanges.factions.clear();
-        player->factionChanges.factions.resize(count);
+        player->factionChanges.factions.resize(boundCount(count));
     }
 
     for (auto &&faction : player->factionChanges.factions)

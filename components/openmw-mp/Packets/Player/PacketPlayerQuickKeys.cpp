@@ -22,7 +22,7 @@ void PacketPlayerQuickKeys::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         player->quickKeyChanges.clear();
-        player->quickKeyChanges.resize(count);
+        player->quickKeyChanges.resize(boundCount(count));
     }
 
     for (auto &&quickKey : player->quickKeyChanges)

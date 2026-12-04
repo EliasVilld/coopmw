@@ -184,6 +184,7 @@ public:
             {"OnPlayerSendMessage",      Callback<unsigned short, const char*>()},
             {"OnPlayerEndCharGen",       Callback<unsigned short>()},
             {"OnGUIAction",              Callback<unsigned short, int, const char*>()},
+            {"OnCoopChannel",            Callback<unsigned short, const char*, const char*>()}, // T108c
             {"OnWorldKillCount",         Callback<unsigned short>()},
             {"OnWorldMap",               Callback<unsigned short>()},
             {"OnWorldWeather",           Callback<unsigned short>()},

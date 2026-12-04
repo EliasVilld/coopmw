@@ -4,6 +4,7 @@
 #include <vector>
 
 #include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/Packets/Player/PacketCoopChannel.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "LocalPlayer.hpp"
@@ -34,14 +35,6 @@ namespace
         return instance;
     }
 
-    // Last real message box received (not a channel message): restored after a channel message so that the
-    // answer to a dialog still open goes out with its own id and type
-    mwmp::BasePlayer::GUIMessageBox& lastDialog()
-    {
-        static mwmp::BasePlayer::GUIMessageBox instance;
-        return instance;
-    }
-
     bool isOnline()
     {
         return mwmp::Main::isConnected() && mwmp::Main::get().getLocalPlayer()->isLoggedIn();
@@ -50,24 +43,26 @@ namespace
 
 bool mwmp::CoopChannel::send(const std::string& channel, const std::string& payload)
 {
-    if (!isOnline() || channel.empty() || channel.find('\n') != std::string::npos)
+    if (!isOnline() || channel.empty() || channel.size() > PacketCoopChannel::MaxChannelSize)
         return false;
+    if (payload.size() > PacketCoopChannel::MaxPayloadSize)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "[COOP] message on %s not sent: payload of %zu bytes, limit %zu",
+            channel.c_str(), payload.size(), PacketCoopChannel::MaxPayloadSize);
+        return false;
+    }
 
     LocalPlayer* localPlayer = Main::get().getLocalPlayer();
-    const BasePlayer::GUIMessageBox saved = localPlayer->guiMessageBox;
+    localPlayer->coopChannel.channel = channel;
+    localPlayer->coopChannel.sender.clear();
+    localPlayer->coopChannel.payload = payload;
 
-    localPlayer->guiMessageBox.id = Id;
-    localPlayer->guiMessageBox.type = BasePlayer::GUIMessageBox::MessageBox;
-    localPlayer->guiMessageBox.label.clear();
-    localPlayer->guiMessageBox.data = channel + "\n" + payload;
-
-    PlayerPacket* packet = Main::get().getNetworking()->getPlayerPacket(ID_GUI_MESSAGEBOX);
+    PlayerPacket* packet = Main::get().getNetworking()->getPlayerPacket(ID_COOP_CHANNEL);
     packet->setPlayer(localPlayer);
     packet->setPriority(IMMEDIATE_PRIORITY); // T80: hit results and mods' messages at once
     packet->Send();
     packet->setPriority(HIGH_PRIORITY);
 
-    localPlayer->guiMessageBox = saved;
     LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "[COOP] sent on %s: %s", channel.c_str(), preview(payload).c_str());
     return true;
 }
@@ -82,49 +77,16 @@ void mwmp::CoopChannel::addAnyListener(AnyListener listener)
     anyListeners().push_back(std::move(listener));
 }
 
-namespace
+bool mwmp::CoopChannel::isOpen()
 {
-    bool sGreeted = false; // coop.hello sent to the current server
+    return isOnline();
 }
 
-void mwmp::CoopChannel::update()
+void mwmp::CoopChannel::receive(const BasePlayer::CoopChannelMessage& message)
 {
-    if (!sGreeted && isOnline())
-        sGreeted = send("coop.hello", "");
-}
-
-bool mwmp::CoopChannel::isGreeted()
-{
-    return sGreeted;
-}
-
-void mwmp::CoopChannel::reset()
-{
-    sGreeted = false;
-    lastDialog() = BasePlayer::GUIMessageBox();
-}
-
-bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)
-{
-    if (box.id != Id)
-    {
-        lastDialog() = box;
-        return false;
-    }
-
-    const std::string message = box.label;
-    box = lastDialog();
-
-    const size_t first = message.find('\n');
-    const size_t second = first == std::string::npos ? std::string::npos : message.find('\n', first + 1);
-    if (second == std::string::npos)
-    {
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "[COOP] malformed channel message ignored");
-        return true;
-    }
-    const std::string channel = message.substr(0, first);
-    const std::string sender = message.substr(first + 1, second - first - 1);
-    const std::string payload = message.substr(second + 1);
+    const std::string& channel = message.channel;
+    const std::string& sender = message.sender;
+    const std::string& payload = message.payload;
 
     LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "[COOP] received on %s from '%s': %s", channel.c_str(),
         sender.c_str(), preview(payload).c_str());
@@ -134,5 +96,4 @@ bool mwmp::CoopChannel::receive(BasePlayer::GUIMessageBox& box)
         it->second(sender, payload);
     for (const AnyListener& listener : anyListeners())
         listener(channel, sender, payload);
-    return true;
 }

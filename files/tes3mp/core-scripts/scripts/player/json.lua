@@ -60,6 +60,8 @@ function Player:LoadFromDrive()
         if self.data.login.password ~= nil and self.data.login.passwordHash == nil then
             self:ConvertPlaintextPassword()
         end
+
+        self:MigrateStatNames()
     end
 end
 

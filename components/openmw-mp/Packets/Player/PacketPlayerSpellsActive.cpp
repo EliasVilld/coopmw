@@ -25,7 +25,7 @@ void PacketPlayerSpellsActive::Packet(RakNet::BitStream *newBitstream, bool send
     if (!send)
     {
         player->spellsActiveChanges.activeSpells.clear();
-        player->spellsActiveChanges.activeSpells.resize(count);
+        player->spellsActiveChanges.activeSpells.resize(boundCount(count));
     }
 
     for (auto&& activeSpell : player->spellsActiveChanges.activeSpells)
@@ -64,7 +64,7 @@ void PacketPlayerSpellsActive::Packet(RakNet::BitStream *newBitstream, bool send
         if (!send)
         {
             activeSpell.params.mEffects.clear();
-            activeSpell.params.mEffects.resize(effectCount);
+            activeSpell.params.mEffects.resize(boundCount(effectCount));
         }
 
         for (auto&& effect : activeSpell.params.mEffects)

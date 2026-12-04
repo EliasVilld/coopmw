@@ -284,11 +284,7 @@ function BasePlayer:FinishLogin()
             self:LoadReputation()
         end
 
-		if config.shareKills == true then
-			WorldInstance:LoadKills(self.pid)
-		else
-			self:LoadKills(self.pid, false)
-		end	
+        WorldInstance:LoadKills(self.pid)
 
         self:LoadSpecialStates()
 
@@ -380,11 +376,7 @@ function BasePlayer:EndCharGen()
         WorldInstance:LoadTopics(self.pid)
     end
 
-	if config.shareKills == true then
-		WorldInstance:LoadKills(self.pid)
-	else
-		self:LoadKills(self.pid, false)
-	end	
+    WorldInstance:LoadKills(self.pid)
 
     if spawnUsed ~= nil and spawnUsed.cellDescription ~= nil then
         tes3mp.SetCell(self.pid, spawnUsed.cellDescription)
@@ -514,6 +506,86 @@ end
 
 function BasePlayer:LoadFromDrive()
     error("Not implemented")
+end
+
+-- coop 0.52 (T108d): game names on the server always come from OpenMW 0.52 (tes3mp.GetSkillName gives "MediumArmor",
+-- "HandToHand"...). A player file saved with the 0.8.1 names ("Mediumarmor", "Handtohand"...) has its keys renamed
+-- once, when loaded, matching names without regard to case; values are kept. Set config.migrateLegacyStatNames to
+-- false to turn it off. Returns the number of renamed names.
+local function migrateNameKeys(nameTable, getId, getName)
+    local renamed = 0
+    if type(nameTable) ~= "table" then return renamed end
+
+    local keys = {}
+    for key in pairs(nameTable) do
+        if type(key) == "string" then table.insert(keys, key) end
+    end
+
+    for _, key in ipairs(keys) do
+        local id = getId(key)
+        if id ~= nil and id >= 0 then
+            local name = getName(id)
+            if name ~= key then
+                if nameTable[name] == nil then
+                    nameTable[name] = nameTable[key]
+                else
+                    tes3mp.LogMessage(enumerations.log.WARN, "[StatNames] both " .. key .. " and " .. name ..
+                        " found, kept " .. name)
+                end
+                nameTable[key] = nil
+                renamed = renamed + 1
+            end
+        end
+    end
+
+    return renamed
+end
+
+local function migrateNameList(list, getId, getName)
+    if type(list) ~= "string" or list == "" then return list, 0 end
+    local names = {}
+    local renamed = 0
+    for value in string.gmatch(list, patterns.commaSplit) do
+        local id = getId(value)
+        if id ~= nil and id >= 0 and getName(id) ~= value then
+            value = getName(id)
+            renamed = renamed + 1
+        end
+        table.insert(names, value)
+    end
+    return table.concat(names, ", "), renamed
+end
+
+function BasePlayer:MigrateStatNames()
+    if config.migrateLegacyStatNames == false or self.data == nil then return 0 end
+
+    local skillId = function(name) return tes3mp.GetSkillId(name) end
+    local skillName = function(id) return tes3mp.GetSkillName(id) end
+    local attributeId = function(name) return tes3mp.GetAttributeId(name) end
+    local attributeName = function(id) return tes3mp.GetAttributeName(id) end
+
+    local renamed = migrateNameKeys(self.data.skills, skillId, skillName)
+    renamed = renamed + migrateNameKeys(self.data.skillProgress, skillId, skillName)
+    renamed = renamed + migrateNameKeys(self.data.attributes, attributeId, attributeName)
+    renamed = renamed + migrateNameKeys(self.data.attributeSkillIncreases, attributeId, attributeName)
+
+    if type(self.data.customClass) == "table" then
+        local class = self.data.customClass
+        local count
+        class.majorSkills, count = migrateNameList(class.majorSkills, skillId, skillName)
+        renamed = renamed + count
+        class.minorSkills, count = migrateNameList(class.minorSkills, skillId, skillName)
+        renamed = renamed + count
+        class.majorAttributes, count = migrateNameList(class.majorAttributes, attributeId, attributeName)
+        renamed = renamed + count
+    end
+
+    if renamed > 0 then
+        tes3mp.LogMessage(enumerations.log.INFO, "[StatNames] migrated " .. renamed ..
+            " 0.8.1 name(s) to the OpenMW names for " .. tostring(self.accountName))
+    end
+
+    return renamed
 end
 
 function BasePlayer:SaveLogin()
@@ -1491,21 +1563,6 @@ end
 
 function BasePlayer:SaveClientScriptGlobal(variables)
     stateHelper:SaveClientScriptGlobal(self, variables)
-end
-
-function BasePlayer:LoadKills(pid, forEveryone)
-    
-    if self.data.kills == nil then
-        self.data.kills = {}
-    end    
-    
-    tes3mp.ClearKillChanges()
-    
-    for refId, killCount in pairs(self.data.kills) do
-        tes3mp.AddKill(refId, killCount)
-    end
-
-    tes3mp.SendWorldKillCount(pid, forEveryone)
 end
 
 function BasePlayer:LoadDestinationOverrides(pid)

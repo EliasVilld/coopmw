@@ -654,7 +654,7 @@ function commandHandler.ProcessCommand(pid, cmd)
         elseif refId ~= nil and cmd[3] == "off" then
             collisionState = false
         else
-            Players[pid]:Message("Use /overridecollision <refId> on/off\n")
+            Players[pid]:Message("Use /addcollision <refId> on/off\n")
             return false
         end
 
@@ -689,12 +689,6 @@ function commandHandler.ProcessCommand(pid, cmd)
             local wasLoaded = false
 
             if package.loaded[scriptName] then
-                
-                if type(package.loaded[scriptName]) ~= "table" then
-		    Players[pid]:Message(scriptName .. " was already loaded but it is not a valid lua module and thus cannot be properly reloaded.\n")
-		    return
-		end
-                
                 Players[pid]:Message(scriptName .. " was already loaded, so it is being reloaded.\n")
                 wasLoaded = true
             end
@@ -737,7 +731,7 @@ function commandHandler.ProcessCommand(pid, cmd)
             end
         end
 
-    elseif cmd[1] == "resetkills" and moderator and config.shareKills == true then
+    elseif cmd[1] == "resetkills" and moderator then
 
         -- Set all currently recorded kills to 0 for connected players
         for refId, killCount in pairs(WorldInstance.data.kills) do
@@ -747,21 +741,7 @@ function commandHandler.ProcessCommand(pid, cmd)
         WorldInstance:QuicksaveToDrive()
         WorldInstance:LoadKills(pid, true)
         tes3mp.SendMessage(pid, "All the kill counts for creatures and NPCs have been reset.\n", true)
-        
-    elseif cmd[1] == "resetkills" and config.shareKills == false then
-	
-		if Players[pid].data.kills == nil then
-			Players[pid].data.kills = {}
-		end
-        -- Set all currently recorded kills to 0 for players
-        for refId, killCount in pairs(Players[pid].data.kills) do
-            Players[pid].data.kills[refId] = 0
-        end
 
-        Players[pid]:QuicksaveToDrive()
-        Players[pid]:LoadKills(pid, false)
-        tes3mp.SendMessage(pid, "All the kill counts for creatures and NPCs have been reset.\n", false)
-        
     elseif cmd[1] == "suicide" then
         if config.allowSuicideCommand == true then
             tes3mp.SetHealthCurrent(pid, 0)
@@ -1099,7 +1079,7 @@ function commandHandler.StoreRecord(pid, cmd)
                 Players[pid]:Message("Please provide the minimum number of arguments required.\n")
                 return
             else
-                inputConcatenation = tableHelper.concatenateFromIndex(cmd, 5, ",")
+                inputConcatenation = tableHelper.concatenateFromIndex(cmd, 5)
                 inputValues = tableHelper.getTableFromCommaSplit(inputConcatenation)
             end
 

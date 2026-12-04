@@ -1,16 +1,20 @@
 #ifndef OPENMW_VERSION_HPP
 #define OPENMW_VERSION_HPP
 
-// coop: same version string as the official 0.8.1 server, so that clients built from this
-// branch can join it (connection password = TES3MP_VERSION + TES3MP_PROTO_VERSION + compat hash).
-#define TES3MP_VERSION "0.8.1"
-#define TES3MP_PROTO_VERSION 10
+// T108a: our own protocol, no longer compatible with TES3MP 0.8.1 (protocol 10; 11 was used by an earlier branch).
+// A client and a server join only when version, protocol and build hash all match (VersionCheck.hpp).
+#define TES3MP_VERSION "0.9.0"
+#define TES3MP_PROTO_VERSION 13 // T108c: ID_COOP_CHANNEL
+#define TES3MP_PROTOCOL_HASH "mwnet-coop-p13"
 
-// Commit hash used in the RakNet connection password. Must match on client and server.
-// Empty string matches original TES3MP 0.8.1 public servers.
-#ifndef TES3MP_COMPAT_COMMITHASH
-#define TES3MP_COMPAT_COMMITHASH ""
-#endif
+// RakNet connection password: fixed for every version of ours, never to change. It only keeps out TES3MP 0.8.1 and
+// other programs; our versions are told apart by the version packet (VersionCheck.hpp), which gives a clear message
+#define TES3MP_CONNECTION_PASSWORD "MWNet-Coop"
+
+// The server answers unconnected pings with "TES3MP|<version>|<protocol>" (server browser)
+#define TES3MP_STRINGIFY_VALUE(x) #x
+#define TES3MP_STRINGIFY(x) TES3MP_STRINGIFY_VALUE(x)
+#define TES3MP_PING_RESPONSE "TES3MP|" TES3MP_VERSION "|" TES3MP_STRINGIFY(TES3MP_PROTO_VERSION)
 
 #define TES3MP_DEFAULT_PASSW "blankpassword"
 #define TES3MP_MASTERSERVER_PASSW "12345"

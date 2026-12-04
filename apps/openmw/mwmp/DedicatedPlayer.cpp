@@ -32,6 +32,7 @@
 #include "../mwworld/action.hpp"
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/customdata.hpp"
+#include "../mwworld/esmstore.hpp"
 #include "../mwworld/inventorystore.hpp"
 #include "../mwworld/player.hpp"
 #include "../mwworld/worldimp.hpp"
@@ -210,6 +211,45 @@ void DedicatedPlayer::setBaseInfo()
     }
 
     previousRace = npc.mRace.getRefIdString();
+}
+
+void DedicatedPlayer::setClass()
+{
+    // coop 0.52 (P179): npc starts as a copy of the local player's record, so it carried the local player's class
+    MWWorld::ESMStore& store = *MWBase::Environment::get().getESMStore();
+
+    if (charClass.mId.empty() && charClass.mName.empty())
+        return; // nothing chosen yet
+    if (charClass.mId.empty()) // custom class: a local record holding it, like the class creation dialog makes
+    {
+        ESM::Class customClass = charClass;
+        customClass.mData.mIsPlayable = 0x1;
+
+        if (!customClassId.empty() && store.get<ESM::Class>().search(customClassId))
+        {
+            customClass.mId = customClassId;
+            store.overrideRecord(customClass);
+        }
+        else
+            customClassId = store.insert(customClass)->mId;
+
+        npc.mClass = customClassId;
+    }
+    else if (store.get<ESM::Class>().search(charClass.mId))
+        npc.mClass = charClass.mId;
+    else
+    {
+        LOG_APPEND(TimedLog::LOG_INFO, "- Ignored invalid default class %s for %s",
+            charClass.mId.toDebugString().c_str(), npc.mName.c_str());
+        return;
+    }
+
+    LOG_APPEND(TimedLog::LOG_INFO, "- %s has class %s (%s)", npc.mName.c_str(), npc.mClass.toDebugString().c_str(),
+        store.get<ESM::Class>().find(npc.mClass)->mName.c_str());
+
+    // Before the first ID_PLAYER_BASEINFO there is no reference yet: it is made with this class
+    if (reference)
+        setBaseInfo();
 }
 
 void DedicatedPlayer::setStatsDynamic()

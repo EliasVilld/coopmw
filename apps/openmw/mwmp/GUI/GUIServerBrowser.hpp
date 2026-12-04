@@ -26,6 +26,11 @@ namespace mwmp
         RakNet::SystemAddress    addrRak;
         QueryData                queryData;
         int                      ping = -1;
+        // T108b: version and protocol (protocol -1: unknown, the server did not answer our ping)
+        std::string              version;
+        int                      protocol = -1;
+        bool                     compatible = false;
+        bool                     favorite = false;
     };
 
     class GUIServerBrowser : public MWGui::WindowModal
@@ -39,8 +44,17 @@ namespace mwmp
         // Same path as the Connect button (gym command "connect", P115)
         void doConnect(const std::string& addr);
 
+        // T108b: same paths as the buttons (gym command "browser")
+        void cancel();
+        bool addFavorite(const std::string& addr);
+        bool removeFavorite(const std::string& addr);
+        void setShowIncompatible(bool show);
+        // T108b: one line per listed server, then the status, the filter and the favourites (gym command "browser")
+        std::string describe() const;
+
     private:
         MyGUI::ListBox*      mServerList;
+        MyGUI::TextBox*      mColHeaderVersion;
         MyGUI::TextBox*      mColHeaderPlayers;
         MyGUI::TextBox*      mColHeaderPing;
         MyGUI::TextBox*      mColHeaderGamemode;
@@ -53,6 +67,9 @@ namespace mwmp
         MyGUI::Button*       mButtonRefresh;
         MyGUI::Button*       mButtonConnect;
         MyGUI::Button*       mButtonCancel;
+        MyGUI::Button*       mButtonAddFavorite;
+        MyGUI::Button*       mButtonRemoveFavorite;
+        MyGUI::Button*       mButtonFilter;
         MyGUI::TextBox*      mStatusLabel;
 
         std::vector<BrowserServerEntry> mServers;       // main-thread only
@@ -65,6 +82,21 @@ namespace mwmp
         std::map<std::string, int> mPendingPings;
         float mPingTimer { 0.f };
         int mSelectedIndex { -1 };
+
+        // T108b: favourites and filter, kept in mwnet-browser.cfg next to tes3mp-client.cfg (our config folder)
+        std::vector<std::string> mFavorites;
+        bool mShowIncompatible { false };
+        bool mRefreshPending { false };
+        std::string mError; // last refusal or failure, shown until the next refresh or connection
+        MyGUI::IntSize mViewSize; // P176: recentred when the game window size changes
+
+        void loadPreferences();
+        void savePreferences() const;
+        void showError(const std::string& error);
+        void updateStatus();
+        void onAddFavoriteClicked(MyGUI::Widget* sender);
+        void onRemoveFavoriteClicked(MyGUI::Widget* sender);
+        void onFilterClicked(MyGUI::Widget* sender);
 
         void onServerSelected(MyGUI::ListBox* sender, size_t index);
         void startPingRefresh();

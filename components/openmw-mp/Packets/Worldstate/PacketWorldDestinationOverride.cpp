@@ -42,7 +42,7 @@ void PacketWorldDestinationOverride::Packet(RakNet::BitStream *newBitstream, boo
     }
     else
     {
-        for (unsigned int n = 0; n < destinationCount; n++)
+        for (unsigned int n = 0, end = boundCount(destinationCount); n < end; n++)
         {
             RW(mapIndex, send, false);
             RW(mapValue, send, false);

@@ -29,7 +29,13 @@ bool ActorProcessor::Process(RakNet::Packet &packet, BaseActorList &actorList) n
             actorList.isValid = true;
 
             if (!processor.second->avoidReading)
+                {
+
                 myPacket->Read();
+
+                actorList.isValid = actorList.isValid && myPacket->isPacketValid(); // T108a: truncated or oversized packet
+
+            }
 
             if (actorList.isValid)
                 processor.second->Do(*myPacket, *player, actorList);

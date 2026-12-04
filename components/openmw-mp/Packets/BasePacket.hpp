@@ -53,13 +53,35 @@ namespace mwmp
         }
 
     protected:
+        // T108a (protocol 12): a read past the end of the packet marks it invalid; processors drop invalid packets
+        bool checkRead(bool result)
+        {
+            if (!result)
+                packetValid = false;
+            return result;
+        }
+
+        // T108a: an element count read from the network can not exceed the bytes left in the packet (each element
+        // takes at least one byte); a larger count marks the packet invalid and is read as 0, so that no oversized
+        // vector is allocated
+        template<class CountType>
+        CountType boundCount(CountType &count)
+        {
+            if (count < 0 || static_cast<uint64_t>(count) > BITS_TO_BYTES(bs->GetNumberOfUnreadBits()))
+            {
+                packetValid = false;
+                count = 0;
+            }
+            return count;
+        }
+
         template<class templateType>
         bool RW(templateType &data, uint32_t size, bool write)
         {
             if (write)
                 bs->Write(data, size);
             else
-                return bs->Read(data, size);
+                return checkRead(bs->Read(data, size));
             return true;
         }
 
@@ -81,9 +103,9 @@ namespace mwmp
             else
             {
                 if (compress)
-                    return bs->ReadCompressed(data);
+                    return checkRead(bs->ReadCompressed(data));
                 else
-                    return bs->Read(data);
+                    return checkRead(bs->Read(data));
             }
         }
 
@@ -92,7 +114,7 @@ namespace mwmp
             if (write)
                 bs->Write(data);
             else
-                return bs->Read(data);
+                return checkRead(bs->Read(data));
             return true;
         }
 
@@ -128,7 +150,7 @@ namespace mwmp
                 else
                     str = std::string();
             }
-            return res;
+            return checkRead(res);
         }
 
         bool RW(ESM::RefId &refId, bool write, bool compress = false)

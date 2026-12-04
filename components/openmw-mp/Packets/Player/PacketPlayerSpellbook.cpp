@@ -24,7 +24,7 @@ void PacketPlayerSpellbook::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         player->spellbookChanges.spells.clear();
-        player->spellbookChanges.spells.resize(count);
+        player->spellbookChanges.spells.resize(boundCount(count));
     }
 
     for (auto &&spell : player->spellbookChanges.spells)

@@ -35,6 +35,7 @@ namespace  mwmp
 
         unsigned short numberOfConnections() const;
         unsigned int maxConnections() const;
+        void setMaxConnections(unsigned int count); // T108b: new connections beyond it get "server full"
         int getAvgPing(RakNet::AddressOrGUID) const;
         unsigned short getPort() const;
 

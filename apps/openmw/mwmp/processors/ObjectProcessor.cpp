@@ -34,7 +34,13 @@ bool ObjectProcessor::Process(RakNet::Packet &packet, ObjectList &objectList)
             objectList.isValid = true;
 
             if (!request && !processor.second->avoidReading)
+                {
+
                 myPacket->Read();
+
+                objectList.isValid = objectList.isValid && myPacket->isPacketValid(); // T108a: truncated or oversized packet
+
+            }
 
             if (objectList.isValid)
                 processor.second->Do(*myPacket, objectList);

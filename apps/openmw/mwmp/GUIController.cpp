@@ -142,7 +142,10 @@ void mwmp::GUIController::showServerBrowser()
     else
         mServerBrowser->refresh();
 
-    mServerBrowser->setVisible(true);
+    // T108b: shown again while visible, it was pushed twice on the modal stack; once destroyed, the copy left there
+    // crashed WindowManager::update
+    if (!mServerBrowser->isVisible())
+        mServerBrowser->setVisible(true);
 }
 
 void mwmp::GUIController::showDialogList(const mwmp::BasePlayer::GUIMessageBox &guiMessageBox)

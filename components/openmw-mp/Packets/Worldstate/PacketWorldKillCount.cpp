@@ -23,7 +23,7 @@ void PacketWorldKillCount::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         worldstate->killChanges.clear();
-        worldstate->killChanges.resize(killChangesCount);
+        worldstate->killChanges.resize(boundCount(killChangesCount));
     }
 
     for (auto &&killChange : worldstate->killChanges)

@@ -33,6 +33,7 @@ end
 
 function Player:LoadFromDrive()
     self.data = Database:LoadPlayer(self.dbPid, self.data)
+    self:MigrateStatNames()
 end
 
 function Player:GetDatabaseId()

@@ -23,7 +23,7 @@ void PacketWorldMap::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         worldstate->mapTiles.clear();
-        worldstate->mapTiles.resize(changesCount);
+        worldstate->mapTiles.resize(boundCount(changesCount));
     }
 
     for (auto &&mapTile : worldstate->mapTiles)
@@ -49,7 +49,7 @@ void PacketWorldMap::Packet(RakNet::BitStream *newBitstream, bool send)
         if (!send)
         {
             mapTile.imageData.clear();
-            mapTile.imageData.resize(imageDataSize);
+            mapTile.imageData.resize(boundCount(imageDataSize));
         }
 
         for (auto &&imageChar : mapTile.imageData)

@@ -15,6 +15,11 @@
             <Property key="TextAlign" value="Left"/>
             <Property key="FontName" value="MonoFont"/>
         </Widget>
+        <Widget type="TextBox" skin="ProgressText" position="260 30 70 18" align="Left Top" name="ColHeaderVersion">
+            <Property key="Caption" value="Version"/>
+            <Property key="TextAlign" value="Left"/>
+            <Property key="FontName" value="MonoFont"/>
+        </Widget>
         <Widget type="TextBox" skin="ProgressText" position="303 30 62 18" align="Left Top" name="ColHeaderPlayers">
             <Property key="Caption" value="Players"/>
             <Property key="TextAlign" value="Left"/>
@@ -78,8 +83,22 @@
             <Property key="Caption" value="Cancel"/>
         </Widget>
 
+        <!-- Favourites and filter (T108b) -->
+        <Widget type="AutoSizedButton" skin="MW_Button" position="8 470 120 28" align="Left Bottom" name="ButtonAddFavorite">
+            <Property key="ExpandDirection" value="Right"/>
+            <Property key="Caption" value="Add to favourites"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="200 470 120 28" align="Left Bottom" name="ButtonRemoveFavorite">
+            <Property key="ExpandDirection" value="Right"/>
+            <Property key="Caption" value="Remove from favourites"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="430 470 120 28" align="Left Bottom" name="ButtonFilter">
+            <Property key="ExpandDirection" value="Right"/>
+            <Property key="Caption" value="Incompatible: hidden"/>
+        </Widget>
+
         <!-- Status label -->
-        <Widget type="TextBox" skin="ProgressText" position="8 474 844 20" align="Left Bottom HStretch" name="StatusLabel">
+        <Widget type="TextBox" skin="ProgressText" position="8 506 844 20" align="Left Bottom HStretch" name="StatusLabel">
             <Property key="Caption" value="Querying master server..."/>
             <Property key="TextAlign" value="Left"/>
         </Widget>

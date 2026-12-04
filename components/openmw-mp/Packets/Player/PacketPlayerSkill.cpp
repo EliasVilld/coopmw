@@ -37,7 +37,7 @@ void PacketPlayerSkill::Packet(RakNet::BitStream *newBitstream, bool send)
         if (!send)
         {
             player->skillIndexChanges.clear();
-            player->skillIndexChanges.resize(count);
+            player->skillIndexChanges.resize(boundCount(count));
         }
 
         for (auto &&skillId : player->skillIndexChanges)

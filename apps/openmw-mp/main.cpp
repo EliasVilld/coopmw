@@ -222,15 +222,9 @@ int main(int argc, char *argv[])
 
     RakNet::RakPeerInterface *peer = RakNet::RakPeerInterface::GetInstance();
 
-    std::stringstream sstr;
-    sstr << TES3MP_VERSION;
-    sstr << TES3MP_PROTO_VERSION;
-    std::string compatHash = TES3MP_COMPAT_COMMITHASH;
-    // Remove carriage returns added to version file on Windows
-    compatHash.erase(std::remove(compatHash.begin(), compatHash.end(), '\r'), compatHash.end());
-    sstr << compatHash;
-
-    peer->SetIncomingPassword(sstr.str().c_str(), (int) sstr.str().size());
+    // T108a: fixed password of our protocol (Version.hpp); versions are compared by ID_MWNET_VERSION
+    const std::string connectionPassword = TES3MP_CONNECTION_PASSWORD;
+    peer->SetIncomingPassword(connectionPassword.c_str(), (int) connectionPassword.size());
 
     if (RakNet::NonNumericHostString(address.c_str()))
     {
@@ -268,6 +262,13 @@ int main(int argc, char *argv[])
         }
 
         peer->SetMaximumIncomingConnections((unsigned short) (players));
+        // T108a: our version in the answer to unconnected pings (server browser)
+        // T108b: then the maximum of players, passworded (0|1) and the server name, last (it may hold '|'):
+        // "TES3MP|<version>|<protocol>|<maxPlayers>|<passworded>|<name>"
+        const bool passworded = !password.empty() && password != TES3MP_DEFAULT_PASSW;
+        const std::string pingResponse = std::string(TES3MP_PING_RESPONSE) + "|" + std::to_string(players) + "|"
+            + (passworded ? "1" : "0") + "|" + mgr.getString("hostname", "General");
+        peer->SetOfflinePingResponse(pingResponse.c_str(), (unsigned int) pingResponse.size());
 
         Networking networking(peer);
         networking.setServerPassword(password);

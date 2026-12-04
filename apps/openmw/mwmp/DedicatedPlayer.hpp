@@ -32,6 +32,7 @@ namespace mwmp
 
         void move(float dt);
         void setBaseInfo();
+        void setClass();
         void setStatsDynamic();
         void setAnimFlags();
         void setAttributes();
@@ -81,6 +82,7 @@ namespace mwmp
         bool previousDisplayCreatureName;
 
         ESM::RefId creatureRecordId;
+        ESM::RefId customClassId; // P179: local record of this player's custom class, made once and then overridden
 
         bool hasReceivedInitialEquipment;
         bool hasFinishedInitialTeleportation;

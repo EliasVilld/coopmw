@@ -182,7 +182,7 @@ int MasterQuery::waitForPacket(int waitingPacket,
 // Ping all servers in parallel: send all pings at once, collect responses for
 // TIMEOUT_MS, return map of "host:port" -> ping_ms (-1 = no response).
 std::map<std::string, int> MasterQuery::pingServers(
-    const std::vector<std::pair<std::string, unsigned short>>& targets)
+    const std::vector<std::pair<std::string, unsigned short>>& targets, std::map<std::string, std::string>* answers)
 {
     static const RakNet::TimeMS TIMEOUT_MS = 2000;
 
@@ -233,6 +233,13 @@ std::map<std::string, int> MasterQuery::pingServers(
             {
                 it->second = pingMs;
                 --remaining;
+                if (answers != nullptr) // T108a: version answer of our servers (Version.hpp, TES3MP_PING_RESPONSE)
+                {
+                    const std::string data(reinterpret_cast<const char*>(packet->data), packet->length);
+                    const std::size_t at = data.find("TES3MP|");
+                    if (at != std::string::npos)
+                        (*answers)[key] = data.substr(at);
+                }
             }
         }
         peer->DeallocatePacket(packet);

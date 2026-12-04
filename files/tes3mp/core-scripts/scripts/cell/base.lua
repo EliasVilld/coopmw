@@ -693,6 +693,20 @@ function BaseCell:SaveContainers(pid)
             local itemSoul = tes3mp.GetContainerItemSoul(objectIndex, itemIndex)
             local actionCount = tes3mp.GetContainerItemActionCount(objectIndex, itemIndex)
 
+            -- [coop] Removal: when the exact item is missing (charge saved as 1 instead of -1, or the other way
+            -- round), take the same item whatever its charge, otherwise the game cancels the pickup
+            if action == enumerations.container.REMOVE and
+                not inventoryHelper.containsItem(inventory, itemRefId, itemCharge, itemEnchantmentCharge, itemSoul) then
+                for _, stored in pairs(inventory) do
+                    if stored.refId == itemRefId and (stored.soul or "") == (itemSoul or "") then
+                        itemCharge, itemEnchantmentCharge = stored.charge, stored.enchantmentCharge
+                        tes3mp.LogAppend(enumerations.log.WARN, "- [coop] " .. itemRefId ..
+                            " removed despite a different charge")
+                        break
+                    end
+                end
+            end
+
             -- Check if the object's stored inventory contains this item already
             if inventoryHelper.containsItem(inventory, itemRefId, itemCharge, itemEnchantmentCharge, itemSoul) then
                 local foundIndex = inventoryHelper.getItemIndex(inventory, itemRefId, itemCharge,
@@ -1266,9 +1280,6 @@ function BaseCell:LoadObjectsPlaced(pid, objectData, uniqueIndexArray, forEveryo
 
     if objectCount > 0 then
         tes3mp.SendObjectPlace(forEveryone)
-        -- The object rotation isn't set correctly via ObjectPlace in clients without a certain hotfix,
-        -- so set it separately here
-        tes3mp.SendObjectRotate(forEveryone)
     end
 end
 

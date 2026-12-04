@@ -26,7 +26,13 @@ bool WorldstateProcessor::Process(RakNet::Packet &packet, BaseWorldstate &worlds
             worldstate.isValid = true;
 
             if (!processor.second->avoidReading)
+                {
+
                 myPacket->Read();
+
+                worldstate.isValid = worldstate.isValid && myPacket->isPacketValid(); // T108a: truncated or oversized packet
+
+            }
 
             if (worldstate.isValid)
                 processor.second->Do(*myPacket, *player, worldstate);

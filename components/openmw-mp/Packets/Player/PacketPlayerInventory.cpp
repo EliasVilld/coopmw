@@ -24,7 +24,7 @@ void PacketPlayerInventory::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         player->inventoryChanges.items.clear();
-        player->inventoryChanges.items.resize(count);
+        player->inventoryChanges.items.resize(boundCount(count));
     }
 
     for (auto &&item : player->inventoryChanges.items)

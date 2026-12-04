@@ -50,7 +50,6 @@
 #include "MechanicsHelper.hpp"
 #include "RecordHelper.hpp"
 #include "ClientExtension.hpp"
-#include "CoopChannel.hpp"
 #include "Disposition.hpp"
 
 using namespace mwmp;
@@ -258,7 +257,6 @@ void Main::resetCoopState()
     pMain->mCellController->reset();
     delete pMain->mLocalPlayer;
     pMain->mLocalPlayer = new LocalPlayer();
-    CoopChannel::reset();
     Disposition::reset();
     LuaHooks::reset();
     LuaState::reset(); // coop 0.52, P113: Lua mod state of the previous server forgotten

@@ -23,6 +23,9 @@ namespace mwmp
                 else
                     static_cast<LocalPlayer *>(player)->setClass();
             }
+            // coop 0.52 (P179): the class of another player, relayed by the server
+            else if (player != nullptr)
+                static_cast<DedicatedPlayer *>(player)->setClass();
         }
     };
 }

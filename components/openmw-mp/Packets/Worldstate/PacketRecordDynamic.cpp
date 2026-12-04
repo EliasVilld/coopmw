@@ -950,7 +950,7 @@ void PacketRecordDynamic::ProcessEffects(ESM::EffectList &effectList, bool send)
     if (!send)
     {
         effectList.mList.clear();
-        effectList.mList.resize(effectCount);
+        effectList.mList.resize(boundCount(effectCount));
     }
 
     for (auto &&effect : effectList.mList)
@@ -983,7 +983,7 @@ void PacketRecordDynamic::ProcessBodyParts(ESM::PartReferenceList &partList, boo
     if (!send)
     {
         partList.mParts.clear();
-        partList.mParts.resize(partCount);
+        partList.mParts.resize(boundCount(partCount));
     }
 
     for (auto &&part : partList.mParts)
@@ -1013,7 +1013,7 @@ void PacketRecordDynamic::ProcessInventoryList(std::vector<mwmp::Item> &inventor
     if (!send)
     {
         inventory.clear();
-        inventory.resize(itemCount);
+        inventory.resize(boundCount(itemCount));
         inventoryList.mList.clear();
     }
 

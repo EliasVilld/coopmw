@@ -20,7 +20,7 @@ void mwmp::PacketPlayerAlly::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!send)
     {
         player->alliedPlayers.clear();
-        player->alliedPlayers.resize(count);
+        player->alliedPlayers.resize(boundCount(count));
     }
 
     for (auto &&teamPlayerGuid : player->alliedPlayers)

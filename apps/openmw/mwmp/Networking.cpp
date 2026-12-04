@@ -5,6 +5,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 #include <components/openmw-mp/Version.hpp>
+#include <components/openmw-mp/VersionCheck.hpp>
 #include <components/openmw-mp/Packets/PacketPreInit.hpp>
 
 #include <components/esm3/cellid.hpp>
@@ -30,6 +31,8 @@
 #include <RakSleep.h>
 #include <chrono>
 #include <iomanip>
+#include <cstdlib>
+#include <MessageIdentifiers.h>
 #include <components/version/version.hpp>
 
 #include "Networking.hpp"
@@ -45,6 +48,7 @@
 #include "CellController.hpp"
 
 using namespace mwmp;
+
 
 std::string listDiscrepancies(PacketPreInit::PluginContainer checksums, PacketPreInit::PluginContainer checksumsResponse)
 {
@@ -277,6 +281,13 @@ void Networking::update()
             case ID_NO_FREE_INCOMING_CONNECTIONS:
                 errmsg = "The server is full.";
                 break;
+            case VersionCheck::ID_MWNET_REFUSED: // T108b (P175): why the server closes our connection
+            {
+                std::string reason;
+                lastError = VersionCheck::readRefusal(*packet, reason) ? reason : "The server refused the connection.";
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
+                break;
+            }
             case ID_DISCONNECTION_NOTIFICATION:
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Disconnected from server.");
                 connected = false;
@@ -307,6 +318,7 @@ void Networking::update()
 
 void Networking::connect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections)
 {
+    lastError.clear(); // T108b: the reason shown is the one of this attempt
     // P70: settings enforced by a previous server do not follow the player to this one
     MechanicsHelper::restorePlayerGameSettings();
 
@@ -315,17 +327,16 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
     master.SetPortHostOrder(port);
     std::string errmsg = "";
 
-    std::stringstream sstr;
-    sstr << TES3MP_VERSION;
-    sstr << TES3MP_PROTO_VERSION;
-    std::string commitHashString = TES3MP_COMPAT_COMMITHASH;
-    // Remove carriage returns added to version file on Windows
-    commitHashString.erase(std::remove(commitHashString.begin(), commitHashString.end(), '\r'), commitHashString.end());
-    sstr << commitHashString;
+    // T108a: fixed password of our protocol (Version.hpp); versions are compared by ID_MWNET_VERSION
+    std::string password = TES3MP_CONNECTION_PASSWORD;
+    // T108b: the test bench may use another one, as a server that is not ours would (TES3MP 0.8.1: P175 message)
+    const char *testPassword = std::getenv("TES3MP_TEST_CONNECTION_PASSWORD");
+    if (testPassword != nullptr && *testPassword != 0)
+        password = testPassword;
 
     auto startAttempt = [&]() {
         const RakNet::ConnectionAttemptResult result = peer->Connect(master.ToString(false), master.GetPort(),
-            sstr.str().c_str(), (int) sstr.str().size(), 0, 0, 3, 500, 0);
+            password.c_str(), (int) password.size(), 0, 0, 3, 500, 0);
         // a retry while the previous attempt is still running keeps waiting for its answer
         return result == RakNet::CONNECTION_ATTEMPT_STARTED || result == RakNet::CONNECTION_ATTEMPT_ALREADY_IN_PROGRESS
             || result == RakNet::ALREADY_CONNECTED_TO_ENDPOINT;
@@ -399,7 +410,9 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
                 }
                 case ID_INVALID_PASSWORD:
                 {
-                    errmsg = "Version mismatch! Your client is on version " TES3MP_VERSION ". Please make sure the server is on the same version.";
+                    // T108a: the RakNet password is the same for all our versions: this is not one of our servers
+                    errmsg = "Connection refused: this server is not a MWNet-Coop server (TES3MP 0.8.1 or another build). "
+                        "Your client runs " + VersionCheck::describe(VersionCheck::own()) + ".";
                     queue = false;
                     break;
                 }
@@ -419,6 +432,11 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
 
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Received ID_CONNECTION_REQUESTED_ACCEPTED from %s",
                                        serverAddr.ToString());
+
+                    // T108a: our version first; the server answers only a mismatch (read during preInit)
+                    RakNet::BitStream versionStream;
+                    VersionCheck::write(versionStream, VersionCheck::own());
+                    peer->Send(&versionStream, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, serverAddr, false);
 
                     break;
                 }
@@ -547,6 +565,19 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
                 connected = false;
                 done = true;
                 break;
+            case VersionCheck::ID_MWNET_VERSION: // T108a: the server refused our version
+            {
+                VersionCheck::Info server;
+                const VersionCheck::Info client = VersionCheck::own();
+                lastError = VersionCheck::read(*packet, server)
+                    ? "Version mismatch: the server runs " + VersionCheck::describe(server) + ", your client runs "
+                        + VersionCheck::describe(client) + ".\nClient and server must run the same version."
+                    : "Version mismatch: the server refused the version of your client (" + VersionCheck::describe(client) + ").";
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
+                connected = false;
+                done = true;
+                break;
+            }
             case ID_GAME_PREINIT:
                 bsIn.IgnoreBytes((unsigned) RakNet::RakNetGUID::size());
                 packetPreInit.setChecksums(&checksumsResponse);
@@ -702,6 +733,13 @@ void Networking::updateClientOnlyModsRefusal()
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s", lastError.c_str());
     disconnect();
     Main::get().getGUIController()->requestShowBrowser();
+}
+
+void Networking::sendRawForTest(const std::string &bytes)
+{
+    // T108a (gym "badpacket"): bytes sent as they are, to check that the server rejects a malformed packet
+    if (connected && !bytes.empty())
+        peer->Send(bytes.data(), (int) bytes.size(), HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, serverAddr, false);
 }
 
 void Networking::dropForTest()

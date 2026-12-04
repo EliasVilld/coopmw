@@ -115,9 +115,6 @@ config.shareMapExploration = false
 -- Whether ingame videos should be played for other players when triggered by one player
 config.shareVideos = true
 
--- Whether mobs and npcs in the game should be shared for all players when killed
-config.shareKills = true
-
 -- Which clientside script records should be blanked out so they are not run
 -- Note: By default, the original character generation scripts are included
 --       because they're not suitable for multiplayer
@@ -220,7 +217,7 @@ config.deathTime = 5
 config.deathPenaltyJailDays = 5
 
 -- Whether players' bounties are reset to 0 after dying
-config.bountyResetOnDeath = true
+config.bountyResetOnDeath = false
 
 -- Whether players spend time in jail proportional to their bounty after dying
 -- Note: If deathPenaltyJailDays is also enabled, that penalty will be added to

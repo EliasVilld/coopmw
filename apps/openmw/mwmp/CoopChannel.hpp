@@ -8,20 +8,19 @@
 
 namespace mwmp
 {
-    // P28, batch (c): generic channel between the client and the server scripts, carried by the TES3MP 0.8.1
-    // ID_GUI_MESSAGEBOX packet with a reserved id (no protocol change, the official server binary is enough):
-    // - client -> server: a message box answer (server script event OnGUIAction, id CoopChannel::Id),
-    //   data = "<channel>\n<payload>";
-    // - server -> client: a message box (tes3mp.MessageBox, same id) that this client intercepts and never shows,
-    //   label = "<channel>\n<sender>\n<payload>" (sender: a player name, or empty for the server itself).
-    // Server side: coop/serveur/custom/coopchannel.lua (handlers per channel, echo and relay channels).
+    // P28, batch (c): generic channel between the client and the server scripts. T108c (protocol 13): carried by its
+    // own packet ID_COOP_CHANNEL (PacketCoopChannel: channel, sender, payload, each bounded):
+    // - client -> server: channel and payload (server script event OnCoopChannel);
+    // - server -> client: channel, sender (a player's account name, or empty for the server itself) and payload
+    //   (tes3mp.SendCoopChannel).
+    // Every client of the server is a coop client: the version check (VersionCheck.hpp) refuses any other.
+    // Server side: files/tes3mp/coop-server-scripts/coopchannel.lua (handlers per channel, echo and relay channels).
     namespace CoopChannel
     {
-        constexpr int Id = 31971;
-
         using Listener = std::function<void(const std::string& sender, const std::string& payload)>;
 
-        // Sends a message to the server scripts on this channel. False when offline
+        // Sends a message to the server scripts on this channel. False when offline or for an invalid channel or
+        // payload (see PacketCoopChannel for the bounds)
         bool send(const std::string& channel, const std::string& payload);
 
         // Called for every message received on this channel
@@ -32,18 +31,11 @@ namespace mwmp
             const std::string& channel, const std::string& sender, const std::string& payload)>;
         void addAnyListener(AnyListener listener);
 
-        // Once logged in, tells the server scripts that this client is a coop client (channel "coop.hello"): only
-        // coop clients get relayed messages. Called every frame by LocalPlayer
-        void update();
+        // True when messages can be sent (connected and logged in)
+        bool isOpen();
 
-        // P115: coop.hello sent to the current server; reset() forgets it (and the last real dialog) when the client
-        // goes back to the server browser, so a reconnection greets again
-        bool isGreeted();
-        void reset();
-
-        // Handles a received message box if it belongs to the channel (it is then never shown). Called first by
-        // ProcessorGUIMessageBox; keeps the state of a real dialog awaiting the player's answer
-        bool receive(BasePlayer::GUIMessageBox& box);
+        // Hands a received message to the listeners. Called by ProcessorCoopChannel
+        void receive(const BasePlayer::CoopChannelMessage& message);
     }
 }
 

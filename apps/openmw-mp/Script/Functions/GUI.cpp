@@ -1,6 +1,8 @@
 #include "GUI.hpp"
 
 #include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/Packets/Player/PacketCoopChannel.hpp>
+#include <components/openmw-mp/TimedLog.hpp>
 
 #include <apps/openmw-mp/Script/ScriptFunctions.hpp>
 #include <apps/openmw-mp/Networking.hpp>
@@ -66,6 +68,33 @@ void GUIFunctions::PasswordDialog(unsigned short pid, int id, const char *label,
     packet->setPlayer(player);
     
     packet->Send(false);
+}
+
+bool GUIFunctions::SendCoopChannel(unsigned short pid, const char *channel, const char *sender,
+    const char *payload) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, false);
+
+    Player::CoopChannelMessage &message = player->coopChannel;
+    message.channel = channel != nullptr ? channel : "";
+    message.sender = sender != nullptr ? sender : "";
+    message.payload = payload != nullptr ? payload : "";
+    if (message.channel.empty() || message.channel.size() > mwmp::PacketCoopChannel::MaxChannelSize
+        || message.sender.size() > mwmp::PacketCoopChannel::MaxSenderSize
+        || message.payload.size() > mwmp::PacketCoopChannel::MaxPayloadSize)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "SendCoopChannel: channel '%s' to pid %d refused (empty or oversized field)",
+            message.channel.substr(0, 64).c_str(), pid);
+        return false;
+    }
+
+    mwmp::PlayerPacket *packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_COOP_CHANNEL);
+    packet->setPlayer(player);
+    packet->setPriority(IMMEDIATE_PRIORITY); // T80: hit results and mods' messages at once
+    packet->Send(false);
+    packet->setPriority(HIGH_PRIORITY);
+    return true;
 }
 
 void GUIFunctions::ListBox(unsigned short pid, int id, const char *label, const char *items)

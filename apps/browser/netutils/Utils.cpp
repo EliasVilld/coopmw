@@ -66,8 +66,7 @@ ServerExtendedData getExtendedData(const char *addr, unsigned short port)
     peer->Startup(1, &socketDescriptor, 1);
 
     stringstream sstr;
-    sstr << TES3MP_VERSION;
-    sstr << TES3MP_PROTO_VERSION;
+    sstr << TES3MP_CONNECTION_PASSWORD; // T108a
 
     std::string msg;
 

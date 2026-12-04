@@ -23,7 +23,7 @@ void PacketClientScriptLocal::Object(BaseObject &baseObject, bool send)
     if (!send)
     {
         baseObject.clientLocals.clear();
-        baseObject.clientLocals.resize(clientLocalsCount);
+        baseObject.clientLocals.resize(boundCount(clientLocalsCount));
     }
 
     for (auto&& clientLocal : baseObject.clientLocals)

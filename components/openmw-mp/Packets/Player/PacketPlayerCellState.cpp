@@ -23,7 +23,7 @@ void mwmp::PacketPlayerCellState::Packet(RakNet::BitStream *newBitstream, bool s
     if (!send)
     {
         player->cellStateChanges.clear();
-        player->cellStateChanges.resize(count);
+        player->cellStateChanges.resize(boundCount(count));
     }
 
     for (auto &&cellState : player->cellStateChanges)

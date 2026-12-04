@@ -23,7 +23,7 @@ void PacketClientScriptGlobal::Packet(RakNet::BitStream *newBitstream, bool send
     if (!send)
     {
         worldstate->clientGlobals.clear();
-        worldstate->clientGlobals.resize(clientGlobalsCount);
+        worldstate->clientGlobals.resize(boundCount(clientGlobalsCount));
     }
 
     for (auto &&clientGlobal : worldstate->clientGlobals)

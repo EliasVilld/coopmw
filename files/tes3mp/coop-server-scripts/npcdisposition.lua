@@ -94,7 +94,7 @@ CoopChannel.registerHandler(CHANNEL, function(pid, payload)
         local senderName = Players[pid].accountName
         for otherPid, _ in pairs(coopPids) do
             if otherPid ~= pid and Players[otherPid] ~= nil and Players[otherPid]:IsLoggedIn() then
-                tes3mp.MessageBox(otherPid, CoopChannel.ID, CHANNEL .. "\n" .. senderName .. "\n" .. message)
+                tes3mp.SendCoopChannel(otherPid, CHANNEL, senderName, message) -- T108c: ID_COOP_CHANNEL
             end
         end
     end

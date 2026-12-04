@@ -31,7 +31,7 @@ void PacketPlayerStatsDynamic::Packet(RakNet::BitStream *newBitstream, bool send
         if (!send)
         {
             player->statsDynamicIndexChanges.clear();
-            player->statsDynamicIndexChanges.resize(count);
+            player->statsDynamicIndexChanges.resize(boundCount(count));
         }
 
         for (auto &&statsDynamicIndex : player->statsDynamicIndexChanges)

@@ -259,7 +259,7 @@ sol::table mwmp::LuaCoop::initPackage(const MWLua::Context& context)
             throw std::runtime_error("openmw.coop.request: the channel must be 1 to 64 characters, without newline");
         // D4 (T80): the engine's own channels are refused, so a mod cannot forge a hit result (coop.echo and coop.relay
         // stay open to mods)
-        if (channel == HitResult::Channel || channel == "coop.hello")
+        if (channel == HitResult::Channel)
             throw std::runtime_error("openmw.coop.request: the channel " + channel + " is reserved to the engine");
         std::string wire = encode(payload);
         if (wire.size() > MaxPayloadSize)

@@ -7,6 +7,7 @@
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Version.hpp>
+#include <components/openmw-mp/VersionCheck.hpp>
 #include <components/openmw-mp/Packets/PacketPreInit.hpp>
 
 #include <iostream>
@@ -15,6 +16,7 @@
 #include <chrono>
 #include <thread>
 #include <csignal>
+#include <unordered_set>
 
 #include "Networking.hpp"
 #include "MasterClient.hpp"
@@ -26,6 +28,12 @@
 #include "processors/WorldstateProcessor.hpp"
 
 using namespace mwmp;
+
+namespace
+{
+    // T108a: connections whose ID_MWNET_VERSION matched ours, until their ID_GAME_PREINIT
+    std::unordered_set<uint64_t> versionChecked;
+}
 
 Networking *Networking::sThis = 0;
 
@@ -120,6 +128,10 @@ void Networking::processSystemPacket(RakNet::Packet *packet)
             {
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Wrong server password %s used by client at %s",
                     baseSystem.serverPassword.c_str(), packet->systemAddress.ToString());
+                // T108b (P175): the client is told why before the connection closes
+                RakNet::BitStream refusal;
+                VersionCheck::writeRefusal(refusal, "Connection refused: wrong server password.");
+                peer->Send(&refusal, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, packet->systemAddress, false);
                 kickPlayer(player->guid);
                 return;
             }
@@ -175,6 +187,11 @@ void Networking::processPlayerPacket(RakNet::Packet *packet)
 
         myPacket->setPlayer(player);
         myPacket->Read();
+        if (!myPacket->isPacketValid()) // T108a: truncated or oversized packet
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Invalid ID_PLAYER_BASEINFO from %s was ignored", packet->systemAddress.ToString());
+            return;
+        }
         myPacket->Send(true);
     }
 
@@ -236,6 +253,15 @@ bool Networking::preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn)
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s sent wrong first packet (ID_GAME_PREINIT was expected)",
                            packet->systemAddress.ToString());
         peer->CloseConnection(packet->systemAddress, true);
+    }
+
+    // T108a: a client that sent no version, or a refused one, does not get further
+    if (versionChecked.erase(packet->guid.g) == 0)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s sent no accepted version before ID_GAME_PREINIT: connection closed",
+            packet->systemAddress.ToString());
+        peer->CloseConnection(packet->systemAddress, true);
+        return false;
     }
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Received ID_GAME_PREINIT from %s", packet->systemAddress.ToString());
@@ -372,6 +398,12 @@ void Networking::newPlayer(RakNet::RakNetGUID guid)
             playerPacketController->GetPacket(ID_PLAYER_POSITION)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_CELL_CHANGE)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_EQUIPMENT)->Send(guid);
+            // coop 0.52 (P179): class of each player already there
+            if (!pl->second->charClass.mId.empty() || !pl->second->charClass.mName.empty())
+            {
+                playerPacketController->GetPacket(ID_PLAYER_CHARCLASS)->setPlayer(pl->second);
+                playerPacketController->GetPacket(ID_PLAYER_CHARCLASS)->Send(guid);
+            }
         }
     }
 
@@ -543,13 +575,35 @@ int Networking::mainLoop()
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "The server is full");
                     break;
                 case ID_DISCONNECTION_NOTIFICATION:
+                    versionChecked.erase(packet->guid.g); // T108a
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,  "Client at %s has disconnected", packet->systemAddress.ToString());
                     disconnectPlayer(packet->guid);
                     break;
                 case ID_CONNECTION_LOST:
+                    versionChecked.erase(packet->guid.g); // T108a
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Client at %s has lost connection", packet->systemAddress.ToString());
                     disconnectPlayer(packet->guid);
                     break;
+                case VersionCheck::ID_MWNET_VERSION:
+                {
+                    // T108a: first packet of a client; a mismatch is answered with our version, then refused
+                    VersionCheck::Info client;
+                    const VersionCheck::Info server = VersionCheck::own();
+                    const bool valid = VersionCheck::read(*packet, client);
+                    if (valid && VersionCheck::matches(client, server))
+                    {
+                        versionChecked.insert(packet->guid.g);
+                        break;
+                    }
+                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Connection refused from %s: the client runs %s, the server runs %s",
+                        packet->systemAddress.ToString(), valid ? VersionCheck::describe(client).c_str() : "an unreadable version",
+                        VersionCheck::describe(server).c_str());
+                    RakNet::BitStream answer;
+                    VersionCheck::write(answer, server);
+                    peer->Send(&answer, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, packet->systemAddress, false);
+                    peer->CloseConnection(packet->systemAddress, true);
+                    break;
+                }
                 case ID_SND_RECEIPT_ACKED:
                 case ID_CONNECTED_PING:
                 case ID_UNCONNECTED_PING:
@@ -599,6 +653,11 @@ unsigned short Networking::numberOfConnections() const
 unsigned int Networking::maxConnections() const
 {
     return peer->GetMaximumIncomingConnections();
+}
+
+void Networking::setMaxConnections(unsigned int count)
+{
+    peer->SetMaximumIncomingConnections((unsigned short) count);
 }
 
 int Networking::getAvgPing(RakNet::AddressOrGUID addr) const

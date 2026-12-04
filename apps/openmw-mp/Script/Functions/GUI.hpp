@@ -7,6 +7,7 @@
     {"InputDialog",                GUIFunctions::InputDialog},\
     {"PasswordDialog",             GUIFunctions::PasswordDialog},\
     {"ListBox",                    GUIFunctions::ListBox},\
+    {"SendCoopChannel",            GUIFunctions::SendCoopChannel},\
     \
     {"ClearQuickKeyChanges",       GUIFunctions::ClearQuickKeyChanges},\
     \
@@ -92,6 +93,17 @@ public:
     * \return void
     */
     static void ListBox(unsigned short pid, int id, const char *label, const char *items);
+
+    /**
+    * \brief T108c: send a coop channel message (ID_COOP_CHANNEL) to a player's client.
+    *
+    * \param pid The player ID.
+    * \param channel The channel (1 to 64 characters).
+    * \param sender The account name of the player it comes from, or an empty string for the server.
+    * \param payload The payload (at most 16 KiB).
+    * \return false when the player is unknown or a field is over its bound (nothing sent).
+    */
+    static bool SendCoopChannel(unsigned short pid, const char *channel, const char *sender, const char *payload) noexcept;
 
     /**
     * \brief Clear the last recorded quick key changes for a player.

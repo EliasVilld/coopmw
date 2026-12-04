@@ -1,0 +1,566 @@
+#include "GUIWidgets.hpp"
+
+#include <algorithm>
+#include <cctype>
+
+#include <MyGUI_FactoryManager.h>
+#include <MyGUI_Gui.h>
+#include <MyGUI_ImageBox.h>
+#include <MyGUI_InputManager.h>
+#include <MyGUI_LanguageManager.h>
+#include <MyGUI_StringUtility.h>
+
+namespace mwmp
+{
+    void registerWidgets()
+    {
+        MyGUI::FactoryManager& factory = MyGUI::FactoryManager::getInstance();
+        factory.registerFactory<MWNetCheckBox>("Widget");
+        factory.registerFactory<MWNetSortHeader>("Widget");
+        factory.registerFactory<MWNetRowList>("Widget");
+    }
+
+    namespace
+    {
+        // Font colours of the game (GMST FontColor_color_<name>), as OpenMW's skins use them
+        MyGUI::Colour fontColour(const std::string& name)
+        {
+            return MyGUI::Colour::parse(MyGUI::LanguageManager::getInstance().replaceTags("#{fontcolour=" + name + "}"));
+        }
+
+        std::string lowerCase(std::string text)
+        {
+            std::transform(text.begin(), text.end(), text.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return text;
+        }
+
+        void setToolTip(MyGUI::Widget* widget, const std::string& text)
+        {
+            // OpenMW's text tool tip (MWGui::ToolTips)
+            widget->setUserString("ToolTipType", "Layout");
+            widget->setUserString("ToolTipLayout", "TextToolTip");
+            widget->setUserString("Caption_Text", text);
+        }
+
+        const int ICON_SIZE = 16;
+        const int COLUMN_GAP = 6;
+        const int ROW_MARGIN = 4; // before the first column
+        const char* ROW_INDEX = "MWNetRow";
+    }
+
+    // ---------------------------------------------------------------- MWNetCheckBox
+
+    void MWNetCheckBox::initialiseOverride()
+    {
+        Base::initialiseOverride();
+        assignWidget(mMark, "Mark");
+        setChecked(mChecked);
+    }
+
+    void MWNetCheckBox::setPropertyOverride(std::string_view key, std::string_view value)
+    {
+        if (key == "Checked")
+            setChecked(MyGUI::utility::parseValue<bool>(value));
+        else
+            Base::setPropertyOverride(key, value);
+    }
+
+    void MWNetCheckBox::setChecked(bool checked)
+    {
+        mChecked = checked;
+        if (mMark != nullptr)
+            mMark->setVisible(checked); // F10b: a filled square in the box
+    }
+
+    void MWNetCheckBox::toggle()
+    {
+        setChecked(!mChecked);
+        eventCheckChanged(this, mChecked);
+    }
+
+    void MWNetCheckBox::onMouseButtonClick()
+    {
+        Base::onMouseButtonClick();
+        toggle();
+    }
+
+    void MWNetCheckBox::onKeyButtonPressed(MyGUI::KeyCode key, MyGUI::Char character)
+    {
+        if (key == MyGUI::KeyCode::Space || key == MyGUI::KeyCode::Return || key == MyGUI::KeyCode::NumpadEnter)
+            toggle();
+        else
+            Base::onKeyButtonPressed(key, character);
+    }
+
+    // ---------------------------------------------------------------- MWNetSortHeader
+
+    void MWNetSortHeader::initialiseOverride()
+    {
+        Base::initialiseOverride();
+        assignWidget(mArrowAscending, "ArrowAscending");
+        assignWidget(mArrowDescending, "ArrowDescending");
+        setSortState(mSortState);
+    }
+
+    void MWNetSortHeader::setPropertyOverride(std::string_view key, std::string_view value)
+    {
+        if (key == "SortKey")
+            mSortKey = value;
+        else if (key == "FirstAscending")
+            mFirstAscending = MyGUI::utility::parseValue<bool>(value);
+        else
+            Base::setPropertyOverride(key, value);
+    }
+
+    void MWNetSortHeader::setSortState(int state)
+    {
+        mSortState = state > 0 ? 1 : (state < 0 ? -1 : 0);
+        if (mArrowAscending != nullptr)
+            mArrowAscending->setVisible(mSortState > 0);
+        if (mArrowDescending != nullptr)
+            mArrowDescending->setVisible(mSortState < 0);
+        setStateSelected(mSortState != 0);
+    }
+
+    std::string MWNetSortHeader::describe() const
+    {
+        const std::string label = getCaption().asUTF8();
+        return mSortState > 0 ? label + " ^" : (mSortState < 0 ? label + " v" : label);
+    }
+
+    void MWNetSortHeader::requestSort()
+    {
+        eventSortRequested(this, mSortState != 0 ? mSortState < 0 : mFirstAscending);
+    }
+
+    void MWNetSortHeader::onMouseButtonClick()
+    {
+        Base::onMouseButtonClick();
+        requestSort();
+    }
+
+    // ---------------------------------------------------------------- MWNetRowList
+
+    void MWNetRowList::initialiseOverride()
+    {
+        Base::initialiseOverride();
+        assignWidget(mHeaderBar, "HeaderBar");
+        assignWidget(mScrollView, "ScrollView");
+        if (mScrollView == nullptr) // skin without children: a bare scroll view, no header bar
+            mScrollView = createWidgetReal<MyGUI::ScrollView>("MW_ScrollView", MyGUI::FloatCoord(0.f, 0.f, 1.f, 1.f),
+                MyGUI::Align::Stretch);
+        mScrollView->eventMouseWheel += MyGUI::newDelegate(this, &MWNetRowList::onRowWheel);
+        mScrollView->eventKeyButtonPressed += MyGUI::newDelegate(this, &MWNetRowList::onRowKey);
+        setNeedKeyFocus(true);
+    }
+
+    void MWNetRowList::setPropertyOverride(std::string_view key, std::string_view value)
+    {
+        if (key == "RowHeight")
+            mRowHeight = std::max(8, MyGUI::utility::parseValue<int>(value));
+        else
+            Base::setPropertyOverride(key, value);
+    }
+
+    int MWNetRowList::contentWidth() const
+    {
+        // Room of the rows: the client of the scroll view, its scroll bar left out
+        return mScrollView->getViewCoord().width;
+    }
+
+    void MWNetRowList::setSize(const MyGUI::IntSize& size)
+    {
+        Base::setSize(size);
+        onResized();
+    }
+
+    void MWNetRowList::setCoord(const MyGUI::IntCoord& coord)
+    {
+        Base::setCoord(coord);
+        onResized();
+    }
+
+    void MWNetRowList::onResized()
+    {
+        // N1b: a resized list (window fitted to the screen) lays its columns and rows out again
+        const int width = contentWidth();
+        if (width == mLaidOutWidth || mColumns.empty())
+            return;
+        layoutColumns();
+        buildRows();
+    }
+
+    void MWNetRowList::layoutColumns()
+    {
+        const int gaps = ROW_MARGIN + COLUMN_GAP * static_cast<int>(mColumns.size());
+        int fixed = 0;
+        int growing = 0;
+        for (const Column& column : mColumns)
+        {
+            fixed += std::max(0, column.width);
+            growing += column.width <= 0 ? 1 : 0;
+        }
+        mLaidOutWidth = contentWidth();
+        const int room = std::max(0, mLaidOutWidth - gaps - fixed);
+
+        mColumnX.clear();
+        mColumnWidth.clear();
+        int x = ROW_MARGIN;
+        for (const Column& column : mColumns)
+        {
+            const int width = column.width > 0 ? column.width : room / std::max(1, growing);
+            mColumnX.push_back(x);
+            mColumnWidth.push_back(width);
+            x += width + COLUMN_GAP;
+        }
+
+        // Headers over their column: the rows start at the left of the scroll view's client
+        if (mHeaderBar == nullptr)
+            return;
+        const int inset = mScrollView->getAbsoluteLeft() - mHeaderBar->getAbsoluteLeft();
+        for (size_t c = 0; c < mHeaders.size(); ++c)
+            if (mHeaders[c] != nullptr)
+                mHeaders[c]->setCoord(inset + mColumnX[c], 0, mColumnWidth[c], mHeaderBar->getHeight());
+    }
+
+    void MWNetRowList::setColumns(const std::vector<Column>& columns)
+    {
+        for (MWNetSortHeader* header : mHeaders)
+            if (header != nullptr)
+                MyGUI::Gui::getInstance().destroyWidget(header);
+        mHeaders.clear();
+        mColumns = columns;
+        for (const Column& column : mColumns)
+        {
+            MWNetSortHeader* header = nullptr;
+            if (mHeaderBar != nullptr)
+            {
+                header = mHeaderBar->createWidget<MWNetSortHeader>("MWNet_SortHeader", MyGUI::IntCoord(),
+                    MyGUI::Align::Left | MyGUI::Align::Top);
+                header->setCaption(column.caption);
+                header->setTextAlign(column.align | MyGUI::Align::Bottom);
+                header->setSortKey(column.key);
+                header->setFirstAscending(column.firstAscending);
+                header->setEnabled(column.sortable);
+                header->eventSortRequested += MyGUI::newDelegate(this, &MWNetRowList::onHeaderSortRequested);
+            }
+            mHeaders.push_back(header);
+        }
+        layoutColumns();
+        setSort(mSortKey, mSortAscending);
+    }
+
+    void MWNetRowList::setSort(const std::string& columnKey, bool ascending)
+    {
+        mSortKey = columnKey;
+        mSortAscending = ascending;
+        for (MWNetSortHeader* header : mHeaders)
+            if (header != nullptr)
+                header->setSortState(header->getSortKey() == columnKey ? (ascending ? 1 : -1) : 0);
+        sortRows();
+        buildRows();
+    }
+
+    bool MWNetRowList::clickHeader(const std::string& columnKey)
+    {
+        for (MWNetSortHeader* header : mHeaders)
+            if (header != nullptr && header->getSortKey() == columnKey && header->getEnabled())
+            {
+                header->requestSort();
+                return true;
+            }
+        return false;
+    }
+
+    std::string MWNetRowList::describeHeaders() const
+    {
+        std::string text;
+        for (size_t c = 0; c < mColumns.size(); ++c)
+            text += (c ? "|" : "") + (mHeaders[c] != nullptr ? mHeaders[c]->describe() : mColumns[c].caption);
+        return text;
+    }
+
+    void MWNetRowList::onHeaderSortRequested(MWNetSortHeader* header, bool ascending)
+    {
+        setSort(header->getSortKey(), ascending);
+        eventSortChanged(this, mSortKey, mSortAscending);
+    }
+
+    void MWNetRowList::setRows(std::vector<Row> rows)
+    {
+        mDefaultRows = std::move(rows);
+        sortRows();
+        buildRows();
+    }
+
+    void MWNetRowList::sortRows()
+    {
+        mRows = mDefaultRows;
+        size_t column = mColumns.size();
+        for (size_t c = 0; c < mColumns.size(); ++c)
+            if (mColumns[c].key == mSortKey && mColumns[c].sortable)
+                column = c;
+        if (column == mColumns.size())
+            return; // default order
+
+        const bool ascending = mSortAscending;
+        std::stable_sort(mRows.begin(), mRows.end(), [column, ascending](const Row& a, const Row& b) {
+            static const Cell none;
+            const Cell& x = column < a.cells.size() ? a.cells[column] : none;
+            const Cell& y = column < b.cells.size() ? b.cells[column] : none;
+            if (x.unknown != y.unknown)
+                return y.unknown; // known values first, in both directions
+            int order = 0;
+            if (x.sortNumber && y.sortNumber)
+                order = *x.sortNumber < *y.sortNumber ? -1 : (*y.sortNumber < *x.sortNumber ? 1 : 0);
+            else
+                order = lowerCase(x.sortText.empty() ? x.text : x.sortText)
+                            .compare(lowerCase(y.sortText.empty() ? y.text : y.sortText));
+            return ascending ? order < 0 : order > 0;
+        });
+    }
+
+    void MWNetRowList::forwardMouse(MyGUI::Widget* widget)
+    {
+        widget->eventMouseButtonClick += MyGUI::newDelegate(this, &MWNetRowList::onRowClick);
+        widget->eventMouseButtonDoubleClick += MyGUI::newDelegate(this, &MWNetRowList::onRowDoubleClick);
+        widget->eventMouseWheel += MyGUI::newDelegate(this, &MWNetRowList::onRowWheel);
+        widget->eventMouseSetFocus += MyGUI::newDelegate(this, &MWNetRowList::onRowMouseSetFocus);
+        widget->eventMouseLostFocus += MyGUI::newDelegate(this, &MWNetRowList::onRowMouseLostFocus);
+    }
+
+    void MWNetRowList::buildRows()
+    {
+        const int offset = mScrollView->getViewOffset().top;
+        mRowWidgets.clear();
+        mStripeCount = 0;
+        mHoverIndex = -1;
+        while (mScrollView->getChildCount())
+            MyGUI::Gui::getInstance().destroyWidget(mScrollView->getChildAt(0));
+
+        const int rowWidth = contentWidth();
+        for (size_t r = 0; r < mRows.size(); ++r)
+        {
+            const Row& row = mRows[r];
+            RowWidgets widgets;
+            widgets.widget = mScrollView->createWidget<MyGUI::Widget>("",
+                MyGUI::IntCoord(0, static_cast<int>(r) * mRowHeight, rowWidth, mRowHeight),
+                MyGUI::Align::Left | MyGUI::Align::Top);
+            widgets.widget->setUserString(ROW_INDEX, std::to_string(r));
+            if (!row.toolTip.empty())
+                setToolTip(widgets.widget, row.toolTip);
+            forwardMouse(widgets.widget);
+
+            // N1b: every other row lightly lit, under its cells (kept by the sort: built again in the shown order)
+            if (r % 2 == 1)
+            {
+                MyGUI::Widget* stripe = widgets.widget->createWidget<MyGUI::Widget>("MWNet_RowStripe",
+                    MyGUI::IntCoord(0, 0, rowWidth, mRowHeight), MyGUI::Align::Stretch);
+                stripe->setNeedMouseFocus(false);
+                ++mStripeCount;
+            }
+
+            for (size_t c = 0; c < mColumns.size(); ++c)
+            {
+                static const Cell none;
+                const Cell& cell = c < row.cells.size() ? row.cells[c] : none;
+                int x = mColumnX[c];
+                int width = mColumnWidth[c];
+                // A widget with its own tool tip takes the mouse (and gives its clicks to the row)
+                const bool ownTip = !cell.toolTip.empty();
+                if (!cell.icon.empty())
+                {
+                    MyGUI::ImageBox* icon = widgets.widget->createWidget<MyGUI::ImageBox>("ImageBox",
+                        MyGUI::IntCoord(x, (mRowHeight - ICON_SIZE) / 2, ICON_SIZE, ICON_SIZE),
+                        MyGUI::Align::Left | MyGUI::Align::Top);
+                    icon->setImageTexture(cell.icon);
+                    icon->setNeedMouseFocus(ownTip);
+                    if (ownTip)
+                    {
+                        setToolTip(icon, cell.toolTip);
+                        forwardMouse(icon);
+                    }
+                    x += ICON_SIZE + COLUMN_GAP / 2;
+                    width -= ICON_SIZE + COLUMN_GAP / 2;
+                }
+                MyGUI::TextBox* text = widgets.widget->createWidget<MyGUI::TextBox>("SandText",
+                    MyGUI::IntCoord(x, 0, std::max(0, width), mRowHeight), MyGUI::Align::Left | MyGUI::Align::Top);
+                text->setTextAlign(mColumns[c].align | MyGUI::Align::Bottom);
+                text->setCaption(cell.text);
+                text->setNeedMouseFocus(ownTip);
+                if (ownTip)
+                {
+                    setToolTip(text, cell.toolTip);
+                    forwardMouse(text);
+                }
+                widgets.cells.push_back(text);
+            }
+            mRowWidgets.push_back(std::move(widgets));
+        }
+
+        const int height = static_cast<int>(mRows.size()) * mRowHeight;
+        mScrollView->setVisibleVScroll(false);
+        mScrollView->setCanvasSize(rowWidth, std::max(mScrollView->getHeight(), height));
+        mScrollView->setVisibleVScroll(true);
+        const int lowest = mScrollView->getViewCoord().height - mScrollView->getCanvasSize().height;
+        mScrollView->setViewOffset(MyGUI::IntPoint(0, std::clamp(offset, std::min(0, lowest), 0)));
+        updateColours();
+    }
+
+    int MWNetRowList::getSelectedIndex() const
+    {
+        if (mSelectedKey.empty())
+            return -1;
+        for (size_t r = 0; r < mRows.size(); ++r)
+            if (mRows[r].key == mSelectedKey)
+                return static_cast<int>(r);
+        return -1;
+    }
+
+    void MWNetRowList::setSelectedKey(const std::string& key)
+    {
+        mSelectedKey = key;
+        updateColours();
+        scrollTo(getSelectedIndex());
+    }
+
+    void MWNetRowList::selectIndex(int index, bool byUser)
+    {
+        if (index < 0 || index >= static_cast<int>(mRows.size()))
+            return;
+        const bool changed = mRows[index].key != mSelectedKey;
+        setSelectedKey(mRows[index].key);
+        if (byUser && changed)
+            eventSelectionChanged(this, mSelectedKey);
+    }
+
+    void MWNetRowList::updateColours()
+    {
+        const MyGUI::Colour normal = fontColour("normal");
+        const MyGUI::Colour over = fontColour("normal_over");
+        const MyGUI::Colour disabled = fontColour("disabled");
+        const MyGUI::Colour active = fontColour("active");
+        const int selected = getSelectedIndex();
+        for (size_t r = 0; r < mRowWidgets.size(); ++r)
+        {
+            const Row& row = mRows[r];
+            const int index = static_cast<int>(r);
+            const MyGUI::Colour colour
+                = index == selected ? active : (row.dimmed ? disabled : (index == mHoverIndex ? over : normal));
+            for (size_t c = 0; c < mRowWidgets[r].cells.size(); ++c)
+            {
+                const bool own = c < row.cells.size() && row.cells[c].colour.has_value();
+                mRowWidgets[r].cells[c]->setTextColour(own ? *row.cells[c].colour : colour);
+            }
+        }
+    }
+
+    void MWNetRowList::scrollTo(int index)
+    {
+        if (index < 0)
+            return;
+        const int top = index * mRowHeight;
+        const int viewHeight = mScrollView->getViewCoord().height;
+        int shown = -mScrollView->getViewOffset().top;
+        if (top < shown)
+            shown = top;
+        else if (top + mRowHeight > shown + viewHeight)
+            shown = top + mRowHeight - viewHeight;
+        mScrollView->setViewOffset(MyGUI::IntPoint(0, -shown));
+    }
+
+    int MWNetRowList::rowIndexOf(MyGUI::Widget* widget) const
+    {
+        for (; widget != nullptr && widget != this; widget = widget->getParent())
+        {
+            const std::string_view index = widget->getUserString(ROW_INDEX);
+            if (!index.empty())
+            {
+                const int r = MyGUI::utility::parseValue<int>(index);
+                return r >= 0 && r < static_cast<int>(mRows.size()) ? r : -1;
+            }
+        }
+        return -1;
+    }
+
+    void MWNetRowList::onRowClick(MyGUI::Widget* sender)
+    {
+        MyGUI::InputManager::getInstance().setKeyFocusWidget(this);
+        selectIndex(rowIndexOf(sender), true);
+    }
+
+    void MWNetRowList::onRowDoubleClick(MyGUI::Widget* sender)
+    {
+        const int index = rowIndexOf(sender);
+        if (index < 0)
+            return;
+        selectIndex(index, true);
+        eventRowActivated(this, mRows[index].key);
+    }
+
+    void MWNetRowList::onRowWheel(MyGUI::Widget* /*sender*/, int rel)
+    {
+        const int top = mScrollView->getViewOffset().top + static_cast<int>(rel * 0.3f);
+        const int lowest = mScrollView->getViewCoord().height - mScrollView->getCanvasSize().height;
+        mScrollView->setViewOffset(MyGUI::IntPoint(0, std::clamp(top, std::min(0, lowest), 0)));
+    }
+
+    void MWNetRowList::onRowMouseSetFocus(MyGUI::Widget* sender, MyGUI::Widget* /*old*/)
+    {
+        mHoverIndex = rowIndexOf(sender);
+        updateColours();
+    }
+
+    void MWNetRowList::onRowMouseLostFocus(MyGUI::Widget* sender, MyGUI::Widget* next)
+    {
+        if (rowIndexOf(next) == rowIndexOf(sender))
+            return; // between the cells of one row
+        mHoverIndex = -1;
+        updateColours();
+    }
+
+    void MWNetRowList::onRowKey(MyGUI::Widget* /*sender*/, MyGUI::KeyCode key, MyGUI::Char /*character*/)
+    {
+        injectKey(key);
+    }
+
+    void MWNetRowList::onKeyButtonPressed(MyGUI::KeyCode key, MyGUI::Char character)
+    {
+        Base::onKeyButtonPressed(key, character);
+        injectKey(key);
+    }
+
+    void MWNetRowList::injectKey(MyGUI::KeyCode key)
+    {
+        const int count = static_cast<int>(mRows.size());
+        const int current = getSelectedIndex();
+        const int page = std::max(1, mScrollView->getViewCoord().height / mRowHeight - 1);
+        int next = 0;
+        if (key == MyGUI::KeyCode::ArrowUp)
+            next = current < 0 ? 0 : current - 1;
+        else if (key == MyGUI::KeyCode::ArrowDown)
+            next = current < 0 ? 0 : current + 1;
+        else if (key == MyGUI::KeyCode::PageUp)
+            next = current < 0 ? 0 : current - page;
+        else if (key == MyGUI::KeyCode::PageDown)
+            next = current < 0 ? 0 : current + page;
+        else if (key == MyGUI::KeyCode::Home)
+            next = 0;
+        else if (key == MyGUI::KeyCode::End)
+            next = count - 1;
+        else if (key == MyGUI::KeyCode::Return || key == MyGUI::KeyCode::NumpadEnter)
+        {
+            if (current >= 0)
+                eventRowActivated(this, mRows[current].key);
+            return;
+        }
+        else
+        {
+            eventUnhandledKey(this, key);
+            return;
+        }
+        if (count > 0)
+            selectIndex(std::clamp(next, 0, count - 1), true);
+    }
+}

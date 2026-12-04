@@ -1,0 +1,227 @@
+#ifndef OPENMW_MWMP_GUIWIDGETS_HPP
+#define OPENMW_MWMP_GUIWIDGETS_HPP
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <MyGUI_Align.h>
+#include <MyGUI_Button.h>
+#include <MyGUI_Colour.h>
+#include <MyGUI_Delegate.h>
+#include <MyGUI_KeyCode.h>
+#include <MyGUI_ScrollView.h>
+#include <MyGUI_TextBox.h>
+#include <MyGUI_Widget.h>
+
+/*
+    F10: reusable MWNet-Coop widgets, in the look of OpenMW's windows. Their skins (tes3mp_widgets.skin.xml) are
+    made of OpenMW's own pieces: MW_Box borders, the font colours of the game, MW_ScrollView, MW_ArrowUp/Down.
+    Registered with MyGUI's factory by registerWidgets (called by the window manager next to OpenMW's widgets), so a
+    layout uses them by type name:
+
+        <Widget type="MWNetCheckBox" skin="MWNet_CheckBox" .../>      check box: a box with a cross, and a caption
+        <Widget type="MWNetSortHeader" skin="MWNet_SortHeader" .../>  column header: a click asks for a sort, the
+                                                                      sorted column shows an arrow
+        <Widget type="MWNetRowList" skin="MWNet_RowList" .../>        rows of cells under sort headers, sorted by the
+                                                                      list; mouse and keyboard selection
+*/
+namespace mwmp
+{
+    void registerWidgets();
+
+    // Check box (skin MWNet_CheckBox: MW_Box frame; F10b: a filled square, the frame chosen by the user).
+    // A click (on the box or the caption), Space or Enter toggles it and raises eventCheckChanged;
+    // setChecked raises nothing (restoring a saved value). Disabled: Button::setEnabled.
+    // Layout properties: Caption, Checked (true/false).
+    class MWNetCheckBox : public MyGUI::Button
+    {
+        MYGUI_RTTI_DERIVED(MWNetCheckBox)
+
+    public:
+        using EventHandle_CheckBool = MyGUI::delegates::MultiDelegate<MWNetCheckBox*, bool>;
+        EventHandle_CheckBool eventCheckChanged;
+
+        void setChecked(bool checked);
+        bool getChecked() const { return mChecked; }
+        // Same path as a click (gym)
+        void toggle();
+
+    protected:
+        void initialiseOverride() override;
+        void setPropertyOverride(std::string_view key, std::string_view value) override;
+        void onMouseButtonClick() override;
+        void onKeyButtonPressed(MyGUI::KeyCode key, MyGUI::Char character) override;
+
+    private:
+        MyGUI::Widget* mMark { nullptr };
+        bool mChecked { false };
+    };
+
+    // Sortable column header. The caption is the label; the sorted column takes the active colour and shows the up
+    // (ascending) or down (descending) arrow of OpenMW's scroll bars at its right edge (skin children
+    // "ArrowAscending" and "ArrowDescending"), out of the label. A click asks for a sort through eventSortRequested:
+    // the other direction when the column is already sorted, else its first direction.
+    // Layout properties: Caption, SortKey, FirstAscending (true/false).
+    class MWNetSortHeader : public MyGUI::Button
+    {
+        MYGUI_RTTI_DERIVED(MWNetSortHeader)
+
+    public:
+        using EventHandle_SortRequest = MyGUI::delegates::MultiDelegate<MWNetSortHeader*, bool>;
+        EventHandle_SortRequest eventSortRequested;
+
+        void setSortKey(const std::string& key) { mSortKey = key; }
+        const std::string& getSortKey() const { return mSortKey; }
+        void setFirstAscending(bool ascending) { mFirstAscending = ascending; }
+        // 0: not sorted by this column, 1: ascending, -1: descending
+        void setSortState(int state);
+        int getSortState() const { return mSortState; }
+        // Same path as a click (gym)
+        void requestSort();
+        // Label and direction as shown ("Ping ^", "Ping v"), for the gym
+        std::string describe() const;
+
+    protected:
+        void initialiseOverride() override;
+        void setPropertyOverride(std::string_view key, std::string_view value) override;
+        void onMouseButtonClick() override;
+
+    private:
+        MyGUI::Widget* mArrowAscending { nullptr };
+        MyGUI::Widget* mArrowDescending { nullptr };
+        std::string mSortKey;
+        bool mFirstAscending { true };
+        int mSortState { 0 };
+    };
+
+    // Rows of cells under sort headers (a header per sortable column). The owner gives the columns, then the rows in
+    // its default order; the list sorts them by the chosen column (stable: ties keep the default order) and shows
+    // the sort. Rows are known by a key, kept selected across setRows and sorts.
+    // Mouse: a click selects, a double click activates, the wheel scrolls. Keyboard (when the list has the key
+    // focus): Up, Down, Home, End, Page Up, Page Down select, Enter activates; other keys go to eventUnhandledKey.
+    // Layout property: RowHeight (default 20).
+    class MWNetRowList : public MyGUI::Widget
+    {
+        MYGUI_RTTI_DERIVED(MWNetRowList)
+
+    public:
+        struct Column
+        {
+            std::string key;
+            std::string caption;
+            int width = 0;                                  // 0: takes the room left by the other columns
+            MyGUI::Align align = MyGUI::Align::Left;        // text of the header and the cells
+            bool firstAscending = true;                     // direction of the first click on the header
+            bool sortable = true;
+        };
+
+        struct Cell
+        {
+            std::string text;
+            std::optional<double> sortNumber;    // sorted as a number when both cells have one
+            std::string sortText;                // sorted as this text (no case) instead of the shown one
+            bool unknown = false;                // no value: after the known values in both directions
+            std::optional<MyGUI::Colour> colour; // own colour, kept when the row is selected
+            std::string icon;                    // texture path, shown 16x16 before the text; empty: none
+            std::string toolTip;
+        };
+
+        struct Row
+        {
+            std::string key;
+            std::vector<Cell> cells;
+            bool dimmed = false; // disabled colour: an entry that cannot be used
+            std::string toolTip;
+        };
+
+        using EventHandle_ListKey = MyGUI::delegates::MultiDelegate<MWNetRowList*, const std::string&>;
+        using EventHandle_ListSort = MyGUI::delegates::MultiDelegate<MWNetRowList*, const std::string&, bool>;
+        using EventHandle_ListKeyCode = MyGUI::delegates::MultiDelegate<MWNetRowList*, MyGUI::KeyCode>;
+        EventHandle_ListKey eventSelectionChanged; // by the user (mouse, keyboard), not by setSelectedKey
+        EventHandle_ListKey eventRowActivated;     // Enter, double click
+        EventHandle_ListSort eventSortChanged;     // by a header click: column key, ascending
+        EventHandle_ListKeyCode eventUnhandledKey;
+
+        void setColumns(const std::vector<Column>& columns);
+        const std::vector<Column>& getColumns() const { return mColumns; }
+        // Sort by a column key ("": default order), without event
+        void setSort(const std::string& columnKey, bool ascending);
+        const std::string& getSortKey() const { return mSortKey; }
+        bool getSortAscending() const { return mSortAscending; }
+        // Rows in the default order of the owner
+        void setRows(std::vector<Row> rows);
+        // Rows as shown (sorted)
+        size_t getRowCount() const { return mRows.size(); }
+        const Row& getRow(size_t index) const { return mRows[index]; }
+
+        // Selection by key, kept while the key is not listed (shown again when it comes back); scrolled into view
+        void setSelectedKey(const std::string& key);
+        const std::string& getSelectedKey() const { return mSelectedKey; }
+        int getSelectedIndex() const;
+
+        // Same paths as the keyboard and a header click (gym)
+        void injectKey(MyGUI::KeyCode key);
+        bool clickHeader(const std::string& columnKey);
+        // Headers as shown ("Name|Version|Ping ^|..."), for the gym
+        std::string describeHeaders() const;
+        // N1b: rows shown with the lit background (every other row), for the gym
+        int getStripeCount() const { return mStripeCount; }
+
+        // N1b: columns and rows laid out again when the width changes
+        void setSize(const MyGUI::IntSize& size) override;
+        void setCoord(const MyGUI::IntCoord& coord) override;
+        using Base::setCoord;
+        using Base::setSize;
+
+    protected:
+        void initialiseOverride() override;
+        void setPropertyOverride(std::string_view key, std::string_view value) override;
+        void onKeyButtonPressed(MyGUI::KeyCode key, MyGUI::Char character) override;
+
+    private:
+        struct RowWidgets
+        {
+            MyGUI::Widget* widget = nullptr;
+            std::vector<MyGUI::TextBox*> cells;
+        };
+
+        MyGUI::Widget* mHeaderBar { nullptr };
+        MyGUI::ScrollView* mScrollView { nullptr };
+        std::vector<Column> mColumns;
+        std::vector<int> mColumnX;     // in a row
+        std::vector<int> mColumnWidth;
+        std::vector<MWNetSortHeader*> mHeaders; // one per column, nullptr when not sortable
+        std::vector<Row> mDefaultRows; // as given
+        std::vector<Row> mRows;        // as shown
+        std::vector<RowWidgets> mRowWidgets;
+        std::string mSortKey;
+        bool mSortAscending { true };
+        std::string mSelectedKey;
+        int mHoverIndex { -1 };
+        int mRowHeight { 20 };
+        int mStripeCount { 0 };
+        int mLaidOutWidth { -1 };
+
+        int contentWidth() const;
+        void layoutColumns();
+        void onResized();
+        void sortRows();
+        void buildRows();
+        int rowIndexOf(MyGUI::Widget* widget) const;
+        void selectIndex(int index, bool byUser);
+        void updateColours();
+        void scrollTo(int index);
+        void forwardMouse(MyGUI::Widget* widget);
+
+        void onHeaderSortRequested(MWNetSortHeader* header, bool ascending);
+        void onRowClick(MyGUI::Widget* sender);
+        void onRowDoubleClick(MyGUI::Widget* sender);
+        void onRowWheel(MyGUI::Widget* sender, int rel);
+        void onRowKey(MyGUI::Widget* sender, MyGUI::KeyCode key, MyGUI::Char character);
+        void onRowMouseSetFocus(MyGUI::Widget* sender, MyGUI::Widget* old);
+        void onRowMouseLostFocus(MyGUI::Widget* sender, MyGUI::Widget* next);
+    };
+}
+
+#endif // OPENMW_MWMP_GUIWIDGETS_HPP

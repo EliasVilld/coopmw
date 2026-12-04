@@ -53,6 +53,7 @@ namespace mwmp
         void requestShowBrowser();
         void destroyServerBrowser();
         GUIServerBrowser* getServerBrowser() { return mServerBrowser; } // T108b: gym command "browser"
+        void closeServerBrowser(bool destroyNow = false); // P177: browser removed (gym command "browser close": at once)
         /// Connects from the shown server browser, as its Connect button does (gym, P115); false if not shown
         bool connectFromBrowser(const std::string& addr);
 

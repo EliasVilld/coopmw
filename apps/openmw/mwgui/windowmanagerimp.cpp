@@ -30,6 +30,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/GUIController.hpp"
+#include "../mwmp/GUI/GUIWidgets.hpp"
 /* End of tes3mp addition */
 
 #include <components/debug/debuglog.hpp>
@@ -255,6 +256,7 @@ namespace MWGui
         SpellView::registerComponents();
         Gui::registerAllWidgets();
         LuaUi::registerAllWidgets();
+        mwmp::registerWidgets(); // tes3mp addition (coop 0.52, F10): MWNet-Coop widgets for layouts
 
         MyGUI::FactoryManager::getInstance().registerFactory<MWGui::Controllers::ControllerFollowMouse>("Controller");
 

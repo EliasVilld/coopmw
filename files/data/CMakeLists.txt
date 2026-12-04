@@ -271,6 +271,7 @@ set(BUILTIN_DATA_FILES
     mygui/tes3mp_login.skin.xml
     mygui/tes3mp_server_browser.layout
     mygui/tes3mp_text_input.layout
+    mygui/tes3mp_widgets.skin.xml
 )
 
 foreach (f ${BUILTIN_DATA_FILES})

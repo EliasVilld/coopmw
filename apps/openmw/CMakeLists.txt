@@ -133,7 +133,7 @@ else()
 endif()
 
 add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection GUIDialogList TextInputDialog
-    GUIServerBrowser MasterQuery
+    GUIServerBrowser MasterQuery GUIWidgets
     )
 
 add_openmw_dir(mwmp/processors BaseClientPacketProcessor SystemProcessor PlayerProcessor ObjectProcessor ActorProcessor

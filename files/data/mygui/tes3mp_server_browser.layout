@@ -1,106 +1,109 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
-    <!-- Window: 860 x 560 -->
-    <Widget type="Window" skin="MW_Dialog" position="0 0 860 560" layer="Modal" name="_Main">
+    <!-- Server browser (N1): tabs Internet / Favourites / Direct connect, server rows, server card on the right,
+         status line, incompatible filter, Refresh and Back. Rows are filled by GUIServerBrowser.
+         N1b: drawn at its full size; GUIServerBrowser makes the window smaller on a smaller screen, the list, the card
+         and the panels follow by their alignments. -->
+    <Widget type="Window" skin="MW_Dialog" position="0 0 1089 642" layer="Modal" name="_Main">
 
-        <!-- Title -->
-        <Widget type="TextBox" skin="ProgressText" position="8 8 400 20" align="Left Top" name="TitleLabel">
-            <Property key="Caption" value="Server Browser"/>
-            <Property key="TextAlign" value="Left"/>
-        </Widget>
-
-        <!-- Server list column headers (font matches ServerList MonoFont; x repositioned by C++) -->
-        <Widget type="TextBox" skin="ProgressText" position="14 30 285 18" align="Left Top">
-            <Property key="Caption" value="Name"/>
-            <Property key="TextAlign" value="Left"/>
-            <Property key="FontName" value="MonoFont"/>
-        </Widget>
-        <Widget type="TextBox" skin="ProgressText" position="260 30 70 18" align="Left Top" name="ColHeaderVersion">
-            <Property key="Caption" value="Version"/>
-            <Property key="TextAlign" value="Left"/>
-            <Property key="FontName" value="MonoFont"/>
-        </Widget>
-        <Widget type="TextBox" skin="ProgressText" position="303 30 62 18" align="Left Top" name="ColHeaderPlayers">
-            <Property key="Caption" value="Players"/>
-            <Property key="TextAlign" value="Left"/>
-            <Property key="FontName" value="MonoFont"/>
-        </Widget>
-        <Widget type="TextBox" skin="ProgressText" position="368 30 48 18" align="Left Top" name="ColHeaderPing">
-            <Property key="Caption" value="Ping"/>
-            <Property key="TextAlign" value="Left"/>
-            <Property key="FontName" value="MonoFont"/>
-        </Widget>
-        <Widget type="TextBox" skin="ProgressText" position="418 30 178 18" align="Left Top" name="ColHeaderGamemode">
-            <Property key="Caption" value="Game mode"/>
-            <Property key="TextAlign" value="Left"/>
-            <Property key="FontName" value="MonoFont"/>
+        <Widget type="TabControl" skin="TabControl" position="8 8 1065 558" align="Stretch" name="Tabs">
+            <Property key="ButtonAutoWidth" value="true"/>
+            <Widget type="TabItem">
+                <Property key="Caption" value=" Internet "/>
+            </Widget>
+            <Widget type="TabItem">
+                <Property key="Caption" value=" Favourites "/>
+            </Widget>
+            <Widget type="TabItem">
+                <Property key="Caption" value=" Direct connect "/>
+            </Widget>
         </Widget>
 
-        <!-- Player list header -->
-        <Widget type="TextBox" skin="ProgressText" position="588 30 264 18" align="Left Top">
-            <Property key="Caption" value="Players online"/>
-            <Property key="TextAlign" value="Left"/>
+        <!-- Internet and Favourites: server rows under sortable column headers (F10: MWNetRowList, columns given by
+             GUIServerBrowser) -->
+        <Widget type="Widget" skin="" position="16 50 679 504" align="Stretch" name="ListPanel">
+            <Widget type="MWNetRowList" skin="MWNet_RowList" position="0 0 679 502" align="Stretch" name="ServerList"/>
         </Widget>
 
-        <!-- Server list (left panel) -->
-        <Widget type="ListBox" skin="MW_MonoList" position="8 50 572 350" align="Left Top" name="ServerList">
+        <!-- Server card -->
+        <Widget type="Widget" skin="MW_Box" position="703 50 362 504" align="Right VStretch" name="Card">
+            <Widget type="TextBox" skin="SandBrightText" position="8 6 346 20" align="Left Top" name="CardName">
+                <Property key="Caption" value="No server selected"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" position="8 32 86 18" align="Left Top">
+                <Property key="Caption" value="Address"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 32 258 18" align="Left Top" name="CardAddress"/>
+            <Widget type="TextBox" skin="SandText" position="8 52 86 18" align="Left Top">
+                <Property key="Caption" value="Version"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 52 258 18" align="Left Top" name="CardVersion"/>
+            <Widget type="TextBox" skin="SandText" position="8 72 346 36" align="Left Top" name="CardCompat">
+                <Property key="MultiLine" value="true"/>
+                <Property key="WordWrap" value="true"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" position="8 112 86 18" align="Left Top">
+                <Property key="Caption" value="Players"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 112 258 18" align="Left Top" name="CardPlayers"/>
+            <Widget type="TextBox" skin="SandText" position="8 132 86 18" align="Left Top">
+                <Property key="Caption" value="Ping"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 132 258 18" align="Left Top" name="CardPing"/>
+            <Widget type="TextBox" skin="SandText" position="8 152 86 18" align="Left Top">
+                <Property key="Caption" value="Mode"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 152 258 18" align="Left Top" name="CardMode"/>
+            <Widget type="TextBox" skin="SandText" position="8 172 86 18" align="Left Top">
+                <Property key="Caption" value="Password"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 172 258 18" align="Left Top" name="CardPassword"/>
+            <Widget type="TextBox" skin="SandText" position="8 198 346 18" align="Left Top">
+                <Property key="Caption" value="Players online"/>
+            </Widget>
+            <Widget type="ListBox" skin="MW_List" position="8 218 346 238" align="Left VStretch" name="PlayerList"/>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="8 466 120 28" align="Left Bottom" name="ButtonFavorite">
+                <Property key="ExpandDirection" value="Right"/>
+                <Property key="Caption" value="Add to favourites"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="294 466 60 28" align="Right Bottom" name="ButtonJoin">
+                <Property key="ExpandDirection" value="Left"/>
+                <Property key="Caption" value="Join"/>
+            </Widget>
         </Widget>
 
-        <!-- Player list (right panel) -->
-        <Widget type="ListBox" skin="MW_List" position="588 50 264 350" align="Left Top" name="PlayerList">
+        <!-- Direct connect (filled in N3: port, test, recent addresses) -->
+        <Widget type="Widget" skin="" position="16 50 1049 504" align="Stretch" name="DirectPanel">
+            <Widget type="TextBox" skin="SandText" position="8 8 1033 18" align="Left Top">
+                <Property key="Caption" value="Server address (host:port)"/>
+            </Widget>
+            <Widget type="EditBox" skin="MW_TextEdit" position="8 30 420 28" align="Left Top" name="EditAddress"/>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="436 30 60 28" align="Left Top" name="ButtonDirectJoin">
+                <Property key="ExpandDirection" value="Right"/>
+                <Property key="Caption" value="Join"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="510 30 120 28" align="Left Top" name="ButtonDirectFavorite">
+                <Property key="ExpandDirection" value="Right"/>
+                <Property key="Caption" value="Add to favourites"/>
+            </Widget>
         </Widget>
 
-        <!-- Selected server detail values -->
-        <Widget type="TextBox" skin="ProgressText" position="14 408 285 18" align="Left Top" name="ServerName">
-            <Property key="Caption" value=""/>
-            <Property key="TextAlign" value="Left"/>
-        </Widget>
-        <Widget type="TextBox" skin="ProgressText" position="303 408 62 18" align="Left Top" name="ServerPlayers">
-            <Property key="Caption" value=""/>
-            <Property key="TextAlign" value="Left"/>
-        </Widget>
-        <Widget type="TextBox" skin="ProgressText" position="368 408 48 18" align="Left Top" name="ServerPing">
-            <Property key="Caption" value=""/>
-            <Property key="TextAlign" value="Left"/>
-        </Widget>
-        <Widget type="TextBox" skin="ProgressText" position="418 408 438 18" align="Left Top" name="ServerGamemode">
-            <Property key="Caption" value=""/>
-            <Property key="TextAlign" value="Left"/>
+        <!-- Status line -->
+        <Widget type="TextBox" skin="SandText" position="12 572 1057 20" align="Left Bottom HStretch" name="StatusLabel">
+            <Property key="Caption" value="Querying servers..."/>
         </Widget>
 
-        <!-- Address bar + buttons -->
-        <Widget type="EditBox" skin="MW_TextEdit" position="8 436 580 28" align="Left Bottom HStretch" name="EditAddress"/>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="596 436 70 28" align="Left Bottom" name="ButtonRefresh">
-            <Property key="ExpandDirection" value="Right"/>
+        <!-- Incompatible filter (F10: MWNetCheckBox), Refresh, Back -->
+        <Widget type="MWNetCheckBox" skin="MWNet_CheckBox" position="12 602 280 22" align="Left Bottom" name="FilterCheck">
+            <Property key="Caption" value="Show incompatible servers"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="985 600 80 28" align="Right Bottom" name="ButtonRefresh">
+            <Property key="ExpandDirection" value="Left"/>
             <Property key="Caption" value="Refresh"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="690 436 80 28" align="Left Bottom" name="ButtonConnect">
-            <Property key="ExpandDirection" value="Right"/>
-            <Property key="Caption" value="Connect"/>
-        </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="778 436 70 28" align="Left Bottom" name="ButtonCancel">
-            <Property key="ExpandDirection" value="Right"/>
-            <Property key="Caption" value="Cancel"/>
-        </Widget>
-
-        <!-- Favourites and filter (T108b) -->
-        <Widget type="AutoSizedButton" skin="MW_Button" position="8 470 120 28" align="Left Bottom" name="ButtonAddFavorite">
-            <Property key="ExpandDirection" value="Right"/>
-            <Property key="Caption" value="Add to favourites"/>
-        </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="200 470 120 28" align="Left Bottom" name="ButtonRemoveFavorite">
-            <Property key="ExpandDirection" value="Right"/>
-            <Property key="Caption" value="Remove from favourites"/>
-        </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="430 470 120 28" align="Left Bottom" name="ButtonFilter">
-            <Property key="ExpandDirection" value="Right"/>
-            <Property key="Caption" value="Incompatible: hidden"/>
-        </Widget>
-
-        <!-- Status label -->
-        <Widget type="TextBox" skin="ProgressText" position="8 506 844 20" align="Left Bottom HStretch" name="StatusLabel">
-            <Property key="Caption" value="Querying master server..."/>
-            <Property key="TextAlign" value="Left"/>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="905 600 70 28" align="Right Bottom" name="ButtonCancel">
+            <Property key="ExpandDirection" value="Left"/>
+            <Property key="Caption" value="Back"/>
         </Widget>
 
     </Widget>

@@ -127,12 +127,23 @@ void mwmp::GUIController::destroyServerBrowser()
         delete mChat;
         mChat = nullptr;
     }
-    if (mServerBrowser != nullptr)
+    closeServerBrowser();
+}
+
+void mwmp::GUIController::closeServerBrowser(bool destroyNow)
+{
+    // P177: a ping thread still running only keeps its shared state, never the browser
+    if (mServerBrowser == nullptr)
+        return;
+    if (destroyNow)
     {
-        MWBase::Environment::get().getWindowManager()->removeDialog(
-            std::unique_ptr<MWGui::Layout>(mServerBrowser));
-        mServerBrowser = nullptr;
+        // Gym: destroyed at once (removeDialog waits for a frame in game, never comes in the main menu)
+        mServerBrowser->setVisible(false);
+        delete mServerBrowser;
     }
+    else
+        MWBase::Environment::get().getWindowManager()->removeDialog(std::unique_ptr<MWGui::Layout>(mServerBrowser));
+    mServerBrowser = nullptr;
 }
 
 void mwmp::GUIController::showServerBrowser()

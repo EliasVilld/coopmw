@@ -387,6 +387,7 @@ namespace MWLua
                 context.mLuaManager->addAction([object, enable] {
                     if (object.ptr().mRef->isDeleted())
                         return;
+                    if (!mwmp::LuaHooks::objectStateChanging(object.ptr(), enable)) return; // tes3mp addition (coop 0.52, P155)
                     if (object.ptr().isInCell())
                     {
                         if (enable)
@@ -413,6 +414,7 @@ namespace MWLua
             { // Only for global scripts
                 objectT["setScale"] = [context](const GObject& object, float scale) {
                     context.mLuaManager->addAction([object, scale] {
+                        if (!mwmp::LuaHooks::objectScaleChanging(object.ptr())) return; // tes3mp addition (coop 0.52, P161)
                         MWBase::Environment::get().getWorld()->scaleObject(object.ptr(), scale);
                         mwmp::LuaHooks::objectScaled(object.ptr(), scale); // tes3mp addition (coop 0.52, P28)
                     });
@@ -579,6 +581,7 @@ namespace MWLua
                         context.mLuaManager->addAction(
                             [object, cell, pos, rot, count, placeOnGround] {
                                 object.ptr().getCellRef().setCount(count);
+                                if (!mwmp::LuaHooks::objectTeleporting(object.ptr(), cell)) return; // tes3mp addition (coop 0.52, P161, P154)
                                 teleportNotPlayer(object.ptr(), cell, pos, rot, placeOnGround);
                             },
                             "TeleportAction");

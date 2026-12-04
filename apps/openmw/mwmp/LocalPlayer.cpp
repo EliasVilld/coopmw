@@ -250,13 +250,25 @@ void LocalPlayer::updateStatsDynamic(bool forceUpdate)
                                     || abs(oldVal.getCurrent() - newVal.getCurrent()) >= limit);
     };
 
-    if (forceUpdate || needUpdate(oldHealth, health, 2))
+    // tes3mp addition (coop 0.52, P149): also send a stat that has settled (unchanged since the previous
+    // update) on a value that differs from the last one sent, so a final change below the threshold arrives
+    static MWMechanics::DynamicStat<float> prevHealth(oldHealth);
+    static MWMechanics::DynamicStat<float> prevMagicka(oldMagicka);
+    static MWMechanics::DynamicStat<float> prevFatigue(oldFatigue);
+    auto hasSettled = [](const MWMechanics::DynamicStat<float> &oldVal, MWMechanics::DynamicStat<float> &prevVal,
+                         const MWMechanics::DynamicStat<float> &newVal) {
+        bool settled = newVal == prevVal && newVal != oldVal;
+        prevVal = newVal;
+        return settled;
+    };
+
+    if (hasSettled(oldHealth, prevHealth, health) || forceUpdate || needUpdate(oldHealth, health, 2))
         statsDynamicIndexChanges.push_back(0);
 
-    if (forceUpdate || needUpdate(oldMagicka, magicka, 4))
+    if (hasSettled(oldMagicka, prevMagicka, magicka) || forceUpdate || needUpdate(oldMagicka, magicka, 4))
         statsDynamicIndexChanges.push_back(1);
 
-    if (forceUpdate || needUpdate(oldFatigue, fatigue, 4))
+    if (hasSettled(oldFatigue, prevFatigue, fatigue) || forceUpdate || needUpdate(oldFatigue, fatigue, 4))
         statsDynamicIndexChanges.push_back(2);
 
     if (forceUpdate || statsDynamicIndexChanges.size() > 0)
@@ -1380,8 +1392,75 @@ void LocalPlayer::setSpellbook()
             break;
     }
 
-    // Proceed by adding spells
+    /*
+        tes3mp addition (coop 0.52, P160): since OpenMW 0.48, abilities change base values (Flag_AffectsBaseValues). The base stats
+        kept by the server were sent by this client with its abilities already applied, so the abilities a full
+        spellbook brings back must not count again. In single player, a loaded game keeps its active spells already
+        applied. Apply the new abilities now and put back the base values they changed (dynamic stats: the current
+        value moves with the base, as modDynamicStat does).
+    */
+    bool newAbility = false;
+    for (const auto &spell : spellbookChanges.spells)
+    {
+        const ESM::Spell *record = MWBase::Environment::get().getWorld()->getStore().get<ESM::Spell>().search(spell.mId);
+        if (record && record->mData.mType == ESM::Spell::ST_Ability && !ptrSpells.hasSpell(record))
+            newAbility = true;
+    }
+
+    if (!newAbility)
+    {
+        addSpells();
+        return;
+    }
+
+    MWMechanics::NpcStats &npcStatsRef = ptrPlayer.getClass().getNpcStats(ptrPlayer);
+    float attributeBases[8];
+    float skillBases[27];
+    float dynamicBases[3];
+    for (int i = 0; i < 8; ++i)
+        attributeBases[i] = npcStatsRef.getAttribute(ESM::Attribute::indexToRefId(i)).getBase();
+    for (int i = 0; i < 27; ++i)
+        skillBases[i] = npcStatsRef.getSkill(ESM::Skill::indexToRefId(i)).getBase();
+    for (int i = 0; i < 3; ++i)
+        dynamicBases[i] = npcStatsRef.getDynamic(i).getBase();
+
     addSpells();
+    MWBase::Environment::get().getMechanicsManager()->updateMagicEffects(ptrPlayer);
+
+    int restored = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        const ESM::RefId attributeId = ESM::Attribute::indexToRefId(i);
+        MWMechanics::AttributeValue value = npcStatsRef.getAttribute(attributeId);
+        if (value.getBase() != attributeBases[i])
+        {
+            value.setBase(attributeBases[i]);
+            npcStatsRef.setAttribute(attributeId, value);
+            ++restored;
+        }
+    }
+    for (int i = 0; i < 27; ++i)
+    {
+        MWMechanics::SkillValue &value = npcStatsRef.getSkill(ESM::Skill::indexToRefId(i));
+        if (value.getBase() != skillBases[i])
+        {
+            value.setBase(skillBases[i]);
+            ++restored;
+        }
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        MWMechanics::DynamicStat<float> value = npcStatsRef.getDynamic(i);
+        const float delta = value.getBase() - dynamicBases[i];
+        if (delta != 0.f)
+        {
+            value.setBase(dynamicBases[i]);
+            value.setCurrent(value.getCurrent() - delta);
+            npcStatsRef.setDynamic(i, value);
+            ++restored;
+        }
+    }
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Abilities from the server's spellbook kept out of base stats: %d value(s) put back", restored);
 }
 
 void LocalPlayer::setSpellsActive()

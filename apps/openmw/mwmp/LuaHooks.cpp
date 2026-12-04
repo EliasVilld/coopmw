@@ -27,6 +27,8 @@
 #include "../mwworld/ptr.hpp"
 #include "../mwworld/worldmodel.hpp"
 
+#include "ActorList.hpp"
+#include "Cell.hpp"
 #include "CellController.hpp"
 #include "LocalPlayer.hpp"
 #include "MechanicsHelper.hpp"
@@ -200,12 +202,64 @@ namespace
     }
 }
 
+namespace
+{
+    bool isActiveCell(const MWWorld::CellStore* cell)
+    {
+        return cell != nullptr
+            && mwmp::Main::get().getCellController()->isActiveWorldCell(cell->getCell()->getEsm3());
+    }
+
+    // P154: actor moved by Lua from a cell nobody holds here into an active cell: the move is applied here, sent to
+    // the server (ID_ACTOR_CELL_CHANGE, 0.8.1 format; the other clients apply it when the server relays it,
+    // Cell::readCellChange) and, under this client's authority, the actor becomes a LocalActor of its new cell
+    void shareActorCellChange(const MWWorld::Ptr& actor, const MWWorld::CellStore* sourceCell)
+    {
+        mwmp::BaseActor baseActor;
+        baseActor.refNum = actor.getCellRef().getMpRefNum();
+        baseActor.mpNum = actor.getCellRef().getMpNum();
+        baseActor.cell = actor.getCell()->getCell()->getEsm3();
+        baseActor.position = actor.getRefData().getPosition();
+        baseActor.isFollowerCellChange = false; // a cell loaded on the server only accepts it from its authority
+
+        mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+        actorList->reset();
+        actorList->cell = sourceCell->getCell()->getEsm3();
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (P154): ID_ACTOR_CELL_CHANGE sent for %s %i-%i, %s to %s",
+            actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum,
+            actorList->cell.getShortDescription().c_str(), baseActor.cell.getShortDescription().c_str());
+        actorList->addCellChangeActor(baseActor);
+        actorList->sendCellChangeActors();
+
+        mwmp::CellController* cellController = mwmp::Main::get().getCellController();
+        if (cellController->isLocalActor(actor) || !cellController->hasLocalAuthority(baseActor.cell))
+            return;
+        mwmp::Cell* cell = cellController->getCell(baseActor.cell);
+        if (cell != nullptr)
+            cell->initializeLocalActor(actor);
+    }
+
+    // P154: a known actor (not a player) moved by Lua to another cell
+    bool isSharedActorMove(const MWWorld::Ptr& ptr)
+    {
+        return ptr.getClass().isActor() && !isLocalOnly(ptr) && !mwmp::PlayerList::isDedicatedPlayer(ptr)
+            && ptr != MWMechanics::getPlayer() && isOnline();
+    }
+}
+
 void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::CellStore* sourceCell)
 {
     if (ptr.isEmpty() || !ptr.isInCell())
         return;
     // P108: a known object leaving its cell is shared by whoever shares the cell it leaves
     const bool changesCell = !isLocalOnly(ptr) && sourceCell != nullptr && sourceCell != ptr.getCell();
+    // P154: an actor leaving a cell nobody holds here, into an active cell, is shared by the client that moved it
+    if (changesCell && isSharedActorMove(ptr) && !isActiveCell(sourceCell))
+    {
+        if (isActiveCell(ptr.getCell()) && sOrigin != mwmp::LuaHooks::RemotePlayer)
+            shareActorCellChange(ptr, sourceCell);
+        return;
+    }
     const Decision decision = decide(changesCell ? sourceCell : ptr.getCell(), "teleport");
     if (decision == Decision::KeepLocal)
         return;
@@ -251,9 +305,79 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
         objectList->sendObjectRotate();
     }
     else if (ptr.getClass().isActor())
-        warnOnce("teleport of an existing actor to another cell is not synchronized");
+        return; // P154: sent by its LocalActor (Cell::updateLocal), or requested by objectTeleporting
     else
         sendReplacement(ptr, sourceCell); // P108
+}
+
+namespace
+{
+    // P155, P161: true when another client shares this write to a known object (autonomous logic without the cell
+    // authority, or another player's action replayed here): nothing is applied before the server's echo
+    bool isLeftToEcho(const MWWorld::Ptr& ptr, const char* what, const char* problem)
+    {
+        if (ptr.isEmpty() || !ptr.isInCell() || isLocalOnly(ptr))
+            return false;
+        if (decide(ptr.getCell(), what) != Decision::Echo)
+            return false;
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (%s): %s of %s left to the client sharing it (server echo)",
+            problem, what, ptr.getCellRef().getRefId().toDebugString().c_str());
+        return true;
+    }
+}
+
+bool mwmp::LuaHooks::objectStateChanging(const MWWorld::Ptr& ptr, bool enabled)
+{
+    return !isLeftToEcho(ptr, enabled ? "enable" : "disable", "P155");
+}
+
+bool mwmp::LuaHooks::objectScaleChanging(const MWWorld::Ptr& ptr)
+{
+    // The scale of another player stays local (objectScaled warns): only the server can change it
+    if (!ptr.isEmpty() && ptr.getClass().isActor() && mwmp::PlayerList::isDedicatedPlayer(ptr))
+        return true;
+    return !isLeftToEcho(ptr, "setScale", "P161");
+}
+
+bool mwmp::LuaHooks::objectTeleporting(const MWWorld::Ptr& ptr, const MWWorld::CellStore* destCell)
+{
+    if (ptr.isEmpty() || !ptr.isInCell())
+        return true;
+    // A move within the cell (P161)
+    if (ptr.getCell() == destCell)
+        return !isLeftToEcho(ptr, "teleport", "P161");
+    // P154: a known actor (not a player) moved to another cell
+    if (!isSharedActorMove(ptr))
+        return true;
+    const std::string from = ptr.getCell()->getCell()->getEsm3().getShortDescription();
+    const std::string to = destCell->getCell()->getEsm3().getShortDescription();
+    // Cell it leaves active here: its authority applies the move, which its LocalActor sends (Cell::updateLocal);
+    // the other clients wait for the server's echo
+    if (isActiveCell(ptr.getCell()))
+    {
+        if (isLeftToEcho(ptr, "teleport to another cell", "P154"))
+            return false;
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (P154): teleport of %s from %s to %s applied (shared by its LocalActor)",
+            ptr.getCellRef().getRefId().toDebugString().c_str(), from.c_str(), to.c_str());
+        return true;
+    }
+    // It leaves a cell nobody holds here (Go Home!: back out of a house in the morning): the first client whose logic
+    // does it shares it (the autonomous logic may differ from one client to the other: Go Home! learns that an NPC
+    // went in from its own actor script, which runs where the NPC walks to its door), as 0.8.1 accepts a cell change
+    // from a script for a cell not loaded on the server; a later same move from another client finds it done
+    if (!isActiveCell(destCell))
+    {
+        // Nobody can share it: local, as in single player
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (P154): teleport of %s from %s to %s kept local (no active cell)",
+            ptr.getCellRef().getRefId().toDebugString().c_str(), from.c_str(), to.c_str());
+        return true;
+    }
+    if (sOrigin != mwmp::LuaHooks::RemotePlayer)
+        return true; // applied, then shared by objectTeleported
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO,
+        "Lua (P154): teleport to another cell of %s left to the client sharing it (server echo)",
+        ptr.getCellRef().getRefId().toDebugString().c_str());
+    return false;
 }
 
 void mwmp::LuaHooks::objectStateChanged(const MWWorld::Ptr& ptr, bool enabled)

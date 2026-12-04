@@ -92,11 +92,25 @@ namespace mwmp
         // stack, taken out of a container) is sent as a placement or spawn (by the client that shares the write), and
         // kept until the server's echo, which it adopts (P107: the mod's handle stays valid). A known object: a move
         // within its cell is sent; a move to another cell (P108) is sent as a deletion in the former cell and a
-        // placement in the new one, as no 0.8.1 packet moves a placed object between cells (actors: warning).
+        // placement in the new one, as no 0.8.1 packet moves a placed object between cells (actors: P154, see
+        // objectTeleporting).
         void objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::CellStore* sourceCell);
+
+        // P155: enable/disable about to be made by Lua. True: apply it (offline, local player, or this client shares
+        // the write). False: another client shares it (autonomous logic without the cell authority, or another
+        // player's action replayed here): nothing applied until the server's echo, as for locks (P7)
+        bool objectStateChanging(const MWWorld::Ptr& ptr, bool enabled);
 
         // Object enabled or disabled by Lua (after the local operation)
         void objectStateChanged(const MWWorld::Ptr& ptr, bool enabled);
+
+        // P161: scale about to be set, or move within the object's own cell about to be made, by Lua. False: another
+        // client shares the write, nothing applied here until the server's echo (same rule as objectStateChanging)
+        bool objectScaleChanging(const MWWorld::Ptr& ptr);
+        // P154: a known actor moved to another cell is shared by the authority of the cell it leaves (its LocalActor
+        // sends the cell change) or, when nobody holds that cell here, by the client that moves it into an active
+        // cell (objectTeleported sends ID_ACTOR_CELL_CHANGE). False: nothing applied here until the server relays it
+        bool objectTeleporting(const MWWorld::Ptr& ptr, const MWWorld::CellStore* destCell);
 
         // Scale changed by Lua (after the local operation)
         void objectScaled(const MWWorld::Ptr& ptr, float scale);

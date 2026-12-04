@@ -254,6 +254,7 @@ namespace MWLua
             return l == nullptr || l->getPtrOrEmpty().isEmpty() || l->getPtrOrEmpty().mRef->isDeleted();
         });
 
+        if (mwmp::LuaState::holdUpdates()) return; // tes3mp addition (coop 0.52, P153): scripts wait for their state
         mGlobalScripts.statsNextFrame();
         for (const LuaUtil::ScriptsContainerWeakPtr& ptr : mActiveLocalScripts)
             asLocal(ptr)->statsNextFrame();
@@ -349,6 +350,7 @@ namespace MWLua
         MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
         PlayerScripts* playerScripts
             = mPlayer.isEmpty() ? nullptr : dynamic_cast<PlayerScripts*>(mPlayer.getRefData().getLuaScripts());
+        if (mwmp::LuaState::holdFrame()) playerScripts = nullptr; // tes3mp addition (coop 0.52, P153): idem, onFrame
         // We apply input events in `synchronizedUpdate` rather than in `update` in order to reduce input latency.
         {
             BoolScopeGuard processingGuard(mProcessingInputEvents);

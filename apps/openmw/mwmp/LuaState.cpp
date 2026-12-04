@@ -1,6 +1,7 @@
 #include "LuaState.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
@@ -33,6 +34,25 @@ namespace
     constexpr std::size_t ChunkSize = 3000;
     constexpr double AnswerTimeoutSec = 10.0;
     constexpr double DefaultPeriodSec = 60.0;
+
+    // T98 (P153): Lua updates held from the connection until the kept state is restored (read by the Lua worker thread)
+    std::atomic<bool> sHold{ false };
+    Clock::time_point sHoldStart;
+
+    void setHold(bool hold)
+    {
+        if (hold == sHold.load())
+            return;
+        sHold = hold;
+        if (hold)
+        {
+            sHoldStart = Clock::now();
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[LUASTATE] Lua updates held until the state is restored");
+        }
+        else
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[LUASTATE] Lua updates released after %.2f s",
+                std::chrono::duration<double>(Clock::now() - sHoldStart).count());
+    }
 
     // Scripts kept, by path: data and timers as saved by ScriptsContainer::save
     struct Saved
@@ -76,6 +96,25 @@ namespace
     {
         static State s;
         return s;
+    }
+
+    // T98 (P153): from the connection on, the scripts wait for their kept state, as onLoad comes first in a loaded
+    // game: the game starts a few seconds before the login (character received from the server), and the state comes
+    // after the login. Not during the creation of a new character (chargen asked by the server): the mods run there
+    // as in a new game, and nothing is kept for them yet. Main thread only (reads the local player).
+    bool refreshHold()
+    {
+        bool hold = false;
+        if (mwmp::Main::isInitialized() && mwmp::Main::isConnected())
+        {
+            mwmp::LocalPlayer& player = *mwmp::Main::get().getLocalPlayer();
+            if (player.isLoggedIn())
+                hold = state().mStep != Step::Running;
+            else
+                hold = !(player.charGenState.endStage > 1 && !player.charGenState.isFinished);
+        }
+        setHold(hold);
+        return hold;
     }
 
     double simulationTime()
@@ -213,27 +252,48 @@ namespace
         return map;
     }
 
-    // Replaces the data of the scripts found in `restored` (simulation timers moved to the current simulation time)
+    // Replaces the data of the scripts found in `restored` (simulation timers moved to the current simulation time).
+    // T98 (P153): a restored script missing from `data` is added, as a saved game would have it. With the Lua updates
+    // held until the restoration, a container may never have been loaded: it then saves only the scripts that already
+    // had data, and an auto-started script without an entry would start again from onInit.
     int merge(const LuaUtil::ScriptsConfiguration& cfg, ESM::LuaScripts& data, const SavedMap& restored,
         double savedTime)
     {
         int count = 0;
         const double shift = simulationTime() - savedTime;
-        for (ESM::LuaScript& s : data.mScripts)
-        {
-            if (s.mScriptId < 0 || static_cast<std::size_t>(s.mScriptId) >= cfg.size())
-                continue;
-            auto it = restored.find(std::string(cfg[s.mScriptId].mScriptPath.value()));
-            if (it == restored.end())
-                continue;
-            s.mData = it->second.mData;
-            s.mTimers = it->second.mTimers;
+        std::set<std::string> found;
+        auto apply = [&](ESM::LuaScript& s, const Saved& saved) {
+            s.mData = saved.mData;
+            s.mTimers = saved.mTimers;
             for (ESM::LuaTimer& t : s.mTimers)
             {
                 if (t.mType == ESM::LuaTimer::Type::SIMULATION_TIME)
                     t.mTime += shift;
             }
             ++count;
+        };
+        for (ESM::LuaScript& s : data.mScripts)
+        {
+            if (s.mScriptId < 0 || static_cast<std::size_t>(s.mScriptId) >= cfg.size())
+                continue;
+            std::string path(cfg[s.mScriptId].mScriptPath.value());
+            auto it = restored.find(path);
+            if (it == restored.end())
+                continue;
+            apply(s, it->second);
+            found.insert(std::move(path));
+        }
+        for (const auto& [path, saved] : restored)
+        {
+            if (found.count(path))
+                continue;
+            const std::optional<int> id = cfg.findId(VFS::Path::Normalized(path));
+            if (!id)
+                continue;
+            ESM::LuaScript s;
+            s.mScriptId = *id;
+            apply(s, saved);
+            data.mScripts.push_back(std::move(s));
         }
         return count;
     }
@@ -478,6 +538,10 @@ void mwmp::LuaState::synchronizedUpdate(MWLua::LuaManager& lua)
 {
     State& s = state();
     const bool online = Main::isInitialized() && Main::isConnected() && Main::get().getLocalPlayer()->isLoggedIn();
+    struct HoldGuard
+    {
+        ~HoldGuard() { refreshHold(); } // T98 (P153): state restored or not, at the end of this frame's step
+    } holdGuard;
     if (!online || lua.mPlayer.isEmpty() || !lua.mGlobalScriptsStarted)
         return;
     listen();
@@ -538,6 +602,17 @@ void mwmp::LuaState::beforeReload(
     s.mRestoreGlobal.clear();
     s.mStep = Step::Running;
     s.mNextCapture = Clock::now() + std::chrono::milliseconds(static_cast<long long>(s.mPeriodSec * 1000));
+    setHold(false); // T98 (P153): the reloaded scripts run from this frame on
+}
+
+bool mwmp::LuaState::holdUpdates()
+{
+    return sHold.load();
+}
+
+bool mwmp::LuaState::holdFrame()
+{
+    return refreshHold();
 }
 
 std::string mwmp::LuaState::finalCapture(MWLua::LuaManager& lua)
@@ -578,4 +653,5 @@ void mwmp::LuaState::reset()
     const bool listening = s.mListening;
     s = State();
     s.mListening = listening;
+    setHold(false);
 }

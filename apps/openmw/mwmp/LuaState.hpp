@@ -39,6 +39,14 @@ namespace mwmp
         static std::string finalCapture(MWLua::LuaManager& lua);
 
         static void reset();
+
+        // T98 (P153): true from the connection until the kept state is restored (or nothing was kept): the Lua updates
+        // (onUpdate, onFrame, timers, events, engine handlers) wait, so a mod never runs without its state, as in a
+        // loaded game where onLoad comes before any update. Read by LuaManager::update (Lua worker thread).
+        static bool holdUpdates();
+        // Same, evaluated now: called by LuaManager::synchronizedUpdate before onFrame (main thread), so that the
+        // first frame of the game waits too
+        static bool holdFrame();
     };
 }
 

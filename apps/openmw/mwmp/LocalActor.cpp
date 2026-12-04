@@ -217,7 +217,19 @@ void LocalActor::updateStatsDynamic(bool forceUpdate)
                                     || abs(oldVal.getCurrent() - newVal.getCurrent()) >= limit);
     };
 
-    if (forceUpdate || needUpdate(oldHealth, health, 3) || needUpdate(oldMagicka, magicka, 7) ||
+    // tes3mp addition (coop 0.52, P149): also send a stat that has settled (unchanged since the previous
+    // update) on a value that differs from the last one sent, so a final change below the threshold arrives
+    auto hasSettled = [](const MWMechanics::DynamicStat<float> &oldVal, MWMechanics::DynamicStat<float> &prevVal,
+                         const MWMechanics::DynamicStat<float> &newVal) {
+        bool settled = newVal == prevVal && newVal != oldVal;
+        prevVal = newVal;
+        return settled;
+    };
+    bool settled = hasSettled(oldHealth, prevHealth, health);
+    settled = hasSettled(oldMagicka, prevMagicka, magicka) || settled;
+    settled = hasSettled(oldFatigue, prevFatigue, fatigue) || settled;
+
+    if (forceUpdate || settled || needUpdate(oldHealth, health, 3) || needUpdate(oldMagicka, magicka, 7) ||
         needUpdate(oldFatigue, fatigue, 7))
     {
         oldHealth = health;
@@ -405,4 +417,7 @@ void LocalActor::setPtr(const MWWorld::Ptr& newPtr)
     oldHealth = ptr.getClass().getCreatureStats(ptr).getHealth();
     oldMagicka = ptr.getClass().getCreatureStats(ptr).getMagicka();
     oldFatigue = ptr.getClass().getCreatureStats(ptr).getFatigue();
+    prevHealth = oldHealth;
+    prevMagicka = oldMagicka;
+    prevFatigue = oldFatigue;
 }

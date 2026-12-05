@@ -35,6 +35,12 @@ void LocalSystem::setSignIn(const std::string &name, uint8_t intent, const std::
     passwordHash = intent == IntentLegacy ? std::string() : hashPassword(password);
 }
 
+void LocalSystem::setSignInHash(const std::string &name, uint8_t intent, const std::string &hash)
+{
+    setSignIn(name, intent, "");
+    passwordHash = hash;
+}
+
 void LocalSystem::setSignInPassword(const std::string &password)
 {
     passwordHash = hashPassword(password);

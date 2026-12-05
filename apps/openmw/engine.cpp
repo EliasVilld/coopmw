@@ -1223,7 +1223,7 @@ void OMW::Engine::go()
             mStateManager->cleanup();
             mwmp::Main::postInit();
             mWindowManager->pushGuiMode(MWGui::GM_MainMenu);
-            mwmp::Main::get().getGuiController()->showServerBrowser();
+            mwmp::Main::showAfterReturn(); // tes3mp change (coop 0.52): the server browser, or the main menu alone
         }
         /* End of tes3mp addition */
 

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MyGUI type="Layout" version="3.2.0">
+    <!-- My characters (MyCharactersWindow): the characters signed in by this client, newest first, the selected one's
+         details, then Play, Forget, New character..., Servers... and Back. Same frame as the server browser; 8 px inside the client area and between widgets, the right-hand buttons placed by MyCharactersWindow. -->
+    <Widget type="Window" skin="MW_Window" position="0 0 760 460" layer="Modal" align="Center" name="_Main">
+        <Property key="Visible" value="false"/>
+        <Property key="Caption" value="My Characters"/>
+
+        <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 8 728 316" align="Stretch" name="CharacterList"/>
+        <Widget type="TextBox" skin="SandText" position="8 146 728 40" align="HCenter VCenter HStretch" name="EmptyLabel">
+            <Property key="Caption" value="No character yet: choose a server to create one."/>
+            <Property key="TextAlign" value="Center"/>
+            <Property key="NeedMouse" value="false"/>
+        </Widget>
+
+        <!-- The selected character: level, class, place, kept password -->
+        <Widget type="EditBox" skin="SandText" position="8 332 728 48" align="Left Bottom HStretch" name="Details">
+            <Property key="Static" value="true"/>
+            <Property key="MultiLine" value="true"/>
+            <Property key="WordWrap" value="true"/>
+            <Property key="TextAlign" value="Left Top"/>
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+
+        <Widget type="AutoSizedButton" skin="MW_Button" position="8 388 70 28" align="Left Bottom" name="BackButton">
+            <Property key="Caption" value="Back"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="436 388 100 28" align="Right Bottom" name="ServersButton">
+            <Property key="ExpandDirection" value="Left"/>
+            <Property key="Caption" value="Servers..."/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="544 388 130 28" align="Right Bottom" name="NewButton">
+            <Property key="ExpandDirection" value="Left"/>
+            <Property key="Caption" value="New character..."/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="580 388 80 28" align="Right Bottom" name="ForgetButton">
+            <Property key="ExpandDirection" value="Left"/>
+            <Property key="Caption" value="Forget"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="666 388 70 28" align="Right Bottom" name="PlayButton">
+            <Property key="ExpandDirection" value="Left"/>
+            <Property key="Caption" value="Play"/>
+        </Widget>
+    </Widget>
+    <CodeGeneratorSettings/>
+</MyGUI>

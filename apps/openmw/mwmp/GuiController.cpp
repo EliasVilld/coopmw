@@ -36,12 +36,14 @@
 #include "GUI/PlayerMarkerCollection.hpp"
 #include "GUI/ListDialog.hpp"
 #include "GUI/ChatWindow.hpp"
+#include "GUI/MyCharactersWindow.hpp"
+#include "CharacterRegistry.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerRegistry.hpp"
 
 
-mwmp::GuiController::GuiController(): mInputBox(0), mListBox(0), mServerBrowser(nullptr), mPendingShowBrowser(false)
+mwmp::GuiController::GuiController(): mInputBox(0), mListBox(0), mServerBrowser(nullptr), mMyCharacters(nullptr), mPendingShowBrowser(false)
 {
     mChat = nullptr;
     keySay = SDL_SCANCODE_Y;
@@ -65,6 +67,7 @@ void mwmp::GuiController::cleanUp()
             std::unique_ptr<MWGui::Layout>(mServerBrowser));
         mServerBrowser = nullptr;
     }
+    closeMyCharacters();
 }
 
 void mwmp::GuiController::refreshGuiMode(MWGui::GuiMode guiMode)
@@ -134,6 +137,28 @@ void mwmp::GuiController::openCharacterWindow(const std::string& addr, const std
     mServerBrowser->askCharacterAt(addr, name, message);
 }
 
+void mwmp::GuiController::playCharacter(const std::string& addr, const std::string& account)
+{
+    showServerBrowser();
+    mServerBrowser->playCharacter(addr, account);
+}
+
+void mwmp::GuiController::showMyCharacters()
+{
+    if (mMyCharacters == nullptr)
+        mMyCharacters = new gui::MyCharactersWindow();
+    mMyCharacters->open();
+}
+
+void mwmp::GuiController::closeMyCharacters()
+{
+    if (mMyCharacters == nullptr)
+        return;
+    mMyCharacters->close();
+    MWBase::Environment::get().getWindowManager()->removeDialog(std::unique_ptr<MWGui::Layout>(mMyCharacters));
+    mMyCharacters = nullptr;
+}
+
 void mwmp::GuiController::destroyServerBrowser()
 {
     // Null out mChat - cleanup() will destroy its MyGUI widgets via windowManager->clear().
@@ -144,6 +169,7 @@ void mwmp::GuiController::destroyServerBrowser()
         mChat = nullptr;
     }
     closeServerBrowser();
+    closeMyCharacters();
 }
 
 void mwmp::GuiController::closeServerBrowser(bool destroyNow)

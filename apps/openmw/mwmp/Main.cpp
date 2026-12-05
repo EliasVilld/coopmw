@@ -36,6 +36,7 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "Main.hpp"
+#include "CharacterRegistry.hpp"
 #include "LuaHooks.hpp"
 #include "LuaState.hpp"
 #include "LuaCoop.hpp"
@@ -65,6 +66,7 @@ std::vector<std::string> Main::sContentFiles;
 Files::Collections Main::sFileCollections;
 bool Main::sNewGamePending = false;
 bool Main::sPendingReturnToBrowser = false;
+bool Main::sReturnShowsBrowser = true;
 std::string Main::sCharacterName;
 std::string Main::sCharacterPassword;
 bool Main::sNewCharacter = false;
@@ -243,6 +245,12 @@ void Main::setSignIn(const std::string &name, uint8_t intent, const std::string 
     pMain->mLocalSystem->setSignIn(name, intent, password);
 }
 
+void Main::setSignInHash(const std::string &name, uint8_t intent, const std::string &hash)
+{
+    assert(pMain);
+    pMain->mLocalSystem->setSignInHash(name, intent, hash);
+}
+
 bool Main::retrySignIn(const std::string &password)
 {
     assert(pMain);
@@ -292,9 +300,18 @@ void Main::clearPendingReturnToBrowser()
     sPendingReturnToBrowser = false;
 }
 
-void Main::requestReturnToBrowser()
+void Main::requestReturnToBrowser(bool showBrowser)
 {
     sPendingReturnToBrowser = true;
+    sReturnShowsBrowser = showBrowser;
+}
+
+void Main::showAfterReturn()
+{
+    assert(pMain);
+    if (sReturnShowsBrowser)
+        pMain->mGuiController->showServerBrowser();
+    sReturnShowsBrowser = true;
 }
 
 void Main::leaveServer(MWLua::LuaManager& lua, const char* why)
@@ -302,6 +319,10 @@ void Main::leaveServer(MWLua::LuaManager& lua, const char* why)
     assert(pMain);
     const std::string capture = LuaState::finalCapture(lua);
     const bool wasConnected = pMain->mNetworking->isConnected();
+    // the character as it leaves (name, level, class, place), for My characters
+    if (wasConnected && pMain->mNetworking->getSignInState() == Networking::SignInState::Accepted)
+        CharacterRegistry::updateFromWorld(
+            pMain->mNetworking->serverAddress().ToString(true, ':'), pMain->mLocalSystem->playerName);
     pMain->mNetworking->disconnect();
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[LEAVE] %s: final capture %s%s", why, capture.c_str(),
         wasConnected ? ", disconnected" : "");

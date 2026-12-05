@@ -643,6 +643,7 @@ namespace MWLua
                 throw std::runtime_error("Local scripts can modify only spells of the actor they are attached to.");
             context.mLuaManager->addAction([obj = spells.mActor.object(), spell = toSpell(spellOrId)]() {
                 const MWWorld::Ptr& ptr = obj.ptr();
+                if (mwmp::LuaHooks::spellWriteRefused(ptr, spell, false)) return; // tes3mp addition (coop 0.52)
                 mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52)
                 if (ptr.getClass().isActor())
                     ptr.getClass().getCreatureStats(ptr).getSpells().add(spell, false);
@@ -655,6 +656,7 @@ namespace MWLua
                 throw std::runtime_error("Local scripts can modify only spells of the actor they are attached to.");
             context.mLuaManager->addAction([obj = spells.mActor.object(), spell = toSpell(spellOrId)]() {
                 const MWWorld::Ptr& ptr = obj.ptr();
+                if (mwmp::LuaHooks::spellWriteRefused(ptr, spell, true)) return; // tes3mp addition (coop 0.52)
                 mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52)
                 if (ptr.getClass().isActor())
                     ptr.getClass().getCreatureStats(ptr).getSpells().remove(spell, false);
@@ -667,6 +669,7 @@ namespace MWLua
                 throw std::runtime_error("Local scripts can modify only spells of the actor they are attached to.");
             context.mLuaManager->addAction([obj = spells.mActor.object()]() {
                 const MWWorld::Ptr& ptr = obj.ptr();
+                if (mwmp::LuaHooks::spellWriteRefused(ptr, nullptr, true)) return; // tes3mp addition (coop 0.52)
                 mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52)
                 if (ptr.getClass().isActor())
                     ptr.getClass().getCreatureStats(ptr).getSpells().clear();

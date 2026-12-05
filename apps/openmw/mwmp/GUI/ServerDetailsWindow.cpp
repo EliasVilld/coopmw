@@ -15,6 +15,7 @@
 
 #include "../ClientExtension.hpp"
 #include "../MasterQuery.hpp"
+#include "Widgets.hpp"
 
 namespace mwmp::gui
 {
@@ -59,6 +60,12 @@ namespace mwmp::gui
         getWidget(mStatus, "Status");
         getWidget(mCloseButton, "CloseButton");
         mCloseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &ServerDetailsWindow::onCloseClicked);
+        const MyGUI::IntCoord client = mMainWidget->getClientCoord();
+        alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, { mCloseButton });
+        // the status beside Close, the lists WIDGET_SPACING above them (the button's height follows the font)
+        mStatus->setCoord(mStatus->getLeft(), mCloseButton->getTop(), mStatus->getWidth(), mCloseButton->getHeight());
+        for (MyGUI::Widget* list : { static_cast<MyGUI::Widget*>(mPlayerList), static_cast<MyGUI::Widget*>(mRuleList) })
+            list->setSize(list->getWidth(), mCloseButton->getTop() - WIDGET_SPACING - list->getTop());
         if (MyGUI::Window* window = mMainWidget->castType<MyGUI::Window>(false))
             window->eventWindowChangeCoord += MyGUI::newDelegate(this, &ServerDetailsWindow::onWindowResized);
         placeLists();
@@ -77,12 +84,12 @@ namespace mwmp::gui
 
     void ServerDetailsWindow::placeLists()
     {
-        // the client area less the margins (8 px each side) and the gap between the lists (8 px)
-        const int width = mPlayerList->getParent()->getWidth() - 24;
+        // the client area less the margins on each side and the gap between the lists
+        const int width = mPlayerList->getParent()->getWidth() - 2 * WINDOW_PADDING - WIDGET_SPACING;
         const int players = width * 2 / 5;
-        mPlayerList->setCoord(8, mPlayerList->getTop(), players, mPlayerList->getHeight());
-        mPlayerLabel->setCoord(8, mPlayerLabel->getTop(), players, mPlayerLabel->getHeight());
-        const int rulesLeft = 8 + players + 8;
+        mPlayerList->setCoord(WINDOW_PADDING, mPlayerList->getTop(), players, mPlayerList->getHeight());
+        mPlayerLabel->setCoord(WINDOW_PADDING, mPlayerLabel->getTop(), players, mPlayerLabel->getHeight());
+        const int rulesLeft = WINDOW_PADDING + players + WIDGET_SPACING;
         mRuleList->setCoord(rulesLeft, mRuleList->getTop(), width - players, mRuleList->getHeight());
         mRuleLabel->setCoord(rulesLeft, mRuleLabel->getTop(), width - players, mRuleLabel->getHeight());
     }

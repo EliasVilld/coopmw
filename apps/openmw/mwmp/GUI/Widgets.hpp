@@ -39,6 +39,17 @@ namespace mwmp::gui
     // Height of a line of text in the default font of the game (font size setting)
     int defaultFontHeight();
 
+    // Spacing of our windows, as the game's own layouts: the margin inside a window's client area and the gap between
+    // two widgets (Padding and Spacing 8 of their boxes), the gap between two buttons of a row (4, the default
+    // Spacing of their button rows)
+    constexpr int WINDOW_PADDING = 8;
+    constexpr int WIDGET_SPACING = 8;
+    constexpr int BUTTON_SPACING = 4;
+    // Visible buttons of a row resting on bottom (their auto-sized heights follow the font), BUTTON_SPACING apart:
+    // from right leftwards (first one at the right), or from left rightwards. Return the other end of the row
+    int alignButtonsRight(int right, int bottom, const std::vector<MyGUI::Widget*>& buttons);
+    int alignButtonsLeft(int left, int bottom, const std::vector<MyGUI::Widget*>& buttons);
+
     // Check box (skin Tes3mp_CheckBox: MW_Box frame; a filled square, the frame chosen by the user).
     // A click (on the box or the caption), Space or Enter toggles it and raises eventCheckChanged;
     // setChecked raises nothing (restoring a saved value). Disabled: Button::setEnabled.
@@ -83,6 +94,11 @@ namespace mwmp::gui
         MyGUI::IntSize getTextSize() const override;
         float getFontScale() const { return mFontScale; }
         float getLineSpacing() const { return mLineSpacing; }
+        const std::string& getCaptionFont() const { return mFont; }
+        void setCaptionFont(const std::string& font);
+        // Drawn in its hover colour: the mouse over it, or the key focus moved onto it from another such button (a
+        // focus given back after a click elsewhere is not shown)
+        bool isLit() const { return mHover || mKeyLit; }
 
     protected:
         void initialiseOverride() override;
@@ -115,6 +131,7 @@ namespace mwmp::gui
         float mLineSpacing { 1.5f };
         int mFontHeight { 0 };
         bool mHover { false };
+        bool mKeyLit { false };
         bool mPressedDown { false };
     };
 
@@ -229,6 +246,8 @@ namespace mwmp::gui
         int getStripeCount() const { return mStripeCount; }
         // Left of the first row from the left of the scroll view's client (0: under the headers)
         int getRowsInset() const;
+        // A cell shown cut with "..." (row as shown), for the test client
+        bool isCellCut(size_t row, size_t column) const;
 
         // Columns and rows laid out again when the width changes
         void setSize(const MyGUI::IntSize& size) override;
@@ -246,6 +265,7 @@ namespace mwmp::gui
         {
             MyGUI::Widget* widget = nullptr;
             std::vector<MyGUI::TextBox*> cells;
+            std::vector<bool> cut;
         };
 
         MyGUI::Widget* mHeaderBar { nullptr };
@@ -284,6 +304,10 @@ namespace mwmp::gui
         void onRowMouseSetFocus(MyGUI::Widget* sender, MyGUI::Widget* old);
         void onRowMouseLostFocus(MyGUI::Widget* sender, MyGUI::Widget* next);
     };
+
+    // Ping cell of a server, as the server browser shows it: "N ms" with a good/fair/bad icon, "offline" in red
+    // (offline: asked, no answer), "---" while not known; sorted by time, unknown last
+    Tes3mpRowList::Cell pingCell(int ping, bool offline);
 }
 
 #endif // OPENMW_MWMP_GUI_WIDGETS_HPP

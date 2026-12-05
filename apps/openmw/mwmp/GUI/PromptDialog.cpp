@@ -9,6 +9,8 @@
 #include "apps/openmw/mwbase/environment.hpp"
 #include "apps/openmw/mwbase/windowmanager.hpp"
 
+#include "Widgets.hpp"
+
 namespace mwmp::gui
 {
     PromptDialog::PromptDialog(const std::string& layout)
@@ -82,23 +84,24 @@ namespace mwmp::gui
         const int textHeight
             = std::max(edit != nullptr ? edit->getTextSize().height : mMessage->getTextSize().height, 20);
         mMessageBox->setSize(mMessageBox->getWidth(), textHeight + 12);
-        int y = mMessageBox->getBottom() + 8;
+        int y = mMessageBox->getBottom() + WIDGET_SPACING;
         if (input)
         {
             if (mInputLabel != nullptr)
                 mInputLabel->setPosition(mInputLabel->getLeft(), y);
             mInputEdit->setPosition(mInputEdit->getLeft(), y);
-            y += mInputEdit->getHeight() + 10;
+            y += mInputEdit->getHeight() + WIDGET_SPACING;
         }
-        // Buttons centred: OK, then Cancel
-        const int buttons = mOkButton->getWidth() + (cancel ? 8 + mCancelButton->getWidth() : 0);
+        // Buttons centred, as the game's confirmation windows: OK, then Cancel
+        const int buttons = mOkButton->getWidth() + (cancel ? BUTTON_SPACING + mCancelButton->getWidth() : 0);
         const int left = mMessageBox->getLeft() + (mMessageBox->getWidth() - buttons) / 2;
         mOkButton->setPosition(left, y);
         if (cancel)
-            mCancelButton->setPosition(left + mOkButton->getWidth() + 8, y);
+            mCancelButton->setPosition(left + mOkButton->getWidth() + BUTTON_SPACING, y);
         const MyGUI::IntSize client = mMainWidget->getClientCoord().size();
         const MyGUI::IntSize outer = mMainWidget->getSize();
-        mMainWidget->setSize(outer.width, outer.height - client.height + y + mOkButton->getHeight() + 4);
+        mMainWidget->setSize(
+            outer.width, outer.height - client.height + y + mOkButton->getHeight() + WINDOW_PADDING);
         center();
     }
 

@@ -47,6 +47,7 @@ namespace mwmp
         static bool connectTo(const std::string &host, unsigned short port, const std::string &password = ""); // typed in the browser, empty: the configured one
         // Character sign-in of the next connectTo (name, create or resume, password hashed at once)
         static void setSignIn(const std::string &name, uint8_t intent, const std::string &password);
+        static void setSignInHash(const std::string &name, uint8_t intent, const std::string &hash);
         // After "Wrong password": another try on the connection kept open by connectTo
         static bool retrySignIn(const std::string &password);
         static bool isSignInRetry();
@@ -57,7 +58,10 @@ namespace mwmp
         static bool isPostInitDone();
         static bool isPendingReturnToBrowser();
         static void clearPendingReturnToBrowser();
-        static void requestReturnToBrowser();
+        // Leaves the server from the main loop; showBrowser false: the main menu alone (pause menu's Back to menu)
+        static void requestReturnToBrowser(bool showBrowser = true);
+        // After the return: the server browser over the main menu, unless the main menu alone was asked for
+        static void showAfterReturn();
         // Back to the server browser, before the world is cleaned up: forgets everything of the previous server
         static void resetCoopState();
         // The one way out of a server (return to the browser, ESC "New game", kick, lost connection, quit):
@@ -87,6 +91,7 @@ namespace mwmp
         static Files::Collections sFileCollections;
         static bool sNewGamePending;
         static bool sPendingReturnToBrowser;
+        static bool sReturnShowsBrowser;
         // Command line: --character, --character-password, --new-character sign in at start with --connect.
         // Without a character, or refused, the browser opens on the Character window for that server
         static std::string sCharacterName;

@@ -24,6 +24,7 @@ namespace mwmp
     {
         class ListDialog;
         class ChatWindow;
+        class MyCharactersWindow;
     }
     class GuiController
     {
@@ -64,6 +65,13 @@ namespace mwmp
         bool connectFromBrowser(const std::string& addr);
         /// Server named at start: the browser, on the Character window of that server (name, refusal if any)
         void openCharacterWindow(const std::string& addr, const std::string& name, const std::string& message);
+        /// A known character signed in again (Continue, My characters): at once with its kept password, else
+        /// through its Character window
+        void playCharacter(const std::string& addr, const std::string& account);
+        /// Main menu: the characters signed in by this client
+        void showMyCharacters();
+        void closeMyCharacters();
+        gui::MyCharactersWindow* getMyCharacters() { return mMyCharacters; } // for automation
 
         /// Returns 0 if there was no events
         bool pressedKey(int key);
@@ -98,6 +106,7 @@ namespace mwmp
         gui::PromptDialog *mInputBox; // text or password box opened by the server
         gui::ListDialog *mListBox;
         gui::ServerBrowserWindow *mServerBrowser;
+        gui::MyCharactersWindow *mMyCharacters;
         bool mPendingShowBrowser;
         void onInputBoxDone(std::string textInput);
         //MyGUI::Widget *oldFocusWidget, *currentFocusWidget;

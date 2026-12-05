@@ -120,7 +120,7 @@ add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer Pla
     ObjectList Worldstate Cell CellController GuiController RecordStore ScriptOrigin ClientExtension
     ClientSettings StackTrace MasterQuery
     LuaHooks LuaCoop CoopChannel DispositionSync CrimeSync AnimLog LuaState HitResult SpellPrediction ActiveSpellSync
-    ActorSync AiSync CombatSync CastSync ItemSync WorldSync GameSettingsSync NetId
+    ActorSync AiSync CombatSync CastSync ItemSync WorldSync GameSettingsSync NetId CharacterRegistry SecretStore
     )
 add_openmw_dir (mwmp ContainerSync)
 
@@ -135,7 +135,7 @@ else()
     add_openmw_dir (mwmp ClientExtensionNone)
 endif()
 
-add_openmw_dir (mwmp/GUI ChatWindow PromptDialog RequiredModsDialog CharacterDialog PlayerMarkerCollection ListDialog ServerDetailsWindow MainMenuButtons
+add_openmw_dir (mwmp/GUI ChatWindow PromptDialog RequiredModsDialog CharacterDialog PlayerMarkerCollection ListDialog ServerDetailsWindow MainMenuButtons MyCharactersWindow
     ServerBrowserWindow Widgets MultiplayerSettingsTab
     )
 

@@ -9,6 +9,7 @@
 #include "../Main.hpp"
 #include "../Networking.hpp"
 #include "../GameSettingsSync.hpp"
+#include "../LuaHooks.hpp"
 #include "../ClientSettings.hpp"
 
 namespace mwmp
@@ -61,6 +62,8 @@ namespace mwmp
                 bool clientOnlyModsAllowed = true;
                 // A setting the server no longer enforces goes back to the player's value
                 GameSettingsSync::restorePlayerGameSettings();
+                // Rules per category of action, applied by the client to the writes of identified Lua mods
+                LuaHooks::setActionRules(player->gameSettings);
                 for (auto setting : player->gameSettings)
                 {
                     if (setting.first == Networking::CLIENT_ONLY_MODS_SETTING)

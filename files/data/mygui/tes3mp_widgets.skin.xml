@@ -26,7 +26,7 @@
         <Property key="GlowAlpha" value="0.55"/>
         <Property key="GlowRadius" value="1"/>
         <Property key="ShadowOffset" value="1"/>
-        <Property key="FontScale" value="1.4"/>
+        <Property key="FontScale" value="1.5"/>
         <Property key="LineSpacing" value="1.5"/>
     </Resource>
 

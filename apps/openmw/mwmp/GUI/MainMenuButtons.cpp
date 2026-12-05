@@ -1,24 +1,39 @@
 #include "MainMenuButtons.hpp"
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 
+#include <cmath>
+
 #include <MyGUI_Button.h>
+#include <MyGUI_DataStream.h>
+#include <MyGUI_FactoryManager.h>
+#include <MyGUI_FontManager.h>
 #include <MyGUI_InputManager.h>
+#include <MyGUI_ResourceManager.h>
+#include <MyGUI_ResourceTrueTypeFont.h>
+#include <MyGUI_XmlDocument.h>
 
 #include <components/esm3/loadgmst.hpp>
+#include <components/fallback/fallback.hpp>
+#include <components/myguiplatform/myguidatamanager.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
+#include <components/resource/resourcesystem.hpp>
+#include <components/settings/values.hpp>
+#include <components/vfs/manager.hpp>
+#include <components/vfs/pathutil.hpp>
 
 #include "apps/openmw/mwbase/environment.hpp"
 #include "apps/openmw/mwbase/windowmanager.hpp"
+#include "apps/openmw/mwgui/confirmationdialog.hpp"
 #include "apps/openmw/mwgui/mode.hpp"
 #include "apps/openmw/mwworld/esmstore.hpp"
 
-#include "../ClientSettings.hpp"
+#include "../CharacterRegistry.hpp"
 #include "../GuiController.hpp"
+#include "../LocalSystem.hpp"
 #include "../Main.hpp"
 #include "Widgets.hpp"
 
@@ -27,7 +42,7 @@ namespace mwmp::gui
     namespace
     {
         const char* const OURS = "Tes3mpMenuButton";
-        const char* const LAST_CHARACTER_FILE = "last-character.cfg";
+        const char* const SHARP = "Tes3mpMenuSharpFont"; // the skin's font is the interface's: drawn sharp instead
 
         std::map<std::string, Tes3mpGlowButton*> sButtons; // created once per id, kept in the menu's box
         std::vector<std::string> sShown;
@@ -41,6 +56,7 @@ namespace mwmp::gui
                 { "continue", { "", "Continue" } },
                 { "newgame", { "sNewGame", "New Game" } },
                 { "multiplayer", { "", "Multiplayer" } },
+                { "backtomenu", { "", "Back to menu" } },
                 { "savegame", { "sSaveGame", "Save Game" } },
                 { "loadgame", { "sLoadGame", "Load Game" } },
                 { "options", { "", "Options" } }, // the game setting reads "Menu Options" in some languages
@@ -68,9 +84,17 @@ namespace mwmp::gui
             const auto newGame = std::find(ids.begin(), ids.end(), "newgame");
             if (Main::isConnected())
             {
-                // no single-player game over a server: Multiplayer (the server browser) in its place
+                if (state == MWBase::StateManager::State_NoGame)
+                {
+                    // signing in: no single-player game over a server, Multiplayer (the server browser) in its place
+                    if (newGame != ids.end())
+                        *newGame = "multiplayer";
+                    return;
+                }
+                // in a game: Return, Options, Back to menu (leaves the server for the main menu), Exit
                 if (newGame != ids.end())
-                    *newGame = "multiplayer";
+                    ids.erase(newGame);
+                ids.insert(std::find(ids.begin(), ids.end(), "exitgame"), "backtomenu");
                 return;
             }
             if (newGame != ids.end())
@@ -78,7 +102,8 @@ namespace mwmp::gui
                 // Load Game shown with New Game, both greyed while a single-player game cannot start in this client
                 if (std::find(ids.begin(), ids.end(), "loadgame") == ids.end())
                     ids.insert(newGame + 1, "loadgame");
-                ids.insert(std::find(ids.begin(), ids.end(), "newgame"), "multiplayer"); // above the single-player entries
+                // below the single-player entries: New Game, Load Game, Multiplayer, Options...
+                ids.insert(std::find(ids.begin(), ids.end(), "loadgame") + 1, "multiplayer");
             }
             std::string address, name;
             if (state == MWBase::StateManager::State_NoGame && MainMenuButtons::lastCharacter(address, name))
@@ -96,15 +121,89 @@ namespace mwmp::gui
             return false;
         }
 
+        MyGUI::xml::ElementPtr setProperty(MyGUI::xml::ElementPtr resource, const std::string& key, const std::string& value)
+        {
+            MyGUI::xml::ElementEnumerator property = resource->getElementEnumerator();
+            while (property.next("Property"))
+                if (property->findAttribute("key") == key)
+                {
+                    property->setAttribute("value", value);
+                    return property.current();
+                }
+            MyGUI::xml::ElementPtr added = resource->createChild("Property");
+            added->addAttribute("key", key);
+            added->addAttribute("value", value);
+            return added;
+        }
+
+        // The game's interface font scaled up to the buttons' height blurs (a bitmap font, filtered): a TrueType font
+        // drawn at that height instead, the installed game's own when it is one, else the engine's copy of the
+        // game's (MysticCards). Created once per height; empty when none could be loaded (the skin's font then)
+        std::string menuFont(int height)
+        {
+            const std::string name = "Tes3mp_MenuFont_" + std::to_string(height);
+            MyGUI::ResourceManager& resources = MyGUI::ResourceManager::getInstance();
+            if (resources.isExist(name))
+                return name;
+            static std::set<int> failed;
+            if (failed.count(height))
+                return std::string();
+
+            const VFS::Manager* vfs = MWBase::Environment::get().getResourceSystem()->getVFS();
+            Files::IStreamPtr stream;
+            for (const std::string_view file : { Fallback::Map::getString("Fonts_Font_0"), std::string_view("MysticCards") })
+            {
+                const VFS::Path::Normalized path = VFS::Path::join(VFS::Path::NormalizedView("fonts"), file,
+                    VFS::Path::ExtensionView("omwfont"));
+                if (!file.empty() && (stream = vfs->find(path)) != nullptr)
+                    break;
+            }
+            auto* dataManager = dynamic_cast<MyGUIPlatform::DataManager*>(&MyGUIPlatform::DataManager::getInstance());
+            if (stream == nullptr || dataManager == nullptr)
+            {
+                failed.insert(height);
+                return std::string();
+            }
+
+            MyGUI::DataStream data(stream.get());
+            MyGUI::xml::Document document;
+            if (!document.open(&data) || document.getRoot() == nullptr)
+            {
+                failed.insert(height);
+                return std::string();
+            }
+            MyGUI::xml::ElementEnumerator resource = document.getRoot()->getElementEnumerator();
+            if (!resource.next("Resource") || resource->findAttribute("type") != "ResourceTrueTypeFont")
+            {
+                failed.insert(height);
+                return std::string();
+            }
+            // Size in points at 72 dpi: the height in pixels, drawn larger when the interface is scaled up
+            const float scale = std::max(1.f, std::ceil(Settings::gui().mScalingFactor.get()));
+            setProperty(resource.current(), "Resolution", std::to_string(static_cast<int>(72 * scale)));
+            setProperty(resource.current(), "Size", std::to_string(height));
+
+            const VFS::Path::Normalized oldPath(dataManager->getResourcePath());
+            dataManager->setResourcePath(VFS::Path::NormalizedView("fonts")); // the font's Source next to it
+            auto* font = static_cast<MyGUI::ResourceTrueTypeFont*>(
+                MyGUI::FactoryManager::getInstance().createObject("Resource", "ResourceTrueTypeFont"));
+            font->deserialization(resource.current(), MyGUI::Version(3, 2, 0));
+            dataManager->setResourcePath(oldPath);
+            font->setResourceName(name);
+            resources.addResource(font);
+            return name;
+        }
+
+        void onBackToMenuConfirmed()
+        {
+            MWBase::Environment::get().getWindowManager()->removeGuiMode(MWGui::GM_MainMenu);
+            Main::requestReturnToBrowser(false); // from the main loop, then the main menu alone
+        }
+
         void onTextButtonClick(MyGUI::Widget* sender)
         {
             if (sClick)
                 sClick(sender);
-        }
-
-        std::filesystem::path lastCharacterPath()
-        {
-            return ClientSettings::folder() / LAST_CHARACTER_FILE;
         }
     }
 
@@ -136,11 +235,23 @@ namespace mwmp::gui
                 button->setUserString(OURS, "1");
                 button->setUserData(std::string(id)); // read by the menu's handler, as its images
                 button->eventMouseButtonClick += MyGUI::newDelegate(&onTextButtonClick);
+                if (button->getCaptionFont() == "Default") // a skin naming another font keeps it, scaled
+                    button->setUserString(SHARP, "1");
             }
             // the interface's font (font size setting) scaled up, about as large as the game's images
             fontHeight = static_cast<int>(defaultFontHeight() * button->getFontScale());
             lineHeight = static_cast<int>(fontHeight * button->getLineSpacing());
-            button->setFontHeight(fontHeight);
+            int textHeight = fontHeight;
+            if (button->getUserString(SHARP) == "1")
+            {
+                // drawn at its own height, not scaled (unless the interface itself is scaled up)
+                const std::string font = menuFont(fontHeight);
+                button->setCaptionFont(font.empty() ? "Default" : font);
+                const MyGUI::IFont* loaded = font.empty() ? nullptr : MyGUI::FontManager::getInstance().getByName(font);
+                if (loaded != nullptr && Settings::gui().mScalingFactor.get() <= 1.f)
+                    textHeight = loaded->getDefaultHeight();
+            }
+            button->setFontHeight(textHeight);
             button->setCaption(caption(id));
             button->setEnabled(!isSinglePlayerEntry(id) || singlePlayerAvailable());
             button->setVisible(true);
@@ -151,10 +262,11 @@ namespace mwmp::gui
             shown[i]->setCoord(0, static_cast<int>(i) * lineHeight, width, lineHeight);
         sShown.assign(ids.begin(), ids.end());
 
-        // Placed as the menu places its images: low on the background image out of a game, else centred
+        // Out of a game, low on the background image (104 px above its bottom, clear of the version text), else
+        // centred
         const int height = static_cast<int>(shown.size()) * lineHeight;
         if (state == MWBase::StateManager::State_NoGame)
-            box->setCoord(screenWidth / 2 - width / 2, screenHeight - height - 24, width, height);
+            box->setCoord(screenWidth / 2 - width / 2, screenHeight - height - 104, width, height);
         else
             box->setCoord(screenWidth / 2 - width / 2, screenHeight / 2 - height / 2, width, height);
     }
@@ -178,14 +290,28 @@ namespace mwmp::gui
             return false;
         if (id == "multiplayer")
         {
-            Main::get().getGuiController()->showServerBrowser();
+            // out of a game, the characters already signed in first; connected, or none yet, the server browser
+            if (!Main::isConnected() && !CharacterRegistry::list().empty())
+                Main::get().getGuiController()->showMyCharacters();
+            else
+                Main::get().getGuiController()->showServerBrowser();
+            return true;
+        }
+        if (id == "backtomenu")
+        {
+            // asked first, as Exit in a game
+            MWGui::ConfirmationDialog* dialog = MWBase::Environment::get().getWindowManager()->getConfirmationDialog();
+            dialog->askForConfirmation("Leave the server and go back to the main menu?");
+            dialog->eventOkClicked.clear();
+            dialog->eventOkClicked += MyGUI::newDelegate(&onBackToMenuConfirmed);
+            dialog->eventCancelClicked.clear();
             return true;
         }
         if (id == "continue")
         {
             std::string address, name;
-            if (lastCharacter(address, name)) // the browser, its Character window on that server
-                Main::get().getGuiController()->openCharacterWindow(address, name, "");
+            if (lastCharacter(address, name)) // at once with its kept password, else its Character window
+                Main::get().getGuiController()->playCharacter(address, name);
             else
                 Main::get().getGuiController()->showServerBrowser();
             return true;
@@ -195,40 +321,22 @@ namespace mwmp::gui
 
     void MainMenuButtons::rememberCharacter(const std::string& address, const std::string& name)
     {
-        if (address.empty() || name.empty())
-            return;
-        std::ofstream file(lastCharacterPath(), std::ios::trunc);
-        file << "address=" << address << "\nname=" << name << "\n";
-        if (!file)
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Main menu: the last character could not be kept in %s",
-                lastCharacterPath().string().c_str());
-        else
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Main menu: last character %s on %s kept", name.c_str(),
-                address.c_str());
+        // the hash of this sign-in, kept protected only if the Character window asked for it
+        CharacterRegistry::signedIn(address, name, Main::get().getLocalSystem()->getPasswordHash());
     }
 
     void MainMenuButtons::forgetCharacter()
     {
-        std::error_code error;
-        std::filesystem::remove(lastCharacterPath(), error);
+        CharacterRegistry::forgetAll();
     }
 
     bool MainMenuButtons::lastCharacter(std::string& address, std::string& name)
     {
-        address.clear();
-        name.clear();
-        std::ifstream file(lastCharacterPath());
-        std::string line;
-        while (std::getline(file, line))
-        {
-            if (!line.empty() && line.back() == '\r')
-                line.pop_back();
-            if (line.rfind("address=", 0) == 0)
-                address = line.substr(8);
-            else if (line.rfind("name=", 0) == 0)
-                name = line.substr(5);
-        }
-        return !address.empty() && !name.empty();
+        KnownCharacter character;
+        const bool known = CharacterRegistry::last(character);
+        address = character.address;
+        name = character.account;
+        return known;
     }
 
     std::string MainMenuButtons::describe()
@@ -261,6 +369,16 @@ namespace mwmp::gui
         {
             const auto it = sButtons.find(id);
             if (it == sButtons.end() || !it->second->getVisible() || it->second->getEnabled())
+                continue;
+            out << (first ? "" : ",") << id;
+            first = false;
+        }
+        out << " lit=";
+        first = true;
+        for (const std::string& id : sShown)
+        {
+            const auto it = sButtons.find(id);
+            if (it == sButtons.end() || !it->second->getVisible() || !it->second->isLit())
                 continue;
             out << (first ? "" : ",") << id;
             first = false;

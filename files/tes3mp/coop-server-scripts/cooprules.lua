@@ -6,15 +6,17 @@
 --   birthsign     : the birthsign (a sign changed by a Lua mod is not sent yet: no effect for now)
 --   world         : objects placed, spawned, deleted, enabled or disabled, locked or scaled, container contents,
 --                   mwscript local and global variables changed by a Lua mod (a move within a cell is not ruled)
--- Values: "allowed" (any change), "requiredMods" (only the required mods, custom/coopmods.lua), "refused" (only
--- the game itself). Changes made by the game (level up, merchants, trainers, mwscript, console) are always allowed.
--- Rules: CoopSettings.actionRules (custom/coopsettings.lua, loaded before), or the admin command
--- /cooprule [<category> <value>].
+-- Values: "allowed" (any change, default), "requiredMods" (only the required mods, custom/coopmods.lua), "refused"
+-- (only the game itself). Changes made by the game (level up, merchants, trainers, mwscript, console, OpenMW's own
+-- Lua scripts) are always allowed. Rules: CoopSettings.actionRules (custom/coopsettings.lua, loaded before), or the
+-- admin command /cooprule [<category> <value>].
 --
--- The client tells the source of each change: the game, a Lua script whose mod is not identified yet, a required
--- mod or another mod. A Lua change whose mod is not identified is allowed under "requiredMods" (logged), refused
--- under "refused". A refused change is not saved nor relayed; the player's record is sent back to the client, which
--- is corrected; the player is warned once per category and stays connected.
+-- The client tells the source of each change: the game, Lua code whose mod is not identified (the Lua console), a
+-- required mod or another mod (the content file of the running script). The rules are sent to the clients
+-- (config.gameSettings "coop rule <category>"): a client does not apply a change refused for an identified mod and
+-- tells its player once per mod and category. Here, a Lua change whose mod is not identified is allowed under
+-- "requiredMods" (logged), refused under "refused". A refused change is not saved nor relayed; the player's record
+-- is sent back to the client, which is corrected; the player is warned once per category and stays connected.
 
 CoopRules = CoopRules or {}
 
@@ -22,7 +24,7 @@ local CATEGORIES = { "acquired", "innateRemoval", "stats", "level", "birthsign",
 local VALUES = { allowed = true, requiredMods = true, refused = true }
 local SOURCES = { [0] = "game", [1] = "lua", [2] = "requiredMod", [3] = "otherMod" }
 local rules = {}
-for _, category in ipairs(CATEGORIES) do rules[category] = "requiredMods" end
+for _, category in ipairs(CATEGORIES) do rules[category] = "allowed" end
 local warned = {} -- [pid][category] = true
 
 CoopRules.rules = rules
@@ -33,13 +35,15 @@ function CoopRules.playerSource(pid)
     return SOURCES[tes3mp.GetPlayerChangeSource(pid)] or "game"
 end
 
--- Source of the object list being handled: a Lua write is sent with the client script "OpenMW Lua"
+-- Source of the object list being handled: a Lua write is sent with the client script "OpenMW Lua", followed by
+-- " (game)", " (required: <file>)" or " (other: <file>)" when the client knows the script that made it
+local OBJECT_SOURCES = { game = "game", required = "requiredMod", other = "otherMod" }
 function CoopRules.objectSource()
-    if tes3mp.GetObjectListOrigin() == enumerations.packetOrigin.CLIENT_SCRIPT_GLOBAL
-        and tes3mp.GetObjectListClientScript() == "OpenMW Lua" then
-        return "lua"
-    end
-    return "game"
+    if tes3mp.GetObjectListOrigin() ~= enumerations.packetOrigin.CLIENT_SCRIPT_GLOBAL then return "game" end
+    local script = tes3mp.GetObjectListClientScript()
+    if script == "OpenMW Lua" then return "lua" end
+    local kind = string.match(script, "^OpenMW Lua %((%a+)")
+    return kind ~= nil and OBJECT_SOURCES[kind] or "game"
 end
 
 -- True when the rule of this category refuses a change from this source
@@ -77,12 +81,30 @@ local function describe()
     return table.concat(shown, " ")
 end
 
+-- The rules sent to the clients with the other game settings (config.gameSettings, sent at login)
+local function shareRules()
+    for _, category in ipairs(CATEGORIES) do
+        local name = "coop rule " .. category
+        local found = false
+        for _, setting in ipairs(config.gameSettings) do
+            if setting.name == name then
+                setting.value = rules[category]
+                found = true
+            end
+        end
+        if not found then table.insert(config.gameSettings, { name = name, value = rules[category] }) end
+    end
+end
+
 -- Sets a rule; false when the category or the value is unknown
 function CoopRules.set(category, value)
     if rules[category] == nil or not VALUES[value] then return false end
     rules[category] = value
+    shareRules()
     return true
 end
+
+shareRules()
 
 customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
     local configured = CoopSettings ~= nil and CoopSettings.actionRules or nil
@@ -149,6 +171,10 @@ customCommandHooks.registerCommand("cooprule", function(pid, cmd)
         end
         tes3mp.LogMessage(enumerations.log.INFO, "[CoopRules] rule " .. cmd[2] .. "=" .. cmd[3] .. " set by " ..
             logicHandler.GetChatName(pid))
+        -- the players already connected get the new rules
+        for otherPid, player in pairs(Players) do
+            if player:IsLoggedIn() then player:LoadSettings() end
+        end
     end
     tes3mp.SendMessage(pid, "Action rules: " .. describe() .. "\n", false)
 end)

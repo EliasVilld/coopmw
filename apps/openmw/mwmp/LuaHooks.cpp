@@ -1,14 +1,23 @@
 #include "LuaHooks.hpp"
 
 #include <algorithm>
+#include <map>
+#include <optional>
 #include <chrono>
 #include <cmath>
 #include <mutex>
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include <components/esm3/loadbsgn.hpp>
+#include <components/esm3/loadnpc.hpp>
+#include <components/esm3/loadrace.hpp>
+#include <components/esm3/loadspel.hpp>
+#include <components/lua/activescript.hpp>
+#include <components/lua/scriptscontainer.hpp>
 #include <components/misc/strings/lower.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
@@ -24,12 +33,15 @@
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/containerstore.hpp"
+#include "../mwworld/esmstore.hpp"
+#include "../mwworld/player.hpp"
 #include "../mwworld/ptr.hpp"
 #include "../mwworld/worldmodel.hpp"
 
 #include "ActorList.hpp"
 #include "Cell.hpp"
 #include "CellController.hpp"
+#include "GuiController.hpp"
 #include "LocalPlayer.hpp"
 #include "NetId.hpp"
 #include "Main.hpp"
@@ -62,6 +74,68 @@ namespace
     }
 
     mwmp::LuaHooks::Origin sOrigin = mwmp::LuaHooks::Autonomous;
+
+    // Author of a Lua write: its source (CHANGE_SOURCE) and, for a mod, its content file
+    struct LuaWriter
+    {
+        uint8_t source = mwmp::CHANGE_LUA_UNKNOWN;
+        std::string file;
+    };
+
+    // Read on the Lua thread, written on the main thread at the connection and with the server's settings
+    std::mutex sModRulesMutex;
+    std::map<std::string, mwmp::LuaHooks::LuaModScript> sModScripts;
+    std::map<std::string, std::string, std::less<>> sActionRules;
+    std::set<std::string> sRefusalsTold; // "<file>|<category>", cleared by setModScripts
+    int sForcedSource = -1;
+
+    // Author of the delayed action running on this thread (bindOrigin)
+    thread_local std::optional<LuaWriter> sBoundWriter;
+
+    LuaWriter currentWriter()
+    {
+        if (sBoundWriter)
+            return *sBoundWriter;
+        const LuaUtil::ActiveScript& active = LuaUtil::activeScript();
+        if (active.mContainer == nullptr || active.mIndex < 0)
+            return {};
+        const std::string_view path = active.mContainer->activeScriptPath(active.mIndex).value();
+        if (path.starts_with("scripts/omw/console/"))
+            return {}; // code typed at the Lua console
+        std::lock_guard<std::mutex> lock(sModRulesMutex);
+        const auto it = sModScripts.find(std::string(path));
+        if (it == sModScripts.end())
+            return { mwmp::CHANGE_GAME, {} };
+        return { it->second.required ? uint8_t(mwmp::CHANGE_REQUIRED_MOD) : uint8_t(mwmp::CHANGE_OTHER_MOD),
+            it->second.file };
+    }
+
+    // Same rule as the server's (custom/cooprules.lua), for an identified mod
+    bool isRefusedByRule(const char* category, const LuaWriter& writer)
+    {
+        if (writer.source != mwmp::CHANGE_REQUIRED_MOD && writer.source != mwmp::CHANGE_OTHER_MOD)
+            return false;
+        std::lock_guard<std::mutex> lock(sModRulesMutex);
+        const auto it = sActionRules.find(category);
+        if (it == sActionRules.end())
+            return false;
+        return it->second == "refused" || (it->second == "requiredMods" && writer.source == mwmp::CHANGE_OTHER_MOD);
+    }
+
+    std::string describeWriter(const LuaWriter& writer)
+    {
+        switch (writer.source)
+        {
+            case mwmp::CHANGE_GAME:
+                return "OpenMW Lua (game)";
+            case mwmp::CHANGE_REQUIRED_MOD:
+                return "OpenMW Lua (required: " + writer.file + ")";
+            case mwmp::CHANGE_OTHER_MOD:
+                return "OpenMW Lua (other: " + writer.file + ")";
+            default:
+                return "OpenMW Lua";
+        }
+    }
 
     // True from the start and from the return to the server browser until the first journal packet
     bool sInitialJournalPending = true;
@@ -115,7 +189,8 @@ namespace
         mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
         objectList->reset();
         objectList->packetOrigin = mwmp::CLIENT_SCRIPT_GLOBAL;
-        objectList->originClientScript = sLuaOrigin;
+        objectList->originClientScript
+            = sForcedSource >= 0 ? std::string(sLuaOrigin) : describeWriter(currentWriter());
         return objectList;
     }
 
@@ -324,11 +399,17 @@ namespace
             what, ptr.getCellRef().getRefId().toDebugString().c_str());
         return true;
     }
+
+    // A change of a known object of the world refused by the rule "world" for the mod making it
+    bool isWorldWriteRefused(const MWWorld::Ptr& ptr)
+    {
+        return !ptr.isEmpty() && ptr.isInCell() && !isLocalOnly(ptr) && mwmp::LuaHooks::luaWriteRefused("world");
+    }
 }
 
 bool mwmp::LuaHooks::objectStateChanging(const MWWorld::Ptr& ptr, bool enabled)
 {
-    return !isLeftToEcho(ptr, enabled ? "enable" : "disable");
+    return !isLeftToEcho(ptr, enabled ? "enable" : "disable") && !isWorldWriteRefused(ptr);
 }
 
 bool mwmp::LuaHooks::objectScaleChanging(const MWWorld::Ptr& ptr)
@@ -336,7 +417,7 @@ bool mwmp::LuaHooks::objectScaleChanging(const MWWorld::Ptr& ptr)
     // The scale of another player stays local (objectScaled warns): only the server can change it
     if (!ptr.isEmpty() && ptr.getClass().isActor() && mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
         return true;
-    return !isLeftToEcho(ptr, "setScale");
+    return !isLeftToEcho(ptr, "setScale") && !isWorldWriteRefused(ptr);
 }
 
 bool mwmp::LuaHooks::objectTeleporting(const MWWorld::Ptr& ptr, const MWWorld::CellStore* destCell)
@@ -415,6 +496,8 @@ bool mwmp::LuaHooks::objectLockChanging(const MWWorld::Ptr& ptr, int level)
 {
     if (ptr.isEmpty() || !ptr.isInCell() || isLocalOnly(ptr))
         return true;
+    if (isWorldWriteRefused(ptr))
+        return false;
     const Decision decision = decide(ptr.getCell(), "lock/unlock");
     if (decision == Decision::Send)
     {
@@ -544,9 +627,11 @@ mwmp::LuaHooks::OriginScope::~OriginScope()
 
 std::function<void()> mwmp::LuaHooks::bindOrigin(std::function<void()> action)
 {
-    return [origin = sOrigin, action = std::move(action)] {
+    return [origin = sOrigin, writer = currentWriter(), action = std::move(action)] {
         OriginScope scope(origin);
+        std::optional<LuaWriter> previous = std::exchange(sBoundWriter, writer);
         action();
+        sBoundWriter = std::move(previous);
     };
 }
 
@@ -910,15 +995,44 @@ namespace
     // Last Lua write of each kind of stat of the local player (StatKind), cleared by the packet that sends it; a write
     // older than the window (the value did not change, nothing was sent) no longer marks a later change of the game
     std::chrono::steady_clock::time_point sStatWrites[3];
+    uint8_t sStatSources[3] = { mwmp::CHANGE_LUA_UNKNOWN, mwmp::CHANGE_LUA_UNKNOWN, mwmp::CHANGE_LUA_UNKNOWN };
     constexpr std::chrono::seconds sStatWriteWindow{ 2 };
-    int sForcedSource = -1;
+    constexpr const char* sStatCategories[3] = { "stats", "stats", "level" };
+
+    // Not applied: logged and told to the player once per mod and category (chat, on the main thread)
+    bool refuseWrite(const char* category, const LuaWriter& writer)
+    {
+        if (sForcedSource >= 0 || !isRefusedByRule(category, writer))
+            return false;
+        bool tell = false;
+        {
+            std::lock_guard<std::mutex> lock(sModRulesMutex);
+            tell = sRefusalsTold.insert(writer.file + "|" + category).second;
+        }
+        if (tell)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[LuaRules] blocked mod=%s category=%s", writer.file.c_str(),
+                category);
+            std::string message = "#FF8C00The server does not let the mod " + writer.file + " change this ("
+                + category + "): not applied.\n";
+            mwmp::LuaHooks::sendFromLua([message]() mutable {
+                mwmp::Main::get().getGuiController()->printChatMessage(message);
+            });
+        }
+        return true;
+    }
 }
 
-void mwmp::LuaHooks::statWritten(const MWWorld::Ptr& actor, StatKind kind)
+bool mwmp::LuaHooks::statWritten(const MWWorld::Ptr& actor, StatKind kind)
 {
     if (!isOnline() || actor.isEmpty() || actor != MWMechanics::getPlayer())
-        return;
+        return true;
+    const LuaWriter writer = currentWriter();
+    if (refuseWrite(sStatCategories[static_cast<int>(kind)], writer))
+        return false;
     sStatWrites[static_cast<int>(kind)] = std::chrono::steady_clock::now();
+    sStatSources[static_cast<int>(kind)] = writer.source;
+    return true;
 }
 
 uint8_t mwmp::LuaHooks::takeStatSource(StatKind kind)
@@ -928,15 +1042,65 @@ uint8_t mwmp::LuaHooks::takeStatSource(StatKind kind)
         return mwmp::CHANGE_GAME;
     const bool recent = std::chrono::steady_clock::now() - written <= sStatWriteWindow;
     written = {};
-    return recent ? luaChangeSource() : mwmp::CHANGE_GAME;
+    if (!recent)
+        return mwmp::CHANGE_GAME;
+    return sForcedSource >= 0 ? static_cast<uint8_t>(sForcedSource) : sStatSources[static_cast<int>(kind)];
 }
 
 uint8_t mwmp::LuaHooks::luaChangeSource()
 {
-    return sForcedSource >= 0 ? static_cast<uint8_t>(sForcedSource) : mwmp::CHANGE_LUA_UNKNOWN;
+    return sForcedSource >= 0 ? static_cast<uint8_t>(sForcedSource) : currentWriter().source;
 }
 
 void mwmp::LuaHooks::setChangeSourceForTest(int source)
 {
     sForcedSource = source >= 0 && source <= mwmp::CHANGE_SOURCE_LAST ? source : -1;
+}
+
+void mwmp::LuaHooks::setModScripts(std::map<std::string, LuaModScript> scripts)
+{
+    std::lock_guard<std::mutex> lock(sModRulesMutex);
+    sModScripts = std::move(scripts);
+    sRefusalsTold.clear();
+}
+
+void mwmp::LuaHooks::setActionRules(const std::map<std::string, std::string>& gameSettings)
+{
+    std::lock_guard<std::mutex> lock(sModRulesMutex);
+    sActionRules.clear();
+    for (const auto& [name, value] : gameSettings)
+        if (name.starts_with(ACTION_RULE_PREFIX))
+            sActionRules[name.substr(ACTION_RULE_PREFIX.size())] = value;
+}
+
+bool mwmp::LuaHooks::luaWriteRefused(const char* category)
+{
+    return isOnline() && refuseWrite(category, currentWriter());
+}
+
+bool mwmp::LuaHooks::spellWriteRefused(const MWWorld::Ptr& actor, const ESM::Spell* spell, bool removed)
+{
+    if (!isOnline() || actor.isEmpty() || actor != MWMechanics::getPlayer())
+        return false;
+    const LuaWriter writer = currentWriter();
+    if (!removed)
+        return refuseWrite("acquired", writer);
+    // Abilities given by the race and the birthsign of the player
+    const MWWorld::ESMStore& store = *MWBase::Environment::get().getESMStore();
+    std::vector<ESM::RefId> innate;
+    if (const ESM::Race* race = store.get<ESM::Race>().search(actor.get<ESM::NPC>()->mBase->mRace))
+        innate = race->mPowers.mList;
+    if (const ESM::BirthSign* sign
+        = store.get<ESM::BirthSign>().search(MWBase::Environment::get().getWorld()->getPlayer().getBirthSign()))
+        innate.insert(innate.end(), sign->mPowers.mList.begin(), sign->mPowers.mList.end());
+    const auto isInnate = [&innate](const ESM::RefId& id) {
+        return std::find(innate.begin(), innate.end(), id) != innate.end();
+    };
+    bool removesInnate = spell != nullptr && isInnate(spell->mId);
+    if (spell == nullptr)
+        for (const ESM::Spell* known : actor.getClass().getCreatureStats(actor).getSpells())
+            removesInnate = removesInnate || isInnate(known->mId);
+    if (removesInnate && refuseWrite("innateRemoval", writer))
+        return true;
+    return (spell == nullptr || !removesInnate) && refuseWrite("acquired", writer);
 }

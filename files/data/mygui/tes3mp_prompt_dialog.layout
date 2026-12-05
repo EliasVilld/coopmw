@@ -7,8 +7,8 @@
     <Widget type="Window" skin="MW_Window" position="0 0 460 170" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
 
-        <Widget type="Widget" skin="MW_Box" position="4 4 436 60" align="Left Top HStretch" name="MessageBox">
-            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 424 52" align="Stretch" name="Message">
+        <Widget type="Widget" skin="MW_Box" position="8 8 428 60" align="Left Top HStretch" name="MessageBox">
+            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 416 52" align="Stretch" name="Message">
                 <Property key="FontName" value="Default"/>
                 <Property key="TextAlign" value="Left Top"/>
                 <Property key="Static" value="true"/>
@@ -18,16 +18,16 @@
             </Widget>
         </Widget>
 
-        <Widget type="TextBox" skin="SandText" position="8 70 90 28" align="Left Top" name="InputLabel">
+        <Widget type="TextBox" skin="SandText" position="8 76 96 28" align="Left Top" name="InputLabel">
             <Property key="Caption" value="Password:"/>
             <Property key="TextAlign" value="Left VCenter"/>
         </Widget>
-        <Widget type="EditBox" skin="MW_TextEdit" position="100 70 340 28" align="Left Top HStretch" name="InputEdit"/>
+        <Widget type="EditBox" skin="MW_TextEdit" position="112 76 324 28" align="Left Top HStretch" name="InputEdit"/>
 
-        <Widget type="AutoSizedButton" skin="MW_Button" position="300 108 60 28" align="Left Top" name="CancelButton">
+        <Widget type="AutoSizedButton" skin="MW_Button" position="300 112 60 28" align="Left Top" name="CancelButton">
             <Property key="Caption" value="Cancel"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="370 108 60 28" align="Left Top" name="OkButton">
+        <Widget type="AutoSizedButton" skin="MW_Button" position="370 112 60 28" align="Left Top" name="OkButton">
             <Property key="Caption" value="Ok"/>
         </Widget>
     </Widget>

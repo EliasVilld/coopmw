@@ -9,6 +9,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "PromptDialog.hpp"
+#include "Widgets.hpp"
 
 namespace mwmp::gui
 {
@@ -26,6 +27,10 @@ namespace mwmp::gui
         getWidget(mCloseButton, "CloseButton");
         mOpenLinkButton->eventMouseButtonClick += MyGUI::newDelegate(this, &RequiredModsDialog::onOpenLinkClicked);
         mCloseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &RequiredModsDialog::onCloseClicked);
+        const MyGUI::IntCoord client = mMainWidget->getClientCoord();
+        alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, { mCloseButton, mOpenLinkButton });
+        // the list reaches WIDGET_SPACING above the buttons (their height follows the font)
+        mList->setSize(mList->getWidth(), mCloseButton->getTop() - WIDGET_SPACING - mList->getTop());
         mList->eventListChangePosition += MyGUI::newDelegate(this, &RequiredModsDialog::onRowSelected);
         mList->eventListSelectAccept += MyGUI::newDelegate(this, &RequiredModsDialog::onRowSelected);
         mConfirm = std::make_unique<PromptDialog>();

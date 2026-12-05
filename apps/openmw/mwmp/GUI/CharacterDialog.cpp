@@ -3,6 +3,9 @@
 #include <MyGUI_InputManager.h>
 #include <MyGUI_LayerManager.h>
 
+#include "../CharacterRegistry.hpp"
+#include "Widgets.hpp"
+
 namespace mwmp::gui
 {
     CharacterDialog::CharacterDialog()
@@ -11,11 +14,20 @@ namespace mwmp::gui
         getWidget(mMessage, "Message");
         getWidget(mNameEdit, "NameEdit");
         getWidget(mPasswordEdit, "PasswordEdit");
+        getWidget(mRememberCheck, "RememberCheck");
         getWidget(mResumeButton, "ResumeButton");
         getWidget(mCreateButton, "CreateButton");
         getWidget(mCancelButton, "CancelButton");
 
         mPasswordEdit->setEditPassword(true);
+        mRememberCheck->setVisible(CharacterRegistry::canKeepPasswords());
+        setTextToolTip(mRememberCheck, "Kept on this computer, readable only by your Windows account.");
+        // as tall as its rows: the buttons (their height follows the font) WIDGET_SPACING under the last one
+        const int rowsBottom = (mRememberCheck->getVisible() ? mRememberCheck : static_cast<MyGUI::Widget*>(mPasswordEdit))
+                                   ->getBottom();
+        const int clientHeight = rowsBottom + WIDGET_SPACING + mResumeButton->getHeight() + WINDOW_PADDING;
+        mMainWidget->setSize(mMainWidget->getWidth(),
+            mMainWidget->getHeight() - mMainWidget->getClientCoord().height + clientHeight);
         mResumeButton->eventMouseButtonClick += MyGUI::newDelegate(this, &CharacterDialog::onResumeClicked);
         mCreateButton->eventMouseButtonClick += MyGUI::newDelegate(this, &CharacterDialog::onCreateClicked);
         mCancelButton->eventMouseButtonClick += MyGUI::newDelegate(this, &CharacterDialog::onCancelClicked);
@@ -37,9 +49,14 @@ namespace mwmp::gui
         mNameEdit->setCaption(MyGUI::TextIterator::toTagsString(name));
         mNameEdit->setEditReadOnly(nameFixed);
         mPasswordEdit->setCaption("");
+        if (!nameFixed)
+            mRememberCheck->setChecked(false);
         // Asked again: one button goes on with the choice made, the other is hidden
         mResumeButton->setVisible(!nameFixed || fixedChoice == Choice::Resume);
         mCreateButton->setVisible(!nameFixed || fixedChoice == Choice::Create);
+        const MyGUI::IntCoord client = mMainWidget->getClientCoord();
+        alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, { mResumeButton, mCreateButton });
+        alignButtonsLeft(WINDOW_PADDING, client.height - WINDOW_PADDING, { mCancelButton });
 
         if (!isVisible())
             setVisible(true);
@@ -70,6 +87,17 @@ namespace mwmp::gui
     {
         if (!mNameFixed)
             mNameEdit->setCaption(MyGUI::TextIterator::toTagsString(name));
+    }
+
+    bool CharacterDialog::getRemember() const
+    {
+        return mRememberCheck->getVisible() && mRememberCheck->getChecked();
+    }
+
+    void CharacterDialog::setRemember(bool remember)
+    {
+        if (mRememberCheck->getVisible() && mRememberCheck->getChecked() != remember)
+            mRememberCheck->toggle();
     }
 
     void CharacterDialog::setPassword(const std::string& password)

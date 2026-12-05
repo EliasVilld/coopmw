@@ -21,7 +21,10 @@ namespace mwmp
 
         // Character sign-in of the next connection (BaseSystem::SignIn). Legacy clears it
         void setSignIn(const std::string &name, uint8_t intent, const std::string &password);
+        // Same, with the hash of the password kept by this client (CharacterRegistry)
+        void setSignInHash(const std::string &name, uint8_t intent, const std::string &hash);
         void setSignInPassword(const std::string &password); // another try on the same connection
+        const std::string &getPasswordHash() const { return passwordHash; }
         void clearSignIn();
         bool hasSignInPassword() const { return !passwordHash.empty(); }
         // The answer to a challenge: the salted hash (create), or its mix with the nonce (resume)

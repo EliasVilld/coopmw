@@ -34,11 +34,12 @@ CoopSettings.innRent = "player"
 -- ability or power added or removed), "innateRemoval" (a race or birthsign ability removed), "stats" (attributes
 -- and skills; health, magicka and fatigue are never ruled), "level", "birthsign" (no effect yet: a sign changed
 -- by a Lua mod is not sent), "world" (objects, containers, mwscript variables changed by a Lua mod). Values:
--- "allowed", "requiredMods" (default: only the mods of CoopSettings.requiredMods; until the client tells which mod
--- made a change, a Lua change is allowed and logged), "refused" (only the game itself). The game (level up,
--- merchants, mwscript, console) is always allowed. Admin command: /cooprule [<category> <value>].
-CoopSettings.actionRules = { acquired = "requiredMods", innateRemoval = "requiredMods", stats = "requiredMods",
-    level = "requiredMods", birthsign = "requiredMods", world = "requiredMods" }
+-- "allowed" (default: any change), "requiredMods" (only the mods of CoopSettings.requiredMods), "refused" (only the
+-- game itself). The game (level up, merchants, mwscript, OpenMW's own Lua scripts) is always allowed; code typed at
+-- the Lua console is allowed under "requiredMods". The rules are sent to the clients, which do not apply a change
+-- refused for an identified mod. Admin command: /cooprule [<category> <value>].
+CoopSettings.actionRules = { acquired = "allowed", innateRemoval = "allowed", stats = "allowed", level = "allowed",
+    birthsign = "allowed", world = "allowed" }
 
 -- Lua mod state (custom/coopluastate.lua): PLAYER scripts whose onSave state is game progression, kept by
 -- the server per account instead of on the player's machine (script paths, e.g. "scripts/ncgdmw/player.lua").

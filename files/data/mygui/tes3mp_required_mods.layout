@@ -5,8 +5,8 @@
     <Widget type="Window" skin="MW_Window" position="0 0 560 330" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
 
-        <Widget type="Widget" skin="MW_Box" position="4 4 536 64" align="Left Top HStretch" name="MessageBox">
-            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 524 56" align="Stretch" name="Message">
+        <Widget type="Widget" skin="MW_Box" position="8 8 528 64" align="Left Top HStretch" name="MessageBox">
+            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 516 56" align="Stretch" name="Message">
                 <Property key="FontName" value="Default"/>
                 <Property key="TextAlign" value="Left Top"/>
                 <Property key="Static" value="true"/>
@@ -16,12 +16,12 @@
             </Widget>
         </Widget>
 
-        <Widget type="ListBox" skin="MW_List" position="4 74 536 180" align="Stretch" name="ModList"/>
+        <Widget type="ListBox" skin="MW_List" position="8 80 528 170" align="Stretch" name="ModList"/>
 
-        <Widget type="AutoSizedButton" skin="MW_Button" position="370 262 90 28" align="Right Bottom" name="OpenLinkButton">
+        <Widget type="AutoSizedButton" skin="MW_Button" position="368 258 90 28" align="Right Bottom" name="OpenLinkButton">
             <Property key="Caption" value="Open link"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="470 262 70 28" align="Right Bottom" name="CloseButton">
+        <Widget type="AutoSizedButton" skin="MW_Button" position="466 258 70 28" align="Right Bottom" name="CloseButton">
             <Property key="Caption" value="Close"/>
         </Widget>
     </Widget>

@@ -95,6 +95,32 @@ namespace mwmp::gui
         return font != nullptr ? font->getDefaultHeight() : 16;
     }
 
+    int alignButtonsRight(int right, int bottom, const std::vector<MyGUI::Widget*>& buttons)
+    {
+        int left = right + BUTTON_SPACING;
+        for (MyGUI::Widget* button : buttons)
+        {
+            if (button == nullptr || !button->getVisible())
+                continue;
+            left -= BUTTON_SPACING + button->getWidth();
+            button->setPosition(left, bottom - button->getHeight());
+        }
+        return left;
+    }
+
+    int alignButtonsLeft(int left, int bottom, const std::vector<MyGUI::Widget*>& buttons)
+    {
+        int right = left - BUTTON_SPACING;
+        for (MyGUI::Widget* button : buttons)
+        {
+            if (button == nullptr || !button->getVisible())
+                continue;
+            button->setPosition(right + BUTTON_SPACING, bottom - button->getHeight());
+            right = button->getRight();
+        }
+        return right;
+    }
+
     // ---------------------------------------------------------------- Tes3mpGlowButton
 
     void Tes3mpGlowButton::initialiseOverride()
@@ -177,7 +203,16 @@ namespace mwmp::gui
     void Tes3mpGlowButton::paint()
     {
         if (mText != nullptr)
-            mText->setTextColour(!getInheritedEnabled() ? mDisabled : mPressedDown ? mPressed : mHover ? mOver : mNormal);
+            mText->setTextColour(
+                !getInheritedEnabled() ? mDisabled : mPressedDown ? mPressed : isLit() ? mOver : mNormal);
+    }
+
+    void Tes3mpGlowButton::setCaptionFont(const std::string& font)
+    {
+        if (font == mFont)
+            return;
+        mFont = font;
+        build();
     }
 
     void Tes3mpGlowButton::setCaption(const MyGUI::UString& value)
@@ -236,21 +271,33 @@ namespace mwmp::gui
     {
         Base::baseUpdateEnable();
         if (!getInheritedEnabled())
-            mHover = mPressedDown = false;
+            mHover = mKeyLit = mPressedDown = false;
         paint();
+    }
+
+    namespace
+    {
+        // The button an active one handed the key focus to (a navigation key); MyGUI gives no previous focus to the
+        // one that receives it
+        MyGUI::Widget* sHandedTo = nullptr;
     }
 
     void Tes3mpGlowButton::onKeySetFocus(MyGUI::Widget* old)
     {
         Base::onKeySetFocus(old);
-        mHover = true; // keyboard or controller choice shown as the mouse's
+        // keyboard or controller choice shown as the mouse's: lit when an active such button handed it the focus (a
+        // navigation key); a focus given back after a click on a greyed entry or beside the buttons, or set when the
+        // menu opens, stays unlit until a navigation key moves it
+        mKeyLit = sHandedTo == this;
+        sHandedTo = nullptr;
         paint();
     }
 
     void Tes3mpGlowButton::onKeyLostFocus(MyGUI::Widget* next)
     {
         Base::onKeyLostFocus(next);
-        mHover = false;
+        mKeyLit = false;
+        sHandedTo = next != nullptr && next->isType<Tes3mpGlowButton>() && getInheritedEnabled() ? next : nullptr;
         paint();
     }
 
@@ -618,6 +665,7 @@ namespace mwmp::gui
                     forwardMouse(text);
                 }
                 widgets.cells.push_back(text);
+                widgets.cut.push_back(cut);
             }
             mRowWidgets.push_back(std::move(widgets));
         }
@@ -629,6 +677,32 @@ namespace mwmp::gui
         const int lowest = mScrollView->getViewCoord().height - mScrollView->getCanvasSize().height;
         mScrollView->setViewOffset(MyGUI::IntPoint(0, std::clamp(offset, std::min(0, lowest), 0)));
         updateColours();
+    }
+
+    Tes3mpRowList::Cell pingCell(int ping, bool offline)
+    {
+        static const int PING_GOOD = 100; // ms, under: good
+        static const int PING_FAIR = 250; // ms, under: fair, else bad
+        Tes3mpRowList::Cell cell;
+        cell.text = ping >= 0 ? std::to_string(ping) + " ms" : (offline ? "offline" : "---");
+        cell.sortNumber = ping;
+        cell.unknown = ping < 0;
+        if (ping >= 0)
+        {
+            const std::string state = ping < PING_GOOD ? "good" : (ping < PING_FAIR ? "fair" : "bad");
+            cell.icon = "textures/tes3mp/ping_" + state + ".png";
+            cell.toolTip = "Ping " + std::to_string(ping) + " ms: " + state;
+        }
+        else
+            cell.toolTip = offline ? "Offline: the server does not answer" : "No answer";
+        if (offline)
+            cell.colour = MyGUI::Colour(0.90f, 0.30f, 0.25f); // the red of an incompatible server
+        return cell;
+    }
+
+    bool Tes3mpRowList::isCellCut(size_t row, size_t column) const
+    {
+        return row < mRowWidgets.size() && column < mRowWidgets[row].cut.size() && mRowWidgets[row].cut[column];
     }
 
     int Tes3mpRowList::getSelectedIndex() const

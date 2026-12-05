@@ -9,6 +9,7 @@
 
 #include <components/vfs/pathutil.hpp>
 
+#include "activescript.hpp" // tes3mp addition (coop 0.52)
 #include "configuration.hpp"
 #include "luastateptr.hpp"
 
@@ -255,6 +256,7 @@ namespace LuaUtil
     template <typename... Args>
     sol::protected_function_result call(ScriptId scriptId, const sol::protected_function& fn, Args&&... args)
     {
+        ActiveScriptScope activeScriptScope(scriptId.mContainer, scriptId.mIndex); // tes3mp addition (coop 0.52)
         LuaState* luaState = nullptr;
         if (LuaState::sProfilerEnabled && scriptId.mContainer)
         {

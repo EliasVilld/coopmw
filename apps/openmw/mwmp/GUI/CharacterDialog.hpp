@@ -12,6 +12,8 @@
 
 namespace mwmp::gui
 {
+    class Tes3mpCheckBox;
+
     // Character of the player on the server being joined: a name and a password, then Resume (existing character)
     // or Create new. Asked before the connection; the server checks both before the world loads.
     class CharacterDialog : public MWGui::WindowModal
@@ -32,9 +34,13 @@ namespace mwmp::gui
         bool isNameFixed() const { return mNameFixed; }
         std::string getMessage() const;
         std::string getName() const; // as typed
+        // Remember the password on this computer: shown where it can be kept, unchecked at each new open (kept
+        // when asked again on the same connection)
+        bool getRemember() const;
 
         // Same paths as the widgets (test hooks)
         void setName(const std::string& name);
+        void setRemember(bool remember);
         void setPassword(const std::string& password);
         void press(Choice choice) { finish(true, choice); }
         void pressCancel() { finish(false, Choice::Resume); }
@@ -48,6 +54,7 @@ namespace mwmp::gui
         MyGUI::TextBox* mMessage;
         MyGUI::EditBox* mNameEdit;
         MyGUI::EditBox* mPasswordEdit;
+        Tes3mpCheckBox* mRememberCheck;
         MyGUI::Button* mResumeButton;
         MyGUI::Button* mCreateButton;
         MyGUI::Button* mCancelButton;

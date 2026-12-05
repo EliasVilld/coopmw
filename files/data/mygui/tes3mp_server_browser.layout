@@ -5,7 +5,7 @@
          Drawn at its full size; ServerBrowserWindow makes the window smaller on a smaller screen, the list, the card
          and the panels follow by their alignments. -->
     <!-- MW_Window as the Options window, title bar and menu transparency (BlackBG) -->
-    <Widget type="Window" skin="MW_Window" position="0 0 1097 670" layer="Modal" name="_Main">
+    <Widget type="Window" skin="MW_Window" position="0 0 1097 682" layer="Modal" name="_Main">
         <Property key="Caption" value="Server Browser"/>
         <Property key="MinSize" value="640 400"/>
 
@@ -25,7 +25,7 @@
         <!-- Internet and Favourites: server rows under sortable column headers (Tes3mpRowList, columns given by
              ServerBrowserWindow) -->
         <Widget type="Widget" skin="" position="16 50 679 512" align="Stretch" name="ListPanel">
-            <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 0 679 510" align="Stretch" name="ServerList"/>
+            <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 0 679 512" align="Stretch" name="ServerList"/>
             <!-- Empty list explained (no server, no favourite, all hidden, master server silent) -->
             <Widget type="TextBox" skin="SandText" position="40 140 599 80" align="HCenter VCenter HStretch" name="EmptyLabel">
                 <Property key="MultiLine" value="true"/>
@@ -164,21 +164,21 @@
 
         <!-- Status line -->
         <!-- one line, cut with "..." by ServerBrowserWindow; errors in full in the error window -->
-        <Widget type="EditBox" skin="SandText" position="12 572 1057 24" align="Left Bottom HStretch" name="StatusLabel">
+        <Widget type="EditBox" skin="SandText" position="8 578 1065 24" align="Left Bottom HStretch" name="StatusLabel">
             <Property key="Static" value="true"/>
             <Property key="TextAlign" value="Left VCenter"/>
             <Property key="NeedKey" value="false"/>
         </Widget>
 
         <!-- Incompatible filter (Tes3mpCheckBox), Refresh, Back -->
-        <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="12 602 280 22" align="Left Bottom" name="FilterCheck">
+        <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="8 613 280 22" align="Left Bottom" name="FilterCheck">
             <Property key="Caption" value="Show incompatible servers"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="985 600 80 28" align="Right Bottom" name="ButtonRefresh">
+        <Widget type="AutoSizedButton" skin="MW_Button" position="985 610 80 28" align="Right Bottom" name="ButtonRefresh">
             <Property key="ExpandDirection" value="Left"/>
             <Property key="Caption" value="Refresh"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="905 600 70 28" align="Right Bottom" name="ButtonCancel">
+        <Widget type="AutoSizedButton" skin="MW_Button" position="905 610 70 28" align="Right Bottom" name="ButtonCancel">
             <Property key="ExpandDirection" value="Left"/>
             <Property key="Caption" value="Back"/>
         </Widget>

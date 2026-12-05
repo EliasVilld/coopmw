@@ -17,8 +17,8 @@ namespace MyGUI
 namespace mwmp::gui
 {
     // The main menu as text buttons (the game's font and colours, hover and press), in place of the game's images,
-    // with the multiplayer entries: Continue (the last character signed in, when there is one) and Multiplayer (the
-    // server browser). New game stays the single-player game; connected, Multiplayer takes its place.
+    // with the multiplayer entries: Continue (the last character signed in, when there is one) and Multiplayer (My
+    // characters when some are known, else the server browser). New game stays the single-player game; connected, Multiplayer takes its place.
     class MainMenuButtons
     {
     public:
@@ -33,7 +33,7 @@ namespace mwmp::gui
         // Our entries (continue, multiplayer): true when handled
         static bool onClick(const std::string& id);
 
-        // Last character signed in, kept in the user folder for Continue
+        // Characters signed in (CharacterRegistry): one accepted, all forgotten, the newest for Continue
         static void rememberCharacter(const std::string& address, const std::string& name);
         static void forgetCharacter();
         static bool lastCharacter(std::string& address, std::string& name);

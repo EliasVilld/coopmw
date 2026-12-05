@@ -1,0 +1,57 @@
+#ifndef OPENMW_MWMP_CHARACTERREGISTRY_HPP
+#define OPENMW_MWMP_CHARACTERREGISTRY_HPP
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace mwmp
+{
+    // A character signed in on a server, as this client remembers it
+    struct KnownCharacter
+    {
+        std::string address; // host:port
+        std::string server;  // the server's name, as listed or as the server answers (asked at each sign-in)
+        std::string account; // name signed in with
+        std::string name;    // name in the world (role-play), once known
+        int level = 0;
+        std::string className;
+        std::string cell;
+        int64_t time = 0;          // last sign-in or departure, seconds since 1970
+        std::string keptPassword;  // the password's hash, protected for this Windows account (SecretStore); empty: none
+    };
+
+    // Characters signed in on each server, newest first, kept in characters.cfg of the multiplayer folder
+    // (ClientSettings::folder): the main menu's Continue and the My characters window. A password is kept only when
+    // the player asks for it, and only as the hash the sign-in uses, protected for the Windows account.
+    class CharacterRegistry
+    {
+    public:
+        static std::vector<KnownCharacter> list();
+        static bool last(KnownCharacter& character);
+        static bool find(const std::string& address, const std::string& account, KnownCharacter& character);
+
+        // The Character window's choice for the next sign-in on this server: the server's name, and whether the
+        // password is kept (true) or dropped (false). Without it (command line), a kept password stays as it is
+        static void setPending(const std::string& address, const std::string& server, bool keepPassword);
+        // A sign-in accepted: the character becomes the newest; passwordHash kept or dropped as asked
+        static void signedIn(const std::string& address, const std::string& account, const std::string& passwordHash);
+        // A password refused: the kept one, if any, is dropped
+        static void dropPassword(const std::string& address, const std::string& account);
+        // Leaving the server: name, level, class and cell of the player in the world
+        static void updateFromWorld(const std::string& address, const std::string& account);
+        static void forget(const std::string& address, const std::string& account);
+        static void forgetAll();
+
+        // The kept password's hash, read back; empty when none or unreadable
+        static std::string keptPasswordHash(const KnownCharacter& character);
+        static bool canKeepPasswords();
+
+        static std::filesystem::path path();
+        // Test hook: the characters as kept (whether a password is kept, never the password)
+        static std::string describe();
+    };
+}
+
+#endif

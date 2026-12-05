@@ -201,6 +201,7 @@ namespace LuaUtil
 
         ScriptsContainerWeakPtr getWeakPointer() const;
 
+        const VFS::Path::Normalized& activeScriptPath(int scriptId) const { return scriptPath(scriptId); } // tes3mp addition (coop 0.52)
     protected:
         // Call a function on an interface.
         template <typename T, typename... Args>

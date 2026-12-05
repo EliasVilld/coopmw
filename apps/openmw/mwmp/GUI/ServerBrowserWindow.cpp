@@ -26,6 +26,7 @@
 #include "apps/openmw/mwgui/mode.hpp"
 
 #include "../Main.hpp"
+#include "../CharacterRegistry.hpp"
 #include "../GuiController.hpp"
 #include "../Networking.hpp"
 #include "../MasterQuery.hpp"
@@ -193,20 +194,10 @@ static const std::vector<Tes3mpRowList::Column> RECENT_COLUMNS = {
 };
 static const size_t MAX_RECENT = 5;
 
-// icons (files/data/textures/tes3mp), ping in three states
+// icons (files/data/textures/tes3mp); the ping cell: pingCell (Widgets)
 static const char* ICON_FAVORITE = "textures/tes3mp/favourite.png";
 static const char* ICON_PASSWORD = "textures/tes3mp/lock.png";
 static const char* ICON_WARNING = "textures/tes3mp/warning.png";
-static const int PING_GOOD = 100; // ms, under: good
-static const int PING_FAIR = 250; // ms, under: fair, else bad
-
-static const char* pingState(int ping)
-{
-    if (ping < 0)
-        return "";
-    return ping < PING_GOOD ? "good" : (ping < PING_FAIR ? "fair" : "bad");
-}
-
 static bool isFull(const ServerEntry& sd)
 {
     return sd.queryData.GetMaxPlayers() > 0 && sd.queryData.GetPlayers() >= sd.queryData.GetMaxPlayers();
@@ -312,8 +303,17 @@ ServerBrowserWindow::ServerBrowserWindow()
     mRecentList->eventSelectionChanged += MyGUI::newDelegate(this, &ServerBrowserWindow::onRecentSelected);
     mRecentList->eventRowActivated     += MyGUI::newDelegate(this, &ServerBrowserWindow::onRecentActivated);
     // Test and Join in a row, Add to favourites beside the tested server's Details, widths following the captions
-    mButtonDirectJoin->setPosition(mButtonDirectTest->getRight() + 8, mButtonDirectTest->getTop());
-    mButtonDirectFavorite->setPosition(mButtonTestDetails->getRight() + 8, mButtonTestDetails->getTop());
+    alignButtonsLeft(mButtonDirectTest->getLeft(), mButtonDirectTest->getBottom(), { mButtonDirectTest, mButtonDirectJoin });
+    alignButtonsLeft(mButtonTestDetails->getLeft(), mButtonTestDetails->getBottom(),
+        { mButtonTestDetails, mButtonDirectFavorite });
+    // Refresh, then Back at its left, resting on the bottom margin; the filter centred on their row
+    const MyGUI::IntCoord client = mMainWidget->getClientCoord();
+    alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, { mButtonRefresh, mButtonCancel });
+    mFilterCheck->setPosition(
+        WINDOW_PADDING, mButtonRefresh->getTop() + (mButtonRefresh->getHeight() - mFilterCheck->getHeight()) / 2);
+    mStatusLabel->setPosition(WINDOW_PADDING, mButtonRefresh->getTop() - WIDGET_SPACING - mStatusLabel->getHeight());
+    // the tabs reach the status line (the buttons' height follows the font); their panels stretch with them
+    mTabs->setSize(mTabs->getWidth(), mStatusLabel->getTop() - WIDGET_SPACING - mTabs->getTop());
 
     loadPreferences();
     // the last server joined, else the one of the settings
@@ -700,7 +700,7 @@ void ServerBrowserWindow::updateRefreshing(float dt)
 void ServerBrowserWindow::fitToScreen()
 {
     // the layout is drawn at its full size; its widgets follow a smaller window by their alignments
-    static const MyGUI::IntSize FULL_SIZE(1097, 670); // MW_Window, title bar
+    static const MyGUI::IntSize FULL_SIZE(1097, 682); // MW_Window, title bar
     const MyGUI::IntSize view = mTestView.width > 0 ? mTestView : mViewSize;
     mMainWidget->setSize(std::min(FULL_SIZE.width, view.width - 16), std::min(FULL_SIZE.height, view.height - 16));
     center();
@@ -979,18 +979,7 @@ void ServerBrowserWindow::populateList()
             row.cells[COL_PLAYERS].colour = COLOUR_INCOMPATIBLE;
             row.cells[COL_PLAYERS].toolTip = "The server is full";
         }
-        row.cells[COL_PING].text = sd.ping >= 0 ? std::to_string(sd.ping) + " ms" : (sd.offline ? "offline" : "---");
-        row.cells[COL_PING].sortNumber = sd.ping;
-        row.cells[COL_PING].unknown = sd.ping < 0;
-        if (sd.ping >= 0)
-        {
-            row.cells[COL_PING].icon = std::string("textures/tes3mp/ping_") + pingState(sd.ping) + ".png";
-            row.cells[COL_PING].toolTip = "Ping " + std::to_string(sd.ping) + " ms: " + pingState(sd.ping);
-        }
-        else
-            row.cells[COL_PING].toolTip = sd.offline ? "Offline: the server does not answer" : "No answer";
-        if (sd.offline)
-            row.cells[COL_PING].colour = COLOUR_INCOMPATIBLE;
+        row.cells[COL_PING] = pingCell(sd.ping, sd.offline);
         row.cells[COL_MODE].text = sd.queryData.GetGameMode();
         rows.push_back(std::move(row));
         mListed.push_back(i);
@@ -1058,10 +1047,13 @@ void ServerBrowserWindow::placeCardButtons()
 {
     // Join keeps the right edge (layout), Details goes beside it: both act on the server. The favourite button keeps
     // the left edge; its long caption gives way to a short one when it would reach Details (narrow screen, large font)
-    mButtonDetails->setPosition(mButtonJoin->getLeft() - 8 - mButtonDetails->getWidth(), mButtonJoin->getTop());
+    // all three resting on the card's bottom margin, as the window's own buttons
+    const int bottom = mCard->getHeight() - WINDOW_PADDING;
+    alignButtonsRight(mCard->getWidth() - WINDOW_PADDING, bottom, { mButtonJoin, mButtonDetails });
     mButtonFavorite->setCaption(mFavoriteCaptionRemove ? "Remove from favourites" : "Add to favourites");
-    if (mButtonFavorite->getRight() + 8 > mButtonDetails->getLeft())
+    if (mButtonFavorite->getRight() + WIDGET_SPACING > mButtonDetails->getLeft())
         mButtonFavorite->setCaption(mFavoriteCaptionRemove ? "Unfavourite" : "Favourite");
+    alignButtonsLeft(WINDOW_PADDING, bottom, { mButtonFavorite });
 }
 
 std::string ServerBrowserWindow::describeCardButtons() const
@@ -1705,6 +1697,36 @@ void ServerBrowserWindow::askCharacterAt(const std::string& addr, const std::str
     askCharacter(addr, "", name, message);
 }
 
+void ServerBrowserWindow::playCharacter(const std::string& addr, const std::string& account)
+{
+    KnownCharacter character;
+    const std::string hash = CharacterRegistry::find(addr, account, character)
+        ? CharacterRegistry::keptPasswordHash(character) : std::string();
+    if (hash.empty() || needsPassword(addr))
+    {
+        askCharacterAt(addr, account, "");
+        return;
+    }
+    // its kept password: signed in at once, kept again once accepted
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s on %s signed in with its kept password",
+        account.c_str(), addr.c_str());
+    CharacterRegistry::setPending(addr, serverNameOf(addr), true);
+    mCharacterDialog->setRemember(true); // asked again (password changed on the server): still offered to keep
+    Main::setSignInHash(account, BaseSystem::IntentResume, hash);
+    connectNow(addr, "");
+}
+
+std::string ServerBrowserWindow::serverNameOf(const std::string& addr) const
+{
+    for (const ServerEntry& sd : mServers)
+        if (sd.addr == addr)
+            return sd.queryData.GetName();
+    for (const KnownCharacter& known : CharacterRegistry::list())
+        if (known.address == addr && !known.server.empty())
+            return known.server;
+    return std::string();
+}
+
 // the character of the player on this server, before the connection; the password is hashed at once by LocalSystem
 void ServerBrowserWindow::askCharacter(const std::string& addr, const std::string& password, const std::string& name,
     const std::string& message)
@@ -1716,6 +1738,7 @@ void ServerBrowserWindow::askCharacter(const std::string& addr, const std::strin
         gui::CharacterDialog::Choice::Resume,
         [this, addr, password](gui::CharacterDialog::Choice choice, const std::string& name, const std::string& characterPassword)
         {
+            CharacterRegistry::setPending(addr, serverNameOf(addr), mCharacterDialog->getRemember());
             Main::setSignIn(name,
                 choice == gui::CharacterDialog::Choice::Create ? BaseSystem::IntentCreate : BaseSystem::IntentResume,
                 characterPassword);
@@ -1733,6 +1756,7 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
     const gui::CharacterDialog::Choice choice = system->connectIntent == BaseSystem::IntentCreate
         ? gui::CharacterDialog::Choice::Create : gui::CharacterDialog::Choice::Resume;
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: sign-in asked again: %s", reason.c_str());
+    CharacterRegistry::dropPassword(addr, name); // a kept password, if it was this one, is wrong now
     // a refusal of an earlier try is no longer the state of this connection
     mError.clear();
     updateStatus();
@@ -1748,6 +1772,7 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
             mCharacterDialog->open("Character", reason + " Type the password again.", name, true, choice,
                 [this, addr](gui::CharacterDialog::Choice, const std::string&, const std::string& characterPassword)
                 {
+                    CharacterRegistry::setPending(addr, serverNameOf(addr), mCharacterDialog->getRemember());
                     if (Main::retrySignIn(characterPassword))
                         onConnected(addr, "");
                     else if (Main::isSignInRetry())

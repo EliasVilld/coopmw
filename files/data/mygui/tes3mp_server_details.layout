@@ -8,9 +8,9 @@
         <Property key="Caption" value="Server details"/>
         <Property key="Visible" value="false"/>
 
-        <Widget type="TextBox" skin="SandBrightText" position="8 6 508 20" align="Left Top HStretch" name="Name"/>
+        <Widget type="TextBox" skin="SandBrightText" position="8 8 508 20" align="Left Top HStretch" name="Name"/>
         <!-- Whole description, scrolled when longer than the box -->
-        <Widget type="Widget" skin="MW_Box" position="8 30 508 120" align="Left Top HStretch">
+        <Widget type="Widget" skin="MW_Box" position="8 36 508 120" align="Left Top HStretch">
             <Widget type="EditBox" skin="MW_TextBoxEdit" position="4 4 500 112" align="Stretch" name="Description">
                 <Property key="Static" value="true"/>
                 <Property key="MultiLine" value="true"/>
@@ -20,43 +20,43 @@
             </Widget>
         </Widget>
 
-        <Widget type="TextBox" skin="SandText" position="8 158 90 18" align="Left Top">
+        <Widget type="TextBox" skin="SandText" position="8 164 90 18" align="Left Top">
             <Property key="Caption" value="Address"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="100 158 416 18" align="Left Top HStretch" name="Address"/>
-        <Widget type="TextBox" skin="SandText" position="8 180 90 18" align="Left Top">
+        <Widget type="TextBox" skin="SandBrightText" position="100 164 416 18" align="Left Top HStretch" name="Address"/>
+        <Widget type="TextBox" skin="SandText" position="8 186 90 18" align="Left Top">
             <Property key="Caption" value="Version"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="100 180 416 18" align="Left Top HStretch" name="Version"/>
-        <Widget type="TextBox" skin="SandText" position="8 202 90 18" align="Left Top">
+        <Widget type="TextBox" skin="SandBrightText" position="100 186 416 18" align="Left Top HStretch" name="Version"/>
+        <Widget type="TextBox" skin="SandText" position="8 208 90 18" align="Left Top">
             <Property key="Caption" value="Mode"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="100 202 416 18" align="Left Top HStretch" name="Mode"/>
-        <Widget type="TextBox" skin="SandText" position="8 224 90 18" align="Left Top">
+        <Widget type="TextBox" skin="SandBrightText" position="100 208 416 18" align="Left Top HStretch" name="Mode"/>
+        <Widget type="TextBox" skin="SandText" position="8 230 90 18" align="Left Top">
             <Property key="Caption" value="Players"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="100 224 416 18" align="Left Top HStretch" name="Players"/>
-        <Widget type="TextBox" skin="SandText" position="8 246 90 18" align="Left Top">
+        <Widget type="TextBox" skin="SandBrightText" position="100 230 416 18" align="Left Top HStretch" name="Players"/>
+        <Widget type="TextBox" skin="SandText" position="8 252 90 18" align="Left Top">
             <Property key="Caption" value="Password"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="100 246 416 18" align="Left Top HStretch" name="Password"/>
+        <Widget type="TextBox" skin="SandBrightText" position="100 252 416 18" align="Left Top HStretch" name="Password"/>
 
         <!-- Players online two fifths of the width, Rules three fifths (longer lines): kept by ServerDetailsWindow
              when the window is resized -->
-        <Widget type="TextBox" skin="SandText" position="8 274 200 18" align="Left Top" name="PlayerLabel">
+        <Widget type="TextBox" skin="SandText" position="8 278 200 18" align="Left Top" name="PlayerLabel">
             <Property key="Caption" value="Players online"/>
         </Widget>
-        <Widget type="ListBox" skin="MW_List" position="8 294 200 136" align="Left VStretch" name="PlayerList"/>
-        <Widget type="TextBox" skin="SandText" position="216 274 300 18" align="Left Top" name="RuleLabel">
+        <Widget type="ListBox" skin="MW_List" position="8 298 200 142" align="Left VStretch" name="PlayerList"/>
+        <Widget type="TextBox" skin="SandText" position="216 278 300 18" align="Left Top" name="RuleLabel">
             <Property key="Caption" value="Rules"/>
         </Widget>
-        <Widget type="ListBox" skin="MW_List" position="216 294 300 136" align="Left VStretch" name="RuleList"/>
+        <Widget type="ListBox" skin="MW_List" position="216 298 300 142" align="Left VStretch" name="RuleList"/>
 
         <!-- Where the details come from (the server, or the server list when it does not answer) -->
-        <Widget type="TextBox" skin="SandText" position="8 438 380 28" align="Left Bottom HStretch" name="Status">
+        <Widget type="TextBox" skin="SandText" position="8 448 380 28" align="Left Bottom HStretch" name="Status">
             <Property key="TextAlign" value="Left VCenter"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="456 438 60 28" align="Right Bottom" name="CloseButton">
+        <Widget type="AutoSizedButton" skin="MW_Button" position="456 448 60 28" align="Right Bottom" name="CloseButton">
             <Property key="ExpandDirection" value="Left"/>
             <Property key="Caption" value="Close"/>
         </Widget>

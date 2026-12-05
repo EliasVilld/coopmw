@@ -3,12 +3,19 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include <components/esm/refid.hpp>
 
 #include "../mwworld/ptr.hpp"
+
+namespace ESM
+{
+    struct Spell;
+}
 
 namespace MWWorld
 {
@@ -226,13 +233,37 @@ namespace mwmp
             Skills,
             Level,
         };
-        void statWritten(const MWWorld::Ptr& actor, StatKind kind);
+        // False when the rule of its category refuses this write (not applied)
+        bool statWritten(const MWWorld::Ptr& actor, StatKind kind);
         // Source of the packet sending this kind of stat now: a Lua write noted in the last seconds, else the game
         uint8_t takeStatSource(StatKind kind);
-        // Source of a change made by Lua (spellbook, client global): the mod is not identified yet
+        // Source of the Lua write being made: the script running it (LuaUtil::activeScript, or the script that
+        // queued the delayed action) is looked up among the scripts of the content files of this client. A script
+        // of a content file: requiredMod or otherMod; the Lua console, or no script: unknown; another script
+        // (OpenMW's own, builtin): the game
         uint8_t luaChangeSource();
-        // Test hook: the source given to the next Lua changes (-1: none)
+        // Test hook: the source given to the next Lua changes (-1: none). A forced source is never ruled here
         void setChangeSourceForTest(int source);
+
+        // Lua scripts of the content files (.omwscripts) of this client, read at the connection: script path (VFS,
+        // lower case) -> its content file, and whether the server requires it
+        struct LuaModScript
+        {
+            std::string file;
+            bool required = false;
+        };
+        void setModScripts(std::map<std::string, LuaModScript> scripts);
+        // Rules per category of action sent by the server (config.gameSettings "coop rule <category>"; "allowed"
+        // when absent). They are applied here to the writes of identified mods, before anything is sent; the server
+        // rules the other ones (custom/cooprules.lua)
+        inline constexpr std::string_view ACTION_RULE_PREFIX = "coop rule ";
+        void setActionRules(const std::map<std::string, std::string>& gameSettings);
+        // True when the rule of this category refuses the Lua write being made: it is not applied; logged, and the
+        // player told once per mod and category
+        bool luaWriteRefused(const char* category);
+        // Same for a spell added or removed by Lua (nullptr: all removed): a race or birthsign ability removed is
+        // ruled by "innateRemoval", any other change by "acquired"
+        bool spellWriteRefused(const MWWorld::Ptr& actor, const ESM::Spell* spell, bool removed);
 
         class SpellbookScope
         {

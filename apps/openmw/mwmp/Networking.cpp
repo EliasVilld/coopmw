@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <iostream>
+#include <map>
 #include <string>
 
 #include <components/openmw-mp/TimedLog.hpp>
@@ -18,6 +19,7 @@
 #include "../mwbase/world.hpp"
 #include "../mwbase/windowmanager.hpp"
 #include <components/misc/strings/algorithm.hpp>
+#include <components/misc/strings/lower.hpp>
 
 #include "../mwclass/npc.hpp"
 
@@ -45,6 +47,7 @@
 #include "Main.hpp"
 #include "GameSettingsSync.hpp"
 #include "GuiController.hpp"
+#include "LuaHooks.hpp"
 #include "processors/ProcessorInitializer.hpp"
 #include "processors/SystemProcessor.hpp"
 #include "processors/PlayerProcessor.hpp"
@@ -58,8 +61,10 @@ using namespace mwmp;
 
 
 // CRC32 of a Lua content file (.omwscripts) and of the scripts it declares, found in the data folders (the last one
-// wins, as in OpenMW's virtual file system): an update of the Lua code changes it, not only of the list
-static uint32_t luaFileChecksum(const std::filesystem::path &file, const Files::Collections &collections)
+// wins, as in OpenMW's virtual file system): an update of the Lua code changes it, not only of the list. The paths
+// of the scripts it declares (VFS, lower case) are added to scripts
+static uint32_t luaFileChecksum(const std::filesystem::path &file, const Files::Collections &collections,
+    std::vector<std::string> &scripts)
 {
     boost::crc_32_type crc;
     std::ifstream stream(file, std::ios::binary);
@@ -77,6 +82,7 @@ static uint32_t luaFileChecksum(const std::filesystem::path &file, const Files::
     const Files::PathContainer &folders = collections.getPaths();
     for (const ESM::LuaScriptCfg &script : cfg.mScripts)
     {
+        scripts.push_back(Misc::StringUtils::lowerCase(script.mScriptPath.value()));
         for (auto folder = folders.rbegin(); folder != folders.rend(); ++folder)
         {
             const std::filesystem::path path = *folder / std::string(script.mScriptPath.value());
@@ -665,6 +671,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
 {
     PacketPreInit::PluginContainer checksums;
     std::vector<LoadedFile> luaFiles;
+    std::vector<std::pair<std::string, std::vector<std::string>>> luaFileScripts;
     requiredMods.clear();
     requiredModProblems.clear();
     clientOnlyMods.clear();
@@ -685,8 +692,10 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         {
             clientOnlyMods.push_back(*it);
             const Files::MultiDirCollection& luaCollection = collections.getCollection(ext);
-            const uint32_t crc
-                = luaCollection.doesExist(*it) ? luaFileChecksum(luaCollection.getPath(*it), collections) : 0;
+            luaFileScripts.emplace_back(*it, std::vector<std::string>());
+            const uint32_t crc = luaCollection.doesExist(*it)
+                ? luaFileChecksum(luaCollection.getPath(*it), collections, luaFileScripts.back().second)
+                : 0;
             luaFiles.emplace_back(*it, crc);
             LOG_APPEND(TimedLog::LOG_WARN, "client-only mod: %s (Lua file crc: %X)\n", it->c_str(), crc);
             continue;
@@ -784,6 +793,12 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         loadedFiles.emplace_back(file.first, file.second.empty() ? 0u : file.second[0]);
     loadedFiles.insert(loadedFiles.end(), luaFiles.begin(), luaFiles.end());
     requiredModProblems = checkRequiredMods(requiredMods, loadedFiles);
+    // A Lua write is traced back to the content file of its script (the last file declaring a script wins)
+    std::map<std::string, LuaHooks::LuaModScript> modScripts;
+    for (const auto &[file, scripts] : luaFileScripts)
+        for (const std::string &script : scripts)
+            modScripts[script] = LuaHooks::LuaModScript{ file, isRequiredModFile(requiredMods, file) };
+    LuaHooks::setModScripts(std::move(modScripts));
     if (!requiredModProblems.empty())
     {
         lastError = std::string(REQUIRED_MODS_REFUSAL) + ":\n"

@@ -85,6 +85,9 @@ namespace mwmp::gui
         gui::CharacterDialog& getCharacterDialog() { return *mCharacterDialog; } // test hooks
         // Character window of a server named at start (--connect): the name given, the reason of a refusal
         void askCharacterAt(const std::string& addr, const std::string& name, const std::string& message);
+        // A known character (CharacterRegistry): signed in at once with its kept password, else askCharacterAt
+        void playCharacter(const std::string& addr, const std::string& account);
+        std::string serverNameOf(const std::string& addr) const; // from the list, else as kept
         bool isAskingPassword() const { return mConnectDialog->isOpen() && mConnectDialog->getOptions().input; } // test hooks
         void clickJoin() { onJoinClicked(nullptr); } // same path as the Join button (test hooks)
         bool clickDetails(); // same path as the Details button; false when no server is selected (test hooks)

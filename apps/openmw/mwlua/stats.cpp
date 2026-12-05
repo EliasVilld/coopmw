@@ -26,6 +26,8 @@
 #include "objectvariant.hpp"
 #include "recordstore.hpp"
 
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
+
 namespace
 {
     using SelfObject = MWLua::SelfObject;
@@ -169,6 +171,7 @@ namespace MWLua
             void setCurrent(const Context& context, const sol::object& value) const
             {
                 SelfObject* obj = mObject.asSelfObject();
+                mwmp::LuaHooks::statWritten(obj->ptr(), mwmp::LuaHooks::StatKind::Level); // tes3mp addition (coop 0.52)
                 obj->cacheStat(*context.mLuaManager,
                     SelfObject::CachedStat{ &setCreatureValue, std::monostate{}, "current" }, value);
             }
@@ -189,6 +192,7 @@ namespace MWLua
                     return;
 
                 SelfObject* obj = mObject.asSelfObject();
+                mwmp::LuaHooks::statWritten(obj->ptr(), mwmp::LuaHooks::StatKind::Level); // tes3mp addition (coop 0.52)
                 obj->cacheStat(
                     *context.mLuaManager, SelfObject::CachedStat{ &setNpcValue, std::monostate{}, "progress" }, value);
             }
@@ -304,6 +308,7 @@ namespace MWLua
             void cache(const Context& context, std::string_view prop, const sol::object& value) const
             {
                 SelfObject* obj = mObject.asSelfObject();
+                mwmp::LuaHooks::statWritten(obj->ptr(), mwmp::LuaHooks::StatKind::Attributes); // tes3mp addition (coop 0.52)
                 obj->cacheStat(
                     *context.mLuaManager, SelfObject::CachedStat{ &AttributeStat::setValue, mId, prop }, value);
             }
@@ -390,6 +395,7 @@ namespace MWLua
             void cache(const Context& context, std::string_view prop, const sol::object& value) const
             {
                 SelfObject* obj = mObject.asSelfObject();
+                mwmp::LuaHooks::statWritten(obj->ptr(), mwmp::LuaHooks::StatKind::Skills); // tes3mp addition (coop 0.52)
                 obj->cacheStat(*context.mLuaManager, SelfObject::CachedStat{ &SkillStat::setValue, mId, prop }, value);
             }
 

@@ -22,8 +22,8 @@ namespace mwmp
 
         }
 
-        // What the player asks for in the handshake. Legacy: the name is typed in character generation and the
-        // server scripts ask for the password once the world is loaded (Login/Register boxes)
+        // What the player asks for in the handshake. Legacy (no character named): refused by the server, the
+        // character is always signed in before the world loads
         enum ConnectIntent : uint8_t
         {
             IntentLegacy = 0,

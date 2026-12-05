@@ -55,6 +55,11 @@ unsigned int WorldstateFunctions::GetClientGlobalsSize() noexcept
     return readWorldstate->clientGlobals.size();
 }
 
+unsigned int WorldstateFunctions::GetWorldstateChangeSource() noexcept
+{
+    return readWorldstate->changeSource;
+}
+
 const char *WorldstateFunctions::GetKillRefId(unsigned int index) noexcept
 {
     return readWorldstate->killChanges.at(index).refId.c_str();

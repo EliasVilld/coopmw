@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MyGUI type="Layout" version="3.2.0">
+    <!-- Refusal for missing required mods (RequiredModsDialog): the reason, one row per missing file or different
+         version, "Open link" (asks first, then the web browser) and Close. -->
+    <Widget type="Window" skin="MW_Window" position="0 0 560 330" layer="Modal" align="Center" name="_Main">
+        <Property key="Visible" value="false"/>
+
+        <Widget type="Widget" skin="MW_Box" position="4 4 536 64" align="Left Top HStretch" name="MessageBox">
+            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 524 56" align="Stretch" name="Message">
+                <Property key="FontName" value="Default"/>
+                <Property key="TextAlign" value="Left Top"/>
+                <Property key="Static" value="true"/>
+                <Property key="WordWrap" value="true"/>
+                <Property key="MultiLine" value="true"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+        </Widget>
+
+        <Widget type="ListBox" skin="MW_List" position="4 74 536 180" align="Stretch" name="ModList"/>
+
+        <Widget type="AutoSizedButton" skin="MW_Button" position="370 262 90 28" align="Right Bottom" name="OpenLinkButton">
+            <Property key="Caption" value="Open link"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="470 262 70 28" align="Right Bottom" name="CloseButton">
+            <Property key="Caption" value="Close"/>
+        </Widget>
+    </Widget>
+</MyGUI>

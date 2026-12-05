@@ -660,14 +660,20 @@ void mwmp::LuaHooks::globalVariableSetting(std::string_view name, float value)
     {
         const float oldValue = world->getGlobalFloat(id);
         if (std::floor(oldValue) != std::floor(value))
-            sendFromLua([worldstate, id, value] { worldstate->sendClientGlobal(id, value); });
+            sendFromLua([worldstate, id, value, source = luaChangeSource()] {
+                worldstate->changeSource = source;
+                worldstate->sendClientGlobal(id, value);
+                worldstate->changeSource = mwmp::CHANGE_GAME;
+            });
         return;
     }
     const int newValue = static_cast<int>(value);
     if (world->getGlobalInt(id) != newValue)
-        sendFromLua([worldstate, id, newValue, type] {
+        sendFromLua([worldstate, id, newValue, type, source = luaChangeSource()] {
+            worldstate->changeSource = source;
             worldstate->sendClientGlobal(
                 id, newValue, type == 's' ? mwmp::VARIABLE_TYPE::SHORT : mwmp::VARIABLE_TYPE::LONG);
+            worldstate->changeSource = mwmp::CHANGE_GAME;
         });
 }
 
@@ -843,10 +849,12 @@ mwmp::LuaHooks::SpellbookScope::~SpellbookScope()
             changes.emplace_back(id.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
     if (changes.empty())
         return;
-    sendFromLua([changes = std::move(changes)] {
+    sendFromLua([changes = std::move(changes), source = luaChangeSource()] {
         mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
+        localPlayer->changeSource = source;
         for (const auto& [id, action] : changes)
             localPlayer->sendSpellChange(id, action);
+        localPlayer->changeSource = mwmp::CHANGE_GAME;
     });
 }
 
@@ -895,4 +903,40 @@ void mwmp::LuaHooks::flushLuaThreadSends()
         return;
     for (const std::function<void()>& send : sends)
         send();
+}
+
+namespace
+{
+    // Last Lua write of each kind of stat of the local player (StatKind), cleared by the packet that sends it; a write
+    // older than the window (the value did not change, nothing was sent) no longer marks a later change of the game
+    std::chrono::steady_clock::time_point sStatWrites[3];
+    constexpr std::chrono::seconds sStatWriteWindow{ 2 };
+    int sForcedSource = -1;
+}
+
+void mwmp::LuaHooks::statWritten(const MWWorld::Ptr& actor, StatKind kind)
+{
+    if (!isOnline() || actor.isEmpty() || actor != MWMechanics::getPlayer())
+        return;
+    sStatWrites[static_cast<int>(kind)] = std::chrono::steady_clock::now();
+}
+
+uint8_t mwmp::LuaHooks::takeStatSource(StatKind kind)
+{
+    std::chrono::steady_clock::time_point& written = sStatWrites[static_cast<int>(kind)];
+    if (written == std::chrono::steady_clock::time_point{})
+        return mwmp::CHANGE_GAME;
+    const bool recent = std::chrono::steady_clock::now() - written <= sStatWriteWindow;
+    written = {};
+    return recent ? luaChangeSource() : mwmp::CHANGE_GAME;
+}
+
+uint8_t mwmp::LuaHooks::luaChangeSource()
+{
+    return sForcedSource >= 0 ? static_cast<uint8_t>(sForcedSource) : mwmp::CHANGE_LUA_UNKNOWN;
+}
+
+void mwmp::LuaHooks::setChangeSourceForTest(int source)
+{
+    sForcedSource = source >= 0 && source <= mwmp::CHANGE_SOURCE_LAST ? source : -1;
 }

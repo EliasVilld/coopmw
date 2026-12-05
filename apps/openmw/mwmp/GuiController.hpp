@@ -62,6 +62,8 @@ namespace mwmp
         void closeServerBrowser(bool destroyNow = false); // browser removed (at once with destroyNow)
         /// Connects from the shown server browser, as its Connect button does (automation); false if not shown
         bool connectFromBrowser(const std::string& addr);
+        /// Server named at start: the browser, on the Character window of that server (name, refusal if any)
+        void openCharacterWindow(const std::string& addr, const std::string& name, const std::string& message);
 
         /// Returns 0 if there was no events
         bool pressedKey(int key);

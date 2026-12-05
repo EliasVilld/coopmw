@@ -187,6 +187,7 @@ public:
             {"OnCoopChannel",            Callback<unsigned short, const char*, const char*>()}, // coop channel message
             {"OnPlayerSignInRequest",    Callback<unsigned short>()}, // handshake with a name and an intent
             {"OnPlayerSignInProof",      Callback<unsigned short>()}, // answer to a sign-in challenge
+            {"OnPlayerCharacterName",    Callback<unsigned short, const char*>()}, // another character name asked
             {"OnWorldKillCount",         Callback<unsigned short>()},
             {"OnWorldMap",               Callback<unsigned short>()},
             {"OnWorldWeather",           Callback<unsigned short>()},

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <stdexcept>
 #include <iostream>
 #include <string>
@@ -8,7 +9,9 @@
 #include <components/openmw-mp/VersionCheck.hpp>
 #include <components/openmw-mp/Packets/PacketPreInit.hpp>
 
+#include <components/esm/luascripts.hpp>
 #include <components/esm3/cellid.hpp>
+#include <components/lua/configuration.hpp>
 #include <components/files/configurationmanager.hpp>
 
 #include "../mwbase/environment.hpp"
@@ -27,6 +30,9 @@
 #include "../mwworld/esmstore.hpp"
 #include "../mwworld/inventorystore.hpp"
 
+#include <boost/crc.hpp>
+#include <fstream>
+#include <iterator>
 #include <SDL_messagebox.h>
 #include <RakSleep.h>
 #include <chrono>
@@ -46,9 +52,44 @@
 #include "processors/ActorProcessor.hpp"
 #include "processors/WorldstateProcessor.hpp"
 #include "CellController.hpp"
+#include "GUI/MainMenuButtons.hpp"
 
 using namespace mwmp;
 
+
+// CRC32 of a Lua content file (.omwscripts) and of the scripts it declares, found in the data folders (the last one
+// wins, as in OpenMW's virtual file system): an update of the Lua code changes it, not only of the list
+static uint32_t luaFileChecksum(const std::filesystem::path &file, const Files::Collections &collections)
+{
+    boost::crc_32_type crc;
+    std::ifstream stream(file, std::ios::binary);
+    const std::string content((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    crc.process_bytes(content.data(), content.size());
+    ESM::LuaScriptsCfg cfg;
+    try
+    {
+        LuaUtil::parseOMWScripts(cfg, content);
+    }
+    catch (const std::exception &e)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Lua file %s not read: %s", file.string().c_str(), e.what());
+    }
+    const Files::PathContainer &folders = collections.getPaths();
+    for (const ESM::LuaScriptCfg &script : cfg.mScripts)
+    {
+        for (auto folder = folders.rbegin(); folder != folders.rend(); ++folder)
+        {
+            const std::filesystem::path path = *folder / std::string(script.mScriptPath.value());
+            if (!std::filesystem::exists(path))
+                continue;
+            std::ifstream scriptStream(path, std::ios::binary);
+            const std::string text((std::istreambuf_iterator<char>(scriptStream)), std::istreambuf_iterator<char>());
+            crc.process_bytes(text.data(), text.size());
+            break;
+        }
+    }
+    return crc.checksum();
+}
 
 std::string listDiscrepancies(PacketPreInit::PluginContainer checksums, PacketPreInit::PluginContainer checksumsResponse)
 {
@@ -467,7 +508,7 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
         pendingPackets.clear();
         signInState = SignInState::None;
 
-        if (connected && getLocalSystem()->connectIntent != BaseSystem::IntentLegacy && !exchangeSignIn())
+        if (connected && !exchangeSignIn())
             return; // refused, closed, or the password is asked again on this connection
 
         if (connected)
@@ -566,6 +607,8 @@ bool Networking::exchangeSignIn()
             {
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in accepted");
                 signInState = SignInState::Accepted;
+                // the main menu's Continue
+                mwmp::gui::MainMenuButtons::rememberCharacter(serverAddr.ToString(true, ':'), Main::get().getLocalSystem()->playerName);
                 system->setSignInPassword(""); // the hash is not kept once signed in
                 peer->DeallocatePacket(packet);
                 return true;
@@ -621,6 +664,9 @@ void Networking::bufferPostPreInitPackets()
 void Networking::preInit(std::vector<std::string> &content, Files::Collections &collections)
 {
     PacketPreInit::PluginContainer checksums;
+    std::vector<LoadedFile> luaFiles;
+    requiredMods.clear();
+    requiredModProblems.clear();
     clientOnlyMods.clear();
     clientOnlyModsPolicyApplied = false;
     clientOnlyModsRefusalShown = false;
@@ -633,12 +679,16 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         if (!ext.empty() && ext[0] == '.')
             ext = ext.substr(1);
 
-        // An .omwscripts file is a purely client-side Lua mod, outside the list checked by the server
-        // (see applyClientOnlyModsPolicy)
+        // An .omwscripts file is a purely client-side Lua mod, outside the list of data files checked by the server
+        // (see applyClientOnlyModsPolicy); sent apart with its CRC32, for the required mods of the server
         if (Misc::StringUtils::ciEqual(ext, "omwscripts"))
         {
             clientOnlyMods.push_back(*it);
-            LOG_APPEND(TimedLog::LOG_WARN, "client-only mod (not sent for checking): %s\n", it->c_str());
+            const Files::MultiDirCollection& luaCollection = collections.getCollection(ext);
+            const uint32_t crc
+                = luaCollection.doesExist(*it) ? luaFileChecksum(luaCollection.getPath(*it), collections) : 0;
+            luaFiles.emplace_back(*it, crc);
+            LOG_APPEND(TimedLog::LOG_WARN, "client-only mod: %s (Lua file crc: %X)\n", it->c_str(), crc);
             continue;
         }
         const Files::MultiDirCollection& col = collections.getCollection(ext);
@@ -664,6 +714,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
     RakNet::BitStream bs;
     RakNet::RakNetGUID guid;
     packetPreInit.setChecksums(&checksums);
+    packetPreInit.setLuaFiles(&luaFiles);
     packetPreInit.setGUID(guid);
     packetPreInit.SetSendStream(&bs);
     packetPreInit.Send(serverAddr);
@@ -706,6 +757,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
             case ID_GAME_PREINIT:
                 bsIn.IgnoreBytes((unsigned) RakNet::RakNetGUID::size());
                 packetPreInit.setChecksums(&checksumsResponse);
+                packetPreInit.setRequiredMods(&requiredMods);
                 packetPreInit.Packet(&bsIn, false);
                 done = true;
                 break;
@@ -723,6 +775,35 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", comparison.c_str());
         lastError = errmsg;
         connected = false;
+        return;
+    }
+
+    // Same check as the server's, to show the player what is missing (the server closes the connection)
+    std::vector<LoadedFile> loadedFiles;
+    for (const auto &file : checksums)
+        loadedFiles.emplace_back(file.first, file.second.empty() ? 0u : file.second[0]);
+    loadedFiles.insert(loadedFiles.end(), luaFiles.begin(), luaFiles.end());
+    requiredModProblems = checkRequiredMods(requiredMods, loadedFiles);
+    if (!requiredModProblems.empty())
+    {
+        lastError = std::string(REQUIRED_MODS_REFUSAL) + ":\n"
+            + describeRequiredModProblems(requiredMods, requiredModProblems);
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
+        connected = false;
+    }
+    else if (connected)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Required mods: %d, all loaded", (int)requiredMods.size());
+        // a required Lua mod is no longer a client-only one ("allow client-only mods" does not refuse it)
+        clientOnlyMods.erase(std::remove_if(clientOnlyMods.begin(), clientOnlyMods.end(),
+                                 [this](const std::string &file) {
+                                     if (!isRequiredModFile(requiredMods, file))
+                                         return false;
+                                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Required Lua mod, not client-only: %s",
+                                         file.c_str());
+                                     return true;
+                                 }),
+            clientOnlyMods.end());
     }
 }
 

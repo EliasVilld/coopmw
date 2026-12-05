@@ -7,6 +7,7 @@
 #include <components/openmw-mp/Controllers/ObjectPacketController.hpp>
 #include <components/openmw-mp/Controllers/WorldstatePacketController.hpp>
 #include <components/openmw-mp/Packets/PacketPreInit.hpp>
+#include <map>
 #include "Player.hpp"
 
 class MasterClient;
@@ -91,6 +92,10 @@ namespace  mwmp
         void answerDetailsRequest(RakNet::Packet *packet);
 
         PacketPreInit::PluginContainer &getSamples();
+        // Mods every player must load, checked before the sign-in (set by the server scripts)
+        RequiredModList &getRequiredMods();
+        // CRC32 of each Lua content file of the last client that sent it (lower case name): the host may require it
+        std::map<std::string, uint32_t> &getSeenLuaFiles();
     private:
         bool preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn);
         std::string serverPassword;
@@ -121,6 +126,8 @@ namespace  mwmp
         bool running;
         int exitCode;
         PacketPreInit::PluginContainer samples;
+        RequiredModList requiredMods;
+        std::map<std::string, uint32_t> seenLuaFiles;
     };
 }
 

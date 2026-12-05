@@ -379,6 +379,8 @@ namespace mwmp
         std::vector<std::string> synchronizedClientGlobalIds;
 
         std::vector<ClientVariable> clientGlobals;
+        // Source of the client globals being sent (CHANGE_SOURCE)
+        uint8_t changeSource = 0;
 
         bool hasPlayerCollision;
         bool hasActorCollision;

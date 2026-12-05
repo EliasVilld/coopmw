@@ -172,6 +172,7 @@ namespace MWGui
                     mNameDialog = std::make_unique<TextInputDialog>();
                     mNameDialog->setTextLabel(
                         MWBase::Environment::get().getWindowManager()->getGameSettingString("sName", "Name"));
+                    if (mPlayerName.empty()) mPlayerName = mwmp::Main::getSuggestedCharacterName(); // tes3mp addition (coop 0.52): the account's name proposed
                     mNameDialog->setTextInput(mPlayerName);
                     mNameDialog->setNextButtonShow(mCreationStage >= CSE_NameChosen);
                     mNameDialog->eventDone += MyGUI::newDelegate(this, &CharacterCreation::onNameDialogDone);
@@ -455,6 +456,7 @@ namespace MWGui
             Increase the character generation stage tracked for the LocalPlayer
         */
         mwmp::Main::get().getLocalPlayer()->charGenState.currentStage++;
+        mwmp::Main::get().getLocalPlayer()->sendCharacterName(); // tes3mp addition (coop 0.52): checked by the server
         /* End of tes3mp addition */
     }
 

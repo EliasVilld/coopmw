@@ -12,6 +12,8 @@ void PacketPlayerLevel::Packet(RakNet::BitStream *newBitstream, bool send)
 {
     PlayerPacket::Packet(newBitstream, send);
 
+    RWChangeSource(player->changeSource, send);
+
     RW(player->creatureStats.mLevel, send);
 
     RW(player->npcStats.mLevelProgress, send);

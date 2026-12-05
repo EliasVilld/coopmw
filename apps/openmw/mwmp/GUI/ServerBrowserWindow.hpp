@@ -22,6 +22,7 @@
 #include "Widgets.hpp"
 #include "CharacterDialog.hpp"
 #include "PromptDialog.hpp"
+#include "RequiredModsDialog.hpp"
 #include "ServerDetailsWindow.hpp"
 #include <components/openmw-mp/Master/MasterData.hpp>
 
@@ -82,14 +83,13 @@ namespace mwmp::gui
         void doConnect(const std::string& addr);
         gui::PromptDialog& getConnectDialog() { return *mConnectDialog; } // test hooks
         gui::CharacterDialog& getCharacterDialog() { return *mCharacterDialog; } // test hooks
-        // Join asks for the character (name and password, resume or create) before the connection. Off: the legacy
-        // sign-in, name in character generation and password once loaded (automation of the older tests)
-        static void setAskCharacter(bool ask) { sAskCharacter = ask; }
-        static bool isAskingCharacterFirst() { return sAskCharacter; }
+        // Character window of a server named at start (--connect): the name given, the reason of a refusal
+        void askCharacterAt(const std::string& addr, const std::string& name, const std::string& message);
         bool isAskingPassword() const { return mConnectDialog->isOpen() && mConnectDialog->getOptions().input; } // test hooks
         void clickJoin() { onJoinClicked(nullptr); } // same path as the Join button (test hooks)
         bool clickDetails(); // same path as the Details button; false when no server is selected (test hooks)
         gui::ServerDetailsWindow& getDetailsWindow() { return *mDetailsWindow; } // test hooks
+        gui::RequiredModsDialog& getRequiredModsDialog() { return *mRequiredModsDialog; } // test hooks
         const std::string& getError() const { return mError; } // last refusal or failure, one line (test hooks)
 
         // same paths as the buttons and tabs (automation)
@@ -106,6 +106,8 @@ namespace mwmp::gui
         bool pressKey(const std::string& key);
         bool clickHeader(const std::string& column);
         void clickFilterCheck();
+        // On screen, the incompatible check box: its box, else its caption (a click injected there, test hooks)
+        MyGUI::IntPoint filterCheckPoint(bool onBox) const;
         bool clickRefresh(); // same path as the Refresh button; false while it is greyed (a query runs)
         // window fitted as on a screen of this size (automated tests on a large screen); 0x0: the real one
         void fitToTestView(const MyGUI::IntSize& view);
@@ -155,6 +157,7 @@ namespace mwmp::gui
         MyGUI::Button*       mButtonCancel;
         MyGUI::Button*       mButtonFavorite;
         MyGUI::Button*       mButtonDetails;
+        bool                 mFavoriteCaptionRemove{ false }; // the card's favourite button removes
         MyGUI::Button*       mButtonDirectJoin;
         MyGUI::Button*       mButtonDirectFavorite;
         Tes3mpCheckBox*       mFilterCheck;
@@ -191,12 +194,15 @@ namespace mwmp::gui
         // Small modal window over the browser: the server password (masked, OK / Cancel) or a connection error (OK)
         std::unique_ptr<gui::PromptDialog> mConnectDialog;
         std::unique_ptr<gui::CharacterDialog> mCharacterDialog;
-        static inline bool sAskCharacter = true;
-        void askCharacter(const std::string& addr, const std::string& password);
+        void askCharacter(const std::string& addr, const std::string& password, const std::string& name = "",
+            const std::string& message = "");
         void connectNow(const std::string& addr, const std::string& password);
         void signInAgain(const std::string& addr, const std::string& reason); // wrong password: same connection
         void onConnected(const std::string& addr, const std::string& password);
         std::unique_ptr<gui::ServerDetailsWindow> mDetailsWindow;
+        // Refusal for missing required mods: the mods, their links (instead of the connection error window)
+        std::unique_ptr<gui::RequiredModsDialog> mRequiredModsDialog;
+        bool showRequiredMods(const std::string& title);
         std::string mConnectErrorCode; // code of the error shown in it (support)
         std::string describeConnectDialog() const; // test hooks: mode, title, message, masked length
         std::string mStatusText; // whole status (the label may be cut)
@@ -217,6 +223,8 @@ namespace mwmp::gui
         void setStatus(const std::string& text); // one line, "..." when longer
         void updateRefreshing(float dt); // dots and greyed Refresh while a query runs
         void fitToScreen(); // drawn at 1089x642, made smaller on a smaller screen, then centred
+        void placeCardButtons(); // Details beside Join, the favourite button on the left, none over another
+        std::string describeCardButtons() const;
         bool isFavorite(const std::string& addr) const;
         const ServerEntry* selectedEntry() const;
         std::string compatibilityText(const ServerEntry& sd) const;

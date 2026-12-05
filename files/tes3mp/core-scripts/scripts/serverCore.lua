@@ -19,6 +19,7 @@ require("time")
 customEventHooks = require("customEventHooks")
 customCommandHooks = require("customCommandHooks")
 logicHandler = require("logicHandler")
+characterNames = require("characterNames")
 eventHandler = require("eventHandler")
 guiHelper = require("guiHelper")
 animHelper = require("animHelper")
@@ -358,7 +359,9 @@ function OnPlayerConnect(pid)
 
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnPlayerConnect\" for pid " .. pid)
 
-    local playerName = tes3mp.GetName(pid)
+    -- The account signed in with: the character's name, chosen before the world loaded, is checked on registration
+    local playerName = tes3mp.GetAccountName(pid)
+    if playerName == "" then playerName = tes3mp.GetName(pid) end
 
     if string.len(playerName) > 35 then
         playerName = string.sub(playerName, 0, 35)
@@ -385,6 +388,10 @@ end
 
 function OnPlayerSignInProof(pid)
     eventHandler.OnPlayerSignInProof(pid)
+end
+
+function OnPlayerCharacterName(pid, name)
+    eventHandler.OnPlayerCharacterName(pid, name)
 end
 
 function OnPlayerDisconnect(pid)

@@ -16,6 +16,7 @@
     {"GetKillChangesSize",                WorldstateFunctions::GetKillChangesSize},\
     {"GetMapChangesSize",                 WorldstateFunctions::GetMapChangesSize},\
     {"GetClientGlobalsSize",              WorldstateFunctions::GetClientGlobalsSize},\
+    {"GetWorldstateChangeSource",         WorldstateFunctions::GetWorldstateChangeSource},\
     \
     {"GetKillRefId",                      WorldstateFunctions::GetKillRefId},\
     {"GetKillNumber",                     WorldstateFunctions::GetKillNumber},\
@@ -157,6 +158,14 @@ public:
     * \return The number of indexes.
     */
     static unsigned int GetClientGlobalsSize() noexcept;
+
+    /**
+    * \brief Get the source of the client globals of the read worldstate: 0 the game itself, 1 a Lua script
+    * whose mod is not identified, 2 a required mod, 3 another mod.
+    *
+    * \return The source.
+    */
+    static unsigned int GetWorldstateChangeSource() noexcept;
 
     /**
     * \brief Get the refId at a certain index in the read worldstate's kill count changes.

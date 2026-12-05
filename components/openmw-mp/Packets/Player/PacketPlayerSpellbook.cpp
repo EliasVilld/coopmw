@@ -12,6 +12,8 @@ void PacketPlayerSpellbook::Packet(RakNet::BitStream *newBitstream, bool send)
 {
     PlayerPacket::Packet(newBitstream, send);
 
+    RWChangeSource(player->changeSource, send);
+
     RW(player->spellbookChanges.action, send);
 
     uint32_t count;

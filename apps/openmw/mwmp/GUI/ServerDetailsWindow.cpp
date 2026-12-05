@@ -6,6 +6,7 @@
 
 #include <MyGUI_LayerManager.h>
 #include <MyGUI_TextIterator.h>
+#include <MyGUI_Window.h>
 
 #include <components/openmw-mp/TimedLog.hpp>
 
@@ -53,9 +54,37 @@ namespace mwmp::gui
         getWidget(mPassword, "Password");
         getWidget(mPlayerList, "PlayerList");
         getWidget(mRuleList, "RuleList");
+        getWidget(mPlayerLabel, "PlayerLabel");
+        getWidget(mRuleLabel, "RuleLabel");
         getWidget(mStatus, "Status");
         getWidget(mCloseButton, "CloseButton");
         mCloseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &ServerDetailsWindow::onCloseClicked);
+        if (MyGUI::Window* window = mMainWidget->castType<MyGUI::Window>(false))
+            window->eventWindowChangeCoord += MyGUI::newDelegate(this, &ServerDetailsWindow::onWindowResized);
+        placeLists();
+    }
+
+    void ServerDetailsWindow::onWindowResized(MyGUI::Window* /*sender*/)
+    {
+        placeLists();
+    }
+
+    void ServerDetailsWindow::setTestSize(const MyGUI::IntSize& size)
+    {
+        mMainWidget->setSize(size);
+        placeLists();
+    }
+
+    void ServerDetailsWindow::placeLists()
+    {
+        // the client area less the margins (8 px each side) and the gap between the lists (8 px)
+        const int width = mPlayerList->getParent()->getWidth() - 24;
+        const int players = width * 2 / 5;
+        mPlayerList->setCoord(8, mPlayerList->getTop(), players, mPlayerList->getHeight());
+        mPlayerLabel->setCoord(8, mPlayerLabel->getTop(), players, mPlayerLabel->getHeight());
+        const int rulesLeft = 8 + players + 8;
+        mRuleList->setCoord(rulesLeft, mRuleList->getTop(), width - players, mRuleList->getHeight());
+        mRuleLabel->setCoord(rulesLeft, mRuleLabel->getTop(), width - players, mRuleLabel->getHeight());
     }
 
     void ServerDetailsWindow::open(
@@ -189,6 +218,14 @@ namespace mwmp::gui
         for (size_t i = 0; i < mRuleList->getItemCount(); ++i)
             out << (i ? ";" : "") << MyGUI::TextIterator::getOnlyText(mRuleList->getItemNameAt(i)).asUTF8();
         out << "\" detailsstatus=\"" << mStatus->getCaption().asUTF8() << "\"";
+        // window size and the two lists (left+width x height)
+        out << " detailssize=" << mMainWidget->getWidth() << "x" << mMainWidget->getHeight() << " detailslists="
+            << mPlayerList->getLeft() << "+" << mPlayerList->getWidth() << "x" << mPlayerList->getHeight() << ","
+            << mRuleList->getLeft() << "+" << mRuleList->getWidth() << "x" << mRuleList->getHeight();
+        // share of the players list in percent, and the rules list reaching the right margin
+        const int both = mPlayerList->getWidth() + mRuleList->getWidth();
+        out << " detailsratio=" << (both > 0 ? mPlayerList->getWidth() * 100 / both : 0) << " detailsfit="
+            << (mRuleList->getRight() == mRuleList->getParent()->getWidth() - 8 ? 1 : 0);
         return out.str();
     }
 }

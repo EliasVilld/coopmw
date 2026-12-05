@@ -71,6 +71,9 @@ public:
         std::string nonce;
         std::string proof;
     } signIn;
+    // Name of the character shown in game, approved by the server scripts (empty: not set yet). The account is
+    // signIn.name; a base info with another name is kept to this one until the scripts accept it
+    std::string characterName;
 
     void setLoadState(int state);
     int getLoadState();

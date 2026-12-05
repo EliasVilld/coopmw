@@ -65,6 +65,12 @@ std::vector<std::string> Main::sContentFiles;
 Files::Collections Main::sFileCollections;
 bool Main::sNewGamePending = false;
 bool Main::sPendingReturnToBrowser = false;
+std::string Main::sCharacterName;
+std::string Main::sCharacterPassword;
+bool Main::sNewCharacter = false;
+bool Main::sServerPasswordGiven = false;
+std::string Main::sStartupAddress;
+std::string Main::sStartupMessage;
 
 std::string Main::getResDir()
 {
@@ -111,7 +117,13 @@ void Main::optionsDesc(boost::program_options::options_description *desc)
             ("connect", bpo::value<std::string>()->default_value(""),
                         "connect to server (e.g. --connect=127.0.0.1:25565)")
             ("password", bpo::value<std::string>()->default_value(TES3MP_DEFAULT_PASSW),
-                        "Ñonnect to a secured server. (e.g. --password=AnyPassword");
+                        "connect to a secured server (e.g. --password=AnyPassword)")
+            ("character", bpo::value<std::string>()->default_value(""),
+                        "character to sign in with --connect (without it, the Character window asks)")
+            ("character-password", bpo::value<std::string>()->default_value(""),
+                        "password of --character (hashed before it is sent, never logged)")
+            ("new-character", bpo::bool_switch()->default_value(false),
+                        "create the character named by --character instead of resuming it");
 }
 
 void Main::configure(const boost::program_options::variables_map &variables,
@@ -120,6 +132,10 @@ void Main::configure(const boost::program_options::variables_map &variables,
     sUserConfigPath = userConfigPath;
     Main::address = variables["connect"].as<std::string>();
     Main::serverPassword = variables["password"].as<std::string>();
+    sServerPasswordGiven = !variables["password"].defaulted();
+    sCharacterName = variables["character"].as<std::string>();
+    sCharacterPassword = variables["character-password"].as<std::string>();
+    sNewCharacter = variables["new-character"].as<bool>();
     resourceDir = variables["resources"].as<Files::MaybeQuotedPath>().string();
 }
 
@@ -134,7 +150,8 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
     sContentFiles    = content;
     sFileCollections = collections;
 
-    serverPassword = ClientSettings::getString("General", "password");
+    if (!sServerPasswordGiven) // --password wins over the settings
+        serverPassword = ClientSettings::getString("General", "password");
     if (serverPassword.empty())
         serverPassword = TES3MP_DEFAULT_PASSW;
 
@@ -151,14 +168,51 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
         /* End of tes3mp change (major) */
     }
 
+    get().mLocalSystem->serverPassword = serverPassword;
+    if (sCharacterName.empty())
+    {
+        // No character: the main menu, then the browser on the Character window for this server
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "No --character: the Character window opens for %s", address.c_str());
+        sStartupAddress = address;
+        address.clear();
+        return true;
+    }
+
     size_t delimPos = address.find(':');
     pMain->server = address.substr(0, delimPos);
     pMain->port = atoi(address.substr(delimPos + 1).c_str());
-    get().mLocalSystem->serverPassword = serverPassword;
+    pMain->mLocalSystem->setSignIn(sCharacterName,
+        sNewCharacter ? BaseSystem::IntentCreate : BaseSystem::IntentResume, sCharacterPassword);
+    sCharacterPassword.clear(); // only its hash is kept
 
     pMain->mNetworking->connect(pMain->server, pMain->port, content, collections);
 
-    return pMain->mNetworking->isConnected();
+    if (pMain->mNetworking->isConnected() && pMain->mNetworking->getSignInState() == Networking::SignInState::Accepted)
+        return true;
+
+    // Refused or wrong password: shown in the browser, on the Character window of this server
+    sStartupMessage = pMain->mNetworking->getLastError();
+    if (sStartupMessage.empty())
+        sStartupMessage = "Connection failed. Check the address and try again.";
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Sign-in at start refused: %s", sStartupMessage.c_str());
+    if (pMain->mNetworking->isConnected())
+        pMain->mNetworking->disconnect();
+    pMain->mNetworking->setLastError("");
+    sStartupAddress = address;
+    address.clear();
+    return true;
+}
+
+void Main::openStartupCharacterWindow()
+{
+    // Once the main menu is up (first frames of the client)
+    if (sStartupAddress.empty()
+        || !MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_MainMenu))
+        return;
+    const std::string addr = sStartupAddress;
+    sStartupAddress.clear();
+    pMain->mGuiController->openCharacterWindow(addr, sCharacterName, sStartupMessage);
+    sStartupMessage.clear();
 }
 
 bool Main::connectTo(const std::string &host, unsigned short port, const std::string &password)
@@ -203,6 +257,14 @@ bool Main::isSignInRetry()
 {
     return pMain && pMain->mNetworking->isConnected()
         && pMain->mNetworking->getSignInState() == Networking::SignInState::Retry;
+}
+
+std::string Main::getSuggestedCharacterName()
+{
+    if (!pMain || !pMain->mNetworking->isConnected()
+        || pMain->mNetworking->getSignInState() != Networking::SignInState::Accepted)
+        return std::string();
+    return pMain->mLocalSystem->playerName;
 }
 
 bool Main::isNewGamePending()
@@ -298,6 +360,7 @@ void Main::frame(float dt)
     // Skip all world-dependent calls when not in-game (e.g. after cleanup() on disconnect)
     if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_NoGame)
     {
+        openStartupCharacterWindow();
         ClientExtension::update(dt); // the client extension is also updated in the server browser
         return;
     }

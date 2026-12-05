@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/RequiredMods.hpp>
 
 #include <components/openmw-mp/Controllers/SystemPacketController.hpp>
 #include <components/openmw-mp/Controllers/PlayerPacketController.hpp>
@@ -62,6 +63,14 @@ namespace mwmp
         void updateClientOnlyModsRefusal();
         const std::string& getLastError() const { return lastError; }
 
+        // Required mods of the server, received before the sign-in (kept until the next connection), and what this
+        // client lacked when the server refused it for them (empty otherwise)
+        const RequiredModList& getRequiredMods() const { return requiredMods; }
+        const std::vector<RequiredModProblem>& getRequiredModProblems() const { return requiredModProblems; }
+        void clearRequiredModProblems() { requiredModProblems.clear(); }
+        // Code and first words of a refusal for missing required mods (CONNECTION_ERRORS)
+        static constexpr const char* REQUIRED_MODS_REFUSAL = "Required mods missing";
+
         // Character sign-in before the world loads (intent other than legacy), on the connection just opened.
         // Retry: the server asks the password again (getLastError() tells why), the connection stays open
         enum class SignInState { None, Accepted, Retry, Failed };
@@ -78,6 +87,8 @@ namespace mwmp
         bool connected;
         std::string lastError;
         std::vector<std::string> clientOnlyMods;
+        RequiredModList requiredMods;
+        std::vector<RequiredModProblem> requiredModProblems;
         bool clientOnlyModsPolicyApplied = false;
         bool clientOnlyModsRefusalShown = false;
         std::vector<std::vector<unsigned char>> pendingPackets;

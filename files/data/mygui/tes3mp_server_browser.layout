@@ -117,10 +117,6 @@
                     <Property key="ExpandDirection" value="Right"/>
                     <Property key="Caption" value="Join"/>
                 </Widget>
-                <Widget type="AutoSizedButton" skin="MW_Button" position="144 76 120 28" align="Left Top" name="ButtonDirectFavorite">
-                    <Property key="ExpandDirection" value="Right"/>
-                    <Property key="Caption" value="Add to favourites"/>
-                </Widget>
             </Widget>
 
             <!-- Answer of the test (name, version and compatibility, players, password, ping), Details -->
@@ -146,6 +142,11 @@
                 <Widget type="AutoSizedButton" skin="MW_Button" position="8 150 70 28" align="Left Top" name="ButtonTestDetails">
                     <Property key="ExpandDirection" value="Right"/>
                     <Property key="Caption" value="Details"/>
+                </Widget>
+                <!-- beside Details, placed by ServerBrowserWindow (its width follows its caption) -->
+                <Widget type="AutoSizedButton" skin="MW_Button" position="86 150 120 28" align="Left Top" name="ButtonDirectFavorite">
+                    <Property key="ExpandDirection" value="Right"/>
+                    <Property key="Caption" value="Add to favourites"/>
                 </Widget>
             </Widget>
 

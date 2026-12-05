@@ -219,6 +219,8 @@ namespace mwmp
 
         InventoryChanges inventoryChanges;
         SpellbookChanges spellbookChanges;
+        // Source of the spellbook, attribute, skill or level change being sent (CHANGE_SOURCE)
+        uint8_t changeSource = 0;
         std::vector<SpellCooldown> cooldownChanges;
         SpellsActiveChanges spellsActiveChanges;
         std::vector<QuickKey> quickKeyChanges;

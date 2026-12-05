@@ -426,7 +426,7 @@ end
 
 -- Character sign-in before the world loads: the client gives a name and an intent (create or resume) in its
 -- handshake, then proves the password without sending it (salted client hash, mixed with a nonce of this
--- connection). Players who signed in skip the Login/Register boxes once loaded. Legacy clients (intent 0) keep them.
+-- connection). Clients that name no character (intent 0) are refused by the server before this.
 local signInIntent = { create = 1, resume = 2 }
 local maxSignInAttempts = 5
 local pendingSignIns = {} -- pid -> { name, intent, salt, storedHash, attempts }
@@ -468,7 +468,7 @@ eventHandler.OnPlayerSignInRequest = function(pid)
     local salt
 
     if intent == signInIntent.create then
-        if candidate:HasAccount() then
+        if candidate:HasAccount() or characterNames.GetOwner(name) ~= nil then
             return refuseSignIn(pid, "A character named " .. name .. " already exists on this server.")
         end
         salt = tes3mp.GenerateRandomString(64)
@@ -533,16 +533,16 @@ eventHandler.OnPlayerSignInProof = function(pid)
     tes3mp.AcceptSignIn(pid)
 end
 
--- Called once the player is loaded: "legacy" (Login/Register boxes), "done" (signed in before, boxes skipped) or
+-- Called once the player is loaded: "legacy" (not signed in, refused by the caller), "done" (signed in) or
 -- "refused" (loaded under another name than the one signed in)
 eventHandler.FinishSignIn = function(pid)
     local signIn = signedIn[pid]
     signedIn[pid] = nil
     if signIn == nil or not tes3mp.IsSignedIn(pid) then return "legacy" end
 
-    if Players[pid].name ~= signIn.name then
+    if Players[pid].accountName ~= signIn.name then
         tes3mp.LogMessage(enumerations.log.WARN, "Player " .. pid .. " signed in as " .. signIn.name ..
-            " but loaded as " .. Players[pid].name .. ": refused")
+            " but loaded as " .. Players[pid].accountName .. ": refused")
         Players[pid]:Destroy()
         Players[pid] = nil
         tes3mp.RefuseConnection(pid, "The character name does not match the one signed in.")
@@ -551,12 +551,34 @@ eventHandler.FinishSignIn = function(pid)
 
     if signIn.intent == signInIntent.resume then
         Players[pid]:LoadFromDrive()
+        -- The character's own name (files of older servers: the account's name), sent with the base info
+        Players[pid]:ApplyCharacterName(Players[pid].data.character.name or Players[pid].accountName)
         Players[pid]:FinishLogin()
         Players[pid]:Message("You have successfully logged in.\n" .. config.chatWindowInstructions)
     else
         Players[pid]:RegisterSignedIn(signIn.passwordHash, signIn.salt)
+        -- The name chosen in the name dialog, sent with the base info before the world loaded: checked now
+        local accountName = Players[pid].accountName
+        local asked = tes3mp.GetName(pid)
+        local refusal = nil
+        if asked ~= accountName then refusal = characterNames.GetRefusal(asked, accountName) end
+        if refusal == nil then
+            Players[pid]:ApplyCharacterName(asked)
+            characterNames.Set(accountName, asked)
+            if asked ~= accountName then
+                tes3mp.LogMessage(enumerations.log.INFO, "Character of account " .. accountName .. " now named " .. asked)
+            end
+        else
+            tes3mp.LogMessage(enumerations.log.INFO, "Character name " .. asked .. " refused for " .. accountName ..
+                ": " .. refusal)
+            Players[pid]:ApplyCharacterName(accountName)
+            tes3mp.SendBaseInfo(pid)
+            tes3mp.CustomMessageBox(pid, -1, refusal .. "\nYour character keeps the name " .. accountName .. ".", "Ok")
+        end
         Players[pid]:Message("You have successfully registered.\n" .. config.chatWindowInstructions)
     end
+    tes3mp.LogMessage(enumerations.log.INFO, "Signed in: " ..
+        characterNames.Describe(Players[pid].name, Players[pid].accountName) .. " (" .. pid .. ")")
 
     if WorldInstance:HasRunStartupScripts() == false then
         Players[pid]:Message(config.startupScriptsInstructions)
@@ -564,11 +586,32 @@ eventHandler.FinishSignIn = function(pid)
     return "done"
 end
 
+-- Another character name asked by a player (name dialog of character creation): kept if no other player uses it,
+-- else the reason in a message box and the approved name given back (never a kick)
+eventHandler.OnPlayerCharacterName = function(pid, name)
+    local player = Players[pid]
+    if player == nil or not player:IsLoggedIn() then return end
+    local refusal = characterNames.GetRefusal(name, player.accountName)
+    if refusal ~= nil then
+        tes3mp.LogMessage(enumerations.log.INFO, "Character name " .. name .. " refused for " ..
+            characterNames.Describe(player.name, player.accountName) .. ": " .. refusal)
+        tes3mp.CustomMessageBox(pid, -1, refusal .. "\nYour character keeps the name " .. player.name .. ".", "Ok")
+        return
+    end
+    tes3mp.LogMessage(enumerations.log.INFO, "Character of account " .. player.accountName .. " now named " .. name)
+    player:ApplyCharacterName(name)
+    characterNames.Set(player.accountName, name)
+    player:QuicksaveToDrive()
+end
+
 eventHandler.OnPlayerConnect = function(pid, playerName)
 
-    Players[pid] = Player(pid, playerName)
-    Players[pid].name = playerName
-    
+    -- The account is the name signed in with; the character keeps its own name (shown in the join message)
+    local accountName = tes3mp.GetAccountName(pid)
+    if accountName == "" then accountName = playerName end
+    Players[pid] = Player(pid, accountName)
+    Players[pid].name = characterNames.GetNameOf(accountName) or accountName
+
     local eventStatus = customEventHooks.triggerValidators("OnPlayerConnect", {pid})
     
     if eventStatus.validDefaultHandler then 
@@ -649,27 +692,14 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
         local signIn = eventHandler.FinishSignIn(pid)
         if signIn == "refused" then
             return
-        elseif signIn == "done" then
-            customEventHooks.triggerHandlers("OnPlayerConnect", eventStatus, {pid})
+        elseif signIn ~= "done" then
+            -- Every character signs in before the world loads: the Login/Register boxes are gone
+            tes3mp.LogMessage(enumerations.log.WARN, "Player " .. pid .. " loaded without signing in: refused")
+            Players[pid]:Destroy()
+            Players[pid] = nil
+            tes3mp.RefuseConnection(pid, "This client cannot sign in a character: update it.")
             return
         end
-
-        message = "Welcome " .. playerName .. "\nYou have " .. tostring(config.loginTime) ..
-            " seconds to"
-
-        if Players[pid]:HasAccount() then
-            message = message .. " log in.\n"
-            guiHelper.ShowLogin(pid)
-        else
-            message = message .. " register.\n"
-            guiHelper.ShowRegister(pid)
-        end
-
-        tes3mp.SendMessage(pid, message, false)
-
-        Players[pid].loginTimerId = tes3mp.CreateTimerEx("OnLoginTimeExpiration",
-            time.seconds(config.loginTime), "is", pid, Players[pid].accountName)
-        tes3mp.StartTimer(Players[pid].loginTimerId)
     end
     
     customEventHooks.triggerHandlers("OnPlayerConnect", eventStatus, {pid})
@@ -824,57 +854,6 @@ eventHandler.OnGUIAction = function(pid, idGui, data)
                     if destination.targetMenu ~= nil then
                         menuHelper.DisplayMenu(pid, destination.targetMenu)
                         Players[pid].currentCustomMenu = destination.targetMenu
-                    end
-                end
-            else
-                if idGui == guiHelper.ID.LOGIN then
-                    if data == nil then
-                        Players[pid]:Message("Incorrect password!\n")
-                        guiHelper.ShowLogin(pid)
-                        return
-                    end
-
-                    Players[pid]:LoadFromDrive()
-                    local passwordSalt = Players[pid].data.login.passwordSalt
-
-                    if Players[pid].data.login.passwordHash ~= tes3mp.GetSHA256Hash(data .. passwordSalt) then
-                        Players[pid]:Message("Incorrect password!\n")
-                        guiHelper.ShowLogin(pid)
-                        return
-                    end
-
-                    -- Is this player on the banlist? If so, store their new IP and ban them
-                    if tableHelper.containsValue(banList.playerNames, string.lower(Players[pid].accountName)) == true then
-                        Players[pid]:SaveIpAddress()
-
-                        Players[pid]:Message(Players[pid].accountName .. " is banned from this server.\n")
-                        tes3mp.BanAddress(tes3mp.GetIP(pid))
-                    else
-                        Players[pid]:FinishLogin()
-                        Players[pid]:Message("You have successfully logged in.\n" .. config.chatWindowInstructions)
-
-                        if WorldInstance:HasRunStartupScripts() == false then
-                            Players[pid]:Message(config.startupScriptsInstructions)
-                        end
-                    end
-                elseif idGui == guiHelper.ID.REGISTER then
-                    if Players[pid]:HasAccount() then
-                        tes3mp.LogMessage(enumerations.log.ERROR, "Warning! " .. logicHandler.GetChatName(pid) ..
-                            " replied to login for existing account with registration attempt and has been banned")
-                        table.insert(banList.ipAddresses, ipAddress)
-                        SaveBanList()
-                        tes3mp.BanAddress(tes3mp.GetIP(pid))
-                        return
-                    elseif data == nil then
-                        Players[pid]:Message("Password can not be empty\n")
-                        guiHelper.ShowRegister(pid)
-                        return
-                    end
-                    Players[pid]:Register(data)
-                    Players[pid]:Message("You have successfully registered.\n" .. config.chatWindowInstructions)
-
-                    if WorldInstance:HasRunStartupScripts() == false then
-                        Players[pid]:Message(config.startupScriptsInstructions)
                     end
                 end
             end

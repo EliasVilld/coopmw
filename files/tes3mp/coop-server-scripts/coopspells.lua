@@ -7,15 +7,10 @@
 --
 -- Validator: every spellbook change is logged with its category, "acquired" (a spell added or removed
 -- from the record) or "innateRemoval" (removal of an id the record does not hold: race or sign ability), and checked
--- against CoopSettings.spellbookRules[category] (custom/coopsettings.lua, loaded before) or the admin command
--- /coopspellrule <acquired|innateRemoval> <allowed|requiredMods|refused>:
---   allowed      : saved (default, beta rule: everything allowed, logged);
---   requiredMods : the required mods check is not written yet: saved like "allowed", logged as such;
---   refused      : not saved; the server sends the opposite change back, so the client is corrected.
--- The server cannot tell which script made the change (mod or cheat): it keeps the reference record and the rules.
+-- against the rule of its category and the source the client gives (custom/cooprules.lua: CoopSettings.actionRules,
+-- /cooprule; /coopspellrule <acquired|innateRemoval> <value> kept): a refused change is not saved and the server
+-- sends the opposite change back, so the client is corrected. Changes made by the game are always saved.
 
-local VALUES = { allowed = true, requiredMods = true, refused = true }
-local rules = { acquired = "allowed", innateRemoval = "allowed" }
 
 local function lower(id) return string.lower(id) end
 
@@ -53,15 +48,6 @@ local function actionName(action)
     return tostring(action)
 end
 
-customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
-    local configured = CoopSettings ~= nil and CoopSettings.spellbookRules or nil
-    for category, value in pairs(configured or {}) do
-        if rules[category] ~= nil and VALUES[value] then rules[category] = value end
-    end
-    tes3mp.LogMessage(enumerations.log.INFO, "[CoopSpells] rules: acquired=" .. rules.acquired ..
-        " innateRemoval=" .. rules.innateRemoval)
-end)
-
 customEventHooks.registerValidator("OnPlayerSpellbook", function(eventStatus, pid, playerPacket)
     local player = Players[pid]
     if player == nil or player.data == nil or playerPacket == nil then return end
@@ -69,6 +55,7 @@ customEventHooks.registerValidator("OnPlayerSpellbook", function(eventStatus, pi
     if action ~= enumerations.spellbook.ADD and action ~= enumerations.spellbook.REMOVE then return end
 
     local s = state(player)
+    local source = CoopRules.playerSource(pid)
     local refused, accepted = {}, {}
     for _, spellId in pairs(playerPacket.spellbook) do
         local id = lower(spellId)
@@ -76,11 +63,13 @@ customEventHooks.registerValidator("OnPlayerSpellbook", function(eventStatus, pi
         if action == enumerations.spellbook.REMOVE and (s.innate[id] or not inRecord(player, id)) then
             category = "innateRemoval"
         end
-        local rule = rules[category]
+        local rule = CoopRules.rules[category]
+        local isRefused = CoopRules.isRefused(category, source)
         tes3mp.LogMessage(enumerations.log.INFO, "[CoopSpells] " .. logicHandler.GetChatName(pid) .. " " ..
             actionName(action) .. " " .. id .. " category=" .. category .. " rule=" .. rule ..
-            (rule == "refused" and " -> refused" or " -> saved"))
-        if rule == "refused" then
+            (isRefused and " -> refused" or " -> saved") .. " (source=" .. source .. ")")
+        if isRefused then
+            CoopRules.warn(pid, category)
             table.insert(refused, spellId)
         else
             table.insert(accepted, { id = id, category = category })
@@ -136,11 +125,10 @@ customCommandHooks.registerCommand("coopspellrule", function(pid, cmd)
         tes3mp.SendMessage(pid, color.Red .. "Admin only.\n", false)
         return
     end
-    if rules[cmd[2]] ~= nil and VALUES[cmd[3]] then
-        rules[cmd[2]] = cmd[3]
+    if (cmd[2] == "acquired" or cmd[2] == "innateRemoval") and CoopRules.set(cmd[2], cmd[3]) then
         tes3mp.LogMessage(enumerations.log.INFO, "[CoopSpells] rule " .. cmd[2] .. "=" .. cmd[3] .. " set by " ..
             logicHandler.GetChatName(pid))
     end
-    tes3mp.SendMessage(pid, "Spellbook rules: acquired=" .. rules.acquired .. " innateRemoval=" ..
-        rules.innateRemoval .. "\n", false)
+    tes3mp.SendMessage(pid, "Spellbook rules: acquired=" .. CoopRules.rules.acquired .. " innateRemoval=" ..
+        CoopRules.rules.innateRemoval .. "\n", false)
 end)

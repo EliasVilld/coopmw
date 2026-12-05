@@ -194,8 +194,14 @@ void DedicatedPlayer::setBaseInfo()
     }
     else
     {
+        // The same look again (the base info comes more than once): no reload, which would drop the temporary
+        // active spells of the reference (OpenMW removes them from an actor taken out of the scene)
+        const ESM::NPC* current = MWBase::Environment::get().getESMStore()->get<ESM::NPC>().search(npc.mId);
+        const bool sameLook = current != nullptr && current->mRace == npc.mRace && current->mHead == npc.mHead
+            && current->mHair == npc.mHair && current->isMale() == npc.isMale() && current->mName == npc.mName;
         RecordStore::overrideRecord(npc);
-        reloadPtr();
+        if (!sameLook)
+            reloadPtr();
     }
 
     // Only set equipment if the player isn't disguised as a creature
@@ -530,6 +536,27 @@ void DedicatedPlayer::setCell()
     }
 
     hasFinishedInitialTeleportation = true;
+    applyPendingSpellsActive();
+}
+
+void DedicatedPlayer::applyPendingSpellsActive()
+{
+    if (pendingSpellsActive.empty())
+        return;
+    LOG_APPEND(TimedLog::LOG_INFO, "- %d active spells change(s) of %s applied once placed",
+        (int) pendingSpellsActive.size(), npc.mName.c_str());
+    std::vector<SpellsActiveChanges> pending;
+    pending.swap(pendingSpellsActive);
+    for (const SpellsActiveChanges& changes : pending)
+    {
+        spellsActiveChanges = changes;
+        if (changes.action == SpellsActiveChanges::ADD)
+            addSpellsActive();
+        else if (changes.action == SpellsActiveChanges::REMOVE)
+            removeSpellsActive();
+        else
+            setSpellsActive();
+    }
 }
 
 void DedicatedPlayer::playAnimation()
@@ -590,6 +617,11 @@ void DedicatedPlayer::resurrect()
 
 void DedicatedPlayer::addSpellsActive()
 {
+    if (!hasFinishedInitialTeleportation)
+    {
+        pendingSpellsActive.push_back(spellsActiveChanges);
+        return;
+    }
     if (ptr.isEmpty()) return;
     // No createSpellGfx: ActiveSpells plays the effect VFX itself when it applies them and removes them with the
     // effect, while createSpellGfx left looping VFX (fire...) that nothing removed
@@ -599,6 +631,11 @@ void DedicatedPlayer::addSpellsActive()
 
 void DedicatedPlayer::removeSpellsActive()
 {
+    if (!hasFinishedInitialTeleportation)
+    {
+        pendingSpellsActive.push_back(spellsActiveChanges);
+        return;
+    }
     if (ptr.isEmpty()) return;
     // Stacking spells: the instance named by its timestamp
     for (const auto& activeSpell : spellsActiveChanges.activeSpells)
@@ -607,6 +644,11 @@ void DedicatedPlayer::removeSpellsActive()
 
 void DedicatedPlayer::setSpellsActive()
 {
+    if (!hasFinishedInitialTeleportation)
+    {
+        pendingSpellsActive.push_back(spellsActiveChanges);
+        return;
+    }
     MWMechanics::ActiveSpells& activeSpells = getPtr().getClass().getCreatureStats(getPtr()).getActiveSpells();
     activeSpells.clear(getPtr());
 

@@ -142,6 +142,14 @@ int StatsFunctions::GetLevelProgress(unsigned short pid) noexcept
     return player->npcStats.mLevelProgress;
 }
 
+unsigned int StatsFunctions::GetPlayerChangeSource(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, 0);
+
+    return player->changeSource;
+}
+
 double StatsFunctions::GetHealthBase(unsigned short pid) noexcept
 {
     Player *player;

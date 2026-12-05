@@ -19,6 +19,7 @@ namespace mwmp::gui
         factory.registerFactory<Tes3mpCheckBox>("Widget");
         factory.registerFactory<Tes3mpSortHeader>("Widget");
         factory.registerFactory<Tes3mpRowList>("Widget");
+        factory.registerFactory<Tes3mpGlowButton>("Widget");
     }
 
     namespace
@@ -94,12 +95,178 @@ namespace mwmp::gui
         return font != nullptr ? font->getDefaultHeight() : 16;
     }
 
+    // ---------------------------------------------------------------- Tes3mpGlowButton
+
+    void Tes3mpGlowButton::initialiseOverride()
+    {
+        Base::initialiseOverride();
+        build();
+    }
+
+    void Tes3mpGlowButton::setPropertyOverride(std::string_view key, std::string_view value)
+    {
+        if (key == "CaptionFont")
+            mFont = value;
+        else if (key == "ColourNormal")
+            mNormal = MyGUI::Colour::parse(value);
+        else if (key == "ColourOver")
+            mOver = MyGUI::Colour::parse(value);
+        else if (key == "ColourPressed")
+            mPressed = MyGUI::Colour::parse(value);
+        else if (key == "ColourDisabled")
+            mDisabled = MyGUI::Colour::parse(value);
+        else if (key == "GlowColour")
+            mGlowColour = MyGUI::Colour::parse(value);
+        else if (key == "GlowAlpha")
+            mGlowAlpha = std::clamp(MyGUI::utility::parseValue<float>(value), 0.f, 1.f);
+        else if (key == "GlowRadius")
+            mGlowRadius = std::clamp(MyGUI::utility::parseValue<int>(value), 0, 4);
+        else if (key == "ShadowOffset")
+            mShadowOffset = std::clamp(MyGUI::utility::parseValue<int>(value), 0, 4);
+        else if (key == "FontScale")
+            mFontScale = std::clamp(MyGUI::utility::parseValue<float>(value), 0.5f, 4.f);
+        else if (key == "LineSpacing")
+            mLineSpacing = std::clamp(MyGUI::utility::parseValue<float>(value), 1.f, 3.f);
+        else
+        {
+            Base::setPropertyOverride(key, value);
+            return;
+        }
+        build();
+    }
+
+    void Tes3mpGlowButton::build()
+    {
+        for (MyGUI::TextBox* copy : mGlow)
+            MyGUI::Gui::getInstance().destroyWidget(copy);
+        mGlow.clear();
+        if (mText != nullptr)
+            MyGUI::Gui::getInstance().destroyWidget(mText);
+
+        // every point within the radius but the centre, then the shadow
+        std::vector<std::pair<MyGUI::IntPoint, bool>> offsets;
+        for (int dy = -mGlowRadius; dy <= mGlowRadius; ++dy)
+            for (int dx = -mGlowRadius; dx <= mGlowRadius; ++dx)
+                if ((dx != 0 || dy != 0) && dx * dx + dy * dy <= mGlowRadius * mGlowRadius + mGlowRadius)
+                    offsets.emplace_back(MyGUI::IntPoint(dx, dy), false);
+        if (mShadowOffset > 0)
+            offsets.emplace_back(MyGUI::IntPoint(mShadowOffset, mShadowOffset), true);
+
+        auto makeText = [this](const MyGUI::IntPoint& offset) {
+            MyGUI::TextBox* text = createWidget<MyGUI::TextBox>("SandText",
+                MyGUI::IntCoord(offset.left, offset.top, getWidth(), getHeight()), MyGUI::Align::Stretch);
+            text->setNeedMouseFocus(false);
+            text->setTextAlign(MyGUI::Align::Center);
+            text->setFontName(mFont);
+            if (mFontHeight > 0)
+                text->setFontHeight(mFontHeight);
+            text->setCaption(mCaptionText);
+            return text;
+        };
+        for (const auto& [offset, shadow] : offsets)
+        {
+            MyGUI::TextBox* copy = makeText(offset);
+            copy->setTextColour(shadow ? MyGUI::Colour::Black : mGlowColour);
+            copy->setAlpha(shadow ? std::min(1.f, mGlowAlpha + 0.25f) : mGlowAlpha);
+            mGlow.push_back(copy);
+        }
+        mText = makeText(MyGUI::IntPoint());
+        paint();
+    }
+
+    void Tes3mpGlowButton::paint()
+    {
+        if (mText != nullptr)
+            mText->setTextColour(!getInheritedEnabled() ? mDisabled : mPressedDown ? mPressed : mHover ? mOver : mNormal);
+    }
+
+    void Tes3mpGlowButton::setCaption(const MyGUI::UString& value)
+    {
+        mCaptionText = value;
+        for (MyGUI::TextBox* copy : mGlow)
+            copy->setCaption(value);
+        if (mText != nullptr)
+            mText->setCaption(value);
+    }
+
+    void Tes3mpGlowButton::setFontHeight(int value)
+    {
+        mFontHeight = value;
+        for (MyGUI::TextBox* copy : mGlow)
+            copy->setFontHeight(value);
+        if (mText != nullptr)
+            mText->setFontHeight(value);
+    }
+
+    MyGUI::IntSize Tes3mpGlowButton::getTextSize() const
+    {
+        return mText != nullptr ? mText->getTextSize() : MyGUI::IntSize();
+    }
+
+    void Tes3mpGlowButton::onMouseSetFocus(MyGUI::Widget* old)
+    {
+        Base::onMouseSetFocus(old);
+        mHover = true;
+        paint();
+    }
+
+    void Tes3mpGlowButton::onMouseLostFocus(MyGUI::Widget* next)
+    {
+        Base::onMouseLostFocus(next);
+        mHover = false;
+        mPressedDown = false;
+        paint();
+    }
+
+    void Tes3mpGlowButton::onMouseButtonPressed(int left, int top, MyGUI::MouseButton id)
+    {
+        Base::onMouseButtonPressed(left, top, id);
+        mPressedDown = id == MyGUI::MouseButton::Left;
+        paint();
+    }
+
+    void Tes3mpGlowButton::onMouseButtonReleased(int left, int top, MyGUI::MouseButton id)
+    {
+        Base::onMouseButtonReleased(left, top, id);
+        mPressedDown = false;
+        paint();
+    }
+
+    void Tes3mpGlowButton::baseUpdateEnable()
+    {
+        Base::baseUpdateEnable();
+        if (!getInheritedEnabled())
+            mHover = mPressedDown = false;
+        paint();
+    }
+
+    void Tes3mpGlowButton::onKeySetFocus(MyGUI::Widget* old)
+    {
+        Base::onKeySetFocus(old);
+        mHover = true; // keyboard or controller choice shown as the mouse's
+        paint();
+    }
+
+    void Tes3mpGlowButton::onKeyLostFocus(MyGUI::Widget* next)
+    {
+        Base::onKeyLostFocus(next);
+        mHover = false;
+        paint();
+    }
+
     // ---------------------------------------------------------------- Tes3mpCheckBox
 
     void Tes3mpCheckBox::initialiseOverride()
     {
         Base::initialiseOverride();
         assignWidget(mMark, "Mark");
+        // the box and its mark draw only: a click on them is the check box's (the skin's NeedMouse is not applied
+        // to these children)
+        MyGUI::Widget* box = nullptr;
+        assignWidget(box, "Box");
+        for (MyGUI::Widget* child : { box, mMark })
+            if (child != nullptr)
+                child->setNeedMouseFocus(false);
         setChecked(mChecked);
     }
 
@@ -195,6 +362,9 @@ namespace mwmp::gui
         if (mScrollView == nullptr) // skin without children: a bare scroll view, no header bar
             mScrollView = createWidgetReal<MyGUI::ScrollView>("MW_ScrollView", MyGUI::FloatCoord(0.f, 0.f, 1.f, 1.f),
                 MyGUI::Align::Stretch);
+        // rows at the left under their headers, also when they leave the scroll bar out (the canvas is then narrower
+        // than the view: centred, it would slide by half the bar)
+        mScrollView->setCanvasAlign(MyGUI::Align::Left | MyGUI::Align::Top);
         mScrollView->eventMouseWheel += MyGUI::newDelegate(this, &Tes3mpRowList::onRowWheel);
         mScrollView->eventKeyButtonPressed += MyGUI::newDelegate(this, &Tes3mpRowList::onRowKey);
         setNeedKeyFocus(true);
@@ -207,6 +377,11 @@ namespace mwmp::gui
             mRowHeight = std::max({ 8, MyGUI::utility::parseValue<int>(value), defaultFontHeight() + ROW_PADDING });
         else
             Base::setPropertyOverride(key, value);
+    }
+
+    int Tes3mpRowList::getRowsInset() const
+    {
+        return mRowWidgets.empty() ? 0 : mRowWidgets.front().widget->getAbsoluteLeft() - mScrollView->getAbsoluteLeft();
     }
 
     int Tes3mpRowList::contentWidth() const

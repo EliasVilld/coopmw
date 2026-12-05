@@ -30,11 +30,15 @@ CoopSettings.npcDisposition = "player"
 -- (rent_* globals become worldwide: every player may sleep in the bed until the rent ends).
 CoopSettings.innRent = "player"
 
--- Spellbook rules (custom/coopspells.lua), per category of change: "acquired" (a spell, ability or power
--- added to or removed from the record) and "innateRemoval" (a race or birthsign ability removed by a mod). Values:
--- "allowed" (default, logged), "requiredMods" (required mods check, not written yet: same as "allowed"), "refused"
--- (not saved, the client is corrected). Admin command: /coopspellrule <category> <value>.
-CoopSettings.spellbookRules = { acquired = "allowed", innateRemoval = "allowed" }
+-- Rules per category of action (custom/cooprules.lua): what a mod may change. Categories: "acquired" (a spell,
+-- ability or power added or removed), "innateRemoval" (a race or birthsign ability removed), "stats" (attributes
+-- and skills; health, magicka and fatigue are never ruled), "level", "birthsign" (no effect yet: a sign changed
+-- by a Lua mod is not sent), "world" (objects, containers, mwscript variables changed by a Lua mod). Values:
+-- "allowed", "requiredMods" (default: only the mods of CoopSettings.requiredMods; until the client tells which mod
+-- made a change, a Lua change is allowed and logged), "refused" (only the game itself). The game (level up,
+-- merchants, mwscript, console) is always allowed. Admin command: /cooprule [<category> <value>].
+CoopSettings.actionRules = { acquired = "requiredMods", innateRemoval = "requiredMods", stats = "requiredMods",
+    level = "requiredMods", birthsign = "requiredMods", world = "requiredMods" }
 
 -- Lua mod state (custom/coopluastate.lua): PLAYER scripts whose onSave state is game progression, kept by
 -- the server per account instead of on the player's machine (script paths, e.g. "scripts/ncgdmw/player.lua").
@@ -43,3 +47,12 @@ CoopSettings.luaStateServerScripts = {}
 -- How often the clients capture the Lua mod state (onSave), in minutes (decimals allowed, 0.5 = 30 s). What changed
 -- since the last capture is lost if the game closes abruptly. Admin command: /luastateperiod [minutes].
 CoopSettings.luaStateSavePeriod = 1
+
+-- Required mods (custom/coopmods.lua): every player must load the content files of these mods (the content= names of
+-- openmw.cfg, case ignored), checked before the sign-in; a player who lacks one is refused and shown the mods with
+-- their links. hashes: optional accepted CRC32 per file (an .omwscripts: the file and the scripts it declares, as the
+-- server log prints them, "Lua file crc"); without, any version is accepted. Data files (.esm, .esp) stay checked as
+-- well by data/requiredDataFiles.json. Admin command: /requiredmod (next connections only). Example:
+--   { name = "Tamriel Data", link = "https://www.nexusmods.com/morrowind/mods/44537",
+--     files = { "Tamriel_Data.esm", "Tamriel_Data.omwscripts" }, hashes = { ["Tamriel_Data.omwscripts"] = { 0x1A2B3C4D } } }
+CoopSettings.requiredMods = {}

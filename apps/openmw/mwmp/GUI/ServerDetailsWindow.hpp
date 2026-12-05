@@ -55,6 +55,8 @@ namespace mwmp::gui
 
         // state, then the values as shown (automation)
         std::string describe() const;
+        // Resized as by its frame (test hooks)
+        void setTestSize(const MyGUI::IntSize& size);
 
     private:
         MyGUI::TextBox* mName;
@@ -66,6 +68,8 @@ namespace mwmp::gui
         MyGUI::TextBox* mPassword;
         MyGUI::ListBox* mPlayerList;
         MyGUI::ListBox* mRuleList;
+        MyGUI::TextBox* mPlayerLabel;
+        MyGUI::TextBox* mRuleLabel;
         MyGUI::TextBox* mStatus;
         MyGUI::Button* mCloseButton;
 
@@ -77,6 +81,8 @@ namespace mwmp::gui
 
         void show(const ServerDetails& details, int playerCount);
         void onCloseClicked(MyGUI::Widget* sender);
+        void onWindowResized(MyGUI::Window* sender);
+        void placeLists(); // players two fifths of the width, rules three fifths, at any window size
     };
 }
 

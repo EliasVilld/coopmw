@@ -43,6 +43,7 @@
 #include "LocalPlayer.hpp"
 #include "DispositionSync.hpp"
 #include "Main.hpp"
+#include "LuaHooks.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 #include "Networking.hpp"
 #include "PlayerRegistry.hpp"
@@ -158,12 +159,16 @@ bool LocalPlayer::processCharGen()
         switch (charGenState.currentStage)
         {
         case 0:
+            // Signed in before the world loaded: the character starts with the account's name; a new one is named in
+            // the name dialog (the account's name proposed, the name chosen checked by the server: sendCharacterName)
             if (getNetworking()->getSignInState() == Networking::SignInState::Accepted)
             {
-                // Signed in before the world loaded: the name is the one the server accepted, not asked again
                 MWBase::Environment::get().getMechanicsManager()->setPlayerName(Main::get().getLocalSystem()->playerName);
-                charGenState.currentStage++;
-                return false;
+                if (Main::get().getLocalSystem()->connectIntent != BaseSystem::IntentCreate)
+                {
+                    charGenState.currentStage++;
+                    return false;
+                }
             }
             windowManager->pushGuiMode(MWGui::GM_Name);
             break;
@@ -328,8 +333,10 @@ void LocalPlayer::updateAttributes(bool forceUpdate)
     if (attributeIndexChanges.size() > 0)
     {
         exchangeFullInfo = false;
+        changeSource = LuaHooks::takeStatSource(LuaHooks::StatKind::Attributes);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTRIBUTE)->setPlayer(this);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTRIBUTE)->Send();
+        changeSource = CHANGE_GAME;
     }
 }
 
@@ -363,8 +370,10 @@ void LocalPlayer::updateSkills(bool forceUpdate)
     if (skillIndexChanges.size() > 0)
     {
         exchangeFullInfo = false;
+        changeSource = LuaHooks::takeStatSource(LuaHooks::StatKind::Skills);
         getNetworking()->getPlayerPacket(ID_PLAYER_SKILL)->setPlayer(this);
         getNetworking()->getPlayerPacket(ID_PLAYER_SKILL)->Send();
+        changeSource = CHANGE_GAME;
     }
 }
 
@@ -379,8 +388,10 @@ void LocalPlayer::updateLevel(bool forceUpdate)
     {
         creatureStats.mLevel = ptrNpcStats.getLevel();
         npcStats.mLevelProgress = ptrNpcStats.getLevelProgress();
+        changeSource = LuaHooks::takeStatSource(LuaHooks::StatKind::Level);
         getNetworking()->getPlayerPacket(ID_PLAYER_LEVEL)->setPlayer(this);
         getNetworking()->getPlayerPacket(ID_PLAYER_LEVEL)->Send();
+        changeSource = CHANGE_GAME;
     }
 }
 
@@ -1016,9 +1027,25 @@ void LocalPlayer::updateInventoryWindow()
     MWBase::Environment::get().getWindowManager()->getInventoryWindow()->updateItemView();
 }
 
+void LocalPlayer::sendCharacterName()
+{
+    // The name chosen in character generation, checked by the server at once: refused, it gives the former name back
+    // with the reason
+    MWBase::World *world = MWBase::Environment::get().getWorld();
+    npc = *world->getPlayerPtr().get<ESM::NPC>()->mBase;
+    birthsign = world->getPlayer().getBirthSign().getRefIdString();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_PLAYER_BASEINFO with the character name %s", npc.mName.c_str());
+    getNetworking()->getPlayerPacket(ID_PLAYER_BASEINFO)->setPlayer(this);
+    getNetworking()->getPlayerPacket(ID_PLAYER_BASEINFO)->Send();
+}
+
 void LocalPlayer::setCharacter()
 {
     receivedCharacter = true;
+
+    // The character's name approved by the server (apart from the account)
+    if (!npc.mName.empty())
+        MWBase::Environment::get().getMechanicsManager()->setPlayerName(npc.mName);
 
     MWBase::World *world = MWBase::Environment::get().getWorld();
 

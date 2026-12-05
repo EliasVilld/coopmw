@@ -15,6 +15,8 @@ void PacketPlayerSkill::Packet(RakNet::BitStream *newBitstream, bool send)
 {
     PlayerPacket::Packet(newBitstream, send);
 
+    RWChangeSource(player->changeSource, send);
+
     RW(player->exchangeFullInfo, send);
 
     if (player->exchangeFullInfo)

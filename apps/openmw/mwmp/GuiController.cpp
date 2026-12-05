@@ -127,6 +127,13 @@ bool mwmp::GuiController::connectFromBrowser(const std::string& addr)
     return true;
 }
 
+void mwmp::GuiController::openCharacterWindow(const std::string& addr, const std::string& name,
+    const std::string& message)
+{
+    showServerBrowser();
+    mServerBrowser->askCharacterAt(addr, name, message);
+}
+
 void mwmp::GuiController::destroyServerBrowser()
 {
     // Null out mChat - cleanup() will destroy its MyGUI widgets via windowManager->clear().

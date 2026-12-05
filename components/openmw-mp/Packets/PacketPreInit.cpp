@@ -63,9 +63,6 @@ void mwmp::PacketPreInit::Packet(RakNet::BitStream *newBitstream, bool send)
         return;
     }
 
-    if (!send && expectedPacketSize == packetSize) // server accepted plugin list via sending "empty" packet
-        return;
-
     if (!send && expectedPacketSize > packetSize)
     {
         LOG_MESSAGE(TimedLog::LOG_ERROR, "Wrong packet size %d when expected %d", packetSize, expectedPacketSize);
@@ -86,9 +83,94 @@ void mwmp::PacketPreInit::Packet(RakNet::BitStream *newBitstream, bool send)
             RW(hash, send);
         ++numberOfHashesIt;
     }
+
+    readWriteLuaFiles(send);
+    if (packetValid)
+        readWriteRequiredMods(send);
+}
+
+void mwmp::PacketPreInit::readWriteLuaFiles(bool send)
+{
+    std::vector<LoadedFile> none;
+    std::vector<LoadedFile> &files = luaFiles ? *luaFiles : none;
+    uint32_t count = static_cast<uint32_t>(files.size());
+    if (!RW(count, send))
+        return;
+    if (!send && (count > RequiredModLimits::maxLoadedFiles || boundCount(count) != count))
+    {
+        packetValid = false;
+        return;
+    }
+    if (!send)
+        files.resize(count);
+    for (LoadedFile &file : files)
+    {
+        if (!RW(file.first, send, false, RequiredModLimits::maxNameLength) || !RW(file.second, send))
+            return;
+    }
+}
+
+void mwmp::PacketPreInit::readWriteRequiredMods(bool send)
+{
+    RequiredModList none;
+    RequiredModList &mods = requiredMods ? *requiredMods : none;
+    uint32_t modCount = static_cast<uint32_t>(mods.size());
+    if (!RW(modCount, send))
+        return;
+    if (!send && (modCount > RequiredModLimits::maxMods || boundCount(modCount) != modCount))
+    {
+        packetValid = false;
+        return;
+    }
+    if (!send)
+        mods.resize(modCount);
+    for (RequiredMod &mod : mods)
+    {
+        if (!RW(mod.name, send, false, RequiredModLimits::maxNameLength)
+            || !RW(mod.link, send, false, RequiredModLimits::maxLinkLength))
+            return;
+        uint32_t fileCount = static_cast<uint32_t>(mod.files.size());
+        if (!RW(fileCount, send))
+            return;
+        if (!send && (fileCount > RequiredModLimits::maxFilesPerMod || boundCount(fileCount) != fileCount))
+        {
+            packetValid = false;
+            return;
+        }
+        if (!send)
+            mod.files.resize(fileCount);
+        for (RequiredModFile &file : mod.files)
+        {
+            if (!RW(file.name, send, false, RequiredModLimits::maxNameLength))
+                return;
+            uint32_t hashCount = static_cast<uint32_t>(file.hashes.size());
+            if (!RW(hashCount, send))
+                return;
+            if (!send && (hashCount > RequiredModLimits::maxHashesPerFile || boundCount(hashCount) != hashCount))
+            {
+                packetValid = false;
+                return;
+            }
+            if (!send)
+                file.hashes.resize(hashCount);
+            for (uint32_t &hash : file.hashes)
+                if (!RW(hash, send))
+                    return;
+        }
+    }
 }
 
 void mwmp::PacketPreInit::setChecksums(mwmp::PacketPreInit::PluginContainer *newChecksums)
 {
     checksums = newChecksums;
+}
+
+void mwmp::PacketPreInit::setLuaFiles(std::vector<LoadedFile> *newLuaFiles)
+{
+    luaFiles = newLuaFiles;
+}
+
+void mwmp::PacketPreInit::setRequiredMods(RequiredModList *newRequiredMods)
+{
+    requiredMods = newRequiredMods;
 }

@@ -14,6 +14,9 @@
     {"UnbanAddress",                    ServerFunctions::UnbanAddress},\
     \
     {"GetHandshakeName",                ServerFunctions::GetHandshakeName},\
+    {"GetAccountName",                  ServerFunctions::GetAccountName},\
+    {"GetCharacterName",                ServerFunctions::GetCharacterName},\
+    {"SetCharacterName",                ServerFunctions::SetCharacterName},\
     {"GetHandshakeIntent",              ServerFunctions::GetHandshakeIntent},\
     {"SendSignInChallenge",             ServerFunctions::SendSignInChallenge},\
     {"GetSignInNonce",                  ServerFunctions::GetSignInNonce},\
@@ -47,7 +50,8 @@
     {"SetRuleString",                   ServerFunctions::SetRuleString},\
     {"SetRuleValue",                    ServerFunctions::SetRuleValue},\
     \
-    {"AddDataFileRequirement",          ServerFunctions::AddDataFileRequirement},\
+    {"AddDataFileRequirement",          ServerFunctions::AddDataFileRequirement},    {"ClearRequiredMods",               ServerFunctions::ClearRequiredMods},    {"AddRequiredMod",                  ServerFunctions::AddRequiredMod},    {"AddRequiredModFile",              ServerFunctions::AddRequiredModFile},    {"AddRequiredModHash",              ServerFunctions::AddRequiredModHash},\
+    {"GetSeenContentFileCrc",           ServerFunctions::GetSeenContentFileCrc},\
     \
     {"DoesFileExist",                   ServerFunctions::DoesFileExist},\
     {"GetModDir",                       ServerFunctions::GetModDir},\
@@ -104,6 +108,22 @@ public:
     *        (event OnPlayerSignInRequest).
     */
     static const char *GetHandshakeName(unsigned short pid) noexcept;
+
+    /**
+    * \brief The account of a player: the name signed in with (the handshake name), never changed afterwards.
+    */
+    static const char *GetAccountName(unsigned short pid) noexcept;
+
+    /**
+    * \brief The name of the character shown in game, as approved by the server scripts (empty: not set yet).
+    */
+    static const char *GetCharacterName(unsigned short pid) noexcept;
+
+    /**
+    * \brief Approves the name of the character shown in game. A base info sent later with another name is kept to
+    *        this one and passed to the event OnPlayerCharacterName(pid, name). Send it with SendBaseInfo.
+    */
+    static void SetCharacterName(unsigned short pid, const char *name) noexcept;
 
     /**
     * \brief The intent given in the handshake: 0 legacy (Login/Register boxes once loaded), 1 create, 2 resume.
@@ -366,6 +386,35 @@ public:
      * @param checksumString A string with the CRC32 checksum required.
      */
     static void AddDataFileRequirement(const char *dataFilename, const char *checksumString) noexcept;
+
+    /**
+     * \briefRemove every required mod (checked when a client connects, before its sign-in).
+     */
+    static void ClearRequiredMods() noexcept;
+
+    /**
+     * \briefAdd a required mod, its files then given by AddRequiredModFile.
+     *
+     * \param name The name shown to a player who lacks it.
+     * \param link The address shown to that player (may be empty).
+     */
+    static void AddRequiredMod(const char *name, const char *link) noexcept;
+
+    /**
+     * \briefAdd a content file (a content= name, case ignored) to the last required mod added.
+     */
+    static void AddRequiredModFile(const char *fileName) noexcept;
+
+    /**
+     * \briefAdd an accepted CRC32 (decimal string) to the last file added; without one, any version is accepted.
+     */
+    static void AddRequiredModHash(const char *checksumString) noexcept;
+
+    /**
+     * \brief The CRC32 (decimal string) of a Lua content file as the last client that loads it sent it, or an
+     * empty string when no client did.
+     */
+    static const char *GetSeenContentFileCrc(const char *fileName) noexcept;
 
     // All methods below are deprecated versions of methods from above
 

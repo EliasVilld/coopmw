@@ -54,6 +54,18 @@ namespace mwmp
 
     protected:
         // Since protocol 12: a read past the end of the packet marks it invalid; processors drop invalid packets
+        // Source of a change (CHANGE_SOURCE of BaseStructs.hpp, protocol 17): a value out of range marks the packet
+        // invalid and is read as 0
+        void RWChangeSource(uint8_t &source, bool send)
+        {
+            RW(source, send);
+            if (!send && source > 3)
+            {
+                packetValid = false;
+                source = 0;
+            }
+        }
+
         bool checkRead(bool result)
         {
             if (!result)

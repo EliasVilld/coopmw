@@ -129,8 +129,8 @@ void Networking::processSystemPacket(RakNet::Packet *packet)
         {
             if (isPassworded())
             {
-                LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Wrong server password %s used by client at %s",
-                    baseSystem.serverPassword.c_str(), packet->systemAddress.ToString());
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Wrong server password used by client at %s",
+                    packet->systemAddress.ToString());
                 // The client is told why before the connection closes
                 RakNet::BitStream refusal;
                 VersionCheck::writeRefusal(refusal, VersionCheck::REFUSAL_WRONG_PASSWORD);
@@ -147,16 +147,17 @@ void Networking::processSystemPacket(RakNet::Packet *packet)
         player->signIn = Player::SignInState();
         player->signIn.name = baseSystem.playerName;
         player->signIn.intent = baseSystem.connectIntent;
-        if (baseSystem.connectIntent != BaseSystem::IntentLegacy)
+        if (baseSystem.connectIntent == BaseSystem::IntentLegacy)
         {
-            // The server scripts check the name, then send the challenge or refuse (no password in this packet)
-            player->signIn.pending = true;
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in of '%s' (intent %i) from client at %s",
-                player->signIn.name.c_str(), (int) player->signIn.intent, packet->systemAddress.ToString());
-            Script::Call<Script::CallbackIdentity("OnPlayerSignInRequest")>(player->getId());
+            // No character named: an older client, whose sign-in once loaded is gone
+            refuseConnection(player, "This client cannot sign in a character: update it.");
             return;
         }
-        player->setHandshake();
+        // The server scripts check the name, then send the challenge or refuse (no password in this packet)
+        player->signIn.pending = true;
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in of '%s' (intent %i) from client at %s",
+            player->signIn.name.c_str(), (int) player->signIn.intent, packet->systemAddress.ToString());
+        Script::Call<Script::CallbackIdentity("OnPlayerSignInRequest")>(player->getId());
         return;
     }
 
@@ -290,6 +291,16 @@ void Networking::processPlayerPacket(RakNet::Packet *packet)
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Invalid ID_PLAYER_BASEINFO from %s was ignored", packet->systemAddress.ToString());
             return;
         }
+        if (!player->characterName.empty() && player->npc.mName != player->characterName)
+        {
+            // Another character name: the server scripts accept it (SetCharacterName) or not; meanwhile the approved
+            // name is kept, and given back to the client if refused
+            const std::string asked = player->npc.mName;
+            player->npc.mName = player->characterName;
+            Script::Call<Script::CallbackIdentity("OnPlayerCharacterName")>(player->getId(), asked.c_str());
+            if (player->npc.mName != asked)
+                myPacket->Send(false);
+        }
         myPacket->Send(true);
     }
 
@@ -364,10 +375,12 @@ bool Networking::preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn)
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Received ID_GAME_PREINIT from %s", packet->systemAddress.ToString());
     PacketPreInit::PluginContainer dataFiles;
+    std::vector<LoadedFile> luaFiles;
 
     PacketPreInit packetPreInit(peer);
     packetPreInit.SetReadStream(&bsIn);
     packetPreInit.setChecksums(&dataFiles);
+    packetPreInit.setLuaFiles(&luaFiles);
     packetPreInit.Read();
 
     if (!packetPreInit.isPacketValid() || dataFiles.empty())
@@ -402,12 +415,35 @@ bool Networking::preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn)
     }
     RakNet::BitStream bs;
     packetPreInit.SetSendStream(&bs);
+    // Every answer carries the required mods: the client shows what it lacks, or keeps the list
+    packetPreInit.setRequiredMods(&requiredMods);
+
+    // The required mods are checked among all the client's content files, data files and Lua files
+    std::vector<LoadedFile> loadedFiles;
+    for (const auto &file : dataFiles)
+        loadedFiles.emplace_back(file.first, file.second.empty() ? 0u : file.second[0]);
+    for (const auto &file : luaFiles)
+    {
+        LOG_APPEND(TimedLog::LOG_INFO, "- Lua file crc: %X\tfile: %s", file.second, file.first.c_str());
+        loadedFiles.push_back(file);
+        seenLuaFiles[Misc::StringUtils::lowerCase(file.first)] = file.second;
+    }
+    const std::vector<RequiredModProblem> modProblems = checkRequiredMods(requiredMods, loadedFiles);
 
     // If the loop above was broken, then the client's data files do not match the server's
     if (dataFileEnforcementState && dataFile != dataFiles.end())
     {
         LOG_APPEND(TimedLog::LOG_INFO, "- Client was not allowed to connect due to incompatible data files");
         packetPreInit.setChecksums(&samples);
+        packetPreInit.Send(packet->systemAddress);
+        peer->CloseConnection(packet->systemAddress, true);
+    }
+    else if (!modProblems.empty())
+    {
+        LOG_APPEND(TimedLog::LOG_INFO, "- Client was not allowed to connect due to missing required mods: %s",
+            describeRequiredModProblems(requiredMods, modProblems).c_str());
+        PacketPreInit::PluginContainer tmp;
+        packetPreInit.setChecksums(&tmp);
         packetPreInit.Send(packet->systemAddress);
         peer->CloseConnection(packet->systemAddress, true);
     }
@@ -884,4 +920,14 @@ void Networking::postInit()
 PacketPreInit::PluginContainer &Networking::getSamples()
 {
     return samples;
+}
+
+RequiredModList &Networking::getRequiredMods()
+{
+    return requiredMods;
+}
+
+std::map<std::string, uint32_t> &Networking::getSeenLuaFiles()
+{
+    return seenLuaFiles;
 }

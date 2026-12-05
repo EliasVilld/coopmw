@@ -56,6 +56,11 @@ namespace mwmp::gui
             setVisible(false);
     }
 
+    std::string CharacterDialog::getName() const
+    {
+        return mNameEdit->getOnlyText().asUTF8();
+    }
+
     std::string CharacterDialog::getMessage() const
     {
         return mMessage->getCaption().asUTF8();

@@ -28,6 +28,17 @@ namespace mwmp
         };
     }
 
+    // Who made a change of the character or of the world (protocol 17): the game itself (engine, mwscript, console),
+    // a Lua script whose mod is not identified, a mod the server requires, or another mod
+    enum CHANGE_SOURCE : uint8_t
+    {
+        CHANGE_GAME = 0,
+        CHANGE_LUA_UNKNOWN = 1,
+        CHANGE_REQUIRED_MOD = 2,
+        CHANGE_OTHER_MOD = 3,
+        CHANGE_SOURCE_LAST = CHANGE_OTHER_MOD
+    };
+
     enum PACKET_ORIGIN
     {
         CLIENT_GAMEPLAY = 0,

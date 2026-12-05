@@ -19,6 +19,7 @@
     \
     {"GetLevel",                StatsFunctions::GetLevel},\
     {"GetLevelProgress",        StatsFunctions::GetLevelProgress},\
+    {"GetPlayerChangeSource",   StatsFunctions::GetPlayerChangeSource},\
     \
     {"GetHealthBase",           StatsFunctions::GetHealthBase},\
     {"GetHealthCurrent",        StatsFunctions::GetHealthCurrent},\
@@ -214,6 +215,15 @@ public:
     * \return The level progress.
     */
     static int GetLevelProgress(unsigned short pid) noexcept;
+
+    /**
+    * \brief Get the source of the spellbook, attribute, skill or level change the player just sent: 0 the
+    * game itself, 1 a Lua script whose mod is not identified, 2 a required mod, 3 another mod.
+    *
+    * \param pid The player ID.
+    * \return The source.
+    */
+    static unsigned int GetPlayerChangeSource(unsigned short pid) noexcept;
 
     /**
     * \brief Get the base health of the player.

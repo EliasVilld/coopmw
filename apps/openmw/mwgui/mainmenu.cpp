@@ -30,6 +30,7 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/GuiController.hpp"
 #include "../mwmp/Networking.hpp"
+#include "../mwmp/GUI/MainMenuButtons.hpp"
 /* End of tes3mp addition */
 
 namespace MWGui
@@ -156,6 +157,7 @@ namespace MWGui
             }
             else
                 MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mButtons["return"]);
+            mwmp::gui::MainMenuButtons::focusFirst(); // tes3mp addition (coop 0.52): the text buttons replace the images
         }
 
         Layout::setVisible(visible);
@@ -192,6 +194,7 @@ namespace MWGui
 
         const std::string& name = *sender->getUserData<std::string>();
         winMgr->playSound(ESM::RefId::stringRefId("Menu Click"));
+        if (mwmp::gui::MainMenuButtons::onClick(name)) return; // tes3mp addition (coop 0.52): Continue, Multiplayer
         if (name == "return")
             winMgr->removeGuiMode(GM_MainMenu);
         else if (name == "credits")
@@ -211,17 +214,6 @@ namespace MWGui
         }
         else if (name == "newgame")
         {
-            /*
-                Start of tes3mp change (major)
-
-                In multiplayer, New Game opens the server browser.
-            */
-            if (mwmp::Main::isInitialized())
-            {
-                mwmp::Main::get().getGuiController()->showServerBrowser();
-            }
-            else
-            /* End of tes3mp change (major) */
             if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_NoGame)
                 onNewGameConfirmed();
             else
@@ -351,7 +343,7 @@ namespace MWGui
         /*
             Start of tes3mp change (major)
 
-            In multiplayer, New Game opens the server browser instead of starting a SP game.
+            Multiplayer opens the server browser beside New Game (MainMenuButtons).
             Load Game is kept so players can resume a previous session.
             Save Game is removed (saves are SP-only and confusing in MP context).
         */
@@ -429,5 +421,6 @@ namespace MWGui
         }
         else
             mButtonBox->setCoord(mWidth / 2 - maxwidth / 2, mHeight / 2 - curH / 2, maxwidth, curH);
+        mwmp::gui::MainMenuButtons::replaceImages(mButtonBox, buttons, state, mWidth, mHeight, [this](MyGUI::Widget* button) { onButtonClicked(button); }); // tes3mp addition (coop 0.52): text buttons
     }
 }

@@ -268,6 +268,7 @@ set(BUILTIN_DATA_FILES
     mygui/tes3mp_chat.skin.xml
     mygui/tes3mp_dialog_list.layout
     mygui/tes3mp_prompt_dialog.layout
+    mygui/tes3mp_required_mods.layout
     mygui/tes3mp_character.layout
     mygui/tes3mp_server_browser.layout
     mygui/tes3mp_server_details.layout

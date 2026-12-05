@@ -45,11 +45,13 @@ namespace mwmp
 
         // Deferred connect: called by in-game server browser after init()
         static bool connectTo(const std::string &host, unsigned short port, const std::string &password = ""); // typed in the browser, empty: the configured one
-        // Character sign-in of the next connectTo (legacy: name asked in character generation, password once loaded)
+        // Character sign-in of the next connectTo (name, create or resume, password hashed at once)
         static void setSignIn(const std::string &name, uint8_t intent, const std::string &password);
         // After "Wrong password": another try on the connection kept open by connectTo
         static bool retrySignIn(const std::string &password);
         static bool isSignInRetry();
+        // Signed in on the server: the account's name, proposed as the character's name in character generation
+        static std::string getSuggestedCharacterName();
         static bool isNewGamePending();
         static void clearNewGamePending();
         static bool isPostInitDone();
@@ -85,6 +87,15 @@ namespace mwmp
         static Files::Collections sFileCollections;
         static bool sNewGamePending;
         static bool sPendingReturnToBrowser;
+        // Command line: --character, --character-password, --new-character sign in at start with --connect.
+        // Without a character, or refused, the browser opens on the Character window for that server
+        static std::string sCharacterName;
+        static std::string sCharacterPassword;
+        static bool sNewCharacter;
+        static bool sServerPasswordGiven;
+        static std::string sStartupAddress;
+        static std::string sStartupMessage;
+        static void openStartupCharacterWindow();
         Main (const Main&);
         ///< not implemented
         Main& operator= (const Main&);

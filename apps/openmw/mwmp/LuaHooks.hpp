@@ -1,6 +1,7 @@
 #ifndef OPENMW_MWMP_LUAHOOKS_HPP
 #define OPENMW_MWMP_LUAHOOKS_HPP
 
+#include <cstdint>
 #include <functional>
 #include <string_view>
 #include <vector>
@@ -216,6 +217,23 @@ namespace mwmp
 
         // Around a Lua write of the spells of the local player (add, remove, clear): each spell gained or lost
         // is sent (ID_PLAYER_SPELLBOOK)
+        // Source of the changes of the character or of the world sent for Lua (CHANGE_SOURCE): the server rules
+        // them per category. A Lua write of an attribute, a skill or the level of the local player is noted here
+        // (applied by OpenMW at the next frame); the packet that sends the new value takes the source.
+        enum class StatKind
+        {
+            Attributes,
+            Skills,
+            Level,
+        };
+        void statWritten(const MWWorld::Ptr& actor, StatKind kind);
+        // Source of the packet sending this kind of stat now: a Lua write noted in the last seconds, else the game
+        uint8_t takeStatSource(StatKind kind);
+        // Source of a change made by Lua (spellbook, client global): the mod is not identified yet
+        uint8_t luaChangeSource();
+        // Test hook: the source given to the next Lua changes (-1: none)
+        void setChangeSourceForTest(int source);
+
         class SpellbookScope
         {
         public:

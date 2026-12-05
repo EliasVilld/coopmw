@@ -31,6 +31,7 @@ namespace mwmp::gui
         bool isOpen() const { return mOpen; }
         bool isNameFixed() const { return mNameFixed; }
         std::string getMessage() const;
+        std::string getName() const; // as typed
 
         // Same paths as the widgets (test hooks)
         void setName(const std::string& name);

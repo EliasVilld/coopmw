@@ -176,6 +176,7 @@ function BasePlayer:RegisterSignedIn(passwordHash, passwordSalt)
     self.data.login.passwordSalt = passwordSalt
     self.data.settings.consoleAllowed = "default"
 
+    -- The name was chosen before the world loaded (name dialog, the account's name proposed): race, class and sign
     if not self.hasAccount then
         tes3mp.SetCharGenStage(self.pid, 1, 4)
     end
@@ -603,8 +604,16 @@ function BasePlayer:MigrateStatNames()
     return renamed
 end
 
+-- The name of the character shown in game (chat, other players, server browser), apart from the account: kept in
+-- the file and approved for the base info sent afterwards
+function BasePlayer:ApplyCharacterName(name)
+    self.name = name
+    self.data.character.name = name
+    tes3mp.SetCharacterName(self.pid, name)
+end
+
 function BasePlayer:SaveLogin()
-    self.data.login.name = tes3mp.GetName(self.pid)
+    self.data.login.name = self.accountName -- the account, apart from the character name
 end
 
 function BasePlayer:SaveIpAddress()

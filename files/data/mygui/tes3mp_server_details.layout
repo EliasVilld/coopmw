@@ -41,14 +41,16 @@
         </Widget>
         <Widget type="TextBox" skin="SandBrightText" position="100 246 416 18" align="Left Top HStretch" name="Password"/>
 
-        <Widget type="TextBox" skin="SandText" position="8 274 250 18" align="Left Top">
+        <!-- Players online two fifths of the width, Rules three fifths (longer lines): kept by ServerDetailsWindow
+             when the window is resized -->
+        <Widget type="TextBox" skin="SandText" position="8 274 200 18" align="Left Top" name="PlayerLabel">
             <Property key="Caption" value="Players online"/>
         </Widget>
-        <Widget type="ListBox" skin="MW_List" position="8 294 250 136" align="Left Stretch" name="PlayerList"/>
-        <Widget type="TextBox" skin="SandText" position="266 274 250 18" align="Right Top">
+        <Widget type="ListBox" skin="MW_List" position="8 294 200 136" align="Left VStretch" name="PlayerList"/>
+        <Widget type="TextBox" skin="SandText" position="216 274 300 18" align="Left Top" name="RuleLabel">
             <Property key="Caption" value="Rules"/>
         </Widget>
-        <Widget type="ListBox" skin="MW_List" position="266 294 250 136" align="Right VStretch" name="RuleList"/>
+        <Widget type="ListBox" skin="MW_List" position="216 294 300 136" align="Left VStretch" name="RuleList"/>
 
         <!-- Where the details come from (the server, or the server list when it does not answer) -->
         <Widget type="TextBox" skin="SandText" position="8 438 380 28" align="Left Bottom HStretch" name="Status">

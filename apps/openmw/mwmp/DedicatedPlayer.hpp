@@ -86,6 +86,10 @@ namespace mwmp
 
         bool hasReceivedInitialEquipment;
         bool hasFinishedInitialTeleportation;
+        // Active spells received before the first placement in a cell, applied once placed (a player who signs in
+        // before the world loads has them sent before their first cell)
+        std::vector<SpellsActiveChanges> pendingSpellsActive;
+        void applyPendingSpellsActive();
         bool isLevitationPurged;
 
         bool wasJumping;

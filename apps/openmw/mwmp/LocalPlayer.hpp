@@ -62,6 +62,7 @@ namespace mwmp
         void closeInventoryWindows();
         void updateInventoryWindow();
 
+        void sendCharacterName();
         void setCharacter();
         void setDynamicStats();
         void setAttributes();

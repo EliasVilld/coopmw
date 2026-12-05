@@ -25,6 +25,8 @@
                                                                       sorted column shows an arrow
         <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" .../>        rows of cells under sort headers, sorted by the
                                                                       list; mouse and keyboard selection
+        <Widget type="Tes3mpGlowButton" skin="Tes3mp_MenuButton" .../>  text button over a dark glow, as the game's
+                                                                      menu images (main menu)
 */
 namespace mwmp::gui
 {
@@ -63,6 +65,57 @@ namespace mwmp::gui
     private:
         MyGUI::Widget* mMark { nullptr };
         bool mChecked { false };
+    };
+
+    // Text button drawn as the game's menu images: the caption in a colour per state (normal, hover or key focus,
+    // pressed) over a glow, dark copies of the caption around the letters. Its look is in its skin's properties:
+    // CaptionFont, ColourNormal, ColourOver, ColourPressed, ColourDisabled, GlowColour, GlowAlpha (of each copy), GlowRadius (pixels),
+    // ShadowOffset (a darker copy down and right, 0: none), FontScale (of the interface's font height) and
+    // LineSpacing (line height to font height, for the one who stacks such buttons).
+    class Tes3mpGlowButton : public MyGUI::Button
+    {
+        MYGUI_RTTI_DERIVED(Tes3mpGlowButton)
+
+    public:
+        void setCaption(const MyGUI::UString& value) override;
+        const MyGUI::UString& getCaption() const override { return mCaptionText; }
+        void setFontHeight(int value) override;
+        MyGUI::IntSize getTextSize() const override;
+        float getFontScale() const { return mFontScale; }
+        float getLineSpacing() const { return mLineSpacing; }
+
+    protected:
+        void initialiseOverride() override;
+        void setPropertyOverride(std::string_view key, std::string_view value) override;
+        void onMouseSetFocus(MyGUI::Widget* old) override;
+        void onMouseLostFocus(MyGUI::Widget* next) override;
+        void onMouseButtonPressed(int left, int top, MyGUI::MouseButton id) override;
+        void onMouseButtonReleased(int left, int top, MyGUI::MouseButton id) override;
+        void onKeySetFocus(MyGUI::Widget* old) override;
+        void onKeyLostFocus(MyGUI::Widget* next) override;
+        void baseUpdateEnable() override;
+
+    private:
+        void build(); // the glow's copies, then the caption over them (drawn in creation order)
+        void paint();
+
+        MyGUI::UString mCaptionText;
+        std::vector<MyGUI::TextBox*> mGlow;
+        MyGUI::TextBox* mText { nullptr };
+        std::string mFont { "Default" };
+        MyGUI::Colour mNormal { MyGUI::Colour::White };
+        MyGUI::Colour mOver { MyGUI::Colour::White };
+        MyGUI::Colour mPressed { MyGUI::Colour::White };
+        MyGUI::Colour mDisabled { MyGUI::Colour::White };
+        MyGUI::Colour mGlowColour { MyGUI::Colour::Black };
+        float mGlowAlpha { 0.5f };
+        int mGlowRadius { 1 };
+        int mShadowOffset { 0 };
+        float mFontScale { 1.f };
+        float mLineSpacing { 1.5f };
+        int mFontHeight { 0 };
+        bool mHover { false };
+        bool mPressedDown { false };
     };
 
     // Sortable column header. The caption is the label; the sorted column takes the active colour and shows the up
@@ -174,6 +227,8 @@ namespace mwmp::gui
         std::string describeHeaders() const;
         // Rows shown with the lit background (every other row), for the test client
         int getStripeCount() const { return mStripeCount; }
+        // Left of the first row from the left of the scroll view's client (0: under the headers)
+        int getRowsInset() const;
 
         // Columns and rows laid out again when the width changes
         void setSize(const MyGUI::IntSize& size) override;

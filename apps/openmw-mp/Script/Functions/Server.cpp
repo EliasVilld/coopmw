@@ -47,6 +47,29 @@ const char *ServerFunctions::GetHandshakeName(unsigned short pid) noexcept
     return player->signIn.name.c_str();
 }
 
+const char *ServerFunctions::GetAccountName(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, "");
+    return player->signIn.name.c_str();
+}
+
+const char *ServerFunctions::GetCharacterName(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, "");
+    return player->characterName.c_str();
+}
+
+void ServerFunctions::SetCharacterName(unsigned short pid, const char *name) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player,);
+    player->characterName = name != nullptr ? name : "";
+    if (!player->characterName.empty())
+        player->npc.mName = player->characterName;
+}
+
 int ServerFunctions::GetHandshakeIntent(unsigned short pid) noexcept
 {
     Player *player;
@@ -257,6 +280,58 @@ void ServerFunctions::SetRuleValue(const char *key, double value) noexcept
     auto mc = mwmp::Networking::getPtr()->getMasterClient();
     if (mc)
         mc->SetRuleValue(key, value);
+}
+
+void ServerFunctions::ClearRequiredMods() noexcept
+{
+    mwmp::Networking::getPtr()->getRequiredMods().clear();
+}
+
+void ServerFunctions::AddRequiredMod(const char *name, const char *link) noexcept
+{
+    auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
+    if (mods.size() >= mwmp::RequiredModLimits::maxMods)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Too many required mods, %s ignored", name);
+        return;
+    }
+    mods.push_back({ name, link, {} });
+}
+
+void ServerFunctions::AddRequiredModFile(const char *fileName) noexcept
+{
+    auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
+    if (mods.empty() || mods.back().files.size() >= mwmp::RequiredModLimits::maxFilesPerMod)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Required mod file %s ignored (no mod, or too many files)", fileName);
+        return;
+    }
+    mods.back().files.push_back({ fileName, {} });
+}
+
+void ServerFunctions::AddRequiredModHash(const char *checksumString) noexcept
+{
+    auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
+    if (mods.empty() || mods.back().files.empty()
+        || mods.back().files.back().hashes.size() >= mwmp::RequiredModLimits::maxHashesPerFile)
+        return;
+    try
+    {
+        mods.back().files.back().hashes.push_back(static_cast<uint32_t>(std::stoul(checksumString)));
+    }
+    catch (const std::exception &)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Wrong required mod hash %s", checksumString);
+    }
+}
+
+const char *ServerFunctions::GetSeenContentFileCrc(const char *fileName) noexcept
+{
+    static std::string result;
+    const auto &seen = mwmp::Networking::getPtr()->getSeenLuaFiles();
+    const auto it = seen.find(Misc::StringUtils::lowerCase(fileName));
+    result = it == seen.end() ? std::string() : std::to_string(it->second);
+    return result.c_str();
 }
 
 void ServerFunctions::AddDataFileRequirement(const char *dataFilename, const char *checksumString) noexcept

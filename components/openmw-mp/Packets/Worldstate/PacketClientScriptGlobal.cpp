@@ -13,6 +13,8 @@ void PacketClientScriptGlobal::Packet(RakNet::BitStream *newBitstream, bool send
 {
     WorldstatePacket::Packet(newBitstream, send);
 
+    RWChangeSource(worldstate->changeSource, send);
+
     uint32_t clientGlobalsCount;
 
     if (send)

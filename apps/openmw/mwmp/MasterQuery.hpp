@@ -10,6 +10,7 @@
 #include <components/openmw-mp/Master/MasterData.hpp>
 #include <components/openmw-mp/Master/PacketMasterQuery.hpp>
 #include <components/openmw-mp/Master/PacketMasterUpdate.hpp>
+#include <components/openmw-mp/Master/ServerDetails.hpp>
 
 namespace mwmp
 {
@@ -34,6 +35,10 @@ namespace mwmp
         static std::map<std::string, int> pingServers(
             const std::vector<std::pair<std::string, unsigned short>>& targets,
             std::map<std::string, std::string>* answers = nullptr);
+
+        // Details of one of our servers, asked without a connection (ServerDetails), every page within 2 s.
+        // Blocking - run from a background thread. False: no answer (not one of ours, offline) or malformed.
+        static bool queryDetails(const std::string& host, unsigned short port, ServerDetails& details);
 
         int status() const { return mStatus; }
         bool answered() const; // the master server sent its list

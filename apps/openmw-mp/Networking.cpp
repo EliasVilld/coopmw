@@ -8,6 +8,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Version.hpp>
 #include <components/openmw-mp/VersionCheck.hpp>
+#include <components/openmw-mp/Master/ServerDetails.hpp>
 #include <components/openmw-mp/Packets/PacketPreInit.hpp>
 
 #include <iostream>
@@ -19,6 +20,8 @@
 #include <unordered_set>
 
 #include "Networking.hpp"
+
+#include <random>
 #include "MasterClient.hpp"
 #include "Cell.hpp"
 #include "CellController.hpp"
@@ -141,9 +144,104 @@ void Networking::processSystemPacket(RakNet::Packet *packet)
                     packet->systemAddress.ToString());
             }
         }
+        player->signIn = Player::SignInState();
+        player->signIn.name = baseSystem.playerName;
+        player->signIn.intent = baseSystem.connectIntent;
+        if (baseSystem.connectIntent != BaseSystem::IntentLegacy)
+        {
+            // The server scripts check the name, then send the challenge or refuse (no password in this packet)
+            player->signIn.pending = true;
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in of '%s' (intent %i) from client at %s",
+                player->signIn.name.c_str(), (int) player->signIn.intent, packet->systemAddress.ToString());
+            Script::Call<Script::CallbackIdentity("OnPlayerSignInRequest")>(player->getId());
+            return;
+        }
         player->setHandshake();
         return;
     }
+
+    if (packet->data[0] == ID_SYSTEM_SIGN_IN)
+    {
+        // A refused message is ignored with a warning (never a kick): only a proof to an open challenge is read
+        myPacket->setSystem(&baseSystem);
+        myPacket->Read();
+        if (!myPacket->isPacketValid() || baseSystem.signIn.status != BaseSystem::SignIn::Proof
+            || !player->signIn.pending || !player->signIn.challenged)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Unexpected sign-in packet from client at %s ignored",
+                packet->systemAddress.ToString());
+            return;
+        }
+        player->signIn.challenged = false; // one proof per challenge
+        player->signIn.proof = baseSystem.signIn.proof;
+        baseSystem.signIn = BaseSystem::SignIn();
+        Script::Call<Script::CallbackIdentity("OnPlayerSignInProof")>(player->getId());
+        return;
+    }
+}
+
+void Networking::sendSignInChallenge(Player *player, const std::string &salt, const std::string &message)
+{
+    if (!player->signIn.pending)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "SendSignInChallenge: player %i is not signing in", player->getId());
+        return;
+    }
+    static const char hexDigits[] = "0123456789abcdef";
+    std::random_device randomDevice;
+    std::mt19937 generator(randomDevice());
+    std::uniform_int_distribution<int> distribution(0, 15);
+    std::string nonce;
+    for (int i = 0; i < 32; ++i)
+        nonce += hexDigits[distribution(generator)];
+
+    player->signIn.salt = salt;
+    player->signIn.nonce = nonce;
+    player->signIn.proof.clear();
+    player->signIn.challenged = true;
+
+    BaseSystem system(player->guid);
+    system.signIn.status = BaseSystem::SignIn::Challenge;
+    system.signIn.salt = salt;
+    system.signIn.nonce = nonce;
+    system.signIn.message = message;
+    SystemPacket *packet = systemPacketController->GetPacket(ID_SYSTEM_SIGN_IN);
+    packet->setSystem(&system);
+    packet->Send(player->guid);
+    packet->setSystem(&baseSystem);
+}
+
+void Networking::acceptSignIn(Player *player)
+{
+    if (!player->signIn.pending)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "AcceptSignIn: player %i is not signing in", player->getId());
+        return;
+    }
+    player->signIn.pending = false;
+    player->signIn.challenged = false;
+    player->signIn.accepted = true;
+    player->signIn.proof.clear();
+    player->setHandshake();
+
+    BaseSystem system(player->guid);
+    system.signIn.status = BaseSystem::SignIn::Accepted;
+    SystemPacket *packet = systemPacketController->GetPacket(ID_SYSTEM_SIGN_IN);
+    packet->setSystem(&system);
+    packet->Send(player->guid);
+    packet->setSystem(&baseSystem);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in of '%s' accepted", player->signIn.name.c_str());
+}
+
+void Networking::refuseConnection(Player *player, const std::string &reason)
+{
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Connection of player %i refused: %s", player->getId(), reason.c_str());
+    // The client is told why before the connection closes
+    RakNet::BitStream refusal;
+    VersionCheck::writeRefusal(refusal, reason);
+    peer->Send(&refusal, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, player->guid, false);
+    kickPlayer(player->guid);
+    player->setLoadState(Player::KICKED);
 }
 
 void Networking::processPlayerPacket(RakNet::Packet *packet)
@@ -604,6 +702,9 @@ int Networking::mainLoop()
                     peer->CloseConnection(packet->systemAddress, true);
                     break;
                 }
+                case ID_ADVERTISE_SYSTEM: // details asked by a server browser (ServerDetails), never a game packet
+                    answerDetailsRequest(packet);
+                    break;
                 case ID_SND_RECEIPT_ACKED:
                 case ID_CONNECTED_PING:
                 case ID_UNCONNECTED_PING:
@@ -707,9 +808,59 @@ void Networking::setDescription(const std::string &description)
     for (char &c : text)
         if (static_cast<unsigned char>(c) < 0x20 && c != '\n')
             c = ' ';
+    this->description = text;
     pingDescription = cutUtf8(text, PING_DESCRIPTION_MAX);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server description set (%u bytes)", (unsigned) pingDescription.size());
     updatePingResponse();
+}
+
+void Networking::setGameMode(const std::string &mode)
+{
+    gameMode = mode;
+}
+
+void Networking::setRule(const std::string &key, const std::string &value)
+{
+    if (key == "description") // shown on its own
+        return;
+    for (auto &rule : rules)
+    {
+        if (rule.first == key)
+        {
+            rule.second = value;
+            return;
+        }
+    }
+    rules.emplace_back(key, value);
+}
+
+void Networking::answerDetailsRequest(RakNet::Packet *packet)
+{
+    unsigned page = 0;
+    const std::string message(reinterpret_cast<const char *>(packet->data + 1), packet->length - 1);
+    if (!ServerDetails::readRequest(message, page))
+        return;
+
+    ServerDetails details;
+    details.version = TES3MP_VERSION;
+    details.protocol = TES3MP_PROTO_VERSION;
+    details.name = pingName;
+    details.description = description;
+    details.gameMode = gameMode;
+    details.maxPlayers = (int) maxConnections();
+    details.passworded = isPassworded();
+    for (const auto &player : *players)
+        if (player.second != nullptr && !player.second->npc.mName.empty())
+            details.players.push_back(player.second->npc.mName);
+    details.rules = rules;
+
+    const std::string answer = ServerDetails::page(details.write(), page);
+    if (answer.empty())
+        return;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Server details: page %u (%u bytes) sent to %s", page,
+        (unsigned) answer.size(), packet->systemAddress.ToString());
+    peer->AdvertiseSystem(packet->systemAddress.ToString(false), packet->systemAddress.GetPort(), answer.c_str(),
+        (int) answer.size());
 }
 
 void Networking::updatePingResponse()

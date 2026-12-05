@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MyGUI type="Layout" version="3.2.0">
+    <!-- Details of a server, opened over the server browser by its Details button (ServerDetailsWindow): name, whole
+         description, version, mode, players, password, rules and players online, asked to the server without a
+         connection; a server that does not answer shows what the server list gives. -->
+    <!-- MW_Window as the server browser -->
+    <Widget type="Window" skin="MW_Window" position="0 0 540 520" layer="Modal" align="Center" name="_Main">
+        <Property key="Caption" value="Server details"/>
+        <Property key="Visible" value="false"/>
+
+        <Widget type="TextBox" skin="SandBrightText" position="8 6 508 20" align="Left Top HStretch" name="Name"/>
+        <!-- Whole description, scrolled when longer than the box -->
+        <Widget type="Widget" skin="MW_Box" position="8 30 508 120" align="Left Top HStretch">
+            <Widget type="EditBox" skin="MW_TextBoxEdit" position="4 4 500 112" align="Stretch" name="Description">
+                <Property key="Static" value="true"/>
+                <Property key="MultiLine" value="true"/>
+                <Property key="WordWrap" value="true"/>
+                <Property key="VisibleVScroll" value="true"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+        </Widget>
+
+        <Widget type="TextBox" skin="SandText" position="8 158 90 18" align="Left Top">
+            <Property key="Caption" value="Address"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="100 158 416 18" align="Left Top HStretch" name="Address"/>
+        <Widget type="TextBox" skin="SandText" position="8 180 90 18" align="Left Top">
+            <Property key="Caption" value="Version"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="100 180 416 18" align="Left Top HStretch" name="Version"/>
+        <Widget type="TextBox" skin="SandText" position="8 202 90 18" align="Left Top">
+            <Property key="Caption" value="Mode"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="100 202 416 18" align="Left Top HStretch" name="Mode"/>
+        <Widget type="TextBox" skin="SandText" position="8 224 90 18" align="Left Top">
+            <Property key="Caption" value="Players"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="100 224 416 18" align="Left Top HStretch" name="Players"/>
+        <Widget type="TextBox" skin="SandText" position="8 246 90 18" align="Left Top">
+            <Property key="Caption" value="Password"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="100 246 416 18" align="Left Top HStretch" name="Password"/>
+
+        <Widget type="TextBox" skin="SandText" position="8 274 250 18" align="Left Top">
+            <Property key="Caption" value="Players online"/>
+        </Widget>
+        <Widget type="ListBox" skin="MW_List" position="8 294 250 136" align="Left Stretch" name="PlayerList"/>
+        <Widget type="TextBox" skin="SandText" position="266 274 250 18" align="Right Top">
+            <Property key="Caption" value="Rules"/>
+        </Widget>
+        <Widget type="ListBox" skin="MW_List" position="266 294 250 136" align="Right VStretch" name="RuleList"/>
+
+        <!-- Where the details come from (the server, or the server list when it does not answer) -->
+        <Widget type="TextBox" skin="SandText" position="8 438 380 28" align="Left Bottom HStretch" name="Status">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="456 438 60 28" align="Right Bottom" name="CloseButton">
+            <Property key="ExpandDirection" value="Left"/>
+            <Property key="Caption" value="Close"/>
+        </Widget>
+    </Widget>
+</MyGUI>

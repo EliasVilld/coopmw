@@ -59,6 +59,19 @@ public:
     void incrementHandshakeAttempts();
     void setHandshake();
 
+    // Character sign-in before the world loads (handshake with an intent other than legacy)
+    struct SignInState
+    {
+        std::string name; // from the handshake, imposed afterwards
+        uint8_t intent = 0;
+        bool pending = false; // handshake received, sign-in not accepted yet
+        bool challenged = false; // a challenge was sent and its proof is awaited
+        bool accepted = false;
+        std::string salt;
+        std::string nonce;
+        std::string proof;
+    } signIn;
+
     void setLoadState(int state);
     int getLoadState();
 

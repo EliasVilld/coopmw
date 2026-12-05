@@ -378,6 +378,15 @@ function OnPlayerConnect(pid)
     end
 end
 
+function OnPlayerSignInRequest(pid)
+    tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnPlayerSignInRequest\" for pid " .. pid)
+    eventHandler.OnPlayerSignInRequest(pid)
+end
+
+function OnPlayerSignInProof(pid)
+    eventHandler.OnPlayerSignInProof(pid)
+end
+
 function OnPlayerDisconnect(pid)
 
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnPlayerDisconnect\" for " .. logicHandler.GetChatName(pid))

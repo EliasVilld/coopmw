@@ -458,7 +458,7 @@ add_component_dir (openmw-mp/Controllers
         )
 
 add_component_dir(openmw-mp/Master
-        MasterData PacketMasterQuery PacketMasterUpdate PacketMasterAnnounce BaseMasterPacket ProxyMasterPacket
+        MasterData PacketMasterQuery PacketMasterUpdate PacketMasterAnnounce BaseMasterPacket ProxyMasterPacket ServerDetails
         )
 
 add_component_dir (openmw-mp/Packets
@@ -476,7 +476,7 @@ add_component_dir (openmw-mp/Packets/Actor
 add_component_dir (openmw-mp/Packets/System
         SystemPacket
 
-        PacketSystemHandshake
+        PacketSystemHandshake PacketSystemSignIn
         )
 
 add_component_dir (openmw-mp/Packets/Player

@@ -30,7 +30,7 @@ namespace mwmp
         static void configure(const boost::program_options::variables_map &variables,
             const std::filesystem::path &userConfigPath);
         // Use instead of a fresh Files::ConfigurationManager, which ignores --config and falls
-        // back to Documents\My Games\OpenMW (the single-player profile).
+        // back to the default user folder (Documents\My Games\TES3MP-0.52).
         static std::filesystem::path getUserConfigPath();
         static bool init(std::vector<std::string> &content, Files::Collections &collections);
         static void postInit();
@@ -45,6 +45,11 @@ namespace mwmp
 
         // Deferred connect: called by in-game server browser after init()
         static bool connectTo(const std::string &host, unsigned short port, const std::string &password = ""); // typed in the browser, empty: the configured one
+        // Character sign-in of the next connectTo (legacy: name asked in character generation, password once loaded)
+        static void setSignIn(const std::string &name, uint8_t intent, const std::string &password);
+        // After "Wrong password": another try on the connection kept open by connectTo
+        static bool retrySignIn(const std::string &password);
+        static bool isSignInRetry();
         static bool isNewGamePending();
         static void clearNewGamePending();
         static bool isPostInitDone();

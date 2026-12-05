@@ -62,6 +62,12 @@ namespace mwmp
         void updateClientOnlyModsRefusal();
         const std::string& getLastError() const { return lastError; }
 
+        // Character sign-in before the world loads (intent other than legacy), on the connection just opened.
+        // Retry: the server asks the password again (getLastError() tells why), the connection stays open
+        enum class SignInState { None, Accepted, Retry, Failed };
+        SignInState getSignInState() const { return signInState; }
+        bool retrySignIn(); // with the password set again in LocalSystem; false unless accepted
+
         LocalSystem *getLocalSystem();
         LocalPlayer *getLocalPlayer();
         ActorList *getActorList();
@@ -92,6 +98,13 @@ namespace mwmp
         void receiveMessage(RakNet::Packet *packet);
 
         void preInit(std::vector<std::string> &content, Files::Collections &collections);
+
+        SignInState signInState = SignInState::None;
+        std::string signInSalt;
+        std::string signInNonce;
+        bool exchangeSignIn(); // until accepted, asked again, refused or closed
+        void sendSignInProof();
+        void bufferPostPreInitPackets();
     };
 }
 

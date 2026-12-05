@@ -2,9 +2,19 @@
 #define OPENMW_MP_CONFIGFOLDER_HPP
 
 #include <filesystem>
+#include <vector>
 
 namespace mwmp
 {
+    // Name of the user folder of our applications (My Games\TES3MP-0.52 on Windows), and of OpenMW's
+#if defined(_WIN32) || defined(__WINDOWS__)
+    constexpr auto sOwnFolderName = "TES3MP-0.52";
+    constexpr auto sOpenMWFolderName = "OpenMW";
+#else
+    constexpr auto sOwnFolderName = "tes3mp-0.52";
+    constexpr auto sOpenMWFolderName = "openmw";
+#endif
+
     /*
         tes3mp addition (coop 0.52): folder of the multiplayer client's own files (tes3mp-client.cfg and others).
 
@@ -17,6 +27,24 @@ namespace mwmp
     // Same folder: same path once normalised, without a trailing separator (ignoring case on Windows), or the same
     // folder on disk
     bool isSameFolder(const std::filesystem::path& a, const std::filesystem::path& b);
+
+    // Documents folder holding My Games on Windows: the one given by the TES3MP_DOCUMENTS_DIR environment variable
+    // when set (a separate profile, for tests), otherwise the system's
+    std::filesystem::path documentsFolder(const std::filesystem::path& systemDocuments);
+
+    /*
+        tes3mp addition (coop 0.52): first launch of our applications in their own user folder.
+
+        When the folder about to be read is our default user folder (ownDefault) and it holds no settings.cfg yet, the
+        player's files of OpenMW (settings.cfg, openmw.cfg, launcher.cfg, input_v3.xml) are copied there once; each then
+        lives on its own. OpenMW's folder is only read. A folder given by --config is never seeded. Returns the files
+        copied.
+    */
+    std::vector<std::filesystem::path> seedConfigFolder(const std::filesystem::path& folder,
+        const std::filesystem::path& ownDefault, const std::filesystem::path& openmwDefault);
+
+    // Same, with OpenMW's default user folder, and the copied files logged
+    void seedConfigFolder(const std::filesystem::path& folder, const std::filesystem::path& ownDefault, bool quiet);
 }
 
 #endif

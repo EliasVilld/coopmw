@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
-    <!-- Server browser: tabs Internet / Favourites / Direct connect, server rows, server card on the right,
-         status line, incompatible filter, Refresh and Back. Rows are filled by ServerBrowserWindow.
+    <!-- Server browser: tabs Internet / Favourites / Direct connect, server rows, server card on the right
+         (Details button: ServerDetailsWindow), status line, incompatible filter, Refresh and Back. Rows are filled by ServerBrowserWindow.
          Drawn at its full size; ServerBrowserWindow makes the window smaller on a smaller screen, the list, the card
          and the panels follow by their alignments. -->
     <!-- MW_Window as the Options window, title bar and menu transparency (BlackBG) -->
@@ -9,7 +9,7 @@
         <Property key="Caption" value="Server Browser"/>
         <Property key="MinSize" value="640 400"/>
 
-        <Widget type="TabControl" skin="TabControl" position="8 8 1065 556" align="Stretch" name="Tabs">
+        <Widget type="TabControl" skin="TabControl" position="8 8 1065 562" align="Stretch" name="Tabs">
             <Property key="ButtonAutoWidth" value="true"/>
             <Widget type="TabItem">
                 <Property key="Caption" value=" Internet "/>
@@ -24,8 +24,8 @@
 
         <!-- Internet and Favourites: server rows under sortable column headers (Tes3mpRowList, columns given by
              ServerBrowserWindow) -->
-        <Widget type="Widget" skin="" position="16 50 679 488" align="Stretch" name="ListPanel">
-            <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 0 679 486" align="Stretch" name="ServerList"/>
+        <Widget type="Widget" skin="" position="16 50 679 512" align="Stretch" name="ListPanel">
+            <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 0 679 510" align="Stretch" name="ServerList"/>
             <!-- Empty list explained (no server, no favourite, all hidden, master server silent) -->
             <Widget type="TextBox" skin="SandText" position="40 140 599 80" align="HCenter VCenter HStretch" name="EmptyLabel">
                 <Property key="MultiLine" value="true"/>
@@ -36,7 +36,7 @@
         </Widget>
 
         <!-- Server card -->
-        <Widget type="Widget" skin="MW_Box" position="703 50 362 488" align="Right VStretch" name="Card">
+        <Widget type="Widget" skin="MW_Box" position="703 50 362 512" align="Right VStretch" name="Card">
             <Widget type="TextBox" skin="SandBrightText" position="8 6 346 20" align="Left Top" name="CardName">
                 <Property key="Caption" value="No server selected"/>
             </Widget>
@@ -77,39 +77,93 @@
                 <Property key="Caption" value="Password"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 238 258 18" align="Left Top" name="CardPassword"/>
-            <Widget type="TextBox" skin="SandText" position="8 266 346 18" align="Left Top">
-                <Property key="Caption" value="Players online"/>
-            </Widget>
-            <Widget type="ListBox" skin="MW_List" position="8 288 346 160" align="Left VStretch" name="PlayerList"/>
-            <Widget type="AutoSizedButton" skin="MW_Button" position="8 454 120 28" align="Left Bottom" name="ButtonFavorite">
+            <!-- Players online, whole description and rules: Details window (ServerDetailsWindow), placed by
+                 ServerBrowserWindow after the favourite button -->
+            <Widget type="AutoSizedButton" skin="MW_Button" position="8 478 120 28" align="Left Bottom" name="ButtonFavorite">
                 <Property key="ExpandDirection" value="Right"/>
                 <Property key="Caption" value="Add to favourites"/>
             </Widget>
-            <Widget type="AutoSizedButton" skin="MW_Button" position="294 454 60 28" align="Right Bottom" name="ButtonJoin">
+            <Widget type="AutoSizedButton" skin="MW_Button" position="136 478 70 28" align="Left Bottom" name="ButtonDetails">
+                <Property key="ExpandDirection" value="Right"/>
+                <Property key="Caption" value="Details"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="294 478 60 28" align="Right Bottom" name="ButtonJoin">
                 <Property key="ExpandDirection" value="Left"/>
                 <Property key="Caption" value="Join"/>
             </Widget>
         </Widget>
 
-        <!-- Direct connect (port, test, recent addresses) -->
-        <Widget type="Widget" skin="" position="16 50 1049 488" align="Stretch" name="DirectPanel">
-            <Widget type="TextBox" skin="SandText" position="8 8 1033 18" align="Left Top">
-                <Property key="Caption" value="Server address (host:port)"/>
+        <!-- Direct connect: address and port of a server, Test (its ping answer), Join, Add to favourites; the
+             answer of the test; the last servers joined (a click fills the fields and tests, a double click joins).
+             The buttons are placed in a row by ServerBrowserWindow (their widths follow their captions). -->
+        <Widget type="Widget" skin="" position="16 50 1049 512" align="Stretch" name="DirectPanel">
+            <Widget type="Widget" skin="MW_Box" position="0 0 1049 116" align="Left Top HStretch">
+                <Widget type="TextBox" skin="SandBrightText" position="8 6 1033 20" align="Left Top HStretch">
+                    <Property key="Caption" value="Join a server by its address"/>
+                </Widget>
+                <Widget type="TextBox" skin="SandText" position="8 38 70 18" align="Left Top">
+                    <Property key="Caption" value="Address"/>
+                </Widget>
+                <Widget type="EditBox" skin="MW_TextEdit" position="80 34 460 28" align="Left Top" name="EditHost"/>
+                <Widget type="TextBox" skin="SandText" position="556 38 40 18" align="Left Top">
+                    <Property key="Caption" value="Port"/>
+                </Widget>
+                <Widget type="EditBox" skin="MW_TextEdit" position="600 34 90 28" align="Left Top" name="EditPort"/>
+                <Widget type="AutoSizedButton" skin="MW_Button" position="8 76 60 28" align="Left Top" name="ButtonDirectTest">
+                    <Property key="ExpandDirection" value="Right"/>
+                    <Property key="Caption" value="Test"/>
+                </Widget>
+                <Widget type="AutoSizedButton" skin="MW_Button" position="76 76 60 28" align="Left Top" name="ButtonDirectJoin">
+                    <Property key="ExpandDirection" value="Right"/>
+                    <Property key="Caption" value="Join"/>
+                </Widget>
+                <Widget type="AutoSizedButton" skin="MW_Button" position="144 76 120 28" align="Left Top" name="ButtonDirectFavorite">
+                    <Property key="ExpandDirection" value="Right"/>
+                    <Property key="Caption" value="Add to favourites"/>
+                </Widget>
             </Widget>
-            <Widget type="EditBox" skin="MW_TextEdit" position="8 30 420 28" align="Left Top" name="EditAddress"/>
-            <Widget type="AutoSizedButton" skin="MW_Button" position="436 30 60 28" align="Left Top" name="ButtonDirectJoin">
-                <Property key="ExpandDirection" value="Right"/>
-                <Property key="Caption" value="Join"/>
+
+            <!-- Answer of the test (name, version and compatibility, players, password, ping), Details -->
+            <Widget type="Widget" skin="MW_Box" position="0 124 1049 186" align="Left Top HStretch">
+                <Widget type="TextBox" skin="SandBrightText" position="8 6 1033 20" align="Left Top HStretch" name="TestTitle"/>
+                <Widget type="TextBox" skin="SandText" position="8 34 86 18" align="Left Top">
+                    <Property key="Caption" value="Version"/>
+                </Widget>
+                <Widget type="TextBox" skin="SandBrightText" position="96 34 945 18" align="Left Top HStretch" name="TestVersion"/>
+                <Widget type="TextBox" skin="SandText" position="8 56 1033 18" align="Left Top HStretch" name="TestCompat"/>
+                <Widget type="TextBox" skin="SandText" position="8 78 86 18" align="Left Top">
+                    <Property key="Caption" value="Players"/>
+                </Widget>
+                <Widget type="TextBox" skin="SandBrightText" position="96 78 945 18" align="Left Top HStretch" name="TestPlayers"/>
+                <Widget type="TextBox" skin="SandText" position="8 100 86 18" align="Left Top">
+                    <Property key="Caption" value="Password"/>
+                </Widget>
+                <Widget type="TextBox" skin="SandBrightText" position="96 100 945 18" align="Left Top HStretch" name="TestPassword"/>
+                <Widget type="TextBox" skin="SandText" position="8 122 86 18" align="Left Top">
+                    <Property key="Caption" value="Ping"/>
+                </Widget>
+                <Widget type="TextBox" skin="SandBrightText" position="96 122 945 18" align="Left Top HStretch" name="TestPing"/>
+                <Widget type="AutoSizedButton" skin="MW_Button" position="8 150 70 28" align="Left Top" name="ButtonTestDetails">
+                    <Property key="ExpandDirection" value="Right"/>
+                    <Property key="Caption" value="Details"/>
+                </Widget>
             </Widget>
-            <Widget type="AutoSizedButton" skin="MW_Button" position="510 30 120 28" align="Left Top" name="ButtonDirectFavorite">
-                <Property key="ExpandDirection" value="Right"/>
-                <Property key="Caption" value="Add to favourites"/>
+
+            <!-- Last servers joined, newest first -->
+            <Widget type="TextBox" skin="SandText" position="4 320 1041 18" align="Left Top HStretch">
+                <Property key="Caption" value="Recently joined: click to fill the fields, double click to join"/>
+            </Widget>
+            <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 342 1049 168" align="Stretch" name="RecentList"/>
+            <Widget type="TextBox" skin="SandText" position="0 400 1049 40" align="HCenter VCenter HStretch" name="RecentEmpty">
+                <Property key="Caption" value="No server joined yet."/>
+                <Property key="TextAlign" value="Center"/>
+                <Property key="NeedMouse" value="false"/>
             </Widget>
         </Widget>
 
         <!-- Status line -->
         <!-- one line, cut with "..." by ServerBrowserWindow; errors in full in the error window -->
-        <Widget type="EditBox" skin="SandText" position="12 566 1057 24" align="Left Bottom HStretch" name="StatusLabel">
+        <Widget type="EditBox" skin="SandText" position="12 572 1057 24" align="Left Bottom HStretch" name="StatusLabel">
             <Property key="Static" value="true"/>
             <Property key="TextAlign" value="Left VCenter"/>
             <Property key="NeedKey" value="false"/>

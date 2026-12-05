@@ -20,7 +20,9 @@
 
 #include "apps/openmw/mwgui/windowbase.hpp"
 #include "Widgets.hpp"
+#include "CharacterDialog.hpp"
 #include "PromptDialog.hpp"
+#include "ServerDetailsWindow.hpp"
 #include <components/openmw-mp/Master/MasterData.hpp>
 
 namespace mwmp::gui
@@ -36,6 +38,7 @@ namespace mwmp::gui
         int                      protocol = -1;
         bool                     compatible = false;
         bool                     favorite = false;
+        bool                     offline = false; // a favourite that did not answer
         std::string              description; // given by the server (rule "description")
     };
 
@@ -47,6 +50,17 @@ namespace mwmp::gui
         std::atomic<bool> running { false };
         std::atomic<bool> done { false };
         std::atomic<bool> closed { false };
+    };
+
+    // state shared with the detached thread of the Test button of Direct connect (one server pinged)
+    struct DirectTestState
+    {
+        std::mutex mutex;
+        std::string addr;
+        int ping = -1;
+        std::string answer; // ping answer of the server, empty: none
+        std::atomic<bool> running { false };
+        std::atomic<bool> done { false };
     };
 
     class ServerBrowserWindow : public MWGui::WindowModal
@@ -67,8 +81,15 @@ namespace mwmp::gui
         // Same path as the Join button (automation)
         void doConnect(const std::string& addr);
         gui::PromptDialog& getConnectDialog() { return *mConnectDialog; } // test hooks
+        gui::CharacterDialog& getCharacterDialog() { return *mCharacterDialog; } // test hooks
+        // Join asks for the character (name and password, resume or create) before the connection. Off: the legacy
+        // sign-in, name in character generation and password once loaded (automation of the older tests)
+        static void setAskCharacter(bool ask) { sAskCharacter = ask; }
+        static bool isAskingCharacterFirst() { return sAskCharacter; }
         bool isAskingPassword() const { return mConnectDialog->isOpen() && mConnectDialog->getOptions().input; } // test hooks
         void clickJoin() { onJoinClicked(nullptr); } // same path as the Join button (test hooks)
+        bool clickDetails(); // same path as the Details button; false when no server is selected (test hooks)
+        gui::ServerDetailsWindow& getDetailsWindow() { return *mDetailsWindow; } // test hooks
         const std::string& getError() const { return mError; } // last refusal or failure, one line (test hooks)
 
         // same paths as the buttons and tabs (automation)
@@ -89,6 +110,12 @@ namespace mwmp::gui
         // window fitted as on a screen of this size (automated tests on a large screen); 0x0: the real one
         void fitToTestView(const MyGUI::IntSize& view);
         void savePreferences() const; // sort and filter kept like the user's clicks
+        // Direct connect, same paths as its fields and buttons (automation)
+        void setDirectAddress(const std::string& addr); // "host:port" or "host" (port kept)
+        bool clickDirectTest(); // false: the fields do not give a server address
+        void clickDirectJoin();
+        bool clickDirectFavorite();
+        bool clickRecent(size_t index); // fills the fields with this recent address and tests it
         // tab, selection and card, then one line per listed server (automation)
         std::string describe() const;
 
@@ -111,12 +138,23 @@ namespace mwmp::gui
         MyGUI::EditBox*      mCardDescription;
         MyGUI::TextBox*      mEmptyLabel;
         MyGUI::Colour        mCardPlayersColour; // as in the layout, red when the server is full
-        MyGUI::ListBox*      mPlayerList;
-        MyGUI::EditBox*      mEditAddress;
+        MyGUI::EditBox*      mEditHost;
+        MyGUI::EditBox*      mEditPort;
+        MyGUI::Button*       mButtonDirectTest;
+        MyGUI::TextBox*      mTestTitle;
+        MyGUI::TextBox*      mTestVersion;
+        MyGUI::TextBox*      mTestCompat;
+        MyGUI::TextBox*      mTestPlayers;
+        MyGUI::TextBox*      mTestPassword;
+        MyGUI::TextBox*      mTestPing;
+        MyGUI::Button*       mButtonTestDetails;
+        Tes3mpRowList*        mRecentList;
+        MyGUI::TextBox*      mRecentEmpty;
         MyGUI::Button*       mButtonRefresh;
         MyGUI::Button*       mButtonJoin;
         MyGUI::Button*       mButtonCancel;
         MyGUI::Button*       mButtonFavorite;
+        MyGUI::Button*       mButtonDetails;
         MyGUI::Button*       mButtonDirectJoin;
         MyGUI::Button*       mButtonDirectFavorite;
         Tes3mpCheckBox*       mFilterCheck;
@@ -140,11 +178,25 @@ namespace mwmp::gui
 
         // favourites and filter, kept in mwnet-browser.cfg next to tes3mp-client.cfg (ClientSettings::folder)
         std::vector<std::string> mFavorites;
+        std::vector<std::string> mRecent; // last servers joined, newest first (5 at most)
+        // Direct connect test: running in its thread, then its result (main thread)
+        std::shared_ptr<DirectTestState> mDirectTest;
+        enum class TestState { Idle, Running, Answered, Silent };
+        TestState mTestState { TestState::Idle };
+        std::string mTestAddr;
+        ServerEntry mTestEntry; // the server as its answer gives it
         bool mShowIncompatible { false };
         bool mRefreshPending { false };
         std::string mError; // last refusal or failure, shown until the next refresh or connection
         // Small modal window over the browser: the server password (masked, OK / Cancel) or a connection error (OK)
         std::unique_ptr<gui::PromptDialog> mConnectDialog;
+        std::unique_ptr<gui::CharacterDialog> mCharacterDialog;
+        static inline bool sAskCharacter = true;
+        void askCharacter(const std::string& addr, const std::string& password);
+        void connectNow(const std::string& addr, const std::string& password);
+        void signInAgain(const std::string& addr, const std::string& reason); // wrong password: same connection
+        void onConnected(const std::string& addr, const std::string& password);
+        std::unique_ptr<gui::ServerDetailsWindow> mDetailsWindow;
         std::string mConnectErrorCode; // code of the error shown in it (support)
         std::string describeConnectDialog() const; // test hooks: mode, title, message, masked length
         std::string mStatusText; // whole status (the label may be cut)
@@ -176,8 +228,20 @@ namespace mwmp::gui
         void onSortChanged(Tes3mpRowList* sender, const std::string& column, bool ascending);
         void onUnhandledKey(Tes3mpRowList* sender, MyGUI::KeyCode key);
         void onFavoriteClicked(MyGUI::Widget* sender);
+        void onDetailsClicked(MyGUI::Widget* sender);
         void onDirectJoinClicked(MyGUI::Widget* sender);
         void onDirectFavoriteClicked(MyGUI::Widget* sender);
+        void onDirectTestClicked(MyGUI::Widget* sender);
+        void onTestDetailsClicked(MyGUI::Widget* sender);
+        void onDirectEditAccept(MyGUI::EditBox* sender);
+        void onDirectEditChanged(MyGUI::EditBox* sender);
+        void onRecentSelected(Tes3mpRowList* sender, const std::string& addr);
+        void onRecentActivated(Tes3mpRowList* sender, const std::string& addr);
+        std::string directAddress() const; // "host:port" from the fields, empty when they do not give one
+        void addRecent(const std::string& addr);
+        void populateRecent();
+        void updateDirectTest();
+        std::string describeDirect() const;
         void onFilterChanged(Tes3mpCheckBox* sender, bool checked);
         std::string sortText() const;
         void onRefreshClicked(MyGUI::Widget* sender);

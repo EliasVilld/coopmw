@@ -76,7 +76,9 @@ void PlayerRegistry::reset()
 
 DedicatedPlayer *PlayerRegistry::getPlayer(RakNet::RakNetGUID guid)
 {
-    return playerList[guid];
+    // A lookup must not insert an empty entry for an unknown guid (it stayed in the list until the next reset)
+    auto it = playerList.find(guid);
+    return it == playerList.end() ? nullptr : it->second;
 }
 
 DedicatedPlayer *PlayerRegistry::getPlayer(const MWWorld::Ptr &ptr)

@@ -3,6 +3,9 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
 
 namespace
 {
@@ -73,5 +76,75 @@ namespace
         EXPECT_TRUE(mwmp::isSameFolder(path(), path()));
         EXPECT_FALSE(mwmp::isSameFolder(path(), openmwDefault));
         EXPECT_EQ(mwmp::chooseConfigFolder(path(), openmwDefault, ownDefault), path());
+    }
+
+    class SeedConfigFolderTest : public ::testing::Test
+    {
+    protected:
+        path mRoot = std::filesystem::temp_directory_path() / "tes3mp-tests" / "seed-config-folder";
+        path mOpenMW = mRoot / "OpenMW";
+        path mOwn = mRoot / "TES3MP-0.52";
+
+        static constexpr const char* sOpenMWSettings = "[Video]\nresolution x = 1234\n";
+        static constexpr const char* sOwnSettings = "[Video]\nresolution x = 800\n";
+        static constexpr const char* sOpenMWConfig = "content=Marker.esp\n";
+
+        void SetUp() override
+        {
+            std::filesystem::remove_all(mRoot);
+            std::filesystem::create_directories(mOpenMW);
+            write(mOpenMW / "settings.cfg", sOpenMWSettings);
+            write(mOpenMW / "openmw.cfg", sOpenMWConfig);
+        }
+
+        void TearDown() override { std::filesystem::remove_all(mRoot); }
+
+        static void write(const path& file, const std::string& text) { std::ofstream(file, std::ios::binary) << text; }
+
+        static std::string read(const path& file)
+        {
+            std::ifstream stream(file, std::ios::binary);
+            return { std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>() };
+        }
+    };
+
+    TEST_F(SeedConfigFolderTest, firstLaunchCopiesOpenMWFiles)
+    {
+        EXPECT_EQ(mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW).size(), 2u);
+        EXPECT_EQ(read(mOwn / "settings.cfg"), sOpenMWSettings);
+        EXPECT_EQ(read(mOwn / "openmw.cfg"), sOpenMWConfig);
+        EXPECT_FALSE(std::filesystem::exists(mOwn / "input_v3.xml"));
+    }
+
+    TEST_F(SeedConfigFolderTest, laterLaunchCopiesNothing)
+    {
+        mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW);
+        write(mOwn / "settings.cfg", sOwnSettings);
+        write(mOpenMW / "input_v3.xml", "<bindings/>");
+        EXPECT_TRUE(mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW).empty());
+        EXPECT_EQ(read(mOwn / "settings.cfg"), sOwnSettings);
+        EXPECT_FALSE(std::filesystem::exists(mOwn / "input_v3.xml"));
+    }
+
+    TEST_F(SeedConfigFolderTest, otherFolderIsNeverSeeded)
+    {
+        const path given = mRoot / "bench";
+        EXPECT_TRUE(mwmp::seedConfigFolder(given, mOwn, mOpenMW).empty());
+        EXPECT_FALSE(std::filesystem::exists(given));
+        EXPECT_FALSE(std::filesystem::exists(mOwn));
+    }
+
+    TEST_F(SeedConfigFolderTest, missingOpenMWFolderCopiesNothing)
+    {
+        std::filesystem::remove_all(mOpenMW);
+        EXPECT_TRUE(mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW).empty());
+        EXPECT_FALSE(std::filesystem::exists(mOwn));
+    }
+
+    TEST_F(SeedConfigFolderTest, openMWFilesAreUnchanged)
+    {
+        mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW);
+        write(mOwn / "settings.cfg", "changed");
+        EXPECT_EQ(read(mOpenMW / "settings.cfg"), sOpenMWSettings);
     }
 }

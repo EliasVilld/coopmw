@@ -255,4 +255,97 @@ std::map<std::string, int> MasterQuery::pingServers(
     return results;
 }
 
+bool MasterQuery::queryDetails(const std::string& host, unsigned short port, ServerDetails& details)
+{
+    static const RakNet::TimeMS TIMEOUT_MS = 2000;
+    static const RakNet::TimeMS RESEND_MS = 400;
+
+    RakNet::SocketDescriptor sd{ 0, "" };
+    RakNet::RakPeerInterface* peer = RakNet::RakPeerInterface::GetInstance();
+    peer->Startup(1, &sd, 1);
+
+    const std::string key = host + ":" + std::to_string(port);
+    std::vector<std::string> chunks;
+    std::vector<bool> received;
+    unsigned generation = 0;
+    unsigned missing = 1;
+    bool known = false;
+    bool ok = false;
+    bool failed = false;
+
+    auto ask = [&](unsigned page) {
+        const std::string request = ServerDetails::request(page);
+        peer->AdvertiseSystem(host.c_str(), port, request.c_str(), static_cast<int>(request.size()));
+    };
+    auto askMissing = [&]() {
+        if (!known)
+            ask(0);
+        else
+            for (unsigned i = 0; i < received.size(); ++i)
+                if (!received[i])
+                    ask(i);
+    };
+
+    askMissing();
+    const RakNet::TimeMS start = RakNet::GetTimeMS();
+    RakNet::TimeMS lastAsk = start;
+    while (!ok && !failed && RakNet::GetTimeMS() - start < TIMEOUT_MS)
+    {
+        RakNet::Packet* packet = peer->Receive();
+        if (packet == nullptr)
+        {
+            if (RakNet::GetTimeMS() - lastAsk >= RESEND_MS)
+            {
+                lastAsk = RakNet::GetTimeMS();
+                askMissing();
+            }
+            RakSleep(5);
+            continue;
+        }
+        const std::string from = std::string(packet->systemAddress.ToString(false)) + ":"
+            + std::to_string(packet->systemAddress.GetPort());
+        unsigned answerGeneration = 0;
+        unsigned page = 0;
+        unsigned pages = 0;
+        std::string chunk;
+        if (packet->data[0] == ID_ADVERTISE_SYSTEM && packet->length > 1 && from == key
+            && ServerDetails::readPage(std::string(reinterpret_cast<const char*>(packet->data + 1), packet->length - 1),
+                answerGeneration, page, pages, chunk))
+        {
+            // first page, or the details changed on the server: the pages of this generation only
+            if (!known || answerGeneration != generation || pages != chunks.size())
+            {
+                known = true;
+                generation = answerGeneration;
+                chunks.assign(pages, std::string());
+                received.assign(pages, false);
+                missing = pages;
+                for (unsigned i = 0; i < pages; ++i)
+                    if (i != page)
+                        ask(i);
+                lastAsk = RakNet::GetTimeMS();
+            }
+            if (!received[page])
+            {
+                received[page] = true;
+                chunks[page] = chunk;
+                --missing;
+            }
+            if (missing == 0)
+            {
+                std::string data;
+                for (const std::string& part : chunks)
+                    data += part;
+                ok = ServerDetails::generation(data) == generation && details.read(data);
+                failed = !ok;
+            }
+        }
+        peer->DeallocatePacket(packet);
+    }
+
+    peer->Shutdown(0);
+    RakNet::RakPeerInterface::DestroyInstance(peer);
+    return ok;
+}
+
 } // namespace mwmp

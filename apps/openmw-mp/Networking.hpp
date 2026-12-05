@@ -21,6 +21,11 @@ namespace  mwmp
         void newPlayer(RakNet::RakNetGUID guid);
         void disconnectPlayer(RakNet::RakNetGUID guid);
         void kickPlayer(RakNet::RakNetGUID guid, bool sendNotification = true);
+
+        // Character sign-in before the world loads (BaseSystem::SignIn), driven by the server scripts
+        void sendSignInChallenge(Player *player, const std::string &salt, const std::string &message);
+        void acceptSignIn(Player *player);
+        void refuseConnection(Player *player, const std::string &reason);
         
         void banAddress(const char *ipAddress);
         void unbanAddress(const char *ipAddress);
@@ -79,6 +84,11 @@ namespace  mwmp
         void setPingName(const std::string &name);
         void setDescription(const std::string &description);
         void updatePingResponse();
+        // tes3mp change (coop 0.52): details asked by the server browser without a connection (ServerDetails):
+        // players online, whole description, game mode and rules, answered one page at a time
+        void setGameMode(const std::string &gameMode);
+        void setRule(const std::string &key, const std::string &value);
+        void answerDetailsRequest(RakNet::Packet *packet);
 
         PacketPreInit::PluginContainer &getSamples();
     private:
@@ -87,6 +97,9 @@ namespace  mwmp
         std::string pingName;
         std::string pingDescription;
         std::string pingResponse;
+        std::string description;
+        std::string gameMode;
+        std::vector<std::pair<std::string, std::string>> rules;
         static Networking *sThis;
 
         RakNet::RakPeerInterface *peer;

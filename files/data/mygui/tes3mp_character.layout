@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MyGUI type="Layout" version="3.2.0">
+    <!-- Character of the player on the server being joined (CharacterDialog): name and password, then Resume or
+         Create new. Same frame as the other windows of the server browser (MW_Window). -->
+    <Widget type="Window" skin="MW_Window" position="0 0 460 214" layer="Modal" align="Center" name="_Main">
+        <Property key="Visible" value="false"/>
+        <Property key="Caption" value="Character"/>
+
+        <Widget type="TextBox" skin="SandText" position="12 8 428 40" align="Left Top HStretch" name="Message">
+            <Property key="TextAlign" value="Left Top"/>
+            <Property key="WordWrap" value="true"/>
+            <Property key="MultiLine" value="true"/>
+        </Widget>
+
+        <Widget type="TextBox" skin="SandText" position="12 56 96 28" align="Left Top" name="NameLabel">
+            <Property key="Caption" value="Name:"/>
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="EditBox" skin="MW_TextEdit" position="110 56 330 28" align="Left Top HStretch" name="NameEdit">
+            <Property key="MaxTextLength" value="31"/>
+        </Widget>
+
+        <Widget type="TextBox" skin="SandText" position="12 92 96 28" align="Left Top" name="PasswordLabel">
+            <Property key="Caption" value="Password:"/>
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="EditBox" skin="MW_TextEdit" position="110 92 330 28" align="Left Top HStretch" name="PasswordEdit"/>
+
+        <Widget type="Widget" position="12 136 428 28" align="Left Top HStretch">
+            <Widget type="AutoSizedButton" skin="MW_Button" position="0 0 70 28" align="Left Top" name="CancelButton">
+                <Property key="Caption" value="Cancel"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="200 0 110 28" align="Right Top" name="CreateButton">
+                <Property key="Caption" value="Create new"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="320 0 108 28" align="Right Top" name="ResumeButton">
+                <Property key="Caption" value="Resume"/>
+            </Widget>
+        </Widget>
+    </Widget>
+</MyGUI>

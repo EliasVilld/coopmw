@@ -4,8 +4,9 @@
 // Our own protocol, no longer compatible with TES3MP 0.8.1 (protocol 10; 11 was used by an earlier branch).
 // A client and a server join only when version, protocol and build hash all match (VersionCheck.hpp).
 #define TES3MP_VERSION "0.9.0"
-#define TES3MP_PROTO_VERSION 14 // 13: ID_COOP_CHANNEL; 14: the server keeps the timestamp of active spell instances
-#define TES3MP_PROTOCOL_HASH "mwnet-coop-p14"
+#define TES3MP_PROTO_VERSION 15 // 13: ID_COOP_CHANNEL; 14: the server keeps the timestamp of active spell instances;
+                               // 15: name and intent in the handshake, ID_SYSTEM_SIGN_IN
+#define TES3MP_PROTOCOL_HASH "mwnet-coop-p15"
 
 // RakNet connection password: fixed for every version of ours, never to change. It only keeps out TES3MP 0.8.1 and
 // other programs; our versions are told apart by the version packet (VersionCheck.hpp), which gives a clear message

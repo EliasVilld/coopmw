@@ -1,5 +1,7 @@
 #include "Server.hpp"
 
+#include <sstream>
+
 #include <components/misc/stringops.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
@@ -36,6 +38,63 @@ void ServerFunctions::Kick(unsigned short pid) noexcept
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Kicking player %s (%i)", player->npc.mName.c_str(), player->getId());
     mwmp::Networking::getPtr()->kickPlayer(player->guid);
     player->setLoadState(Player::KICKED);
+}
+
+const char *ServerFunctions::GetHandshakeName(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, "");
+    return player->signIn.name.c_str();
+}
+
+int ServerFunctions::GetHandshakeIntent(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, 0);
+    return player->signIn.intent;
+}
+
+void ServerFunctions::SendSignInChallenge(unsigned short pid, const char *salt, const char *message) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player,);
+    mwmp::Networking::getPtr()->sendSignInChallenge(player, salt != nullptr ? salt : "",
+        message != nullptr ? message : "");
+}
+
+const char *ServerFunctions::GetSignInNonce(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, "");
+    return player->signIn.nonce.c_str();
+}
+
+const char *ServerFunctions::GetSignInProof(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, "");
+    return player->signIn.proof.c_str();
+}
+
+void ServerFunctions::AcceptSignIn(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player,);
+    mwmp::Networking::getPtr()->acceptSignIn(player);
+}
+
+bool ServerFunctions::IsSignedIn(unsigned short pid) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player, false);
+    return player->signIn.accepted;
+}
+
+void ServerFunctions::RefuseConnection(unsigned short pid, const char *reason) noexcept
+{
+    Player *player;
+    GET_PLAYER(pid, player,);
+    mwmp::Networking::getPtr()->refuseConnection(player, reason != nullptr ? reason : "");
 }
 
 void ServerFunctions::BanAddress(const char *ipAddress) noexcept
@@ -147,6 +206,7 @@ bool ServerFunctions::GetScriptErrorIgnoringState() noexcept
 
 void ServerFunctions::SetGameMode(const char *gameMode) noexcept
 {
+    mwmp::Networking::getPtr()->setGameMode(gameMode); // tes3mp change (coop 0.52): server details, master or not
     if (mwmp::Networking::getPtr()->getMasterClient())
         mwmp::Networking::getPtr()->getMasterClient()->SetModname(gameMode);
 }
@@ -182,6 +242,7 @@ void ServerFunctions::SetRuleString(const char *key, const char *value) noexcept
     // tes3mp change (coop 0.52): the free "description" rule is also given in our answer to pings (server browser)
     if (std::string(key) == "description")
         mwmp::Networking::getPtr()->setDescription(value);
+    mwmp::Networking::getPtr()->setRule(key, value); // tes3mp change (coop 0.52): server details, master or not
     auto mc = mwmp::Networking::getPtr()->getMasterClient();
     if (mc)
         mc->SetRuleString(key, value);
@@ -189,6 +250,10 @@ void ServerFunctions::SetRuleString(const char *key, const char *value) noexcept
 
 void ServerFunctions::SetRuleValue(const char *key, double value) noexcept
 {
+    // tes3mp change (coop 0.52): server details, master or not (integers without decimals)
+    std::ostringstream text;
+    text << value;
+    mwmp::Networking::getPtr()->setRule(key, text.str());
     auto mc = mwmp::Networking::getPtr()->getMasterClient();
     if (mc)
         mc->SetRuleValue(key, value);

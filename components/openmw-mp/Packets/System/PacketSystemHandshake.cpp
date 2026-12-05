@@ -14,7 +14,8 @@ void PacketSystemHandshake::Packet(RakNet::BitStream *newBitstream, bool send)
     SystemPacket::Packet(newBitstream, send);
 
     if (!RW(system->playerName, send, true, maxNameLength) ||
-        !RW(system->serverPassword, send, true, maxPasswordLength))
+        !RW(system->serverPassword, send, true, maxPasswordLength) ||
+        !RW(system->connectIntent, send) || system->connectIntent > BaseSystem::IntentResume)
     {
         packetValid = false;
         return;

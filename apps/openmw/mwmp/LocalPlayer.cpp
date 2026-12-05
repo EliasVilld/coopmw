@@ -43,6 +43,7 @@
 #include "LocalPlayer.hpp"
 #include "DispositionSync.hpp"
 #include "Main.hpp"
+#include "../mwbase/mechanicsmanager.hpp"
 #include "Networking.hpp"
 #include "PlayerRegistry.hpp"
 #include "CellController.hpp"
@@ -157,6 +158,13 @@ bool LocalPlayer::processCharGen()
         switch (charGenState.currentStage)
         {
         case 0:
+            if (getNetworking()->getSignInState() == Networking::SignInState::Accepted)
+            {
+                // Signed in before the world loaded: the name is the one the server accepted, not asked again
+                MWBase::Environment::get().getMechanicsManager()->setPlayerName(Main::get().getLocalSystem()->playerName);
+                charGenState.currentStage++;
+                return false;
+            }
             windowManager->pushGuiMode(MWGui::GM_Name);
             break;
         case 1:

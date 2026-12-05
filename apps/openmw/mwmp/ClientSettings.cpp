@@ -21,18 +21,10 @@ namespace
 
     constexpr std::string_view sFileName = "tes3mp-client.cfg";
 
-#if defined(_WIN32) || defined(__WINDOWS__)
-    constexpr auto sOpenMWName = "OpenMW";
-    constexpr auto sOwnName = "TES3MP-0.52";
-#else
-    constexpr auto sOpenMWName = "openmw";
-    constexpr auto sOwnName = "tes3mp-0.52";
-#endif
-
     std::filesystem::path configFolder(const std::filesystem::path& userConfigPath)
     {
-        return chooseConfigFolder(userConfigPath, Files::FixedPath<>(sOpenMWName).getUserConfigPath(),
-            Files::FixedPath<>(sOwnName).getUserConfigPath());
+        return chooseConfigFolder(userConfigPath, Files::FixedPath<>(sOpenMWFolderName).getUserConfigPath(),
+            Files::FixedPath<>(sOwnFolderName).getUserConfigPath());
     }
 
     void loadFile(const std::filesystem::path& file, Settings::CategorySettingValueMap& map)

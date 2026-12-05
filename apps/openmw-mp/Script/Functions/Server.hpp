@@ -13,6 +13,15 @@
     {"BanAddress",                      ServerFunctions::BanAddress},\
     {"UnbanAddress",                    ServerFunctions::UnbanAddress},\
     \
+    {"GetHandshakeName",                ServerFunctions::GetHandshakeName},\
+    {"GetHandshakeIntent",              ServerFunctions::GetHandshakeIntent},\
+    {"SendSignInChallenge",             ServerFunctions::SendSignInChallenge},\
+    {"GetSignInNonce",                  ServerFunctions::GetSignInNonce},\
+    {"GetSignInProof",                  ServerFunctions::GetSignInProof},\
+    {"AcceptSignIn",                    ServerFunctions::AcceptSignIn},\
+    {"IsSignedIn",                      ServerFunctions::IsSignedIn},\
+    {"RefuseConnection",                ServerFunctions::RefuseConnection},\
+    \
     {"DoesFilePathExist",               ServerFunctions::DoesFilePathExist},\
     {"GetCaseInsensitiveFilename",      ServerFunctions::GetCaseInsensitiveFilename},\
     {"GetDataPath",                     ServerFunctions::GetDataPath},\
@@ -89,6 +98,49 @@ public:
     * \return void
     */
     static void Kick(unsigned short pid) noexcept;
+
+    /**
+    * \brief The character name given in the handshake of a player who signs in before the world loads
+    *        (event OnPlayerSignInRequest).
+    */
+    static const char *GetHandshakeName(unsigned short pid) noexcept;
+
+    /**
+    * \brief The intent given in the handshake: 0 legacy (Login/Register boxes once loaded), 1 create, 2 resume.
+    */
+    static int GetHandshakeIntent(unsigned short pid) noexcept;
+
+    /**
+    * \brief Send the account salt and a new nonce to a player who signs in. The answer comes with the
+    *        event OnPlayerSignInProof. A message (such as "Wrong password.") asks the player to type the password
+    *        again.
+    */
+    static void SendSignInChallenge(unsigned short pid, const char *salt, const char *message) noexcept;
+
+    /**
+    * \brief The nonce of the latest challenge (resume: the proof is SHA-256 of the stored hash then the nonce).
+    */
+    static const char *GetSignInNonce(unsigned short pid) noexcept;
+
+    /**
+    * \brief The proof sent by the player: the salted hash to store (create), or its mix with the nonce (resume).
+    */
+    static const char *GetSignInProof(unsigned short pid) noexcept;
+
+    /**
+    * \brief Complete the handshake of a player who signed in; the world then loads with the name of the handshake.
+    */
+    static void AcceptSignIn(unsigned short pid) noexcept;
+
+    /**
+    * \brief Whether this connection signed in before the world loaded (AcceptSignIn).
+    */
+    static bool IsSignedIn(unsigned short pid) noexcept;
+
+    /**
+    * \brief Close the connection of a player after telling the reason, shown by the client.
+    */
+    static void RefuseConnection(unsigned short pid, const char *reason) noexcept;
 
     /**
     * \brief Ban a certain IP address from the server.

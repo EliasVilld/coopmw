@@ -1,4 +1,5 @@
 #include "../Packets/System/PacketSystemHandshake.hpp"
+#include "../Packets/System/PacketSystemSignIn.hpp"
 
 #include "SystemPacketController.hpp"
 
@@ -13,6 +14,7 @@ inline void AddPacket(mwmp::SystemPacketController::packets_t *packets, RakNet::
 mwmp::SystemPacketController::SystemPacketController(RakNet::RakPeerInterface *peer)
 {
     AddPacket<PacketSystemHandshake>(&packets, peer);
+    AddPacket<PacketSystemSignIn>(&packets, peer);
 }
 
 

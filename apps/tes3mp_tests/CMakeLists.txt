@@ -11,6 +11,8 @@ set(TES3MP_TESTS_SRC_FILES
     packets/testboundedreads.cpp
     packets/testcoopchannel.cpp
     packets/testlistpackets.cpp
+    packets/testserverdetails.cpp
+    packets/testsignin.cpp
 )
 
 source_group(apps\\tes3mp-tests FILES ${TES3MP_TESTS_SRC_FILES})

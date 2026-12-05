@@ -114,6 +114,7 @@ enum GameMessages
     ID_ACTOR_SPELLS_ACTIVE,
     ID_PLAYER_COOLDOWNS,
     ID_COOP_CHANNEL, // since protocol 13: generic channel between the clients and the server scripts
+    ID_SYSTEM_SIGN_IN, // since protocol 15: character sign-in before the world loads
     ID_PLACEHOLDER
 };
 

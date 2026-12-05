@@ -464,33 +464,158 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
     {
         preInit(content, collections);
         getLocalPlayer()->guid = getLocalSystem()->guid = peer->GetMyGUID();
+        pendingPackets.clear();
+        signInState = SignInState::None;
+
+        if (connected && getLocalSystem()->connectIntent != BaseSystem::IntentLegacy && !exchangeSignIn())
+            return; // refused, closed, or the password is asked again on this connection
 
         if (connected)
-        {
-            // Buffer packets the server sends immediately after preInit
-            // (ID_PLAYER_BASEINFO, ID_PLAYER_CELL_CHANGE etc.) so they can be
-            // replayed via receiveMessage() on the first update() call once the
-            // game world exists. newGame() blocks ~300ms so we wait long enough
-            // for the server's initial burst to arrive.
-            pendingPackets.clear();
-            RakSleep(50);
-            for (RakNet::Packet *p = peer->Receive(); p; peer->DeallocatePacket(p), p = peer->Receive())
-            {
-                if (p->data[0] == ID_DISCONNECTION_NOTIFICATION || p->data[0] == ID_CONNECTION_LOST)
-                {
-                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Server closed connection after preInit.");
-                    connected = false;
-                    peer->DeallocatePacket(p);
-                    return;
-                }
-                // Buffer all packets; they are replayed one-per-frame in update()
-                // so the GUI has time to react between each packet (e.g. password box
-                // must be shown and answered before ID_PLAYER_BASEINFO fires).
-                pendingPackets.push_back(std::vector<unsigned char>(p->data, p->data + p->length));
-            }
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Buffered %d post-preInit packet(s) for replay.", (int)pendingPackets.size());
-        }
+            bufferPostPreInitPackets();
     }
+}
+
+bool Networking::retrySignIn()
+{
+    if (!connected || signInState != SignInState::Retry)
+        return false;
+    lastError.clear();
+    sendSignInProof();
+    if (!exchangeSignIn())
+        return false;
+    bufferPostPreInitPackets();
+    return connected;
+}
+
+void Networking::sendSignInProof()
+{
+    LocalSystem *system = getLocalSystem();
+    BaseSystem answer(system->guid);
+    answer.signIn.status = BaseSystem::SignIn::Proof;
+    answer.signIn.proof = system->signInProof(signInSalt, signInNonce);
+    SystemPacket *packet = systemPacketController.GetPacket(ID_SYSTEM_SIGN_IN);
+    packet->setSystem(&answer);
+    packet->Send(serverAddr);
+    packet->setSystem(system);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in proof sent");
+}
+
+bool Networking::exchangeSignIn()
+{
+    // The server asks for the handshake (name and intent), then sends the account salt and a nonce; the answer
+    // is a proof, never the password. Other packets are kept for the replay once the world exists
+    LocalSystem *system = getLocalSystem();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+    signInState = SignInState::None;
+    while (connected)
+    {
+        if (std::chrono::steady_clock::now() > deadline)
+        {
+            lastError = "No answer from the server to the sign-in.";
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
+            signInState = SignInState::Failed;
+            disconnect();
+            return false;
+        }
+        RakNet::Packet *packet = peer->Receive();
+        if (!packet)
+        {
+            RakSleep(1);
+            continue;
+        }
+        const unsigned char id = packet->data[0];
+        if (id == ID_DISCONNECTION_NOTIFICATION || id == ID_CONNECTION_LOST)
+        {
+            if (lastError.empty())
+                lastError = "Disconnected during connection attempt.";
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Server closed connection during sign-in.");
+            connected = false;
+            signInState = SignInState::Failed;
+        }
+        else if (id == VersionCheck::ID_MWNET_REFUSED)
+        {
+            std::string reason;
+            lastError = VersionCheck::readRefusal(*packet, reason) ? reason : "The server refused the connection.";
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Sign-in refused: %s", lastError.c_str());
+            signInState = SignInState::Failed;
+            peer->DeallocatePacket(packet);
+            disconnect();
+            return false;
+        }
+        else if (id == ID_SYSTEM_HANDSHAKE)
+        {
+            SystemPacket *handshake = systemPacketController.GetPacket(ID_SYSTEM_HANDSHAKE);
+            handshake->setSystem(system);
+            handshake->Send(serverAddr);
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Handshake sent with intent %i", (int) system->connectIntent);
+        }
+        else if (id == ID_SYSTEM_SIGN_IN)
+        {
+            RakNet::BitStream bsIn(&packet->data[1], packet->length, false);
+            RakNet::RakNetGUID guid;
+            bsIn.Read(guid);
+            BaseSystem received;
+            SystemPacket *signIn = systemPacketController.GetPacket(ID_SYSTEM_SIGN_IN);
+            signIn->SetReadStream(&bsIn);
+            signIn->setSystem(&received);
+            signIn->Read();
+            signIn->setSystem(system);
+            if (!signIn->isPacketValid())
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Malformed sign-in packet ignored");
+            else if (received.signIn.status == BaseSystem::SignIn::Accepted)
+            {
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in accepted");
+                signInState = SignInState::Accepted;
+                system->setSignInPassword(""); // the hash is not kept once signed in
+                peer->DeallocatePacket(packet);
+                return true;
+            }
+            else if (received.signIn.status == BaseSystem::SignIn::Challenge)
+            {
+                signInSalt = received.signIn.salt;
+                signInNonce = received.signIn.nonce;
+                if (!received.signIn.message.empty())
+                {
+                    // Asked again (wrong password): the connection stays open for the next try
+                    lastError = received.signIn.message;
+                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in asked again: %s", lastError.c_str());
+                    signInState = SignInState::Retry;
+                    peer->DeallocatePacket(packet);
+                    return false;
+                }
+                sendSignInProof();
+            }
+        }
+        else if (id >= ID_USER_PACKET_ENUM)
+            pendingPackets.push_back(std::vector<unsigned char>(packet->data, packet->data + packet->length));
+        peer->DeallocatePacket(packet);
+    }
+    return false;
+}
+
+void Networking::bufferPostPreInitPackets()
+{
+    // Buffer packets the server sends immediately after preInit
+    // (ID_PLAYER_BASEINFO, ID_PLAYER_CELL_CHANGE etc.) so they can be
+    // replayed via receiveMessage() on the first update() call once the
+    // game world exists. newGame() blocks ~300ms so we wait long enough
+    // for the server's initial burst to arrive.
+    RakSleep(50);
+    for (RakNet::Packet *p = peer->Receive(); p; peer->DeallocatePacket(p), p = peer->Receive())
+    {
+        if (p->data[0] == ID_DISCONNECTION_NOTIFICATION || p->data[0] == ID_CONNECTION_LOST)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Server closed connection after preInit.");
+            connected = false;
+            peer->DeallocatePacket(p);
+            return;
+        }
+        // Buffer all packets; they are replayed one-per-frame in update()
+        // so the GUI has time to react between each packet (e.g. password box
+        // must be shown and answered before ID_PLAYER_BASEINFO fires).
+        pendingPackets.push_back(std::vector<unsigned char>(p->data, p->data + p->length));
+    }
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Buffered %d post-preInit packet(s) for replay.", (int)pendingPackets.size());
 }
 
 void Networking::preInit(std::vector<std::string> &content, Files::Collections &collections)

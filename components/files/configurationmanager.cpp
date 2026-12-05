@@ -7,6 +7,7 @@
 #include <components/fallback/validate.hpp>
 #include <components/files/configfileparser.hpp>
 #include <components/misc/strings/conversion.hpp>
+#include <components/openmw-mp/ConfigFolder.hpp>
 
 #include <boost/program_options/options_description.hpp>
 #include <boost/program_options/variables_map.hpp>
@@ -21,11 +22,7 @@ namespace Files
 
     namespace
     {
-#if defined(_WIN32) || defined(__WINDOWS__)
-        constexpr auto sApplicationName = "OpenMW";
-#else
-        constexpr auto sApplicationName = "openmw";
-#endif
+        constexpr auto sApplicationName = mwmp::sOwnFolderName; // tes3mp change (coop 0.52): never OpenMW's folder
 
         using GetPath = const std::filesystem::path& (Files::FixedPath<>::*)() const;
         constexpr std::array<std::pair<std::u8string_view, GetPath>, 4> sTokenMappings = {
@@ -105,6 +102,7 @@ namespace Files
                 continue;
             }
             alreadyParsedPaths.insert(path);
+            mwmp::seedConfigFolder(path, mFixedPath.getUserConfigPath(), quiet); // tes3mp addition (coop 0.52)
             config = loadConfig(path, description);
             if (config && hasReplaceConfig(*config) && parsedConfigs.size() > 1)
             {

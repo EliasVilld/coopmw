@@ -176,10 +176,33 @@ bool Main::connectTo(const std::string &host, unsigned short port, const std::st
     pMain->mLocalPlayer->charGenState.endStage = 1;
     pMain->mLocalPlayer->charGenState.isFinished = false;
     pMain->mNetworking->connect(host, port, sContentFiles, sFileCollections);
-    bool connected = pMain->mNetworking->isConnected();
+    bool connected = pMain->mNetworking->isConnected()
+        && pMain->mNetworking->getSignInState() != Networking::SignInState::Retry;
     if (connected)
         sNewGamePending = true;
     return connected;
+}
+
+void Main::setSignIn(const std::string &name, uint8_t intent, const std::string &password)
+{
+    assert(pMain);
+    pMain->mLocalSystem->setSignIn(name, intent, password);
+}
+
+bool Main::retrySignIn(const std::string &password)
+{
+    assert(pMain);
+    pMain->mLocalSystem->setSignInPassword(password);
+    const bool accepted = pMain->mNetworking->retrySignIn();
+    if (accepted)
+        sNewGamePending = true;
+    return accepted;
+}
+
+bool Main::isSignInRetry()
+{
+    return pMain && pMain->mNetworking->isConnected()
+        && pMain->mNetworking->getSignInState() == Networking::SignInState::Retry;
 }
 
 bool Main::isNewGamePending()

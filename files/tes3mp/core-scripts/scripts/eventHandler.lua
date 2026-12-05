@@ -424,6 +424,146 @@ eventHandler.InitializeDefaultHandlers = function()
 
 end
 
+-- Character sign-in before the world loads: the client gives a name and an intent (create or resume) in its
+-- handshake, then proves the password without sending it (salted client hash, mixed with a nonce of this
+-- connection). Players who signed in skip the Login/Register boxes once loaded. Legacy clients (intent 0) keep them.
+local signInIntent = { create = 1, resume = 2 }
+local maxSignInAttempts = 5
+local pendingSignIns = {} -- pid -> { name, intent, salt, storedHash, attempts }
+local signedIn = {} -- pid -> { name, intent, salt, passwordHash } until the player is loaded
+
+local function isSha256Hex(text)
+    return type(text) == "string" and string.len(text) == 64 and string.match(text, "^%x+$") ~= nil
+end
+
+local function refuseSignIn(pid, reason)
+    tes3mp.LogMessage(enumerations.log.INFO, "Sign-in of pid " .. pid .. " refused: " .. reason)
+    pendingSignIns[pid] = nil
+    signedIn[pid] = nil
+    tes3mp.RefuseConnection(pid, reason)
+end
+
+eventHandler.OnPlayerSignInRequest = function(pid)
+    local name = tes3mp.GetHandshakeName(pid)
+    local intent = tes3mp.GetHandshakeIntent(pid)
+    pendingSignIns[pid] = nil
+    signedIn[pid] = nil
+
+    if name == "" or string.len(name) > 35 then
+        return refuseSignIn(pid, "Character names have 1 to 35 characters.")
+    elseif not logicHandler.IsNameAllowed(name) then
+        return refuseSignIn(pid, "The name " .. name .. " is not allowed on this server.")
+    elseif tableHelper.containsValue(banList.playerNames, string.lower(name)) then
+        return refuseSignIn(pid, name .. " is banned from this server.")
+    elseif logicHandler.IsPlayerNameLoggedIn(name) then
+        return refuseSignIn(pid, name .. " is already in the game.")
+    end
+    for otherPid, other in pairs(pendingSignIns) do
+        if otherPid ~= pid and string.lower(other.name) == string.lower(name) then
+            return refuseSignIn(pid, name .. " is already signing in.")
+        end
+    end
+
+    local candidate = Player(pid, name)
+    local salt
+
+    if intent == signInIntent.create then
+        if candidate:HasAccount() then
+            return refuseSignIn(pid, "A character named " .. name .. " already exists on this server.")
+        end
+        salt = tes3mp.GenerateRandomString(64)
+    elseif intent == signInIntent.resume then
+        if not candidate:HasAccount() then
+            return refuseSignIn(pid, "No character named " .. name .. " on this server.")
+        end
+        candidate:LoadFromDrive()
+        if candidate.data == nil or candidate.data.login == nil or candidate.data.login.passwordHash == nil
+            or candidate.data.login.passwordSalt == nil then
+            return refuseSignIn(pid, "The character " .. name .. " cannot be loaded.")
+        end
+        -- A file of an older server kept a plain password, converted by LoadFromDrive: saved now, so that the salt
+        -- sent stays the one of the file
+        if candidate.convertedPassword then
+            jsonInterface.save("player/" .. candidate.accountFile, candidate.data, config.playerKeyOrder)
+            tes3mp.LogMessage(enumerations.log.INFO, "- Plain password of " .. name .. " converted to a salted hash")
+        end
+        salt = candidate.data.login.passwordSalt
+    else
+        return refuseSignIn(pid, "Unknown sign-in request.")
+    end
+
+    pendingSignIns[pid] = { name = name, intent = intent, salt = salt, attempts = 0,
+        storedHash = candidate.data.login.passwordHash }
+    tes3mp.SendSignInChallenge(pid, salt, "")
+end
+
+eventHandler.OnPlayerSignInProof = function(pid)
+    local pending = pendingSignIns[pid]
+    if pending == nil then
+        tes3mp.LogMessage(enumerations.log.WARN, "Sign-in proof of pid " .. pid .. " without a request: ignored")
+        return
+    end
+
+    local proof = tes3mp.GetSignInProof(pid)
+    if not isSha256Hex(proof) then
+        tes3mp.LogMessage(enumerations.log.WARN, "Malformed sign-in proof of pid " .. pid .. ": ignored")
+        tes3mp.SendSignInChallenge(pid, pending.salt, "The password could not be read. Type it again.")
+        return
+    end
+
+    if pending.intent == signInIntent.resume then
+        local expected = tes3mp.GetSHA256Hash(pending.storedHash .. tes3mp.GetSignInNonce(pid))
+        if proof ~= expected then
+            pending.attempts = pending.attempts + 1
+            tes3mp.LogMessage(enumerations.log.INFO, "Wrong password for " .. pending.name .. " (attempt " ..
+                pending.attempts .. ")")
+            if pending.attempts >= maxSignInAttempts then
+                return refuseSignIn(pid, "Wrong password, too many attempts.")
+            end
+            tes3mp.SendSignInChallenge(pid, pending.salt, "Wrong password.")
+            return
+        end
+        signedIn[pid] = { name = pending.name, intent = pending.intent }
+    else
+        -- The salted hash to store: the password itself never reaches the server
+        signedIn[pid] = { name = pending.name, intent = pending.intent, salt = pending.salt, passwordHash = proof }
+    end
+
+    pendingSignIns[pid] = nil
+    tes3mp.AcceptSignIn(pid)
+end
+
+-- Called once the player is loaded: "legacy" (Login/Register boxes), "done" (signed in before, boxes skipped) or
+-- "refused" (loaded under another name than the one signed in)
+eventHandler.FinishSignIn = function(pid)
+    local signIn = signedIn[pid]
+    signedIn[pid] = nil
+    if signIn == nil or not tes3mp.IsSignedIn(pid) then return "legacy" end
+
+    if Players[pid].name ~= signIn.name then
+        tes3mp.LogMessage(enumerations.log.WARN, "Player " .. pid .. " signed in as " .. signIn.name ..
+            " but loaded as " .. Players[pid].name .. ": refused")
+        Players[pid]:Destroy()
+        Players[pid] = nil
+        tes3mp.RefuseConnection(pid, "The character name does not match the one signed in.")
+        return "refused"
+    end
+
+    if signIn.intent == signInIntent.resume then
+        Players[pid]:LoadFromDrive()
+        Players[pid]:FinishLogin()
+        Players[pid]:Message("You have successfully logged in.\n" .. config.chatWindowInstructions)
+    else
+        Players[pid]:RegisterSignedIn(signIn.passwordHash, signIn.salt)
+        Players[pid]:Message("You have successfully registered.\n" .. config.chatWindowInstructions)
+    end
+
+    if WorldInstance:HasRunStartupScripts() == false then
+        Players[pid]:Message(config.startupScriptsInstructions)
+    end
+    return "done"
+end
+
 eventHandler.OnPlayerConnect = function(pid, playerName)
 
     Players[pid] = Player(pid, playerName)
@@ -506,6 +646,14 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
             table.insert(pidsByIpAddress[ipAddress], pid)
         end
 
+        local signIn = eventHandler.FinishSignIn(pid)
+        if signIn == "refused" then
+            return
+        elseif signIn == "done" then
+            customEventHooks.triggerHandlers("OnPlayerConnect", eventStatus, {pid})
+            return
+        end
+
         message = "Welcome " .. playerName .. "\nYou have " .. tostring(config.loginTime) ..
             " seconds to"
 
@@ -528,6 +676,9 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
 end
 
 eventHandler.OnPlayerDisconnect = function(pid)
+
+    pendingSignIns[pid] = nil
+    signedIn[pid] = nil
 
     local message = logicHandler.GetChatName(pid) .. " has left the server.\n"
     tes3mp.SendMessage(pid, message, true)

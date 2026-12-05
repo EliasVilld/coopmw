@@ -164,6 +164,21 @@ function BasePlayer:ConvertPlaintextPassword()
     inputHash = tes3mp.GetSHA256Hash(inputHash .. tes3mp.GetSHA256Hash(tes3mp.GetSHA256Hash(inputHash)))
     self:GenerateSaltedHash(inputHash)
     self.data.login.password = nil
+    self.convertedPassword = true
+end
+
+-- Registration of a character signed in before the world loaded: the client already salted its hash with the salt
+-- given by the server
+function BasePlayer:RegisterSignedIn(passwordHash, passwordSalt)
+    self.loggedIn = true
+    self.isNewlyRegistered = true
+    self.data.login.passwordHash = passwordHash
+    self.data.login.passwordSalt = passwordSalt
+    self.data.settings.consoleAllowed = "default"
+
+    if not self.hasAccount then
+        tes3mp.SetCharGenStage(self.pid, 1, 4)
+    end
 end
 
 function BasePlayer:Register(clientPasswordHash)

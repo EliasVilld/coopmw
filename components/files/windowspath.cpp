@@ -17,6 +17,7 @@
 #undef FAR
 
 #include <components/debug/debuglog.hpp>
+#include <components/openmw-mp/ConfigFolder.hpp>
 
 /**
  * \namespace Files
@@ -92,6 +93,7 @@ namespace Files
             Log(Debug::Error) << "Error " << result << " when getting Documents path";
 
         CoTaskMemFree(cString);
+        userPath = mwmp::documentsFolder(userPath); // tes3mp addition (coop 0.52)
 
         return userPath / "My Games" / mName;
     }

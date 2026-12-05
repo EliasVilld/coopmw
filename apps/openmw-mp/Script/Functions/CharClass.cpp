@@ -150,5 +150,5 @@ void CharClassFunctions::SendClass(unsigned short pid) noexcept
     packet->setPlayer(player);
 
     packet->Send(false);
-    packet->Send(true); // coop 0.52 (P179): the other players too (class loaded at login)
+    packet->Send(true); // tes3mp change (coop 0.52): the other players too (class loaded at login)
 }

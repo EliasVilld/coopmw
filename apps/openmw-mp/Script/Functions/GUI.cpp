@@ -91,7 +91,7 @@ bool GUIFunctions::SendCoopChannel(unsigned short pid, const char *channel, cons
 
     mwmp::PlayerPacket *packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_COOP_CHANNEL);
     packet->setPlayer(player);
-    packet->setPriority(IMMEDIATE_PRIORITY); // T80: hit results and mods' messages at once
+    packet->setPriority(IMMEDIATE_PRIORITY); // latency: hit results and mods' messages are sent at once
     packet->Send(false);
     packet->setPriority(HIGH_PRIORITY);
     return true;

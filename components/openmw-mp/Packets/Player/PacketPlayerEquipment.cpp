@@ -39,7 +39,7 @@ void PacketPlayerEquipment::Packet(RakNet::BitStream *newBitstream, bool send)
         for (auto &&equipmentIndex : player->equipmentIndexChanges)
         {
             RW(equipmentIndex, send);
-            if (equipmentIndex < 0 || equipmentIndex >= 19) // T108a: slot index read from the network
+            if (equipmentIndex < 0 || equipmentIndex >= 19) // slot index read from the network
             {
                 packetValid = false;
                 return;

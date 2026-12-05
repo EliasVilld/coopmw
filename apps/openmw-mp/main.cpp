@@ -150,7 +150,7 @@ int main(int argc, char *argv[])
     Files::ConfigurationManager cfgMgr;
 
     auto variables = launchOptions(argc, argv, cfgMgr);
-    // tes3mp change (coop 0.52, T106): breakpad after the options, so that dumps follow --user-data
+    // tes3mp change (coop 0.52): breakpad after the options, so that dumps follow --user-data
     breakpad(boost::filesystem::path(cfgMgr.getLogPath()).string());
     loadSettings(cfgMgr);
 
@@ -222,7 +222,7 @@ int main(int argc, char *argv[])
 
     RakNet::RakPeerInterface *peer = RakNet::RakPeerInterface::GetInstance();
 
-    // T108a: fixed password of our protocol (Version.hpp); versions are compared by ID_MWNET_VERSION
+    // fixed password of our protocol (Version.hpp); versions are compared by ID_MWNET_VERSION
     const std::string connectionPassword = TES3MP_CONNECTION_PASSWORD;
     peer->SetIncomingPassword(connectionPassword.c_str(), (int) connectionPassword.size());
 
@@ -262,18 +262,14 @@ int main(int argc, char *argv[])
         }
 
         peer->SetMaximumIncomingConnections((unsigned short) (players));
-        // T108a: our version in the answer to unconnected pings (server browser)
-        // T108b: then the maximum of players, passworded (0|1) and the server name, last (it may hold '|'):
-        // "TES3MP|<version>|<protocol>|<maxPlayers>|<passworded>|<name>"
-        const bool passworded = !password.empty() && password != TES3MP_DEFAULT_PASSW;
-        const std::string pingResponse = std::string(TES3MP_PING_RESPONSE) + "|" + std::to_string(players) + "|"
-            + (passworded ? "1" : "0") + "|" + mgr.getString("hostname", "General");
-        peer->SetOfflinePingResponse(pingResponse.c_str(), (unsigned int) pingResponse.size());
-
         Networking networking(peer);
         networking.setServerPassword(password);
+        // Our version, the server's values and its name in the answer to unconnected
+        // pings (server browser), built by Networking
+        networking.setPingName(mgr.getString("hostname", "General"));
 
-        if (mgr.getBool("enabled", "MasterServer"))
+        // An empty master server address disables the master server too
+        if (mgr.getBool("enabled", "MasterServer") && !mgr.getString("address", "MasterServer").empty())
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sharing server query info to master enabled.");
             std::string masterAddr = mgr.getString("address", "MasterServer");

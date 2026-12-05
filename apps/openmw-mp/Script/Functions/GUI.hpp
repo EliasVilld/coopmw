@@ -95,7 +95,7 @@ public:
     static void ListBox(unsigned short pid, int id, const char *label, const char *items);
 
     /**
-    * \brief T108c: send a coop channel message (ID_COOP_CHANNEL) to a player's client.
+    * \brief Send a coop channel message (ID_COOP_CHANNEL) to a player's client.
     *
     * \param pid The player ID.
     * \param channel The channel (1 to 64 characters).

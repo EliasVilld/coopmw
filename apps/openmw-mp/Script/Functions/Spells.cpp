@@ -9,6 +9,8 @@
 using namespace mwmp;
 
 std::vector<ESM::ActiveEffect> storedActiveEffects;
+static int storedActiveTimestampDay = 0;
+static double storedActiveTimestampHour = 0;
 
 void SpellFunctions::ClearSpellbookChanges(unsigned short pid) noexcept
 {
@@ -111,10 +113,23 @@ void SpellFunctions::AddSpellActive(unsigned short pid, const char* spellId, con
     spell.isStackingSpell = stackingState;
     spell.params.mDisplayName = displayName;
     spell.params.mEffects = storedActiveEffects;
+    spell.timestampDay = storedActiveTimestampDay;
+    spell.timestampHour = storedActiveTimestampHour;
 
     player->spellsActiveChanges.activeSpells.push_back(spell);
 
     storedActiveEffects.clear();
+    storedActiveTimestampDay = 0;
+    storedActiveTimestampHour = 0;
+}
+
+void SpellFunctions::SetSpellActiveTimestamp(unsigned short pid, int day, double hour) noexcept
+{
+    Player* player;
+    GET_PLAYER(pid, player, );
+
+    storedActiveTimestampDay = day;
+    storedActiveTimestampHour = hour;
 }
 
 void SpellFunctions::AddSpellActiveEffect(unsigned short pid, int effectId, double magnitude, double duration, double timeLeft, int arg) noexcept
@@ -187,6 +202,28 @@ bool SpellFunctions::GetSpellsActiveStackingState(unsigned short pid, unsigned i
         return false;
 
     return player->spellsActiveChanges.activeSpells.at(index).isStackingSpell;
+}
+
+int SpellFunctions::GetSpellsActiveTimestampDay(unsigned short pid, unsigned int index) noexcept
+{
+    Player* player;
+    GET_PLAYER(pid, player, 0);
+
+    if (index >= player->spellsActiveChanges.activeSpells.size())
+        return 0;
+
+    return player->spellsActiveChanges.activeSpells.at(index).timestampDay;
+}
+
+double SpellFunctions::GetSpellsActiveTimestampHour(unsigned short pid, unsigned int index) noexcept
+{
+    Player* player;
+    GET_PLAYER(pid, player, 0);
+
+    if (index >= player->spellsActiveChanges.activeSpells.size())
+        return 0;
+
+    return player->spellsActiveChanges.activeSpells.at(index).timestampHour;
 }
 
 unsigned int SpellFunctions::GetSpellsActiveEffectCount(unsigned short pid, unsigned int index) noexcept

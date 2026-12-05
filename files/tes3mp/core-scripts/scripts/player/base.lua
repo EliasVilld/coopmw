@@ -508,7 +508,7 @@ function BasePlayer:LoadFromDrive()
     error("Not implemented")
 end
 
--- coop 0.52 (T108d): game names on the server always come from OpenMW 0.52 (tes3mp.GetSkillName gives "MediumArmor",
+-- Game names on the server always come from OpenMW 0.52 (tes3mp.GetSkillName gives "MediumArmor",
 -- "HandToHand"...). A player file saved with the 0.8.1 names ("Mediumarmor", "Handtohand"...) has its keys renamed
 -- once, when loaded, matching names without regard to case; values are kept. Set config.migrateLegacyStatNames to
 -- false to turn it off. Returns the number of renamed names.
@@ -1393,6 +1393,24 @@ function BasePlayer:LoadSpellsActive()
     end
 end
 
+-- Index of the recorded active spell instance that a removal names by its timestamp (see packetBuilder). A spell
+-- that does not stack has a single instance, under index 1
+local function findSpellActiveInstance(instances, removed)
+
+    if type(removed.timestampDay) == "number" and type(removed.timestampHour) == "number" then
+        for index, instance in pairs(instances) do
+            if instance.timestampDay == removed.timestampDay and type(instance.timestampHour) == "number" and
+                math.abs(instance.timestampHour - removed.timestampHour) < 0.00005 then
+                return index
+            end
+        end
+    end
+
+    if not removed.stackingState and instances[1] ~= nil then return 1 end
+
+    return nil
+end
+
 function BasePlayer:SaveSpellsActive(playerPacket)
 
     local action = playerPacket.action
@@ -1426,6 +1444,8 @@ function BasePlayer:SaveSpellsActive(playerPacket)
                 self.data.spellsActive[spellId][spellInstanceIndex] = {
                     displayName = spellInstanceValues.displayName,
                     stackingState = spellInstanceValues.stackingState,
+                    timestampDay = spellInstanceValues.timestampDay,
+                    timestampHour = spellInstanceValues.timestampHour,
                     effects = tableHelper.deepCopy(spellInstanceValues.effects),
                     startTime = os.time()
                 }
@@ -1443,7 +1463,20 @@ function BasePlayer:SaveSpellsActive(playerPacket)
             if self.data.spellsActive[spellId] ~= nil then
                 tes3mp.LogMessage(enumerations.log.INFO, "Removing active spell " .. spellId .. " from " ..
                     logicHandler.GetChatName(self.pid))
-                self.data.spellsActive[spellId][1] = nil
+
+                -- The instance named by the removal's timestamp
+                for _, spellInstanceValues in pairs(spellInstances) do
+                    local spellInstanceIndex = findSpellActiveInstance(self.data.spellsActive[spellId],
+                        spellInstanceValues)
+
+                    if spellInstanceIndex ~= nil then
+                        self.data.spellsActive[spellId][spellInstanceIndex] = nil
+                    else
+                        tes3mp.LogMessage(enumerations.log.VERBOSE, "- No recorded instance of " .. spellId ..
+                            " with timestamp " .. tostring(spellInstanceValues.timestampDay) .. " " ..
+                            tostring(spellInstanceValues.timestampHour))
+                    end
+                end
             end
         end
     end

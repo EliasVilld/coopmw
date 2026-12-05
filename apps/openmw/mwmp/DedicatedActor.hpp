@@ -26,11 +26,12 @@ namespace mwmp
         void playAnimation();
         void playSound();
 
-        // P86 : melee press received from the authority, held until the copy has wound up as long as the authority
+        // Melee press received from the authority, held until the copy has wound up as long as the authority
         void receiveAttackPress();
         void onAttackWindUp(bool instant);
 
-        // P86 (gym) : wind ups of copies since the last reset: delay after the received press, late ones, dropped
+        // Wind ups of copies since the last reset (diagnostics for the test client): delay after the received press,
+        // late ones, dropped
         struct AttackHoldStats { int windUps = 0; int late = 0; int dropped = 0; float maxDelay = 0.f; };
         static AttackHoldStats attackHoldStats;
 
@@ -51,7 +52,7 @@ namespace mwmp
         bool hasReceivedInitialEquipment;
         bool hasChangedCell;
 
-        // P86 : state of the received melee press (see receiveAttackPress)
+        // State of the received melee press (see receiveAttackPress)
         enum class AttackHold { None, Pressed, Released };
         AttackHold attackHold = AttackHold::None;
         float attackHoldTime = 0.f; // since the press was received

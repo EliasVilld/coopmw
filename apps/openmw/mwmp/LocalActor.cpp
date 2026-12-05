@@ -17,13 +17,15 @@
 #include "Main.hpp"
 #include "Networking.hpp"
 #include "ActorList.hpp"
-#include "MechanicsHelper.hpp"
+#include "ActiveSpellSync.hpp"
+#include "ActorSync.hpp"
+#include "NetId.hpp"
 
 using namespace mwmp;
 
 namespace
 {
-    // tes3mp addition (coop 0.52, P82): large enough to ignore the physics jitter of a standing actor
+    // tes3mp addition (coop 0.52): large enough to ignore the physics jitter of a standing actor
     bool hasLeftPosition(const ESM::Position& sent, const ESM::Position& current)
     {
         for (int i = 0; i < 3; ++i)
@@ -83,8 +85,8 @@ void LocalActor::update(bool forceUpdate)
         updateSpeech();
         updateAttackOrCast();
     }
-    // tes3mp addition (coop 0.52, P103): a corpse can still be moved or turned by a script or a mod; the flag is also
-    // set on the first forced update of an actor that was already lying dead (P96)
+    // tes3mp addition (coop 0.52): a corpse can still be moved or turned by a script or a mod; the flag is also
+    // set on the first forced update of an actor that was already lying dead
     else
         updatePosition(false);
 
@@ -114,7 +116,7 @@ void LocalActor::updatePosition(bool forceUpdate)
         ESM::Position ptrPosition = ptr.getRefData().getPosition();
         posIsChanging = position.pos[0] != ptrPosition.pos[0] || position.pos[1] != ptrPosition.pos[1] ||
             position.pos[2] != ptrPosition.pos[2];
-        // tes3mp addition (coop 0.52, P103): a corpse turned in place is sent too
+        // tes3mp addition (coop 0.52): a corpse turned in place is sent too
         posIsChanging = posIsChanging || hasLeftPosition(position, ptrPosition);
     }
     else
@@ -123,7 +125,7 @@ void LocalActor::updatePosition(bool forceUpdate)
             direction.rot[0] != 0 || direction.rot[1] != 0 || direction.rot[2] != 0 ||
             !MWBase::Environment::get().getWorld()->isOnGround(ptr);
 
-        // tes3mp addition (coop 0.52, P82): a standing actor can be moved or turned without any movement direction
+        // tes3mp addition (coop 0.52): a standing actor can be moved or turned without any movement direction
         // (script "position", "setpos", "setangle"), so also send it when it has left the last position sent
         posIsChanging = posIsChanging || hasLeftPosition(position, ptr.getRefData().getPosition());
     }
@@ -217,7 +219,7 @@ void LocalActor::updateStatsDynamic(bool forceUpdate)
                                     || abs(oldVal.getCurrent() - newVal.getCurrent()) >= limit);
     };
 
-    // tes3mp addition (coop 0.52, P149): also send a stat that has settled (unchanged since the previous
+    // tes3mp addition (coop 0.52): also send a stat that has settled (unchanged since the previous
     // update) on a value that differs from the last one sent, so a final change below the threshold arrives
     auto hasSettled = [](const MWMechanics::DynamicStat<float> &oldVal, MWMechanics::DynamicStat<float> &prevVal,
                          const MWMechanics::DynamicStat<float> &newVal) {
@@ -338,11 +340,11 @@ void LocalActor::sendSpellsActiveAddition(const std::string id, bool isStackingS
     mwmp::ActiveSpell spell;
     spell.id = id;
     spell.isStackingSpell = isStackingSpell;
-    spell.caster = MechanicsHelper::getTarget(caster);
+    spell.caster = ActorSync::getTarget(caster);
     spell.params.mEffects = const_cast<MWMechanics::ActiveSpells::ActiveSpellParams&>(params).getEffects();
     spell.params.mDisplayName = params.getDisplayName();
-    // coop 0.52 : horodatage unique de cette instance (il n'etait pas initialise), renvoye a son retrait
-    const MWWorld::TimeStamp stamp = MechanicsHelper::stampActiveSpellAddition(params.getActiveSpellId());
+    // Timestamp identifying this instance, sent back with its removal
+    const MWWorld::TimeStamp stamp = ActiveSpellSync::stampAddition(params.getActiveSpellId());
     spell.timestampDay = stamp.getDay();
     spell.timestampHour = stamp.getHour();
     spellsActiveChanges.activeSpells.push_back(spell);
@@ -385,8 +387,8 @@ void LocalActor::sendDeath(char newDeathState)
 {
     deathState = newDeathState;
 
-    if (MechanicsHelper::isEmptyTarget(killer))
-        killer = MechanicsHelper::getTarget(ptr);
+    if (ActorSync::isEmptyTarget(killer))
+        killer = ActorSync::getTarget(ptr);
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_DEATH about %s %i-%i in cell %s to server\n- deathState: %d",
         refId.c_str(), refNum, mpNum, cell.getShortDescription().c_str(), deathState);
@@ -397,7 +399,7 @@ void LocalActor::sendDeath(char newDeathState)
     Main::get().getNetworking()->getActorPacket(ID_ACTOR_DEATH)->setActorList(&actorList);
     Main::get().getNetworking()->getActorPacket(ID_ACTOR_DEATH)->Send();
 
-    MechanicsHelper::clearTarget(killer);
+    ActorSync::clearTarget(killer);
 }
 
 MWWorld::Ptr LocalActor::getPtr()
@@ -409,7 +411,7 @@ void LocalActor::setPtr(const MWWorld::Ptr& newPtr)
 {
     ptr = newPtr;
 
-    refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
+    refId = netId(ptr.getCellRef().getRefId());
     refNum = ptr.getCellRef().getMpRefNum();
     mpNum = ptr.getCellRef().getMpNum();
 

@@ -25,7 +25,7 @@ local function applyArmor(attack)
         common.setDamage(attack, 'health', math.max(healthDamageAdjusted, 1))
         local item = I.Combat.pickRandomArmor()
         local skillid = I.Combat.getArmorSkill(item)
-        attack._coopArmorSkill = item and Armor.objectIsInstance(item) and skillid or nil -- tes3mp addition (coop 0.52, D4): sent once with the hit result
+        attack._coopArmorSkill = item and Armor.objectIsInstance(item) and skillid or nil -- tes3mp addition (coop 0.52): sent once with the hit result
         if I.SkillProgression then
             I.SkillProgression.skillUsed(skillid, {useType = I.SkillProgression.SKILL_USE_TYPES.Armor_HitByOpponent})
         end
@@ -91,7 +91,7 @@ local function applyStagger(attack, rawHealthDamage)
         local roll = math.random(0,99)
         if rawHealthDamage > 0 and agilityTerm <= rawHealthDamage and knockdownTerm <= roll then
             Actor.setKnockedDown(self, true)
-            attack._coopKnockdown = true -- tes3mp addition (coop 0.52, D4): setKnockedDown is delayed, sent with the hit result
+            attack._coopKnockdown = true -- tes3mp addition (coop 0.52): setKnockedDown is delayed, sent with the hit result
         else
             Actor.setHitRecovery(self, true)
         end
@@ -121,7 +121,7 @@ local function onHit(data)
     elseif data.attacker and not data.muteSound and Player.objectIsInstance(data.attacker) then
         core.sound.playSound3d('miss', self)
     end
-    require('scripts.omw.coop.hitresult').send(self, data, godMode()) -- tes3mp addition (coop 0.52, D4): one hit result per hit, sent by the victim
+    require('scripts.omw.coop.hitresult').send(self, data, godMode()) -- tes3mp addition (coop 0.52): one hit result per hit, sent by the victim
     Actor._onHit(self, data)
 end
 

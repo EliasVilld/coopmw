@@ -17,13 +17,14 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
-#include "../mwmp/Crime.hpp" // tes3mp addition (coop 0.52, P129)
-#include "../mwmp/SpellPrediction.hpp" // tes3mp addition (coop 0.52, P147)
+#include "../mwmp/ActorSync.hpp"
+#include "../mwmp/CastSync.hpp"
+#include "../mwmp/CrimeSync.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/SpellPrediction.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -162,7 +163,7 @@ namespace MWMechanics
     {
         const bool targetIsActor = !target.isEmpty() && target.getClass().isActor();
         const bool targetIsDedicatedActor = targetIsActor
-            && (mwmp::PlayerList::isDedicatedPlayer(target)
+            && (mwmp::PlayerRegistry::isDedicatedPlayer(target)
                 || mwmp::Main::get().getCellController()->isDedicatedActor(target));
 
         // If none of the effects need to apply, we can early-out
@@ -181,8 +182,8 @@ namespace MWMechanics
         }
         if (!found)
             return;
-        if (targetIsDedicatedActor) mwmp::Crime::onSpellHitCopy(mCaster, target, effects, range); // tes3mp addition (coop 0.52, P129)
-        if (targetIsDedicatedActor) mwmp::SpellPrediction::onTouchHitCopy(mCaster, target, mId, mItem, effects, range, exploded); // tes3mp addition (coop 0.52, P147)
+        if (targetIsDedicatedActor) mwmp::CrimeSync::onSpellHitCopy(mCaster, target, effects, range); // tes3mp addition (coop 0.52)
+        if (targetIsDedicatedActor) mwmp::SpellPrediction::onTouchHitCopy(mCaster, target, mId, mItem, effects, range, exploded); // tes3mp addition (coop 0.52)
 
         bool castByPlayer = (!mCaster.isEmpty() && mCaster == getPlayer());
 
@@ -227,7 +228,7 @@ namespace MWMechanics
                 mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
                 objectList->reset();
                 objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-                // coop 0.52 : like 0.8.1 and playEffects() below, fall back on the school's hit sound
+                // tes3mp change (coop 0.52): like 0.8.1 and playEffects() below, fall back on the school's hit sound
                 // when the effect has none (Lock, Open...), instead of sending an empty sound id
                 const ESM::RefId& hitSound = !magicEffect->mHitSound.empty()
                     ? magicEffect->mHitSound
@@ -404,32 +405,32 @@ namespace MWMechanics
                     Start of tes3mp change (major)
                 
                     Make spell casting fail based on the casting success rated determined
-                    in MechanicsHelper::getSpellSuccess()
+                    in mwmp::CastSync::getSpellSuccess()
                 */
                 mwmp::Cast *localCast = NULL;
-                mwmp::Cast *dedicatedCast = MechanicsHelper::getDedicatedCast(mCaster);
+                mwmp::Cast *dedicatedCast = mwmp::CastSync::getDedicatedCast(mCaster);
 
                 if (dedicatedCast)
                     dedicatedCast->pressed = false;
                 else
                 {
-                    localCast = MechanicsHelper::getLocalCast(mCaster);
+                    localCast = mwmp::CastSync::getLocalCast(mCaster);
                     if (localCast)
                     {
-                        localCast->success = MechanicsHelper::getSpellSuccess(mId.getRefIdString(), mCaster);
+                        localCast->success = mwmp::CastSync::getSpellSuccess(mId.getRefIdString(), mCaster);
                         localCast->pressed = false;
                         localCast->shouldSend = true;
-                        // coop 0.52 : la cible voyage avec le lancer, voir MechanicsHelper::processCast
-                        localCast->target = MechanicsHelper::getTarget(mTarget);
+                        // tes3mp addition (coop 0.52): the target travels with the cast, see mwmp::CastSync::processCast
+                        localCast->target = mwmp::ActorSync::getTarget(mTarget);
                     }
                     else
                         LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "spellcasting: getLocalCast returned nullptr for %s", mCaster.getCellRef().getRefId().toDebugString().c_str());
                 }
 
                 // Check success
-                // coop 0.52 : comme en 0.8.1, l'echec suit le resultat envoye (lanceur local) ou recu (lanceur
-                // distant), et non un second jet independant : sinon le sort reussit chez l'un et echoue chez l'autre.
-                // Le jet local ne sert que pour un acteur que TES3MP ne gere pas.
+                // tes3mp change (coop 0.52): as in 0.8.1, the failure follows the result sent (local caster) or received
+                // (remote caster), not a second independent roll: otherwise the spell succeeds for one and fails for the other.
+                // The local roll is only used for an actor that TES3MP does not handle.
                 bool rolledFailure = false;
                 if (!localCast && !dedicatedCast)
                 {
@@ -471,7 +472,7 @@ namespace MWMechanics
             if (spell->mData.mType == ESM::Spell::ST_Power)
                 stats.getSpells().usePower(spell);
         }
-        else if (mScriptedSpell) MechanicsHelper::prepareScriptedCastRelease(mCaster, mTarget); // tes3mp addition (coop 0.52, P102)
+        else if (mScriptedSpell) mwmp::CastSync::prepareScriptedCastRelease(mCaster, mTarget); // tes3mp addition (coop 0.52)
 
         if (!mScriptedSpell && mCaster == getPlayer() && spellIncreasesSkill(spell))
             mCaster.getClass().skillUsageSucceeded(mCaster, school, ESM::Skill::Spellcast_Success);

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- F10: skins of the MWNet-Coop widgets (apps/openmw/mwmp/GUI/GUIWidgets.hpp), made of OpenMW's own skins and
+<!-- Skins of the project widgets (apps/openmw/mwmp/GUI/Widgets.hpp), made of OpenMW's own skins and
      textures (MW_Box borders, font colours of the game, MW_ScrollView, MW_ArrowUp/Down) so they look like the game's
      windows; no texture of our own. -->
 <MyGUI type="Resource" version="1.1">
 
-    <!-- F10b: mark of a checked MWNetCheckBox, OpenMW's "white" texture (as DialogBG) in the header colour -->
-    <Resource type="ResourceSkin" name="MWNet_CheckMark" size="8 8" texture="white">
+    <!-- Mark of a checked Tes3mpCheckBox, OpenMW's "white" texture (as DialogBG) in the header colour -->
+    <Resource type="ResourceSkin" name="Tes3mp_CheckMark" size="8 8" texture="white">
         <Property key="Colour" value="#{fontcolour=header}"/>
         <BasisSkin type="MainSkin" offset="0 0 8 8" align="Stretch">
             <State name="normal" offset="0 0 8 8"/>
         </BasisSkin>
     </Resource>
 
-    <!-- Check box: MWNetCheckBox. A box with a filled square ("Mark", F10b), the caption on its right. -->
-    <Resource type="ResourceSkin" name="MWNet_CheckBox" size="200 22">
+    <!-- Check box: Tes3mpCheckBox. A box with a filled square ("Mark"), the caption on its right. -->
+    <Resource type="ResourceSkin" name="Tes3mp_CheckBox" size="200 22">
         <Property key="FontName" value="Default"/>
         <Property key="TextAlign" value="Left VCenter"/>
         <Property key="NeedKey" value="true"/>
@@ -30,16 +30,16 @@
         <Child type="Widget" skin="MW_Box" offset="0 3 16 16" align="Left VCenter" name="Box">
             <Property key="NeedMouse" value="false"/>
         </Child>
-        <Child type="Widget" skin="MWNet_CheckMark" offset="4 7 8 8" align="Left VCenter" name="Mark">
+        <Child type="Widget" skin="Tes3mp_CheckMark" offset="4 7 8 8" align="Left VCenter" name="Mark">
             <Property key="NeedMouse" value="false"/>
             <Property key="Visible" value="false"/>
         </Child>
     </Resource>
 
-    <!-- Sortable column header: MWNetSortHeader. Header colour of the game (as SandBrightText), hover and press as
+    <!-- Sortable column header: Tes3mpSortHeader. Header colour of the game (as SandBrightText), hover and press as
          SandTextButton, active colour on the sorted column ("checked"); its direction is the up or down arrow of
          OpenMW's scroll bars (MW_ArrowUp, MW_ArrowDown) at the right edge, out of the label. -->
-    <Resource type="ResourceSkin" name="MWNet_SortHeader" size="40 18">
+    <Resource type="ResourceSkin" name="Tes3mp_SortHeader" size="40 18">
         <Property key="FontName" value="Default"/>
         <Property key="TextAlign" value="Left Bottom"/>
         <BasisSkin type="SimpleText" offset="0 0 27 18" align="Stretch">
@@ -62,8 +62,8 @@
         </Child>
     </Resource>
 
-    <!-- N1b: background of every other row of an MWNetRowList, OpenMW's "white" texture (as DialogBG) lightly shown -->
-    <Resource type="ResourceSkin" name="MWNet_RowStripe" size="8 8" texture="white">
+    <!-- Background of every other row of a Tes3mpRowList, OpenMW's "white" texture (as DialogBG) lightly shown -->
+    <Resource type="ResourceSkin" name="Tes3mp_RowStripe" size="8 8" texture="white">
         <Property key="Colour" value="#FFFFFF"/>
         <Property key="Alpha" value="0.07"/>
         <Property key="NeedMouse" value="false"/>
@@ -72,9 +72,9 @@
         </BasisSkin>
     </Resource>
 
-    <!-- List of rows: MWNetRowList. Header bar on top (headers built by the widget), rows in a scroll view framed
+    <!-- List of rows: Tes3mpRowList. Header bar on top (headers built by the widget), rows in a scroll view framed
          by an MW_Box, as OpenMW's item and spell lists. -->
-    <Resource type="ResourceSkin" name="MWNet_RowList" size="516 516" align="Left Top">
+    <Resource type="ResourceSkin" name="Tes3mp_RowList" size="516 516" align="Left Top">
         <Property key="NeedKey" value="true"/>
         <Child type="Widget" skin="" offset="0 0 516 20" align="Top HStretch" name="HeaderBar"/>
         <Child type="Widget" skin="MW_Box" offset="0 22 516 494" align="Stretch"/>

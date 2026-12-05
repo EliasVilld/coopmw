@@ -26,7 +26,7 @@
 #include "vfsbindings.hpp"
 #include "worldbindings.hpp"
 
-#include "apps/openmw/mwmp/LuaCoop.hpp" // tes3mp addition (coop 0.52, P28): openmw.coop
+#include "apps/openmw/mwmp/LuaCoop.hpp" // tes3mp addition (coop 0.52): openmw.coop
 
 namespace MWLua
 {
@@ -52,7 +52,7 @@ namespace MWLua
             { "openmw.core", initCorePackage(context) },
             { "openmw.types", initTypesPackage(context) },
             { "openmw.world", initWorldPackage(context) },
-            { "openmw.coop", mwmp::LuaCoop::initPackage(context) }, // tes3mp addition (coop 0.52, P28)
+            { "openmw.coop", mwmp::LuaCoop::initPackage(context) }, // tes3mp addition (coop 0.52)
         };
     }
 
@@ -66,7 +66,7 @@ namespace MWLua
             { "openmw.core", initCorePackage(context) },
             { "openmw.types", initTypesPackage(context) },
             { "openmw.nearby", initNearbyPackage(context) },
-            { "openmw.coop", mwmp::LuaCoop::initPackage(context) }, // tes3mp addition (coop 0.52, P28)
+            { "openmw.coop", mwmp::LuaCoop::initPackage(context) }, // tes3mp addition (coop 0.52)
         };
     }
 

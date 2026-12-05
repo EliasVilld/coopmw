@@ -3,6 +3,7 @@
 
 
 using namespace mwmp;
+using namespace mwmp::gui;
 
 void PlayerMarkerCollection::addMarker(const ESM::CustomMarker &marker, bool triggerEvent)
 {

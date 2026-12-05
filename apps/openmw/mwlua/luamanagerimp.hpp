@@ -26,7 +26,7 @@
 #include "object.hpp"
 #include "objectlists.hpp"
 
-namespace mwmp { class LuaState; } // tes3mp addition (coop 0.52, P113): Lua mod state kept online
+namespace mwmp { class LuaState; } // tes3mp addition (coop 0.52): Lua mod state kept online
 
 namespace MWLua
 {
@@ -37,7 +37,7 @@ namespace MWLua
     // and the lua world.
     class LuaManager : public MWBase::LuaManager
     {
-        friend class mwmp::LuaState; // tes3mp addition (coop 0.52, P113): captures and restores the Lua mod state
+        friend class mwmp::LuaState; // tes3mp addition (coop 0.52): captures and restores the Lua mod state
     public:
         LuaManager(const VFS::Manager* vfs, const std::filesystem::path& libsDir);
         LuaManager(const LuaManager&) = delete;
@@ -202,7 +202,7 @@ namespace MWLua
             const MWWorld::Ptr& target, const std::string& name, const std::optional<sol::table>& data = std::nullopt);
 
         bool isSynchronizedUpdateRunning() const { return mRunningSynchronizedUpdates; }
-        LuaUtil::LuaStorage& coopGlobalStorage() { return mGlobalStorage; } // tes3mp addition (coop 0.52, D4): read by mwmp/HitResult
+        LuaUtil::LuaStorage& coopGlobalStorage() { return mGlobalStorage; } // tes3mp addition (coop 0.52): read by mwmp/HitResult
 
     private:
         void initConfiguration(bool reload);

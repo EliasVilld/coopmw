@@ -11,7 +11,7 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/worldmodel.hpp"
 
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P5)
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
 
 namespace MWLua
 {
@@ -57,7 +57,7 @@ namespace MWLua
     void ObjectLists::objectAddedToScene(const MWWorld::Ptr& ptr)
     {
         MWBase::Environment::get().getWorldModel()->registerPtr(ptr);
-        // tes3mp change (coop 0.52, P5): a remote player is registered (it has a RefNum) but not listed in nearby;
+        // tes3mp change (coop 0.52): a remote player is registered (it has a RefNum) but not listed in nearby;
         // objects with a generated record (potions, enchanted items) are listed as in OpenMW
         if (mwmp::LuaHooks::isRemotePlayerObject(ptr))
             return;

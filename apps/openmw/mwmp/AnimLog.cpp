@@ -26,7 +26,7 @@
 #include "DedicatedPlayer.hpp"
 #include "LocalActor.hpp"
 #include "Main.hpp"
-#include "PlayerList.hpp"
+#include "PlayerRegistry.hpp"
 
 namespace
 {
@@ -75,9 +75,9 @@ std::string mwmp::AnimLog::role(const MWWorld::Ptr& ptr)
 {
     if (ptr == MWMechanics::getPlayer())
         return "player";
-    if (mwmp::PlayerList::isDedicatedPlayer(ptr))
+    if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
     {
-        const mwmp::DedicatedPlayer* remote = mwmp::PlayerList::getPlayer(ptr);
+        const mwmp::DedicatedPlayer* remote = mwmp::PlayerRegistry::getPlayer(ptr);
         return "remote-player:" + (remote != nullptr ? remote->npc.mName : std::string("?"));
     }
     mwmp::CellController* cells = mwmp::Main::get().getCellController();

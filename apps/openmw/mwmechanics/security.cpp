@@ -9,7 +9,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ItemSync.hpp"
 #include "actorutil.hpp"
 /* End of tes3mp addition */
 
@@ -113,7 +113,7 @@ namespace MWMechanics
             the server never saw (coop 0.52)
         */
         const bool isLocalPlayer = mActor == MWMechanics::getPlayer();
-        MechanicsHelper::wearTool(lockpick, --uses, isLocalPlayer);
+        mwmp::ItemSync::wearTool(lockpick, --uses, isLocalPlayer);
         if (!uses)
         {
             mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
@@ -191,7 +191,7 @@ namespace MWMechanics
             the server never saw (coop 0.52)
         */
         const bool isLocalPlayer = mActor == MWMechanics::getPlayer();
-        MechanicsHelper::wearTool(probe, --uses, isLocalPlayer);
+        mwmp::ItemSync::wearTool(probe, --uses, isLocalPlayer);
         if (!uses)
         {
             mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();

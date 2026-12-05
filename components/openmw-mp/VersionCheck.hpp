@@ -11,7 +11,7 @@
 
 #include "Version.hpp"
 
-// T108a: version check of protocol 12. The client sends ID_MWNET_VERSION right after the connection is accepted,
+// Version check, since protocol 12. The client sends ID_MWNET_VERSION right after the connection is accepted,
 // before ID_GAME_PREINIT. The server answers only a mismatch, with its own version, then closes the connection; both
 // sides log a message giving the two versions.
 //
@@ -22,7 +22,7 @@ namespace mwmp
     namespace VersionCheck
     {
         constexpr unsigned char ID_MWNET_VERSION = 255;
-        // T108b: the server tells why it refuses or closes a connection (wrong password...), then closes it.
+        // The server tells why it refuses or closes a connection (wrong password...), then closes it.
         // FROZEN FORMAT too: ID_MWNET_REFUSED (254), RakString reason (English, shown to the player)
         constexpr unsigned char ID_MWNET_REFUSED = 254;
 
@@ -73,6 +73,9 @@ namespace mwmp
             info.build = build.C_String();
             return true;
         }
+
+        // refusal text of a wrong server password; the client asks the password again when it reads it
+        constexpr const char *REFUSAL_WRONG_PASSWORD = "Connection refused: wrong server password.";
 
         inline void writeRefusal(RakNet::BitStream &bs, const std::string &reason)
         {

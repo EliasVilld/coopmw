@@ -41,6 +41,8 @@
 #include "confirmationdialog.hpp"
 #include "weightedsearch.hpp"
 
+#include "../mwmp/GUI/MultiplayerSettingsTab.hpp" // tes3mp addition (coop 0.52)
+
 namespace
 {
     std::string_view textureFilteringToStr(const std::string& mipFilter, const std::string& magFilter)
@@ -385,6 +387,8 @@ namespace MWGui
             += MyGUI::newDelegate(this, &SettingsWindow::onSecondaryLanguageChanged);
         mGmstOverridesL10n->eventMouseButtonClick
             += MyGUI::newDelegate(this, &SettingsWindow::onGmstOverridesL10nChanged);
+
+        mwmp::gui::MultiplayerSettingsTab::attach(mSettingsTab); // tes3mp addition (coop 0.52)
 
         computeMinimumWindowSize();
 
@@ -1152,6 +1156,7 @@ namespace MWGui
     {
         // Save user settings
         Settings::Manager::saveUser(mCfgMgr.getUserConfigPath() / "settings.cfg");
+        mwmp::gui::MultiplayerSettingsTab::save(); // tes3mp addition (coop 0.52)
         MWBase::Environment::get().getLuaManager()->savePermanentStorage(mCfgMgr.getUserConfigPath());
         MWBase::Environment::get().getInputManager()->saveBindings();
     }

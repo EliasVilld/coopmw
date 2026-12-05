@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <MyGUI type="Layout">
+    <!-- Text or password box opened by the server (a PromptDialog configured by GuiController): same widget names as tes3mp_prompt_dialog.layout -->
     <Widget type="VBox" skin="HUD_Box_NoTransp" layer="Windows" align="Center" name="_Main">
         <Property key="AutoResize" value="true"/>
         <Property key="Padding" value="10"/>
         <Property key="Spacing" value="12"/>
 
         <!-- Appearance -->
-        <Widget type="TextBox" skin="ProgressText" position="6 6 300 18" name="LabelT" align="Left Top">
+        <Widget type="TextBox" skin="ProgressText" position="6 6 300 18" name="Message" align="Left Top">
             <Property key="TextAlign" value="Left Top"/>
         </Widget>
-        <Widget type="EditBox" skin="MW_TextEdit" position="6 28 300 30" name="TextEdit" align="Left Top"/>
+        <Widget type="EditBox" skin="MW_TextEdit" position="6 28 300 30" name="InputEdit" align="Left Top"/>
 
         <!-- Dialog buttons -->
         <Widget type="HBox" skin="">
@@ -19,12 +20,12 @@
                 <UserString key="HStretch" value="true"/>
             </Widget>
 
-            <Widget type="AutoSizedButton" skin="MW_Button" name="OKButton">
+            <Widget type="AutoSizedButton" skin="MW_Button" name="OkButton">
                 <Property key="Caption" value="OK"/>
             </Widget>
         </Widget>
 
-        <Widget type="AutoSizedEditBox" skin="HeaderText" position="6 96 300 0" name="TextNote" align="Left Top">
+        <Widget type="AutoSizedEditBox" skin="HeaderText" position="6 96 300 0" name="Note" align="Left Top">
             <Property key="TextAlign" value="Center"/>
             <Property key="MultiLine" value="true"/>
             <Property key="WordWrap" value="true"/>

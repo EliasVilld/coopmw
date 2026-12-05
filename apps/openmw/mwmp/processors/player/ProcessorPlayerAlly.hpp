@@ -25,7 +25,7 @@ namespace mwmp
 
                 for (const auto& guid : localPlayer->alliedPlayers)
                 {
-                    DedicatedPlayer *dedicatedPlayer = PlayerList::getPlayer(guid);
+                    DedicatedPlayer *dedicatedPlayer = PlayerRegistry::getPlayer(guid);
 
                     if (dedicatedPlayer)
                     {
@@ -45,7 +45,7 @@ namespace mwmp
                     }
                     else
                     {
-                        DedicatedPlayer *otherDedicatedPlayer = PlayerList::getPlayer(alliedGuid);
+                        DedicatedPlayer *otherDedicatedPlayer = PlayerRegistry::getPlayer(alliedGuid);
 
                         if (otherDedicatedPlayer)
                         {

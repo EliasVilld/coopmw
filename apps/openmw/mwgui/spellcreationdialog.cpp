@@ -693,7 +693,7 @@ namespace MWGui
             instead just send its record to the server and expect the server to add it
             to the player's spellbook
 
-            (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+            Restored from 0.8.1, lost in the merge (coop 0.52).
         */
         /*
         const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->insert(mSpell);

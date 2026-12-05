@@ -19,20 +19,7 @@
 #include "spellcasting.hpp"
 #include "spelleffects.hpp"
 
-/*
-    Start of tes3mp addition
-
-    Include additional headers for multiplayer purposes
-*/
-#include "../mwmechanics/actorutil.hpp"
-#include "../mwmechanics/creaturestats.hpp"
-#include "../mwworld/class.hpp"
-#include "../mwmp/Main.hpp"
-#include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/CellController.hpp"
-#include "../mwmp/LocalActor.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
-/* End of tes3mp addition */
+#include "../mwmp/ActiveSpellSync.hpp" // tes3mp addition (coop 0.52)
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -285,15 +272,9 @@ namespace MWMechanics
                 {
                     auto effect = *effectIt;
                     effectIt = spellIt->mEffects.erase(effectIt);
-                    // tes3mp addition (coop 0.52) : retrait envoye une seule fois, quand le sort n'a plus d'effet (et non
-                    // a chaque effet : chez les autres, le retrait supprime tout le sort). Lu avant applyPurges.
-                    const bool spellEnded = spellIt->mEffects.empty();
-                    const ESM::RefId endedSpellId = spellIt->getSourceSpellId();
-                    const ESM::RefId endedActiveSpellId = spellIt->getActiveSpellId();
+                    mwmp::ActiveSpellSync::onEffectRemoved(ptr, *spellIt); // tes3mp addition (coop 0.52)
                     onMagicEffectRemoved(ptr, *spellIt, effect);
                     removedSpell = applyPurges(ptr, &spellIt, &effectIt);
-                    if (spellEnded)
-                        MechanicsHelper::sendSpellsActiveRemoval(ptr, endedSpellId, endedActiveSpellId);
                     if (removedSpell)
                         break;
                 }
@@ -311,41 +292,11 @@ namespace MWMechanics
         }
 
         UpdateContext context(duration > 0.f);
-        /*
-            Start of tes3mp change (major)
-
-            (coop 0.52, d'apres 0.8.1) Whenever the local player or a local actor gains an active spell as a
-            result of gameplay, send it to the server. Spells received from the server are added without sending
-        */
-        auto* cellController = mwmp::Main::get().getCellController();
-        const bool isLocalPlayer = ptr == getPlayer();
-        const bool isLocalActor = !isLocalPlayer && cellController->isLocalActor(ptr);
-        for (const auto& queued : mQueue)
-        {
-            ActiveSpellParams spell = queued;
-            // (coop 0.52, P8) effets nuisibles d'un autre joueur ecartes si le serveur interdit ce PvP
-            if (isLocalPlayer && !MechanicsHelper::removePvpBlockedEffects(ptr, spell))
-                continue;
-            const std::size_t before = mSpells.size();
+        const auto queued = mwmp::ActiveSpellSync::prepareQueue(ptr, mQueue, mSpells); // tes3mp addition (coop 0.52)
+        for (const auto& spell : mQueue)
             addToSpells(ptr, spell, context);
-            if ((isLocalPlayer || isLocalActor) && mSpells.size() > before)
-            {
-                const ActiveSpellParams& added = mSpells.back();
-                const ESM::RefId& sourceId = added.getSourceSpellId();
-                const std::string id = sourceId.is<ESM::StringRefId>() || sourceId.empty() ? sourceId.getRefIdString()
-                                                                                           : sourceId.serializeText();
-                const bool stacking = added.hasFlag(ESM::ActiveSpells::Flag_Stackable);
-                if (isLocalPlayer)
-                    mwmp::Main::get().getLocalPlayer()->sendSpellsActiveAddition(id, stacking, added);
-                else if (auto* localActor = cellController->getLocalActor(ptr))
-                    localActor->sendSpellsActiveAddition(id, stacking, added);
-            }
-        }
+        mwmp::ActiveSpellSync::sendAdded(ptr, queued, mSpells); // tes3mp addition (coop 0.52)
         mQueue.clear();
-        for (const auto& spell : mNetworkQueue)
-            addToSpells(ptr, spell, context);
-        mNetworkQueue.clear();
-        /* End of tes3mp change (major) */
 
         if (!creatureStats.isDead())
         {
@@ -582,29 +533,6 @@ namespace MWMechanics
         }) != mSpells.end();
     }
 
-    /*
-        Start of tes3mp addition
-    */
-    bool ActiveSpells::linkSummonedCreature(const ESM::RefId& effectId, ESM::RefNum creature)
-    {
-        for (auto& spell : mSpells)
-        {
-            for (auto& effect : spell.mEffects)
-            {
-                if (effect.mEffectId != effectId)
-                    continue;
-                const ESM::RefNum* current = std::get_if<ESM::RefNum>(&effect.mArg);
-                if (current == nullptr || !current->isSet())
-                {
-                    effect.mArg = creature;
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-    /* End of tes3mp addition */
-
     bool ActiveSpells::isEnchantmentActive(const ESM::RefId& id) const
     {
         const auto& store = MWBase::Environment::get().getESMStore();
@@ -620,34 +548,6 @@ namespace MWMechanics
     {
         mQueue.emplace_back(params);
     }
-
-    /* Start of tes3mp addition */
-    void ActiveSpells::addSpell(const ESM::RefId& id, bool stack, std::vector<ActiveEffect> effects,
-                                const std::string& displayName, const MWWorld::Ptr& caster, int timestampDay, double timestampHour,
-                                bool restored)
-    {
-        ESM::ActiveSpells::ActiveSpellParams esmParams;
-        esmParams.mSourceSpellId = id;
-        // coop 0.52 : identifiant unique de la copie, prefixe par le jeton de l'emetteur (horodatage de l'ajout) pour
-        // que son retrait vise cette instance. Une instance restauree par le serveur (SET : connexion, reconnexion)
-        // porte un jeton que le serveur 0.8.1 ne conserve pas : elle est marquee "~" (voir removeSpellByNetworkStamp)
-        static unsigned int copyCounter = 0;
-        esmParams.mActiveSpellId = ESM::RefId::stringRefId(
-            MechanicsHelper::networkActiveSpellId(id.getRefIdString(), timestampDay, timestampHour).getRefIdString()
-            + (restored ? "~#" : "#") + std::to_string(++copyCounter));
-        esmParams.mEffects = std::move(effects);
-        esmParams.mDisplayName = displayName;
-        // tes3mp addition (coop 0.52, P101): keep the caster, so absorb effects credit it and caster-linked effects end with it
-        if (!caster.isEmpty())
-            esmParams.mCaster = caster.getCellRef().getRefNum();
-        // coop 0.52 : effet recu du serveur (sort, potion, ingredient, objet...). Temporaire : il prend fin avec sa
-        // duree ou avec le paquet de retrait ; Flag_SpellStore le faisait rejeter s'il ne venait pas du livre de sorts
-        esmParams.mFlags = stack ? static_cast<ESM::ActiveSpells::Flags>(
-                               ESM::ActiveSpells::Flag_Temporary | ESM::ActiveSpells::Flag_Stackable)
-                                 : ESM::ActiveSpells::Flag_Temporary;
-        mNetworkQueue.emplace_back(ActiveSpellParams{ esmParams });   // coop 0.52 : recu du serveur, pas de renvoi
-    }
-    /* End of tes3mp addition */
 
     void ActiveSpells::addSpell(const ESM::Spell* spell, const MWWorld::Ptr& actor, bool ignoreResistances)
     {
@@ -703,8 +603,7 @@ namespace MWMechanics
                                 }
                                 for (const auto& effect : params.mEffects)
                                     onMagicEffectRemoved(ptr, params, effect);
-                                MechanicsHelper::sendSpellsActiveRemoval(
-                                    ptr, params.getSourceSpellId(), params.getActiveSpellId()); // tes3mp addition (coop 0.52, P110)
+                                mwmp::ActiveSpellSync::onSpellRemoved(ptr, params); // tes3mp addition (coop 0.52)
                             }
                             else
                                 ++spellIt;
@@ -728,9 +627,7 @@ namespace MWMechanics
                                     else
                                         effectIt = spellIt->mEffects.erase(effectIt);
                                     onMagicEffectRemoved(ptr, *spellIt, effect);
-                                    if (spellIt->mEffects.empty()) // tes3mp addition (coop 0.52, P110)
-                                        MechanicsHelper::sendSpellsActiveRemoval(
-                                            ptr, spellIt->getSourceSpellId(), spellIt->getActiveSpellId());
+                                    mwmp::ActiveSpellSync::onEffectRemoved(ptr, *spellIt); // tes3mp addition (coop 0.52)
                                 }
                                 else
                                     ++effectIt;
@@ -775,8 +672,7 @@ namespace MWMechanics
     void ActiveSpells::clear(const MWWorld::Ptr& ptr)
     {
         mQueue.clear();
-        mNetworkQueue.clear();
-        MechanicsHelper::SpellsActiveRemovalMute mute; // tes3mp addition (coop 0.52, P132): no removal sent by clear()
+        mwmp::ActiveSpellSync::RemovalMute mute; // tes3mp addition (coop 0.52): no removal sent by clear()
         purge([](const ActiveSpellParams& params) { return true; }, ptr);
     }
 
@@ -788,51 +684,6 @@ namespace MWMechanics
                 spell.mNextWorsening += hours;
         }
     }
-
-    /* Start of tes3mp addition */
-    bool ActiveSpells::removeSpellByNetworkStamp(
-        const MWWorld::Ptr& ptr, const ESM::RefId& id, int timestampDay, double timestampHour)
-    {
-        // coop 0.52 : retrait de l'instance que designe le jeton de l'emetteur. Si elle a deja expire ici (meme duree
-        // des deux cotes), ne rien faire plutot que retirer une autre instance a sa place. Retrait par purge, pour que
-        // chaque effet soit annule et son visuel retire (onMagicEffectRemoved)
-        const std::string base
-            = MechanicsHelper::networkActiveSpellId(id.getRefIdString(), timestampDay, timestampHour).getRefIdString();
-        const ActiveSpellParams* restoredCandidate = nullptr;
-        float restoredTimeLeft = 0.f;
-        for (const ActiveSpellParams& spell : mSpells)
-        {
-            // Copies recues ont un identifiant texte ; les sorts propres a l'acteur (race, signe) un identifiant
-            // genere, que getRefIdString refuse (exception : retrait abandonne et image interrompue, P55)
-            if (!spell.mActiveSpellId.is<ESM::StringRefId>())
-                continue;
-            const std::string& copyId = spell.mActiveSpellId.getRefIdString();
-            if (copyId.rfind(base + "#", 0) == 0)
-            {
-                // Live instance: its token is unique, this is the one
-                removeEffectsByActiveSpellId(ptr, spell.mActiveSpellId);
-                return true;
-            }
-            if (copyId.rfind(base + "~#", 0) == 0)
-            {
-                // Restored instance: the token is not reliable (several may share it). Only the one about to end can be
-                // the instance that just ended at the sender, which only sends removals on expiry
-                float timeLeft = 0.f;
-                for (const ActiveEffect& effect : spell.mEffects)
-                    timeLeft = std::max(timeLeft, effect.mTimeLeft);
-                if (restoredCandidate == nullptr || timeLeft < restoredTimeLeft)
-                {
-                    restoredCandidate = &spell;
-                    restoredTimeLeft = timeLeft;
-                }
-            }
-        }
-        if (restoredCandidate == nullptr || restoredTimeLeft > 2.f)
-            return false;
-        removeEffectsByActiveSpellId(ptr, ESM::RefId(restoredCandidate->mActiveSpellId));
-        return true;
-    }
-    /* End of tes3mp addition */
 
     void ActiveSpells::writeState(ESM::ActiveSpells& state) const
     {
@@ -875,53 +726,5 @@ namespace MWMechanics
     {
         purge([](const auto& spell) { return spell.hasFlag(ESM::ActiveSpells::Flag_Temporary); }, ptr);
         mQueue.clear();
-        mNetworkQueue.clear();
-
     }
-
-    /* Start of tes3mp addition */
-    void ActiveSpells::purgeEffectByArg(const ESM::RefId& effectId, int effectArg)
-    {
-        const int idx = ESM::MagicEffect::refIdToIndex(effectId);
-        if (idx >= 0)
-            purgeEffectByArg(static_cast<short>(idx), effectArg);
-    }
-    /* End of tes3mp addition */
-
-    /* Start of tes3mp addition */
-    void ActiveSpells::purgeEffectByArg(short effectId, int effectArg)
-    {
-        const ESM::RefId effectRefId = ESM::MagicEffect::indexToRefId(effectId);
-        const ESM::RefId argRefId = ESM::Attribute::indexToRefId(effectArg);
-        for (auto& spell : mSpells)
-        {
-            for (auto effectIt = spell.mEffects.begin(); effectIt != spell.mEffects.end();)
-            {
-                bool argMatch = std::holds_alternative<ESM::RefId>(effectIt->mArg)
-                    && std::get<ESM::RefId>(effectIt->mArg) == argRefId;
-                if (effectIt->mEffectId == effectRefId && argMatch)
-                    effectIt = spell.mEffects.erase(effectIt);
-                else
-                    ++effectIt;
-            }
-        }
-    }
-
-    float ActiveSpells::getEffectDuration(short effectId, ESM::RefId sourceId)
-    {
-        const ESM::RefId effectRefId = ESM::MagicEffect::indexToRefId(effectId);
-        for (const auto& spell : mSpells)
-        {
-            if (spell.mSourceSpellId == sourceId)
-            {
-                for (const auto& effect : spell.mEffects)
-                {
-                    if (effect.mEffectId == effectRefId)
-                        return effect.mDuration;
-                }
-            }
-        }
-        return 0.f;
-    }
-    /* End of tes3mp addition */
 }

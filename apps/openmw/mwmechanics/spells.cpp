@@ -171,7 +171,7 @@ namespace MWMechanics
 
                     Send an ID_PLAYER_SPELLBOOK packet every time a spell is purged here
                 */
-                if (!getPlayer().isEmpty() && this == &getPlayer().getClass().getCreatureStats(getPlayer()).getSpells()) // tes3mp change (coop 0.52, P97): only the local player's spellbook
+                if (!getPlayer().isEmpty() && this == &getPlayer().getClass().getCreatureStats(getPlayer()).getSpells()) // tes3mp change (coop 0.52): only the local player's spellbook
                     mwmp::Main::get().getLocalPlayer()->sendSpellChange(spell->mId.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
                 /* End of tes3mp addition */
                 purged.push_back(spell->mId);
@@ -237,8 +237,8 @@ namespace MWMechanics
             Start of tes3mp addition
 
             Send an ID_PLAYER_COOLDOWNS packet every time the local player uses a power, so that the cooldown
-            survives a reconnection (coop 0.52 : bloc perdu dans la fusion ; limite au joueur local, 0.8.1
-            l'envoyait aussi pour les PNJ)
+            survives a reconnection (coop 0.52): lost in the merge; limited to the local player, while 0.8.1
+            also sent it for NPCs
         */
         const MWWorld::Ptr player = getPlayer();
         if (!player.isEmpty() && this == &player.getClass().getCreatureStats(player).getSpells())

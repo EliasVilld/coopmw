@@ -4,7 +4,7 @@
 #include "../ActorProcessor.hpp"
 #include "apps/openmw/mwmp/Main.hpp"
 #include "apps/openmw/mwmp/CellController.hpp"
-#include "apps/openmw/mwmp/MechanicsHelper.hpp"
+#include "apps/openmw/mwmp/ActorSync.hpp"
 
 namespace mwmp
 {
@@ -28,7 +28,7 @@ namespace mwmp
             // If we've received a request for information, comply with it
             if (actorList.action == mwmp::BaseActorList::REQUEST)
             {
-                MechanicsHelper::spawnLeveledCreatures(ptrCellStore);
+                ActorSync::spawnLeveledCreatures(ptrCellStore);
                 actorList.sendActorsInCell(ptrCellStore);
             }
         }

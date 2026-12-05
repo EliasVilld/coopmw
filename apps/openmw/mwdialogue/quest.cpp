@@ -8,7 +8,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "../mwbase/environment.hpp"
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P114)
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
 
 namespace MWDialogue
 {
@@ -53,7 +53,7 @@ namespace MWDialogue
     void Quest::setIndex(int index)
     {
         // The index must be set even if no related journal entry was found
-        if (!mwmp::LuaHooks::questUpdatesMuted()) // tes3mp change (coop 0.52, P114)
+        if (!mwmp::LuaHooks::questUpdatesMuted()) // tes3mp change (coop 0.52)
             MWBase::Environment::get().getLuaManager()->questUpdated(mTopic, index);
         mIndex = index;
     }
@@ -85,7 +85,7 @@ namespace MWDialogue
         if (info->mData.mJournalIndex > mIndex)
         {
             mIndex = info->mData.mJournalIndex;
-            if (!mwmp::LuaHooks::questUpdatesMuted()) // tes3mp change (coop 0.52, P114)
+            if (!mwmp::LuaHooks::questUpdatesMuted()) // tes3mp change (coop 0.52)
                 MWBase::Environment::get().getLuaManager()->questUpdated(mTopic, mIndex);
         }
 

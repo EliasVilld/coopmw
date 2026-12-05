@@ -948,6 +948,24 @@ function BaseCell:SaveActorEquipment(actors)
     self:QuicksaveToDrive()
 end
 
+-- Index of the recorded active spell instance that a removal names by its timestamp (see packetBuilder). A spell
+-- that does not stack has a single instance, under index 1
+local function findSpellActiveInstance(instances, removed)
+
+    if type(removed.timestampDay) == "number" and type(removed.timestampHour) == "number" then
+        for index, instance in pairs(instances) do
+            if instance.timestampDay == removed.timestampDay and type(instance.timestampHour) == "number" and
+                math.abs(instance.timestampHour - removed.timestampHour) < 0.00005 then
+                return index
+            end
+        end
+    end
+
+    if not removed.stackingState and instances[1] ~= nil then return 1 end
+
+    return nil
+end
+
 function BaseCell:SaveActorSpellsActive(actors)
 
     for uniqueIndex, actor in pairs(actors) do
@@ -985,6 +1003,8 @@ function BaseCell:SaveActorSpellsActive(actors)
                         self.data.objectData[uniqueIndex].spellsActive[spellId][spellInstanceIndex] = {
                             displayName = spellInstanceValues.displayName,
                             stackingState = spellInstanceValues.stackingState,
+                            timestampDay = spellInstanceValues.timestampDay,
+                            timestampHour = spellInstanceValues.timestampHour,
                             effects = tableHelper.deepCopy(spellInstanceValues.effects),
                             startTime = os.time()
                         }
@@ -998,8 +1018,21 @@ function BaseCell:SaveActorSpellsActive(actors)
                         end
                     end
                 elseif action == enumerations.spellbook.REMOVE then
-                    if self.data.objectData[uniqueIndex].spellsActive[spellId] ~= nil then
-                        self.data.objectData[uniqueIndex].spellsActive[spellId][1] = nil
+                    local recordedInstances = self.data.objectData[uniqueIndex].spellsActive[spellId]
+
+                    if recordedInstances ~= nil then
+                        -- The instance named by the removal's timestamp
+                        for _, spellInstanceValues in pairs(spellInstances) do
+                            local spellInstanceIndex = findSpellActiveInstance(recordedInstances, spellInstanceValues)
+
+                            if spellInstanceIndex ~= nil then
+                                recordedInstances[spellInstanceIndex] = nil
+                            else
+                                tes3mp.LogMessage(enumerations.log.VERBOSE, "- No recorded instance of " .. spellId ..
+                                    " with timestamp " .. tostring(spellInstanceValues.timestampDay) .. " " ..
+                                    tostring(spellInstanceValues.timestampHour))
+                            end
+                        end
 
                         if tableHelper.getCount(self.data.objectData[uniqueIndex].spellsActive[spellId]) == 0 then
                             self.data.objectData[uniqueIndex].spellsActive[spellId] = nil

@@ -12,7 +12,7 @@
 */
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/Disposition.hpp"
+#include "../mwmp/DispositionSync.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/esmstore.hpp"
 
@@ -524,8 +524,8 @@ namespace MWScript
 
                     Send an ID_PLAYER_SPELLBOOK packet every time a player gains a spell here
 
-                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1 ; le comportement local
-                    d'OpenMW 0.52 est garde, seul l'envoi est conditionne a un sort nouveau)
+                    Restored from 0.8.1, lost in the merge (coop 0.52); the local behaviour
+                    of OpenMW 0.52 is kept, only the sending depends on the spell being new.
                 */
                 const bool hadSpell = creatureStats.getSpells().hasSpell(spell);
                 creatureStats.getSpells().add(spell);
@@ -559,8 +559,8 @@ namespace MWScript
                     return;
 
                 MWMechanics::CreatureStats& creatureStats = ptr.getClass().getCreatureStats(ptr);
-                // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : seulement si la cible a le sort (pas de retrait
-                // envoye au serveur pour un sort absent)
+                // tes3mp change (coop 0.52): only if the target has the spell (no removal sent to the server
+                // for a missing spell; 0.8.1 block lost in the merge)
                 if (!creatureStats.getSpells().hasSpell(id))
                     return;
                 const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->get<ESM::Spell>().find(id);
@@ -571,7 +571,7 @@ namespace MWScript
 
                     Send an ID_PLAYER_SPELLBOOK packet every time a player loses a spell here
 
-                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                    Restored from 0.8.1, lost in the merge (coop 0.52).
                 */
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr == MWMechanics::getPlayer())
                     mwmp::Main::get().getLocalPlayer()->sendSpellChange(id.getRefIdString(), mwmp::SpellbookChanges::REMOVE);
@@ -813,7 +813,7 @@ namespace MWScript
                 if (ptr.getClass().isNpc())
                     ptr.getClass().getNpcStats(ptr).setBaseDisposition(
                         ptr.getClass().getNpcStats(ptr).getBaseDisposition() + value);
-                mwmp::Disposition::onChanged(ptr); // tes3mp addition (coop 0.52, P33)
+                mwmp::DispositionSync::onChanged(ptr); // tes3mp addition (coop 0.52)
 
                 // else: must not throw exception (used by an Almalexia dialogue script)
             }
@@ -832,7 +832,7 @@ namespace MWScript
 
                 if (ptr.getClass().isNpc())
                     ptr.getClass().getNpcStats(ptr).setBaseDisposition(value);
-                mwmp::Disposition::onChanged(ptr); // tes3mp addition (coop 0.52, P33)
+                mwmp::DispositionSync::onChanged(ptr); // tes3mp addition (coop 0.52)
             }
         };
 

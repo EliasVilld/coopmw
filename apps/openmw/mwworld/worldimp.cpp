@@ -20,15 +20,15 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/DedicatedPlayer.hpp"
 #include "../mwmp/LocalActor.hpp"
 #include "../mwmp/DedicatedActor.hpp"
 #include "../mwmp/ObjectList.hpp"
-#include "../mwmp/RecordHelper.hpp"
-#include "../mwmp/ClientExtension.hpp" // tes3mp addition (coop 0.52, T69)
+#include "../mwmp/RecordStore.hpp"
+#include "../mwmp/ClientExtension.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/CastSync.hpp"
 /* End of tes3mp addition */
 
 #include <components/debug/debuglog.hpp>
@@ -733,8 +733,8 @@ namespace MWWorld
 
             for (auto &mergedRef : cellStore->getMergedRefs())
             {
-                // coop 0.52 : comparer les RefId (insensible a la casse pour les chaines), pas leur texte :
-                // getRefIdString() leve une exception sur les ids generes, comme le PNJ d'un joueur distant
+                // tes3mp change (coop 0.52): compare the RefIds (case-insensitive for strings), not their text:
+                // getRefIdString() throws on generated ids, such as a remote player's NPC
                 if (mergedRef->mRef.getRefId() == refId)
                 {
                     MWWorld::Ptr ptr(mergedRef, cellStore);
@@ -1153,8 +1153,8 @@ namespace MWWorld
                 Check if a DedicatedPlayer or DedicatedActor's new Ptr cell is the same as their packet cell, and deny the Ptr's movement and
                 cell change if it is not
             */
-            if (mwmp::PlayerList::isDedicatedPlayer(ptr) &&
-                !mwmp::Main::get().getCellController()->isSameCell(mwmp::PlayerList::getPlayer(ptr)->cell, newCell->getCell()->getEsm3()))
+            if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr) &&
+                !mwmp::Main::get().getCellController()->isSameCell(mwmp::PlayerRegistry::getPlayer(ptr)->cell, newCell->getCell()->getEsm3()))
             {
                 ptr.getRefData().setPosition(originalPos);
                 return ptr;
@@ -1253,8 +1253,8 @@ namespace MWWorld
                     if (da) da->setPtr(newPtr);
                     else Log(Debug::Warning) << "worldimp: getDedicatedActor nullptr for " << ptr.getCellRef().getRefId();
                 }
-                else if (mwmp::PlayerList::isDedicatedPlayer(ptr))
-                    mwmp::PlayerList::getPlayer(ptr)->setPtr(newPtr);
+                else if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
+                    mwmp::PlayerRegistry::getPlayer(ptr)->setPtr(newPtr);
                 /* End of tes3mp addition */
             }
 
@@ -2659,7 +2659,7 @@ namespace MWWorld
         const Scene::CellStoreCollection activeCells = mWorldScene->getActiveCells();
         for (CellStore* cellStore : activeCells)
         {
-            if (cellStore->getCell()->isExterior() || !Misc::StringUtils::ciEqual(cellStore->getCell()->getDescription(), RecordHelper::getPlaceholderInteriorCellName()))
+            if (cellStore->getCell()->isExterior() || !Misc::StringUtils::ciEqual(cellStore->getCell()->getDescription(), mwmp::RecordStore::getPlaceholderInteriorCellName()))
                 mWorldScene->unloadCell(cellStore, nullptr);
         }
     }
@@ -2673,7 +2673,7 @@ namespace MWWorld
         // Forget the cell, as Cells::clear(cell) did in 0.8.1 (lost in the merge): it is reloaded from the
         // content files and the server data (cell reset)
         // (never an active or still initialized cell : its CellStore is referenced by the scene or by mwmp::Cell)
-        // (reset in place: pointers to the CellStore, such as the player's Mark or Lua cell objects, stay valid, P56)
+        // (reset in place: pointers to the CellStore, such as the player's Mark or Lua cell objects, stay valid)
         if (!isCellActive(cell) && !cellController->isInitializedCell(cell.getShortDescription()))
             mWorldModel.clearCellStore(cell);
     }
@@ -3184,7 +3184,7 @@ namespace MWWorld
                 Always start spells cast by DedicatedPlayers and DedicatedActors,
                 without unilaterally deducting any magicka for them on this client
             */
-            if (mwmp::PlayerList::isDedicatedPlayer(actor) || mwmp::Main::get().getCellController()->isDedicatedActor(actor))
+            if (mwmp::PlayerRegistry::isDedicatedPlayer(actor) || mwmp::Main::get().getCellController()->isDedicatedActor(actor))
                 return MWWorld::SpellCastState::Success;
             /* End of tes3mp addition */
 
@@ -3310,7 +3310,7 @@ namespace MWWorld
 
         const ESM::RefId& selectedSpell = stats.getSpells().getSelectedSpell();
 
-        mwmp::ClientExtension::logShotHit("touch", actor, target, hitPosition); // tes3mp addition (coop 0.52, T69)
+        mwmp::ClientExtension::logShotHit("touch", actor, target, hitPosition); // tes3mp addition (coop 0.52)
         MWMechanics::CastSpell cast(actor, target, false, scriptedSpell);
         cast.mHitPosition = hitPosition;
 
@@ -3334,13 +3334,13 @@ namespace MWWorld
                     Set the cast details before going forward, in case it's a one use item that
                     will get removed (like a scroll)
 
-                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                    Restored from 0.8.1, lost in the merge (coop 0.52).
                 */
-                mwmp::Cast* localCast = MechanicsHelper::getLocalCast(actor);
+                mwmp::Cast* localCast = mwmp::CastSync::getLocalCast(actor);
 
                 if (localCast)
                 {
-                    MechanicsHelper::resetCast(localCast);
+                    mwmp::CastSync::resetCast(localCast);
                     localCast->type = mwmp::Cast::ITEM;
                     localCast->itemId = itemPtr.getCellRef().getRefId().getRefIdString();
                     localCast->shouldSend = true;
@@ -3374,7 +3374,7 @@ namespace MWWorld
 
         if (result.mHit)
         {
-            mwmp::ClientExtension::logShotHit("arrow", actor, result.mHitObject, result.mHitPos); // tes3mp addition (coop 0.52, T69)
+            mwmp::ClientExtension::logShotHit("arrow", actor, result.mHitObject, result.mHitPos); // tes3mp addition (coop 0.52)
             MWMechanics::projectileHit(
                 actor, result.mHitObject, bow, projectile, result.mHitPos, attackStrength, attackWindUp);
             return;

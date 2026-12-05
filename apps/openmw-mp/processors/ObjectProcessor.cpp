@@ -33,7 +33,7 @@ bool ObjectProcessor::Process(RakNet::Packet &packet, BaseObjectList &objectList
 
                 myPacket->Read();
 
-                objectList.isValid = objectList.isValid && myPacket->isPacketValid(); // T108a: truncated or oversized packet
+                objectList.isValid = objectList.isValid && myPacket->isPacketValid(); // truncated or oversized packet
 
             }
 

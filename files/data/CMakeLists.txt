@@ -267,11 +267,16 @@ set(BUILTIN_DATA_FILES
     mygui/tes3mp_chat.layout
     mygui/tes3mp_chat.skin.xml
     mygui/tes3mp_dialog_list.layout
-    mygui/tes3mp_login.layout
-    mygui/tes3mp_login.skin.xml
+    mygui/tes3mp_prompt_dialog.layout
     mygui/tes3mp_server_browser.layout
     mygui/tes3mp_text_input.layout
     mygui/tes3mp_widgets.skin.xml
+    textures/tes3mp/favourite.png
+    textures/tes3mp/lock.png
+    textures/tes3mp/ping_bad.png
+    textures/tes3mp/ping_fair.png
+    textures/tes3mp/ping_good.png
+    textures/tes3mp/warning.png
 )
 
 foreach (f ${BUILTIN_DATA_FILES})

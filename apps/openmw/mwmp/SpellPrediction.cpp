@@ -22,8 +22,9 @@
 #include "../mwworld/esmstore.hpp"
 #include "../mwworld/ptr.hpp"
 
-#include "MechanicsHelper.hpp"
-#include "PlayerList.hpp"
+#include "ActorSync.hpp"
+#include "CombatSync.hpp"
+#include "PlayerRegistry.hpp"
 
 namespace
 {
@@ -67,7 +68,7 @@ namespace
             if (MWMechanics::getEffectResistanceAttribute(magicEffect.mId, &magnitudes) >= 99.f)
                 return "resistance";
         }
-        if ((magicEffect.mData.mFlags & ESM::MagicEffect::Harmful) && MechanicsHelper::isPvpBlocked(caster, target))
+        if ((magicEffect.mData.mFlags & ESM::MagicEffect::Harmful) && mwmp::CombatSync::isPvpBlocked(caster, target))
             return "pvp not allowed";
         return nullptr;
     }
@@ -145,7 +146,7 @@ void mwmp::SpellPrediction::onTouchHitCopy(const MWWorld::Ptr& caster, const MWW
 bool mwmp::SpellPrediction::consume(const MWWorld::Ptr& target, const MWMechanics::ActiveSpells::ActiveSpellParams& params,
     const ESM::ActiveEffect& effect)
 {
-    if (!mwmp::PlayerList::isDedicatedPlayer(target) && !MechanicsHelper::isCopy(target))
+    if (!mwmp::PlayerRegistry::isDedicatedPlayer(target) && !mwmp::ActorSync::isCopy(target))
         return false;
     const std::string name = target.getCellRef().getRefId().toDebugString();
     const bool ownCast = params.getCaster() == MWMechanics::getPlayer().getCellRef().getRefNum();

@@ -8,7 +8,7 @@
 
 namespace mwmp
 {
-    // P28, batch (c): generic channel between the client and the server scripts. T108c (protocol 13): carried by its
+    // Generic channel between the client and the server scripts, carried by its
     // own packet ID_COOP_CHANNEL (PacketCoopChannel: channel, sender, payload, each bounded):
     // - client -> server: channel and payload (server script event OnCoopChannel);
     // - server -> client: channel, sender (a player's account name, or empty for the server itself) and payload
@@ -26,7 +26,7 @@ namespace mwmp
         // Called for every message received on this channel
         void addListener(const std::string& channel, Listener listener);
 
-        // P28, batch (e): called for every message received, whatever its channel (openmw.coop CoopMessage events)
+        // Called for every message received, whatever its channel (openmw.coop CoopMessage events)
         using AnyListener = std::function<void(
             const std::string& channel, const std::string& sender, const std::string& payload)>;
         void addAnyListener(AnyListener listener);

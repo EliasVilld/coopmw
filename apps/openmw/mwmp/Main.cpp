@@ -6,7 +6,6 @@
 
 #include <components/esm3/esmwriter.hpp>
 #include <components/files/configurationmanager.hpp>
-#include <components/settings/parser.hpp>
 
 #include "../mwbase/environment.hpp"
 
@@ -38,19 +37,22 @@
 
 #include "Main.hpp"
 #include "LuaHooks.hpp"
-#include "LuaState.hpp" // coop 0.52, P113
+#include "LuaState.hpp"
 #include "LuaCoop.hpp"
 #include "Networking.hpp"
 #include "LocalSystem.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
-#include "PlayerList.hpp"
-#include "GUIController.hpp"
+#include "PlayerRegistry.hpp"
+#include "GuiController.hpp"
 #include "CellController.hpp"
-#include "MechanicsHelper.hpp"
-#include "RecordHelper.hpp"
+#include "ActiveSpellSync.hpp"
+#include "AiSync.hpp"
+#include "WorldSync.hpp"
+#include "RecordStore.hpp"
 #include "ClientExtension.hpp"
-#include "Disposition.hpp"
+#include "ClientSettings.hpp"
+#include "DispositionSync.hpp"
 
 using namespace mwmp;
 
@@ -76,33 +78,13 @@ std::filesystem::path Main::getUserConfigPath()
     return Files::ConfigurationManager().getUserConfigPath();
 }
 
-std::string loadSettings(Settings::Manager& settings)
-{
-    // Load defaults first so all keys exist
-    const std::filesystem::path defaultPath = std::filesystem::path(Main::getResDir()) / ".." / "tes3mp-client-default.cfg";
-    if (std::filesystem::exists(defaultPath))
-    {
-        Settings::SettingsFileParser parser;
-        parser.loadSettingsFile(defaultPath, Settings::Manager::mDefaultSettings, false, true);
-    }
-
-    // Overlay user config
-    const std::filesystem::path settingspath = Main::getUserConfigPath() / "tes3mp-client.cfg";
-    if (std::filesystem::exists(settingspath))
-    {
-        Settings::SettingsFileParser parser;
-        parser.loadSettingsFile(settingspath, Settings::Manager::mUserSettings, false, true);
-    }
-    return settingspath.string();
-}
-
 Main::Main()
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "tes3mp started");
     mNetworking = new Networking();
     mLocalSystem = new LocalSystem();
     mLocalPlayer = new LocalPlayer();
-    mGUIController = new GUIController();
+    mGuiController = new GuiController();
     mCellController = new CellController();
 
     server = "mp.tes3mp.com";
@@ -118,8 +100,8 @@ Main::~Main()
     delete mLocalSystem;
     delete mLocalPlayer;
     delete mCellController;
-    delete mGUIController;
-    PlayerList::cleanUp();
+    delete mGuiController;
+    PlayerRegistry::cleanUp();
 }
 
 void Main::optionsDesc(boost::program_options::options_description *desc)
@@ -146,22 +128,13 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
     assert(!pMain);
     pMain = new Main();
 
-    Settings::Manager manager;
-    loadSettings(manager);
-
-    auto safeGetInt = [](std::string_view key, std::string_view cat, int def) {
-        try { return Settings::Manager::getInt(key, cat); } catch (...) { return def; }
-    };
-    auto safeGetStr = [](std::string_view key, std::string_view cat, std::string def) {
-        try { return Settings::Manager::getString(key, cat); } catch (...) { return def; }
-    };
-
-    int logLevel = safeGetInt("logLevel", "General", 5);
-    TimedLog::SetLevel(logLevel);
+    // Multiplayer settings, kept apart from OpenMW's settings.cfg
+    ClientSettings::load(getUserConfigPath(), std::filesystem::path(getResDir()) / ".." / "tes3mp-client-default.cfg");
+    ClientSettings::applyLogLevel();
     sContentFiles    = content;
     sFileCollections = collections;
 
-    serverPassword = safeGetStr("password", "General", "");
+    serverPassword = ClientSettings::getString("General", "password");
     if (serverPassword.empty())
         serverPassword = TES3MP_DEFAULT_PASSW;
 
@@ -188,12 +161,12 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
     return pMain->mNetworking->isConnected();
 }
 
-bool Main::connectTo(const std::string &host, unsigned short port)
+bool Main::connectTo(const std::string &host, unsigned short port, const std::string &password)
 {
     assert(pMain);
     pMain->server = host;
     pMain->port   = port;
-    get().mLocalSystem->serverPassword = serverPassword;
+    get().mLocalSystem->serverPassword = password.empty() ? serverPassword : password;
     // Reset per-connection flags so post-init and world-init run again
     pMain->mPostInitDone = false;
     pMain->mWorldInitDone = false;
@@ -253,20 +226,25 @@ void Main::resetCoopState()
 {
     assert(pMain);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Back to the server browser: coop state of the previous server cleared");
-    PlayerList::reset();
+    PlayerRegistry::reset();
+    // The other players' markers go with them: kept, they would stay on the maps of the next session
+    pMain->mGuiController->mPlayerMarkers.clear();
     pMain->mCellController->reset();
     delete pMain->mLocalPlayer;
     pMain->mLocalPlayer = new LocalPlayer();
-    Disposition::reset();
+    DispositionSync::reset();
     LuaHooks::reset();
-    LuaState::reset(); // coop 0.52, P113: Lua mod state of the previous server forgotten
-    LuaCoop::reset(); // T77 (P133)
-    MechanicsHelper::resetCoopState(); // T77 (P133)
+    LuaState::reset(); // Lua mod state of the previous server forgotten
+    LuaCoop::reset();
+    // Pending scripted transforms would be sent for the object with the same RefNum in the next world
+    WorldSync::reset();
+    ActiveSpellSync::reset();
+    AiSync::reset();
 }
 
 void Main::postInit()
 {
-    pMain->mGUIController->setupChat();
+    pMain->mGuiController->setupChat();
 }
 
 bool Main::isInitialized()
@@ -297,7 +275,7 @@ void Main::frame(float dt)
     // Skip all world-dependent calls when not in-game (e.g. after cleanup() on disconnect)
     if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_NoGame)
     {
-        ClientExtension::update(dt); // P115: the client extension is also updated in the server browser
+        ClientExtension::update(dt); // the client extension is also updated in the server browser
         return;
     }
 
@@ -311,31 +289,31 @@ void Main::frame(float dt)
     {
         pMain->mPostInitDone = true;
         MWBase::Environment::get().getMechanicsManager()->toggleAI();
-        RecordHelper::createPlaceholderInteriorCell();
+        RecordStore::createPlaceholderInteriorCell();
         // Stop vanilla chargen scripts before they run - TES3MP handles chargen itself
         MWBase::Environment::get().getScriptManager()->getGlobalScripts().removeScript(
             ESM::RefId::stringRefId("CharGen"));
         // Process the first network update immediately after setup so that
         // ID_PLAYER_CELL_CHANGE packets find the placeholder cell already created.
         get().getNetworking()->update();
-        PlayerList::update(dt);
+        PlayerRegistry::update(dt);
         get().getCellController()->updateDedicated(dt);
         get().updateWorld(dt);
-        get().getGUIController()->update(dt);
+        get().getGuiController()->update(dt);
         return;
     }
     /* End of tes3mp addition */
 
     get().getNetworking()->update();
 
-    PlayerList::update(dt);
+    PlayerRegistry::update(dt);
     get().getCellController()->updateDedicated(dt);
     get().updateWorld(dt);
 
-    get().getGUIController()->update(dt);
+    get().getGuiController()->update(dt);
     get().getNetworking()->updateClientOnlyModsRefusal();
-    MechanicsHelper::updateScriptedTransforms(dt);
-    LuaHooks::update(); // coop 0.52, P107: objects made by Lua without an echo
+    WorldSync::updateScriptedTransforms(dt);
+    LuaHooks::update(); // objects made by Lua without an echo
 
     ClientExtension::update(dt); // tes3mp addition (coop 0.52): optional client extension, no-op by default
 }
@@ -345,7 +323,7 @@ void Main::flushFrameSends()
     if (pMain == nullptr || !pMain->mPostInitDone
         || MWBase::Environment::get().getStateManager()->getState() != MWBase::StateManager::State_Running)
         return;
-    // Before T91 a cast (or an attack press) set by the mechanics waited for the next frame's LocalPlayer::update
+    // Formerly a cast (or an attack press) set by the mechanics waited for the next frame's LocalPlayer::update
     get().getLocalPlayer()->updateAttackOrCast();
 }
 
@@ -364,9 +342,9 @@ void Main::updateWorld(float dt) const
         mNetworking->getPlayerPacket(ID_LOADED)->setPlayer(getLocalPlayer());
         mNetworking->getPlayerPacket(ID_PLAYER_BASEINFO)->Send();
         mNetworking->getPlayerPacket(ID_LOADED)->Send();
-        mLocalPlayer->primeStatsCache(); // coop 0.52 (P18) : pas d'envoi des stats par defaut
+        mLocalPlayer->primeStatsCache(); // no stats sent from the default values
         mLocalPlayer->updateStatsDynamic(true);
-        get().getGUIController()->setChatVisible(true);
+        get().getGuiController()->setChatVisible(true);
     }
     else
     {
@@ -395,9 +373,9 @@ LocalPlayer *Main::getLocalPlayer() const
     return mLocalPlayer;
 }
 
-GUIController *Main::getGUIController() const
+GuiController *Main::getGuiController() const
 {
-    return mGUIController;
+    return mGuiController;
 }
 
 CellController *Main::getCellController() const

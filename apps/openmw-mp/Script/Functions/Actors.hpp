@@ -53,6 +53,8 @@
     {"GetActorSpellsActiveId",                 ActorFunctions::GetActorSpellsActiveId},\
     {"GetActorSpellsActiveDisplayName",        ActorFunctions::GetActorSpellsActiveDisplayName},\
     {"GetActorSpellsActiveStackingState",      ActorFunctions::GetActorSpellsActiveStackingState},\
+    {"GetActorSpellsActiveTimestampDay",       ActorFunctions::GetActorSpellsActiveTimestampDay},\
+    {"GetActorSpellsActiveTimestampHour",      ActorFunctions::GetActorSpellsActiveTimestampHour},\
     {"GetActorSpellsActiveEffectCount",        ActorFunctions::GetActorSpellsActiveEffectCount},\
     {"GetActorSpellsActiveEffectId",           ActorFunctions::GetActorSpellsActiveEffectId},\
     {"GetActorSpellsActiveEffectArg",          ActorFunctions::GetActorSpellsActiveEffectArg},\
@@ -108,6 +110,7 @@
     \
     {"AddActorSpellActive",                    ActorFunctions::AddActorSpellActive},\
     {"AddActorSpellActiveEffect",              ActorFunctions::AddActorSpellActiveEffect},\
+    {"SetActorSpellActiveTimestamp",           ActorFunctions::SetActorSpellActiveTimestamp},\
     \
     {"AddActor",                               ActorFunctions::AddActor},\
     \
@@ -479,6 +482,26 @@ public:
     * \return The spell stacking state.
     */
     static bool GetActorSpellsActiveStackingState(unsigned int actorIndex, unsigned int spellIndex) noexcept;
+
+    /**
+    * \brief Get the timestamp day of the spell at a certain index in an actor's latest spells active changes
+    *        (see SetActorSpellActiveTimestamp).
+    *
+    * \param actorIndex The index of the actor.
+    * \param spellIndex The index of the spell.
+    * \return The timestamp day.
+    */
+    static int GetActorSpellsActiveTimestampDay(unsigned int actorIndex, unsigned int spellIndex) noexcept;
+
+    /**
+    * \brief Get the timestamp hour of the spell at a certain index in an actor's latest spells active changes
+    *        (see SetActorSpellActiveTimestamp).
+    *
+    * \param actorIndex The index of the actor.
+    * \param spellIndex The index of the spell.
+    * \return The timestamp hour.
+    */
+    static double GetActorSpellsActiveTimestampHour(unsigned int actorIndex, unsigned int spellIndex) noexcept;
 
     /**
     * \brief Get the number of effects at an index in an actor's latest spells active changes.
@@ -883,6 +906,18 @@ public:
     * \return void
     */
     static void AddActorSpellActive(const char* spellId, const char* displayName, bool stackingState) noexcept;
+
+    /**
+    * \brief Set the timestamp of the next active spell that will be added to the temporary actor stored on the
+    *        server: the game time of the instance's addition, chosen by the client that added it and sent with its
+    *        removal. It identifies the instance, so that a removal reaches exactly that one. Without it, the
+    *        timestamp is day 0, hour 0.
+    *
+    * \param day The day of the timestamp.
+    * \param hour The hour of the timestamp.
+    * \return void
+    */
+    static void SetActorSpellActiveTimestamp(int day, double hour) noexcept;
 
     /**
     * \brief Add a new effect to the next active spell that will be added to the temporary actor

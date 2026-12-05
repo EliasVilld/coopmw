@@ -30,7 +30,7 @@ namespace mwmp
                 {
                     if (*iter == guid)
                     {
-                        DedicatedPlayer *dedicatedPlayer = PlayerList::getPlayer(guid);
+                        DedicatedPlayer *dedicatedPlayer = PlayerRegistry::getPlayer(guid);
                         LOG_APPEND(TimedLog::LOG_INFO, "- Deleting %s from our allied players", dedicatedPlayer->npc.mName.c_str());
                         iter = localPlayer->alliedPlayers.erase(iter);
                     }
@@ -38,7 +38,7 @@ namespace mwmp
                         ++iter;
                 }
 
-                PlayerList::deletePlayer(guid);
+                PlayerRegistry::deletePlayer(guid);
             }
         }
     };

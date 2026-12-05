@@ -12,7 +12,7 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ItemSync.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/windowmanager.hpp"
@@ -46,7 +46,7 @@ namespace MWMechanics
 
             Send the tool's wear to the server (coop 0.52)
         */
-        MechanicsHelper::wearTool(mTool, uses, true);
+        mwmp::ItemSync::wearTool(mTool, uses, true);
         /* End of tes3mp change (minor) */
 
         MWMechanics::CreatureStats& stats = player.getClass().getCreatureStats(player);
@@ -81,12 +81,12 @@ namespace MWMechanics
 
                 Send PlayerInventory packets that replace the original item with the new one
 
-                (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                Restored from 0.8.1, lost in the merge (coop 0.52).
             */
             mwmp::LocalPlayer* localPlayer = mwmp::Main::get().getLocalPlayer();
-            mwmp::Item removedItem = MechanicsHelper::getItem(itemToRepair, 1);
+            mwmp::Item removedItem = mwmp::ItemSync::getItem(itemToRepair, 1);
             itemToRepair.getCellRef().setCharge(charge);
-            mwmp::Item addedItem = MechanicsHelper::getItem(itemToRepair, 1);
+            mwmp::Item addedItem = mwmp::ItemSync::getItem(itemToRepair, 1);
             localPlayer->sendItemChange(addedItem, mwmp::InventoryChanges::ADD);
             localPlayer->sendItemChange(removedItem, mwmp::InventoryChanges::REMOVE);
             /* End of tes3mp change (minor) */

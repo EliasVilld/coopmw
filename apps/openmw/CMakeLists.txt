@@ -116,10 +116,13 @@ add_openmw_dir (mwbase
     inputmanager windowmanager statemanager luamanager
     )
 
-add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer PlayerList LocalActor DedicatedActor ActorList
-    ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController ClientExtension
-    LuaHooks LuaCoop CoopChannel Disposition Crime AnimLog LuaState HitResult SpellPrediction
+add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer PlayerRegistry LocalActor DedicatedActor ActorList
+    ObjectList Worldstate Cell CellController GuiController RecordStore ScriptOrigin ClientExtension
+    ClientSettings StackTrace MasterQuery
+    LuaHooks LuaCoop CoopChannel DispositionSync CrimeSync AnimLog LuaState HitResult SpellPrediction ActiveSpellSync
+    ActorSync AiSync CombatSync CastSync ItemSync WorldSync GameSettingsSync NetId
     )
+add_openmw_dir (mwmp ContainerSync)
 
 # tes3mp addition (coop 0.52): optional client extension. Empty: the no-op ClientExtensionNone.cpp is built; otherwise
 # the .cpp/.hpp files of this directory replace it (they implement mwmp::ClientExtension).
@@ -132,8 +135,8 @@ else()
     add_openmw_dir (mwmp ClientExtensionNone)
 endif()
 
-add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection GUIDialogList TextInputDialog
-    GUIServerBrowser MasterQuery GUIWidgets
+add_openmw_dir (mwmp/GUI ChatWindow PromptDialog PlayerMarkerCollection ListDialog
+    ServerBrowserWindow Widgets MultiplayerSettingsTab
     )
 
 add_openmw_dir(mwmp/processors BaseClientPacketProcessor SystemProcessor PlayerProcessor ObjectProcessor ActorProcessor

@@ -39,7 +39,7 @@ bool SystemProcessor::Process(RakNet::Packet &packet)
             {
                 myPacket->setSystem(system);
                 myPacket->Read();
-                if (!myPacket->isPacketValid()) // T108a: truncated or oversized packet
+                if (!myPacket->isPacketValid()) // truncated or oversized packet
                 {
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Received %s that failed integrity check and was ignored!", processor.second->strPacketID.c_str());
                     return true;

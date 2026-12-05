@@ -1227,7 +1227,7 @@ namespace MWWorld
             Start of tes3mp change (major)
 
             Avoid creating any weather changes on this client unless approved by the server
-            (coop 0.52, P61 : bloc 0.8.1 perdu a la fusion)
+            Restored from 0.8.1, lost in the merge (coop 0.52).
         */
         if (!mWeatherCreationState)
             return false;
@@ -1263,8 +1263,8 @@ namespace MWWorld
 
                 If we've moved to another region, set our weather creation ability to false;
                 the server will set it to true if it wants us creating weather here
-                (coop 0.52, P61 : le if ne portait plus que sur cette ligne apres la fusion ; la region etait
-                reaffectee, vide comprise, et une transition relancee a chaque image)
+                After the merge the if only covered this line (coop 0.52): the region was
+                assigned again, even when empty, and a transition restarted every frame.
             */
             setWeatherCreationState(false);
             /* End of tes3mp addition */
@@ -1277,7 +1277,7 @@ namespace MWWorld
 
     inline void WeatherManager::updateWeatherTransitions(const float elapsedRealSeconds)
     {
-        // tes3mp addition (coop 0.52, P61) : track whether an ID_WORLD_WEATHER packet should be sent or not
+        // tes3mp addition (coop 0.52): track whether an ID_WORLD_WEATHER packet should be sent or not
         bool shouldSendPacket = false;
 
         // When a player chooses to train, wait, or serves jail time, any transitions will be fast forwarded to the last
@@ -1345,7 +1345,7 @@ namespace MWWorld
         mNextWeather = invalidWeatherID;
         mQueuedWeather = invalidWeatherID;
 
-        // tes3mp addition (coop 0.52, P61) : send the change, if we are allowed to create weather changes here
+        // tes3mp addition (coop 0.52): send the change, if we are allowed to create weather changes here
         if (!mCurrentRegion.empty() && mWeatherCreationState)
             sendWeather();
     }
@@ -1372,7 +1372,7 @@ namespace MWWorld
             mQueuedWeather = weatherID;
         }
 
-        // tes3mp addition (coop 0.52, P61) : send the change, if we are allowed to create weather changes here
+        // tes3mp addition (coop 0.52): send the change, if we are allowed to create weather changes here
         if (mWeatherCreationState)
             sendWeather();
     }

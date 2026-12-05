@@ -62,7 +62,7 @@ const char *StatsFunctions::GetSkillName(unsigned short skillId) noexcept
     if (skillId >= ESM::Skill::Length)
         return "invalid";
 
-    // tes3mp change (coop 0.52, T108d): the OpenMW 0.52 names ("MediumArmor", "HandToHand"...); player files saved
+    // tes3mp change (coop 0.52): the OpenMW 0.52 names ("MediumArmor", "HandToHand"...); player files saved
     // with the 0.8.1 names ("Mediumarmor"...) are migrated when loaded (BasePlayer:MigrateStatNames)
     static std::string skillName;
     skillName = ESM::Skill::indexToRefId(skillId).getRefIdString();

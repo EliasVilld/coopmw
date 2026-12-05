@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
-    <!-- Server browser (N1): tabs Internet / Favourites / Direct connect, server rows, server card on the right,
-         status line, incompatible filter, Refresh and Back. Rows are filled by GUIServerBrowser.
-         N1b: drawn at its full size; GUIServerBrowser makes the window smaller on a smaller screen, the list, the card
+    <!-- Server browser: tabs Internet / Favourites / Direct connect, server rows, server card on the right,
+         status line, incompatible filter, Refresh and Back. Rows are filled by ServerBrowserWindow.
+         Drawn at its full size; ServerBrowserWindow makes the window smaller on a smaller screen, the list, the card
          and the panels follow by their alignments. -->
-    <Widget type="Window" skin="MW_Dialog" position="0 0 1089 642" layer="Modal" name="_Main">
+    <!-- MW_Window as the Options window, title bar and menu transparency (BlackBG) -->
+    <Widget type="Window" skin="MW_Window" position="0 0 1097 670" layer="Modal" name="_Main">
+        <Property key="Caption" value="Server Browser"/>
+        <Property key="MinSize" value="640 400"/>
 
-        <Widget type="TabControl" skin="TabControl" position="8 8 1065 558" align="Stretch" name="Tabs">
+        <Widget type="TabControl" skin="TabControl" position="8 8 1065 556" align="Stretch" name="Tabs">
             <Property key="ButtonAutoWidth" value="true"/>
             <Widget type="TabItem">
                 <Property key="Caption" value=" Internet "/>
@@ -19,61 +22,77 @@
             </Widget>
         </Widget>
 
-        <!-- Internet and Favourites: server rows under sortable column headers (F10: MWNetRowList, columns given by
-             GUIServerBrowser) -->
-        <Widget type="Widget" skin="" position="16 50 679 504" align="Stretch" name="ListPanel">
-            <Widget type="MWNetRowList" skin="MWNet_RowList" position="0 0 679 502" align="Stretch" name="ServerList"/>
+        <!-- Internet and Favourites: server rows under sortable column headers (Tes3mpRowList, columns given by
+             ServerBrowserWindow) -->
+        <Widget type="Widget" skin="" position="16 50 679 488" align="Stretch" name="ListPanel">
+            <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 0 679 486" align="Stretch" name="ServerList"/>
+            <!-- Empty list explained (no server, no favourite, all hidden, master server silent) -->
+            <Widget type="TextBox" skin="SandText" position="40 140 599 80" align="HCenter VCenter HStretch" name="EmptyLabel">
+                <Property key="MultiLine" value="true"/>
+                <Property key="WordWrap" value="true"/>
+                <Property key="TextAlign" value="Center"/>
+                <Property key="NeedMouse" value="false"/>
+            </Widget>
         </Widget>
 
         <!-- Server card -->
-        <Widget type="Widget" skin="MW_Box" position="703 50 362 504" align="Right VStretch" name="Card">
+        <Widget type="Widget" skin="MW_Box" position="703 50 362 488" align="Right VStretch" name="Card">
             <Widget type="TextBox" skin="SandBrightText" position="8 6 346 20" align="Left Top" name="CardName">
                 <Property key="Caption" value="No server selected"/>
             </Widget>
-            <Widget type="TextBox" skin="SandText" position="8 32 86 18" align="Left Top">
+            <!-- Description given by the server (rule "description", in its answer to pings): under the name, smaller
+                 and dimmer (colour and size set by ServerBrowserWindow), wrapped -->
+            <Widget type="EditBox" skin="SandText" position="8 28 346 64" align="Left Top" name="CardDescription">
+                <Property key="Static" value="true"/>
+                <Property key="MultiLine" value="true"/>
+                <Property key="WordWrap" value="true"/>
+                <Property key="TextAlign" value="Left Top"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" position="8 98 86 18" align="Left Top">
                 <Property key="Caption" value="Address"/>
             </Widget>
-            <Widget type="TextBox" skin="SandBrightText" position="96 32 258 18" align="Left Top" name="CardAddress"/>
-            <Widget type="TextBox" skin="SandText" position="8 52 86 18" align="Left Top">
+            <Widget type="TextBox" skin="SandBrightText" position="96 98 258 18" align="Left Top" name="CardAddress"/>
+            <Widget type="TextBox" skin="SandText" position="8 120 86 18" align="Left Top">
                 <Property key="Caption" value="Version"/>
             </Widget>
-            <Widget type="TextBox" skin="SandBrightText" position="96 52 258 18" align="Left Top" name="CardVersion"/>
-            <Widget type="TextBox" skin="SandText" position="8 72 346 36" align="Left Top" name="CardCompat">
+            <Widget type="TextBox" skin="SandBrightText" position="96 120 258 18" align="Left Top" name="CardVersion"/>
+            <Widget type="TextBox" skin="SandText" position="8 150 346 18" align="Left Top" name="CardCompat">
                 <Property key="MultiLine" value="true"/>
                 <Property key="WordWrap" value="true"/>
             </Widget>
-            <Widget type="TextBox" skin="SandText" position="8 112 86 18" align="Left Top">
+            <Widget type="TextBox" skin="SandText" position="8 172 86 18" align="Left Top">
                 <Property key="Caption" value="Players"/>
             </Widget>
-            <Widget type="TextBox" skin="SandBrightText" position="96 112 258 18" align="Left Top" name="CardPlayers"/>
-            <Widget type="TextBox" skin="SandText" position="8 132 86 18" align="Left Top">
+            <Widget type="TextBox" skin="SandBrightText" position="96 172 258 18" align="Left Top" name="CardPlayers"/>
+            <Widget type="TextBox" skin="SandText" position="8 194 86 18" align="Left Top">
                 <Property key="Caption" value="Ping"/>
             </Widget>
-            <Widget type="TextBox" skin="SandBrightText" position="96 132 258 18" align="Left Top" name="CardPing"/>
-            <Widget type="TextBox" skin="SandText" position="8 152 86 18" align="Left Top">
+            <Widget type="TextBox" skin="SandBrightText" position="96 194 258 18" align="Left Top" name="CardPing"/>
+            <Widget type="TextBox" skin="SandText" position="8 216 86 18" align="Left Top">
                 <Property key="Caption" value="Mode"/>
             </Widget>
-            <Widget type="TextBox" skin="SandBrightText" position="96 152 258 18" align="Left Top" name="CardMode"/>
-            <Widget type="TextBox" skin="SandText" position="8 172 86 18" align="Left Top">
+            <Widget type="TextBox" skin="SandBrightText" position="96 216 258 18" align="Left Top" name="CardMode"/>
+            <Widget type="TextBox" skin="SandText" position="8 238 86 18" align="Left Top">
                 <Property key="Caption" value="Password"/>
             </Widget>
-            <Widget type="TextBox" skin="SandBrightText" position="96 172 258 18" align="Left Top" name="CardPassword"/>
-            <Widget type="TextBox" skin="SandText" position="8 198 346 18" align="Left Top">
+            <Widget type="TextBox" skin="SandBrightText" position="96 238 258 18" align="Left Top" name="CardPassword"/>
+            <Widget type="TextBox" skin="SandText" position="8 266 346 18" align="Left Top">
                 <Property key="Caption" value="Players online"/>
             </Widget>
-            <Widget type="ListBox" skin="MW_List" position="8 218 346 238" align="Left VStretch" name="PlayerList"/>
-            <Widget type="AutoSizedButton" skin="MW_Button" position="8 466 120 28" align="Left Bottom" name="ButtonFavorite">
+            <Widget type="ListBox" skin="MW_List" position="8 288 346 160" align="Left VStretch" name="PlayerList"/>
+            <Widget type="AutoSizedButton" skin="MW_Button" position="8 454 120 28" align="Left Bottom" name="ButtonFavorite">
                 <Property key="ExpandDirection" value="Right"/>
                 <Property key="Caption" value="Add to favourites"/>
             </Widget>
-            <Widget type="AutoSizedButton" skin="MW_Button" position="294 466 60 28" align="Right Bottom" name="ButtonJoin">
+            <Widget type="AutoSizedButton" skin="MW_Button" position="294 454 60 28" align="Right Bottom" name="ButtonJoin">
                 <Property key="ExpandDirection" value="Left"/>
                 <Property key="Caption" value="Join"/>
             </Widget>
         </Widget>
 
-        <!-- Direct connect (filled in N3: port, test, recent addresses) -->
-        <Widget type="Widget" skin="" position="16 50 1049 504" align="Stretch" name="DirectPanel">
+        <!-- Direct connect (port, test, recent addresses) -->
+        <Widget type="Widget" skin="" position="16 50 1049 488" align="Stretch" name="DirectPanel">
             <Widget type="TextBox" skin="SandText" position="8 8 1033 18" align="Left Top">
                 <Property key="Caption" value="Server address (host:port)"/>
             </Widget>
@@ -89,12 +108,15 @@
         </Widget>
 
         <!-- Status line -->
-        <Widget type="TextBox" skin="SandText" position="12 572 1057 20" align="Left Bottom HStretch" name="StatusLabel">
-            <Property key="Caption" value="Querying servers..."/>
+        <!-- one line, cut with "..." by ServerBrowserWindow; errors in full in the error window -->
+        <Widget type="EditBox" skin="SandText" position="12 566 1057 24" align="Left Bottom HStretch" name="StatusLabel">
+            <Property key="Static" value="true"/>
+            <Property key="TextAlign" value="Left VCenter"/>
+            <Property key="NeedKey" value="false"/>
         </Widget>
 
-        <!-- Incompatible filter (F10: MWNetCheckBox), Refresh, Back -->
-        <Widget type="MWNetCheckBox" skin="MWNet_CheckBox" position="12 602 280 22" align="Left Bottom" name="FilterCheck">
+        <!-- Incompatible filter (Tes3mpCheckBox), Refresh, Back -->
+        <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="12 602 280 22" align="Left Bottom" name="FilterCheck">
             <Property key="Caption" value="Show incompatible servers"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="985 600 80 28" align="Right Bottom" name="ButtonRefresh">

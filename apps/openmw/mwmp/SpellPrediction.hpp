@@ -17,7 +17,7 @@ namespace MWWorld
 
 namespace mwmp
 {
-    // P147-1 (user decision, 03/12, T93): local prediction at the author of what cannot be wrong, the official 0.8.1
+    // Local prediction at the author of what cannot be wrong, the official 0.8.1
     // server keeping authority. A touch spell of the local player that hits a copy (remote player, actor simulated by
     // another client) is applied by the victim's owner only; its hit sound and non-looping hit VFX then came back here
     // with the active spell echo (one round trip through the server). They are now played at once, only when the
@@ -36,7 +36,7 @@ namespace mwmp
         bool consume(const MWWorld::Ptr& target, const MWMechanics::ActiveSpells::ActiveSpellParams& params,
             const ESM::ActiveEffect& effect);
 
-        // Gym switch (q predict on|off) to measure the latency without the prediction
+        // Test client switch (q predict on|off) to measure the latency without the prediction
         bool setEnabled(bool enabled);
         bool isEnabled();
     }

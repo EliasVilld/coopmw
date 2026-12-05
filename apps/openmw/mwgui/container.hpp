@@ -52,32 +52,10 @@ namespace MWGui
         MWGui::ItemView* getItemView() { return mItemView; }
         ItemModel* getModel() { return mModel; }
 
-            /*
-            Start of tes3mp addition
-
-            Make it possible to check from elsewhere whether there is currently an
-            item being dragged in the container window
-        */
-        bool isOnDragAndDrop();
-        /* End of tes3mp addition */
-            /*
-            Start of tes3mp addition
-
-            Make it possible to drag a specific item Ptr instead of having to rely
-            on an index that may have changed in the meantime, for drags that
-            require approval from the server
-        */
-        bool dragItemByPtr(const MWWorld::Ptr& itemPtr, int dragCount);
-        /* End of tes3mp addition */
-
-        /*
-            Start of tes3mp addition
-
-            (coop 0.52) Quick transfer from the inventory window into this container: same
-            server-approved path as a drag and drop
-        */
-        void dropQuickTransfer();
-        /* End of tes3mp addition */
+        bool isOnDragAndDrop(); // tes3mp addition (coop 0.52)
+        bool dragItemByPtr(const MWWorld::Ptr& itemPtr, int dragCount); // tes3mp addition (coop 0.52)
+        bool dropQuickTransfer(int index, SortFilterItemModel* sortModel, ItemModel* sourceModel, ItemView* sourceView,
+            std::size_t count); // tes3mp addition (coop 0.52)
     private:
         Misc::NotNullPtr<DragAndDrop> mDragAndDrop;
         Misc::NotNullPtr<ItemTransfer> mItemTransfer;
@@ -91,8 +69,6 @@ namespace MWGui
         MyGUI::Button* mDisposeCorpseButton;
         MyGUI::Button* mTakeButton;
         MyGUI::Button* mCloseButton;
-        /* tes3mp addition (coop 0.52) : quick transfers waiting for the server's reply */
-        int mPendingQuickTransfers = 0;
 
         void onItemSelected(int index);
         void onBackgroundSelected();

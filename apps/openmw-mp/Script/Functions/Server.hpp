@@ -253,7 +253,7 @@ public:
     static void SetServerPassword(const char *password) noexcept;
 
     /**
-    * \brief Set the maximum number of players (T108b). Players already connected stay; a new connection beyond it
+    * \brief Set the maximum number of players. Players already connected stay; a new connection beyond it
     *        is refused as "server full".
     *
     * \param maxPlayers The maximum number of players.

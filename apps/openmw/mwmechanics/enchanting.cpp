@@ -129,9 +129,9 @@ namespace MWMechanics
             to the server, causing the server to send back the player's inventory with the new item
             included
 
-            (coop 0.52 : le debut de ce bloc avait ete perdu dans la fusion : l'enregistrement
-            d'enchantement n'etait plus envoye, la quantite etait memorisee apres l'envoi de l'objet,
-            et l'objet etait aussi ajoute localement, en double de celui que renvoie le serveur)
+            The start of this block was lost in the merge (coop 0.52): the enchantment record
+            was no longer sent, the count was stored after the item was sent,
+            and the item was also added locally, duplicating the one the server sends back.
         */
         mwmp::Main::get().getNetworking()->getWorldstate()->sendEnchantmentRecord(enchantmentPtr);
 

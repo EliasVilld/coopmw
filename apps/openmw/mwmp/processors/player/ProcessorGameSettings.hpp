@@ -8,7 +8,8 @@
 #include "../PlayerProcessor.hpp"
 #include "../Main.hpp"
 #include "../Networking.hpp"
-#include "../MechanicsHelper.hpp"
+#include "../GameSettingsSync.hpp"
+#include "../ClientSettings.hpp"
 
 namespace mwmp
 {
@@ -24,8 +25,6 @@ namespace mwmp
 
         void Do(PlayerPacket &packet, BasePlayer *player) override
         {
-            static const int initialLogLevel = TimedLog::GetLevel();
-
             if (isLocal())
             {
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Received ID_GAME_SETTINGS");
@@ -45,28 +44,30 @@ namespace mwmp
                 if (player->enforcedLogLevel > -1)
                 {
                     LOG_APPEND(TimedLog::LOG_INFO, "- server is enforcing log level %i", player->enforcedLogLevel);
-                    TimedLog::SetLevel(player->enforcedLogLevel);
+                    ClientSettings::applyLogLevel(player->enforcedLogLevel);
                 }
-                else if (initialLogLevel != TimedLog::GetLevel())
+                else if (ClientSettings::logLevel() != TimedLog::GetLevel())
                 {
-                    LOG_APPEND(TimedLog::LOG_INFO, "- log level has been reset to initial value %i", initialLogLevel);
-                    TimedLog::SetLevel(initialLogLevel);
+                    // Not enforced: the player's level (multiplayer settings), which may have changed since
+                    LOG_APPEND(TimedLog::LOG_INFO, "- log level has been reset to the player's value %i",
+                        ClientSettings::logLevel());
+                    ClientSettings::applyLogLevel();
                 }
 
                 MWBase::Environment::get().getWorld()->setPhysicsFramerate(player->physicsFramerate);
 
-                // coop 0.52 : mods Lua purement client, autorises si le serveur n'envoie pas ce reglage. Cle propre a
-                // la coop : jamais recopiee dans les reglages d'OpenMW (elle finirait dans settings.cfg)
+                // Client-only Lua mods, allowed when the server does not send this setting. A key of the multiplayer
+                // client only: never copied into OpenMW's settings (it would end up in settings.cfg)
                 bool clientOnlyModsAllowed = true;
-                // P70: a setting the server no longer enforces goes back to the player's value
-                MechanicsHelper::restorePlayerGameSettings();
+                // A setting the server no longer enforces goes back to the player's value
+                GameSettingsSync::restorePlayerGameSettings();
                 for (auto setting : player->gameSettings)
                 {
                     if (setting.first == Networking::CLIENT_ONLY_MODS_SETTING)
                         clientOnlyModsAllowed = setting.second != "false" && setting.second != "0";
-                    if (MechanicsHelper::isCoopSetting(setting.first))
-                        continue; // lu dans player->gameSettings au besoin (MechanicsHelper::getCoopSetting)
-                    MechanicsHelper::applyServerGameSetting(setting.first, setting.second);
+                    if (GameSettingsSync::isCoopSetting(setting.first))
+                        continue; // read from player->gameSettings when needed (GameSettingsSync::getCoopSetting)
+                    GameSettingsSync::applyServerGameSetting(setting.first, setting.second);
                 }
                 Main::get().getNetworking()->applyClientOnlyModsPolicy(clientOnlyModsAllowed);
 

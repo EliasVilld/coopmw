@@ -25,10 +25,11 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ActorSync.hpp"
+#include "../mwmp/CombatSync.hpp"
 /* End of tes3mp addition */
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/difficultyscaling.hpp"
@@ -249,7 +250,7 @@ namespace MWClass
 
             Ignore hit calculations on this client from DedicatedPlayers and DedicatedActors
         */
-        if (mwmp::PlayerList::isDedicatedPlayer(ptr) || mwmp::Main::get().getCellController()->isDedicatedActor(ptr))
+        if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr) || mwmp::Main::get().getCellController()->isDedicatedActor(ptr))
         {
             return false;
         }
@@ -317,14 +318,14 @@ namespace MWClass
             hit position and target. This has to happen before the failed-hit branch so a
             successful hit remains marked as successful until onHit records its damage.
         */
-        mwmp::Attack* localAttack = MechanicsHelper::getLocalAttack(ptr);
+        mwmp::Attack* localAttack = mwmp::CombatSync::getLocalAttack(ptr);
 
         if (localAttack)
         {
             localAttack->isHit = true;
             localAttack->success = success;
-            localAttack->hitPosition = MechanicsHelper::getPositionFromVector(hitPosition);
-            MechanicsHelper::assignAttackTarget(localAttack, victim);
+            localAttack->hitPosition = mwmp::ActorSync::getPositionFromVector(hitPosition);
+            mwmp::CombatSync::assignAttackTarget(localAttack, victim);
         }
         /* End of tes3mp addition */
 
@@ -404,7 +405,7 @@ namespace MWClass
                 Track whether the strike enchantment is successful for attacks by the
                 LocalPlayer or LocalActors
             */
-            mwmp::Attack *localAttack = MechanicsHelper::getLocalAttack(ptr);
+            mwmp::Attack *localAttack = mwmp::CombatSync::getLocalAttack(ptr);
             bool appliedEnchantment = MWMechanics::applyOnStrikeEnchantment(ptr, victim, weapon, hitPosition);
 
             if (localAttack)
@@ -466,13 +467,13 @@ namespace MWClass
             // First handle the attacked actor
             if (!stats.getHitAttemptActor().isSet()
                 && (statsAttacker.getAiSequence().isInCombat(ptr) || attacker == MWMechanics::getPlayer()
-                    || mwmp::PlayerList::isDedicatedPlayer(attacker)) && !MechanicsHelper::isTeamMember(attacker, ptr)) // tes3mp change (coop 0.52, P116)
+                    || mwmp::PlayerRegistry::isDedicatedPlayer(attacker)) && !mwmp::CombatSync::isTeamMember(attacker, ptr)) // tes3mp change (coop 0.52)
                 stats.setHitAttemptActor(attacker.getCellRef().getRefNum());
 
             // Next handle the attacking actor
             if (!statsAttacker.getHitAttemptActor().isSet()
                 && (statsAttacker.getAiSequence().isInCombat(ptr) || attacker == MWMechanics::getPlayer()
-                    || mwmp::PlayerList::isDedicatedPlayer(attacker)) && !MechanicsHelper::isTeamMember(ptr, attacker)) // tes3mp change (coop 0.52, P116)
+                    || mwmp::PlayerRegistry::isDedicatedPlayer(attacker)) && !mwmp::CombatSync::isTeamMember(ptr, attacker)) // tes3mp change (coop 0.52)
                 statsAttacker.setHitAttemptActor(ptr.getCellRef().getRefNum());
 
             /* End of tes3mp change (minor)*/
@@ -538,7 +539,7 @@ namespace MWClass
 
             If the victim was a LocalActor who died, record their attacker as the killer
         */
-        mwmp::Attack *localAttack = MechanicsHelper::getLocalAttack(attacker);
+        mwmp::Attack *localAttack = mwmp::CombatSync::getLocalAttack(attacker);
 
         if (localAttack)
         {
@@ -546,7 +547,7 @@ namespace MWClass
             localAttack->damage = attackDamage;
             localAttack->knockdown = getCreatureStats(ptr).getKnockedDown();
 
-            MechanicsHelper::assignAttackTarget(localAttack, ptr);
+            mwmp::CombatSync::assignAttackTarget(localAttack, ptr);
 
             localAttack->shouldSend = true;
 
@@ -562,7 +563,7 @@ namespace MWClass
             if (getCreatureStats(ptr).isDead())
             {
                 auto* la = mwmp::Main::get().getCellController()->getLocalActor(ptr);
-                if (la) la->killer = MechanicsHelper::getTarget(attacker);
+                if (la) la->killer = mwmp::ActorSync::getTarget(attacker);
                 else Log(Debug::Warning) << "creature.cpp: getLocalActor returned nullptr for " << ptr.getCellRef().getRefId();
             }
         }

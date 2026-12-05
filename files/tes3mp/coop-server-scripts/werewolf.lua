@@ -1,4 +1,4 @@
--- Werewolf robe (P19) for TES3MP 0.8.1.
+-- Werewolf robe for TES3MP 0.8.1.
 -- The "WerewolfRobe" is a technical item the game adds during the transformation and removes when changing back.
 -- A player disconnecting as a werewolf was saved with the robe; on reconnection, the replayed transformation added a
 -- second one and changing back removed only one: a robe stayed in the inventory.

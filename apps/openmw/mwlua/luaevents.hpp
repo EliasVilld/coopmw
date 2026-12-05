@@ -6,7 +6,7 @@
 
 #include <components/esm3/cellref.hpp> // defines RefNum that is used as a unique id
 
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the events
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52): origin of the events
 
 struct lua_State;
 
@@ -40,14 +40,14 @@ namespace MWLua
         {
             std::string mEventName;
             std::string mEventData;
-            unsigned char mMpOrigin = mwmp::LuaHooks::currentOrigin(); // tes3mp addition (coop 0.52, P28)
+            unsigned char mMpOrigin = mwmp::LuaHooks::currentOrigin(); // tes3mp addition (coop 0.52)
         };
         struct Local
         {
             ESM::RefNum mDest;
             std::string mEventName;
             std::string mEventData;
-            unsigned char mMpOrigin = mwmp::LuaHooks::currentOrigin(); // tes3mp addition (coop 0.52, P28)
+            unsigned char mMpOrigin = mwmp::LuaHooks::currentOrigin(); // tes3mp addition (coop 0.52)
         };
 
         void addGlobalEvent(Global event) { mNewGlobalEventBatch.push_back(std::move(event)); }

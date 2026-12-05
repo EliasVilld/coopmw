@@ -18,6 +18,8 @@ BaseActorList writeActorList;
 BaseActor tempActor;
 const BaseActor emptyActor = {};
 std::vector<ESM::ActiveEffect> storedActorActiveEffects;
+static int storedActorActiveTimestampDay = 0;
+static double storedActorActiveTimestampHour = 0;
 
 static std::string tempCellDescription;
 
@@ -248,6 +250,24 @@ const char* ActorFunctions::GetActorSpellsActiveDisplayName(unsigned int actorIn
 bool ActorFunctions::GetActorSpellsActiveStackingState(unsigned int actorIndex, unsigned int spellIndex) noexcept
 {
     return readActorList->baseActors.at(actorIndex).spellsActiveChanges.activeSpells.at(spellIndex).isStackingSpell;
+}
+
+int ActorFunctions::GetActorSpellsActiveTimestampDay(unsigned int actorIndex, unsigned int spellIndex) noexcept
+{
+    if (actorIndex >= readActorList->baseActors.size()
+        || spellIndex >= readActorList->baseActors[actorIndex].spellsActiveChanges.activeSpells.size())
+        return 0;
+
+    return readActorList->baseActors[actorIndex].spellsActiveChanges.activeSpells[spellIndex].timestampDay;
+}
+
+double ActorFunctions::GetActorSpellsActiveTimestampHour(unsigned int actorIndex, unsigned int spellIndex) noexcept
+{
+    if (actorIndex >= readActorList->baseActors.size()
+        || spellIndex >= readActorList->baseActors[actorIndex].spellsActiveChanges.activeSpells.size())
+        return 0;
+
+    return readActorList->baseActors[actorIndex].spellsActiveChanges.activeSpells[spellIndex].timestampHour;
 }
 
 unsigned int ActorFunctions::GetActorSpellsActiveEffectCount(unsigned int actorIndex, unsigned int spellIndex) noexcept
@@ -500,10 +520,20 @@ void ActorFunctions::AddActorSpellActive(const char* spellId, const char* displa
     spell.isStackingSpell = stackingState;
     spell.params.mDisplayName = displayName;
     spell.params.mEffects = storedActorActiveEffects;
+    spell.timestampDay = storedActorActiveTimestampDay;
+    spell.timestampHour = storedActorActiveTimestampHour;
 
     tempActor.spellsActiveChanges.activeSpells.push_back(spell);
 
     storedActorActiveEffects.clear();
+    storedActorActiveTimestampDay = 0;
+    storedActorActiveTimestampHour = 0;
+}
+
+void ActorFunctions::SetActorSpellActiveTimestamp(int day, double hour) noexcept
+{
+    storedActorActiveTimestampDay = day;
+    storedActorActiveTimestampHour = hour;
 }
 
 void ActorFunctions::AddActorSpellActiveEffect(int effectId, double magnitude, double duration, double timeLeft, int arg) noexcept

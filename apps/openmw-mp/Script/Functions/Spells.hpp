@@ -18,12 +18,15 @@
     {"AddSpell",                         SpellFunctions::AddSpell},\
     {"AddSpellActive",                   SpellFunctions::AddSpellActive},\
     {"AddSpellActiveEffect",             SpellFunctions::AddSpellActiveEffect},\
+    {"SetSpellActiveTimestamp",          SpellFunctions::SetSpellActiveTimestamp},\
     {"AddCooldownSpell",                 SpellFunctions::AddCooldownSpell},\
     \
     {"GetSpellId",                       SpellFunctions::GetSpellId},\
     {"GetSpellsActiveId",                SpellFunctions::GetSpellsActiveId},\
     {"GetSpellsActiveDisplayName",       SpellFunctions::GetSpellsActiveDisplayName},\
     {"GetSpellsActiveStackingState",     SpellFunctions::GetSpellsActiveStackingState},\
+    {"GetSpellsActiveTimestampDay",      SpellFunctions::GetSpellsActiveTimestampDay},\
+    {"GetSpellsActiveTimestampHour",     SpellFunctions::GetSpellsActiveTimestampHour},\
     {"GetSpellsActiveEffectCount",       SpellFunctions::GetSpellsActiveEffectCount},\
     {"GetSpellsActiveEffectId",          SpellFunctions::GetSpellsActiveEffectId},\
     {"GetSpellsActiveEffectArg",         SpellFunctions::GetSpellsActiveEffectArg},\
@@ -175,6 +178,18 @@ public:
     static void AddSpellActiveEffect(unsigned short pid, int effectId, double magnitude, double duration, double timeLeft, int arg) noexcept;
 
     /**
+    * \brief Set the timestamp of the next active spell that will be added to a player: the game time of the
+    *        instance's addition, chosen by the client that added it and sent with its removal. It identifies the
+    *        instance, so that a removal reaches exactly that one. Without it, the timestamp is day 0, hour 0.
+    *
+    * \param pid The player ID whose spells active changes should be used.
+    * \param day The day of the timestamp.
+    * \param hour The hour of the timestamp.
+    * \return void
+    */
+    static void SetSpellActiveTimestamp(unsigned short pid, int day, double hour) noexcept;
+
+    /**
     * \brief Add a new cooldown spell to the cooldown changes for a player.
     *
     * \param pid The player ID whose cooldown changes should be used.
@@ -220,6 +235,26 @@ public:
     * \return The spell stacking state.
     */
     static bool GetSpellsActiveStackingState(unsigned short pid, unsigned int index) noexcept;
+
+    /**
+    * \brief Get the timestamp day of the spell at a certain index in a player's latest spells active changes
+    *        (see SetSpellActiveTimestamp).
+    *
+    * \param pid The player ID whose spells active changes should be used.
+    * \param index The index of the spell.
+    * \return The timestamp day.
+    */
+    static int GetSpellsActiveTimestampDay(unsigned short pid, unsigned int index) noexcept;
+
+    /**
+    * \brief Get the timestamp hour of the spell at a certain index in a player's latest spells active changes
+    *        (see SetSpellActiveTimestamp).
+    *
+    * \param pid The player ID whose spells active changes should be used.
+    * \param index The index of the spell.
+    * \return The timestamp hour.
+    */
+    static double GetSpellsActiveTimestampHour(unsigned short pid, unsigned int index) noexcept;
 
     /**
     * \brief Get the number of effects at an index in a player's latest spells active changes.

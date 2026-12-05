@@ -1,0 +1,99 @@
+#include <chrono>
+#include <map>
+
+#include <components/openmw-mp/TimedLog.hpp>
+#include <components/openmw-mp/Utils.hpp>
+
+#include "../mwbase/environment.hpp"
+#include "../mwbase/mechanicsmanager.hpp"
+#include "../mwbase/world.hpp"
+#include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/creaturestats.hpp"
+#include "../mwworld/cellstore.hpp"
+#include "../mwworld/class.hpp"
+
+#include "ActorList.hpp"
+#include "ActorSync.hpp"
+#include "AiSync.hpp"
+#include "CellController.hpp"
+#include "LocalActor.hpp"
+#include "LocalPlayer.hpp"
+#include "Main.hpp"
+#include "Networking.hpp"
+
+using namespace mwmp;
+
+namespace
+{
+    // Last "stop combat" sent per copied actor (sendStopCombat, at most one per second)
+    std::map<ESM::RefNum, std::chrono::steady_clock::time_point> sStopCombatLastSent;
+}
+
+bool mwmp::AiSync::isAIEnabled()
+{
+    return mwmp::Main::isConnected() || MWBase::Environment::get().getMechanicsManager()->isAIActive();
+}
+
+bool mwmp::AiSync::isAIRunHere(const MWWorld::Ptr& ptr)
+{
+    if (!mwmp::Main::isConnected())
+        return true;
+    return mwmp::Main::get().getCellController()->isLocalActor(ptr);
+}
+
+bool mwmp::AiSync::isAIToggleBlocked()
+{
+    if (!mwmp::Main::isConnected())
+        return false;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "AI toggling is not available in coop");
+    return true;
+}
+
+void mwmp::AiSync::sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr& target)
+{
+    if (!mwmp::Main::isConnected() || actor.isEmpty() || target.isEmpty() || !actor.isInCell()
+        || !mwmp::Main::get().getLocalPlayer()->isLoggedIn()
+        || !mwmp::Main::get().getCellController()->isLocalActor(actor))
+        return;
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(actor, target, mwmp::BaseActorList::COMBAT);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI start combat of %s against %s",
+        actor.getCellRef().getRefId().toDebugString().c_str(), target.getCellRef().getRefId().toDebugString().c_str());
+    actorList->sendAiActors();
+}
+
+void mwmp::AiSync::sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat)
+{
+    if (actor.isEmpty() || !actor.isInCell() || !mwmp::Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    if (!wasInCombat)
+    {
+        if (!mwmp::Main::get().getCellController()->isDedicatedActor(actor))
+            return;
+        const auto now = std::chrono::steady_clock::now();
+        auto& last = sStopCombatLastSent[actor.getCellRef().getRefNum()];
+        if (now - last < std::chrono::seconds(1))
+            return;
+        last = now;
+    }
+    mwmp::BaseActor baseActor;
+    baseActor.refNum = actor.getCellRef().getMpRefNum();
+    baseActor.mpNum = actor.getCellRef().getMpNum();
+    baseActor.aiAction = mwmp::BaseActorList::COMBAT;
+    baseActor.hasAiTarget = false;
+
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(baseActor);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI stop combat about %s %i-%i",
+        actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum);
+    actorList->sendAiActors();
+}
+
+void mwmp::AiSync::reset()
+{
+    sStopCombatLastSent.clear();
+}

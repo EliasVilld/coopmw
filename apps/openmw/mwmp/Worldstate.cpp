@@ -21,9 +21,9 @@
 #include "Main.hpp"
 #include "LocalPlayer.hpp"
 #include "Networking.hpp"
-#include "PlayerList.hpp"
+#include "PlayerRegistry.hpp"
 #include "DedicatedPlayer.hpp"
-#include "RecordHelper.hpp"
+#include "RecordStore.hpp"
 #include "CellController.hpp"
 
 using namespace mwmp;
@@ -60,7 +60,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- spell record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::POTION)
@@ -72,7 +72,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- potion record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::ENCHANTMENT)
@@ -84,7 +84,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- enchantment record %s, %i\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mData.mType,
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::CREATURE)
@@ -96,7 +96,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- creature record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::NPC)
@@ -108,7 +108,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- NPC record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::ARMOR)
@@ -120,7 +120,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- armor record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::BOOK)
@@ -132,7 +132,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- book record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::CLOTHING)
@@ -144,7 +144,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- clothing record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::MISCELLANEOUS)
@@ -156,7 +156,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- miscellaneous record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::WEAPON)
@@ -168,7 +168,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- weapon record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::CONTAINER)
@@ -180,7 +180,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- container record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::DOOR)
@@ -192,7 +192,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- door record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::ACTIVATOR)
@@ -204,7 +204,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- activator record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::STATIC)
@@ -216,7 +216,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- static record %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::INGREDIENT)
@@ -228,7 +228,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- ingredient record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::APPARATUS)
@@ -240,7 +240,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- apparatus record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::LOCKPICK)
@@ -252,7 +252,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- lockpick record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::PROBE)
@@ -264,7 +264,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- probe record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::REPAIR)
@@ -276,7 +276,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- repair record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::LIGHT)
@@ -288,7 +288,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- light record %s, %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(), record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::CELL)
@@ -300,7 +300,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- cell record %s\n-- baseId is %s", record.data.mName.c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::SCRIPT)
@@ -312,7 +312,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- script record %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::BODYPART)
@@ -324,7 +324,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- bodypart record %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::SOUND)
@@ -336,7 +336,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- sound record %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
     else if (recordsType == mwmp::RECORD_TYPE::GAMESETTING)
@@ -348,7 +348,7 @@ void Worldstate::addRecords()
             LOG_APPEND(TimedLog::LOG_INFO, "- gameSetting record %s\n-- baseId is %s", record.data.mId.getRefIdString().c_str(),
                 hasBaseId ? record.baseId.c_str() : "empty");
 
-            RecordHelper::overrideRecord(record);
+            RecordStore::overrideRecord(record);
         }
     }
 }
@@ -497,21 +497,21 @@ void Worldstate::resetCells(std::vector<ESM::Cell>* cells)
         {
             if (world->isCellActive(cell))
             {
-                playersInCell = mwmp::PlayerList::getPlayersInCell(cell);
+                playersInCell = mwmp::PlayerRegistry::getPlayersInCell(cell);
 
                 // If there are any DedicatedPlayers in this cell, also move them to the temporary holding interior cell
                 if (!playersInCell.empty())
                 {
                     for (RakNet::RakNetGUID otherGuid : playersInCell)
                     {
-                        DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::getPlayer(otherGuid);
+                        DedicatedPlayer* dedicatedPlayer = mwmp::PlayerRegistry::getPlayer(otherGuid);
                         dedicatedPlayer->cell = ESM::Cell{};
                         dedicatedPlayer->setCell();
                     }
                 }
 
                 // Change to temporary holding interior cell
-                world->changeToInteriorCell(RecordHelper::getPlaceholderInteriorCellName(), playerPos, true, true);
+                world->changeToInteriorCell(RecordStore::getPlaceholderInteriorCellName(), playerPos, true, true);
 
                 mwmp::Main::get().getCellController()->uninitializeCells();
                 world->unloadActiveCells();
@@ -524,7 +524,7 @@ void Worldstate::resetCells(std::vector<ESM::Cell>* cells)
 
         for (RakNet::RakNetGUID otherGuid : playersInCell)
         {
-            DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::getPlayer(otherGuid);
+            DedicatedPlayer* dedicatedPlayer = mwmp::PlayerRegistry::getPlayer(otherGuid);
             dedicatedPlayer->cell = cell;
             dedicatedPlayer->setCell();
         }
@@ -599,18 +599,18 @@ void Worldstate::sendMapExplored(int cellX, int cellY, const std::vector<char>& 
     getNetworking()->getWorldstatePacket(ID_WORLD_MAP)->Send();
 }
 
-// coop 0.52 (P35) : bloc 0.8.1 de mwrender/globalmap.cpp perdu a la fusion, ramene ici. GlobalMap::exploreCell
-// enregistre la cellule de chaque tuile, indexee par ses coordonnees dans l'image de la carte
+// 0.8.1 block of mwrender/globalmap.cpp, lost in the merge and brought back here. GlobalMap::exploreCell
+// records the cell of each tile, indexed by its coordinates in the map image
 void Worldstate::trackMapTile(int imageX, int imageY, int cellX, int cellY)
 {
-    // P38 : pas avant la connexion au compte (le client traverse la cellule 0, 0 avant d'etre place par le serveur)
+    // Not before logging in (the client goes through cell 0, 0 before the server places it)
     if (!mwmp::Main::get().getLocalPlayer()->isLoggedIn())
         return;
     mapTileCells[{ imageX, imageY }] = { cellX, cellY };
 }
 
-// GlobalMap::copyResult : la tuile vient d'etre copiee dans l'image de la carte. L'envoyer au serveur si elle
-// correspond a une cellule connue, pas encore exploree par ce client, et qui n'est pas une cellule sauvage
+// GlobalMap::copyResult: the tile has just been copied into the map image. Send it to the server if it
+// matches a known cell, not explored yet by this client, and not a wilderness cell
 void Worldstate::onMapTileCopied(int imageX, int imageY, const osg::Image& image)
 {
     auto found = mapTileCells.find({ imageX, imageY });

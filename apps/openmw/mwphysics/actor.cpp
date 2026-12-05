@@ -10,7 +10,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 /* End of tes3mp addition */
 #include <components/debug/debuglog.hpp>
 #include <components/misc/convert.hpp>
@@ -24,7 +24,7 @@
 #include "mtphysics.hpp"
 #include "trace.h"
 
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ActorSync.hpp"
 
 #include <cmath>
 
@@ -124,9 +124,9 @@ namespace MWPhysics
         }
 
         addCollisionMask(getCollisionMask());
-        // tes3mp addition (coop 0.52, bloc 0.8.1 perdu, P64) : le serveur peut couper la collision des joueurs ou des
-        // acteurs (ID_WORLD_COLLISION_OVERRIDE)
-        if (MechanicsHelper::isActorCollisionDisabled(mPtr))
+        // tes3mp addition (coop 0.52): the server can turn off the collision of players or
+        // actors (ID_WORLD_COLLISION_OVERRIDE); 0.8.1 block lost in the merge
+        if (mwmp::ActorSync::isActorCollisionDisabled(mPtr))
             enableCollisionBody(false);
         updateCollisionObjectPositionUnsafe();
     }

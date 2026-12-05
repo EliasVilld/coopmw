@@ -24,17 +24,17 @@ namespace mwmp
                 switch(player->guiMessageBox.type)
                 {
                     case BasePlayer::GUIMessageBox::MessageBox:
-                        Main::get().getGUIController()->showMessageBox(player->guiMessageBox);
+                        Main::get().getGuiController()->showMessageBox(player->guiMessageBox);
                         break;
                     case BasePlayer::GUIMessageBox::CustomMessageBox:
-                        Main::get().getGUIController()->showCustomMessageBox(player->guiMessageBox);
+                        Main::get().getGuiController()->showCustomMessageBox(player->guiMessageBox);
                         break;
                     case BasePlayer::GUIMessageBox::InputDialog:
                     case BasePlayer::GUIMessageBox::PasswordDialog:
-                        Main::get().getGUIController()->showInputBox(player->guiMessageBox);
+                        Main::get().getGuiController()->showInputBox(player->guiMessageBox);
                         break;
                     case BasePlayer::GUIMessageBox::ListBox:
-                        Main::get().getGUIController()->showDialogList(player->guiMessageBox);
+                        Main::get().getGuiController()->showDialogList(player->guiMessageBox);
                         break;
                 }
             }

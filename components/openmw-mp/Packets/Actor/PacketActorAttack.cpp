@@ -66,7 +66,8 @@ void PacketActorAttack::Actor(BaseActor &actor, bool send)
     }
     else if (!send)
     {
-        // coop 0.52 : these fields are not on the wire without a hit; don't keep the previous hit's values
+        // tes3mp change (coop 0.52): these fields are not on the wire without a hit; don't keep the previous
+        // hit's values
         actor.attack.damage = 0;
         actor.attack.block = false;
         actor.attack.knockdown = false;

@@ -5,7 +5,8 @@
 
 namespace mwmp
 {
-    // T108c (protocol 13): message of the coop channel, between a client and the server scripts (BasePlayer::coopChannel).
+    // Since protocol 13: message of the coop channel, between a client and the server scripts
+    // (BasePlayer::coopChannel).
     // Layout: RakString channel, RakString sender, RakString payload. A field over its bound makes the packet invalid
     // (dropped), never truncated
     class PacketCoopChannel : public PlayerPacket

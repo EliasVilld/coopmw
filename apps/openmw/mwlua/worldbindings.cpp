@@ -87,7 +87,7 @@ namespace MWLua
             if (hours <= 0.0f)
                 throw std::runtime_error("Time may only be advanced forward");
 
-            if (mwmp::LuaHooks::isTimeChangeBlocked("world.advanceTime")) return; // tes3mp addition (coop 0.52, P69): time is set by the server
+            if (mwmp::LuaHooks::isTimeChangeBlocked("world.advanceTime")) return; // tes3mp addition (coop 0.52): time is set by the server
 
             context.mLuaManager->addAction([world, hours] {
                 world->advanceTime(hours);
@@ -96,11 +96,11 @@ namespace MWLua
         };
 
         api["setGameTimeScale"] = [timeManager](const FiniteFloat scale) {
-            if (mwmp::LuaHooks::isTimeChangeBlocked("world.setGameTimeScale")) return; // tes3mp addition (coop 0.52, P69): sent by the server (ID_WORLD_TIME)
+            if (mwmp::LuaHooks::isTimeChangeBlocked("world.setGameTimeScale")) return; // tes3mp addition (coop 0.52): sent by the server (ID_WORLD_TIME)
             timeManager->setGameTimeScale(scale);
         };
         api["setSimulationTimeScale"] = [context, timeManager](const FiniteFloat scale) {
-            if (mwmp::LuaHooks::isTimeChangeBlocked("world.setSimulationTimeScale")) return; // tes3mp addition (coop 0.52, P71): one client's speed would desync its actors
+            if (mwmp::LuaHooks::isTimeChangeBlocked("world.setSimulationTimeScale")) return; // tes3mp addition (coop 0.52): one client's speed would desync its actors
             context.mLuaManager->addAction([scale, timeManager] { timeManager->setSimulationTimeScale(scale); });
         };
 

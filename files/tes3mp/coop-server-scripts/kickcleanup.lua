@@ -1,8 +1,8 @@
--- A kicked player goes through the regular disconnection path (T77: T66-2, P131, replaces the P119 cell cleanup),
+-- A kicked player goes through the regular disconnection path (this replaces an earlier cell cleanup on kick),
 -- for TES3MP 0.8.1. A deliberate difference from 0.8.1, where BasePlayer:Kick() (used by /kick, the state spam check
--- and the gym's /gymkick) logs the player out first, so that OnPlayerDisconnect skips everything: no save, cells and
--- region kept (P119), custom OnPlayerDisconnect handlers never run (coop handlers keep the pid: Lua state host,
--- coop channel, P131), Players[pid] never cleared.
+-- and the test tools' kick command) logs the player out first, so that OnPlayerDisconnect skips everything: no save,
+-- cells and region kept loaded, custom OnPlayerDisconnect handlers never run (coop handlers keep the pid: Lua state
+-- host, coop channel), Players[pid] never cleared.
 -- Kick() now runs the original OnPlayerDisconnect while the player is still logged in ("has left", validators, save,
 -- cells, region, handlers, Players[pid] = nil), then the 0.8.1 Kick. The engine's own OnPlayerDisconnect for that pid
 -- comes later (notification or lost connection): it is skipped once, so nothing runs twice.

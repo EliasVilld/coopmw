@@ -29,8 +29,8 @@
 */
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
-#include "../mwmp/GUIController.hpp"
-#include "../mwmp/GUI/GUIWidgets.hpp"
+#include "../mwmp/GuiController.hpp"
+#include "../mwmp/GUI/Widgets.hpp"
 /* End of tes3mp addition */
 
 #include <components/debug/debuglog.hpp>
@@ -256,7 +256,7 @@ namespace MWGui
         SpellView::registerComponents();
         Gui::registerAllWidgets();
         LuaUi::registerAllWidgets();
-        mwmp::registerWidgets(); // tes3mp addition (coop 0.52, F10): MWNet-Coop widgets for layouts
+        mwmp::gui::registerWidgets(); // tes3mp addition (coop 0.52): project widgets for layouts
 
         MyGUI::FactoryManager::getInstance().registerFactory<MWGui::Controllers::ControllerFollowMouse>("Controller");
 
@@ -682,7 +682,7 @@ namespace MWGui
             the box highlighted but unable to receive printable characters.
         */
         const bool chatEditing = mwmp::Main::isInitialized()
-            && mwmp::Main::get().getGUIController()->getChatEditState();
+            && mwmp::Main::get().getGuiController()->getChatEditState();
         if (gameMode && !chatEditing)
             setKeyFocusWidget(nullptr);
         /* End of tes3mp addition */
@@ -765,7 +765,7 @@ namespace MWGui
                     Pass the GuiMode further on to the multiplayer-specific GUI controller
                 */
                 if (mwmp::Main::isInitialized())
-                    mwmp::Main::get().getGUIController()->WM_UpdateVisible(mode);
+                    mwmp::Main::get().getGuiController()->WM_UpdateVisible(mode);
                 /* End of tes3mp addition */
                 break;
         }

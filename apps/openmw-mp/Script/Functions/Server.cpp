@@ -179,6 +179,9 @@ void ServerFunctions::SetScriptErrorIgnoringState(bool state) noexcept
 
 void ServerFunctions::SetRuleString(const char *key, const char *value) noexcept
 {
+    // tes3mp change (coop 0.52): the free "description" rule is also given in our answer to pings (server browser)
+    if (std::string(key) == "description")
+        mwmp::Networking::getPtr()->setDescription(value);
     auto mc = mwmp::Networking::getPtr()->getMasterClient();
     if (mc)
         mc->SetRuleString(key, value);

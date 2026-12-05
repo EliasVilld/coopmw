@@ -22,9 +22,10 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ActorSync.hpp"
+#include "../mwmp/CombatSync.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -150,7 +151,7 @@ namespace MWMechanics
 
         auto& prng = MWBase::Environment::get().getWorld()->getPrng();
         // tes3mp change: the attacker's client rolls the block and sends it, a remote attacker's result is applied here
-        if (MechanicsHelper::resolveBlock(attacker, Misc::Rng::roll0to99(prng) < x))
+        if (mwmp::CombatSync::resolveBlock(attacker, Misc::Rng::roll0to99(prng) < x))
         {
             MWBase::SoundManager* sndMgr = MWBase::Environment::get().getSoundManager();
             const ESM::RefId skill = shield->getClass().getEquipmentSkill(*shield);
@@ -248,10 +249,10 @@ namespace MWMechanics
             If fired by LocalPlayers and LocalActors, get the associated LocalAttack and set its type
             to RANGED while also marking it as a hit
         */
-        if (mwmp::PlayerList::isDedicatedPlayer(attacker) || mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
+        if (mwmp::PlayerRegistry::isDedicatedPlayer(attacker) || mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
             return;
 
-        mwmp::Attack *localAttack = MechanicsHelper::getLocalAttack(attacker);
+        mwmp::Attack *localAttack = mwmp::CombatSync::getLocalAttack(attacker);
 
         if (localAttack)
         {
@@ -369,7 +370,7 @@ namespace MWMechanics
         */
         else if (localAttack)
         {
-            localAttack->hitPosition = MechanicsHelper::getPositionFromVector(hitPosition);
+            localAttack->hitPosition = mwmp::ActorSync::getPositionFromVector(hitPosition);
             localAttack->shouldSend = true;
         }
         /* End of tes3mp addition */
@@ -845,14 +846,14 @@ namespace MWMechanics
     bool friendlyHit(const MWWorld::Ptr& attacker, const MWWorld::Ptr& target, bool complain)
     {
         const MWWorld::Ptr& player = getPlayer();
-        // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : coups amis aussi pour les joueurs distants
-        if (attacker != player && !mwmp::PlayerList::isDedicatedPlayer(attacker))
+        // tes3mp change (coop 0.52): friendly hits for remote players too (0.8.1 block lost in the merge)
+        if (attacker != player && !mwmp::PlayerRegistry::isDedicatedPlayer(attacker))
             return false;
 
         std::set<MWWorld::Ptr> followersAttacker;
         MWBase::Environment::get().getMechanicsManager()->getActorsSidingWith(attacker, followersAttacker);
-        // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : aussi quand l'attaquant est du cote de la cible (compagnon
-        // d'un autre joueur, allie au joueur local), pour que ce compagnon pardonne
+        // tes3mp change (coop 0.52): also when the attacker sides with the target (another player's
+        // companion, allied with the local player), so that this companion forgives
         std::set<MWWorld::Ptr> followersTarget;
         MWBase::Environment::get().getMechanicsManager()->getActorsSidingWith(target, followersTarget);
         if (followersAttacker.find(target) == followersAttacker.end()
@@ -863,7 +864,7 @@ namespace MWMechanics
         if (statsTarget.getAiSequence().isInCombat())
             return true;
         statsTarget.friendlyHit();
-        // tes3mp change (coop 0.52, P64) : plus de coups amis toleres qu'en solo (8 au lieu de 4), comme en 0.8.1
+        // tes3mp change (coop 0.52): more friendly hits tolerated than in single player (8 instead of 4), as in 0.8.1
         if (statsTarget.getFriendlyHits() >= 8)
             return false;
 

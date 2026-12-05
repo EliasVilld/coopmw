@@ -30,11 +30,13 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/DedicatedPlayer.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
-#include "../mwmp/Crime.hpp" // tes3mp addition (coop 0.52, P129)
+#include "../mwmp/ActorSync.hpp"
+#include "../mwmp/AiSync.hpp"
+#include "../mwmp/CombatSync.hpp"
+#include "../mwmp/CrimeSync.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/ObjectList.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
@@ -231,7 +233,7 @@ namespace
 
                     Send PlayerInventory packets that replace the original gem with the new one
 
-                    (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                    Restored from 0.8.1, lost in the merge (coop 0.52).
                 */
                 const bool isLocalPlayerGem = caster == MWMechanics::getPlayer();
                 if (isLocalPlayerGem)
@@ -420,9 +422,9 @@ namespace MWMechanics
 
                 controls.mChanged = false;
             }
-            // tes3mp addition (coop 0.52, bloc perdu dans la fusion) : debut et fin d'attaque du joueur envoyes
+            // tes3mp addition (coop 0.52): start and end of the player's attack sent (block lost in the merge)
             if (isPlayer)
-                MechanicsHelper::updatePlayerAttack(ptr, stats.getAttackingOrSpell());
+                mwmp::CombatSync::updatePlayerAttack(ptr, stats.getAttackingOrSpell());
             // For the player we don't need to copy these values to Lua because mwinput doesn't change them.
             // All handling of these player controls was moved from C++ to a built-in Lua script.
             if (!isPlayer)
@@ -767,7 +769,7 @@ namespace MWMechanics
 
                 Make aggressive actors initiate combat with DedicatedPlayers
             */
-            else if (mwmp::PlayerList::isDedicatedPlayer(actor2))
+            else if (mwmp::PlayerRegistry::isDedicatedPlayer(actor2))
             {
                 aggressive = MWBase::Environment::get().getMechanicsManager()->isAggressive(actor1, actor2);
             }
@@ -871,8 +873,8 @@ namespace MWMechanics
 
                     if (isDamageEffect)
                     {
-                        // tes3mp addition (coop 0.52, d'apres 0.8.1) : le lanceur est le tueur d'un joueur ou acteur local
-                        MechanicsHelper::recordKiller(creature, caster);
+                        // tes3mp addition (coop 0.52): the caster is the killer of a local player or actor (as in 0.8.1)
+                        mwmp::ActorSync::recordKiller(creature, caster);
                         if (caster.getClass().isNpc() && caster.getClass().getNpcStats(caster).isWerewolf())
                             caster.getClass().getNpcStats(caster).addWerewolfKill();
                         if (caster == player || playerFollowers.find(caster) != playerFollowers.end())
@@ -1102,7 +1104,7 @@ namespace MWMechanics
             equip their light-emitting items, so additional conditions have been
             added for them
         */
-        if (!isPlayer && !mwmp::PlayerList::isDedicatedPlayer(ptr) && !mwmp::Main::get().getCellController()->isDedicatedActor(ptr))
+        if (!isPlayer && !mwmp::PlayerRegistry::isDedicatedPlayer(ptr) && !mwmp::Main::get().getCellController()->isDedicatedActor(ptr))
         {
             auto torchIter = std::find_if(std::begin(inventoryStore), std::end(inventoryStore), [&](auto entry) {
                 return entry.getType() == ESM::Light::sRecordId && entry.getClass().canBeEquipped(entry, ptr).first;
@@ -1225,8 +1227,8 @@ namespace MWMechanics
             {
                 static const int iCrimeThresholdMultiplier
                     = esmStore.get<ESM::GameSetting>().find("iCrimeThresholdMultiplier")->mValue.getInteger();
-                // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : pas d'attaque pour la prime si le joueur est mort
-                // depuis la derniere tentative d'arrestation
+                // tes3mp change (coop 0.52): no attack for the bounty if the player has died since the last arrest
+                // attempt (0.8.1 block lost in the merge)
                 if (playerStats.getBounty() >= cutoff * iCrimeThresholdMultiplier
                     && !mwmp::Main::get().getLocalPlayer()->diedSinceArrestAttempt)
                 {
@@ -1238,7 +1240,7 @@ namespace MWMechanics
                 else
                 {
                     creatureStats.getAiSequence().stack(AiPursue(player), ptr);
-                    mwmp::Crime::onPursuit(ptr, player, playerStats.getBounty()); // tes3mp addition (coop 0.52, T83-4)
+                    mwmp::CrimeSync::onPursuit(ptr, player, playerStats.getBounty()); // tes3mp addition (coop 0.52)
                 }
                 creatureStats.setAlarmed(true);
                 npcStats.setCrimeId(world->getPlayer().getNewCrimeId());
@@ -1415,7 +1417,7 @@ namespace MWMechanics
 
     void Actors::predictAndAvoidCollisions(float duration) const
     {
-        if (!MechanicsHelper::isAIEnabled()) // tes3mp change (coop 0.52, P145)
+        if (!mwmp::AiSync::isAIEnabled()) // tes3mp change (coop 0.52)
             return;
 
         const float minGap = 10.f;
@@ -1451,7 +1453,7 @@ namespace MWMechanics
             const MWWorld::Ptr& ptr = cached.mPtr;
             if (ptr == player)
                 continue; // Don't interfere with player controls.
-            if (!MechanicsHelper::isAIRunHere(ptr)) // tes3mp addition (coop 0.52, P145): copies move by packets
+            if (!mwmp::AiSync::isAIRunHere(ptr)) // tes3mp addition (coop 0.52): copies move by packets
                 continue;
 
             const float maxSpeed = cached.mMaxSpeed;
@@ -1645,7 +1647,7 @@ namespace MWMechanics
 
                 // If dead or no longer in combat, no longer store any actors who attempted to hit us. Also remove for
                 // the player.
-                if (!isPlayer && !mwmp::PlayerList::isDedicatedPlayer(actor.getPtr()) // tes3mp (P64)
+                if (!isPlayer && !mwmp::PlayerRegistry::isDedicatedPlayer(actor.getPtr()) // tes3mp change (coop 0.52)
                     && (actor.getPtr().getClass().getCreatureStats(actor.getPtr()).isDead()
                         || !actor.getPtr().getClass().getCreatureStats(actor.getPtr()).getAiSequence().isInCombat()
                         || !inProcessingRange))
@@ -1654,7 +1656,7 @@ namespace MWMechanics
                     ESM::RefNum playerHitNum = player.getClass().getCreatureStats(player).getHitAttemptActor();
                     if (playerHitNum.isSet() && playerHitNum == actor.getPtr().getCellRef().getRefNum())
                         player.getClass().getCreatureStats(player).setHitAttemptActor({});
-                    mwmp::PlayerList::clearHitAttemptActor(actor.getPtr().getCellRef().getRefNum()); // tes3mp (P64)
+                    mwmp::PlayerRegistry::clearHitAttemptActor(actor.getPtr().getCellRef().getRefNum()); // tes3mp change (coop 0.52)
                 }
                 /* End of tes3mp change (major)*/
 
@@ -1732,7 +1734,7 @@ namespace MWMechanics
                             }
                         }
                     }
-                    // tes3mp change (coop 0.52, P95): an actor we have authority over keeps its out-of-range AI
+                    // tes3mp change (coop 0.52): an actor we have authority over keeps its out-of-range AI
                     else if ((isLocalActor || aiActive) && !isPlayer && isConscious(actor.getPtr())
                         && !(luaControls && luaControls->mDisableAI))
                     {
@@ -1763,7 +1765,7 @@ namespace MWMechanics
             mTimerUpdateHello += duration;
             mTimerDisposeSummonsCorpses += duration;
 
-            // tes3mp addition (coop 0.52, P76): a copy's own AI must not move or turn it, the authority's intent wins
+            // tes3mp addition (coop 0.52): a copy's own AI must not move or turn it, the authority's intent wins
             mwmp::Main::get().getCellController()->applyDedicatedMovement();
 
             // Animation/movement update
@@ -2091,7 +2093,7 @@ namespace MWMechanics
 
                     Don't make allied players break each other's sneaking
                 */
-                if (MechanicsHelper::isTeamMember(observer, player))
+                if (mwmp::CombatSync::isTeamMember(observer, player))
                     continue;
                 /* End of tes3mp addition */
                 if (world->getLOS(player, observer))
@@ -2288,22 +2290,22 @@ namespace MWMechanics
                 Alternatively, if we're checking a DedicatedPlayer and the iteratedActor is a LocalPlayer or DedicatedPlayer
                 belonging to their alliedPlayers, include the iteratedActor in the actors siding with them
             */
-            if (actorPtr == getPlayer() && mwmp::PlayerList::isDedicatedPlayer(iteratedActor))
+            if (actorPtr == getPlayer() && mwmp::PlayerRegistry::isDedicatedPlayer(iteratedActor))
             {
-                if (Utils::vectorContains(mwmp::Main::get().getLocalPlayer()->alliedPlayers, mwmp::PlayerList::getPlayer(iteratedActor)->guid))
+                if (Utils::vectorContains(mwmp::Main::get().getLocalPlayer()->alliedPlayers, mwmp::PlayerRegistry::getPlayer(iteratedActor)->guid))
                 {
                     list.push_back(iteratedActor);
                 }
             }
-            else if (mwmp::PlayerList::isDedicatedPlayer(actorPtr))
+            else if (mwmp::PlayerRegistry::isDedicatedPlayer(actorPtr))
             {
                 if (iteratedActor == getPlayer() &&
-                    Utils::vectorContains(mwmp::PlayerList::getPlayer(actorPtr)->alliedPlayers, mwmp::Main::get().getLocalPlayer()->guid))
+                    Utils::vectorContains(mwmp::PlayerRegistry::getPlayer(actorPtr)->alliedPlayers, mwmp::Main::get().getLocalPlayer()->guid))
                 {
                     list.push_back(iteratedActor);
                 }
-                else if (mwmp::PlayerList::isDedicatedPlayer(iteratedActor) &&
-                    Utils::vectorContains(mwmp::PlayerList::getPlayer(actorPtr)->alliedPlayers, mwmp::PlayerList::getPlayer(iteratedActor)->guid))
+                else if (mwmp::PlayerRegistry::isDedicatedPlayer(iteratedActor) &&
+                    Utils::vectorContains(mwmp::PlayerRegistry::getPlayer(actorPtr)->alliedPlayers, mwmp::PlayerRegistry::getPlayer(iteratedActor)->guid))
                 {
                     list.push_back(iteratedActor);
                 }

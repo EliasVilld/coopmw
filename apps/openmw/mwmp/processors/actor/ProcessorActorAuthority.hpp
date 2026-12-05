@@ -48,7 +48,7 @@ namespace mwmp
                 }
                 else
                 {
-                    BasePlayer *player = PlayerList::getPlayer(guid);
+                    BasePlayer *player = PlayerRegistry::getPlayer(guid);
 
                     if (player != nullptr)
                         LOG_APPEND(TimedLog::LOG_INFO, "- The new authority is %s", player->npc.mName.c_str());
@@ -58,7 +58,7 @@ namespace mwmp
             }
             else
             {
-                // coop 0.52 : la garder pour l'appliquer quand la cellule sera chargee
+                // Kept, to be applied when the cell is loaded
                 cellController->setPendingAuthority(actorList.cell, guid);
                 LOG_APPEND(TimedLog::LOG_INFO, "- That cell isn't loaded yet: keeping it for when it is");
             }

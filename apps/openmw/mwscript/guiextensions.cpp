@@ -70,8 +70,8 @@ namespace MWScript
 
                     Prevent resting if it has been disabled by the server for the local player
 
-                    (coop 0.52, P60 : bloc 0.8.1 perdu a la fusion ; sans lui, isUsingBed n'etait jamais vrai et un
-                    serveur qui interdit le repos en pleine nature bloquait aussi les lits)
+                    Restored from 0.8.1, lost in the merge (coop 0.52): without it, isUsingBed was never true and a
+                    server that forbids resting in the wilderness also blocked beds.
                 */
                 {
                     if (!mwmp::Main::get().getLocalPlayer()->bedRestAllowed)

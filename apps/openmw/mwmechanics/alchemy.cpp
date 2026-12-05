@@ -594,7 +594,7 @@ MWMechanics::Alchemy::Result MWMechanics::Alchemy::create(const std::string& nam
     if (readyStatus != Result_Success)
     {
         mwmp::Main::get().getLocalPlayer()->avoidSendingInventoryPackets = false;
-        // OpenMW 0.52 retire les ingredients d'un melange sans effet : envoyer ces retraits (P46)
+        // OpenMW 0.52 removes the ingredients of a mix without effect: send these removals
         if (readyStatus == Result_NoEffects)
             mwmp::Main::get().getLocalPlayer()->sendStoredItemRemovals();
         return readyStatus;

@@ -17,7 +17,7 @@
 */
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
-#include "../mwmp/GUIController.hpp"
+#include "../mwmp/GuiController.hpp"
 /* End of tes3mp addition */
 
 #include "../mwbase/environment.hpp"
@@ -104,7 +104,7 @@ namespace MWGui
                 If this message box was created by the server, send the input back to it
             */
             if (mInterMessageBoxe->mHasServerOrigin)
-                mwmp::Main::get().getGUIController()->processCustomMessageBoxInput(mLastButtonPressed);
+                mwmp::Main::get().getGuiController()->processCustomMessageBoxInput(mLastButtonPressed);
             /* End of tes3mp addition */
 
             mInterMessageBoxe->setVisible(false);

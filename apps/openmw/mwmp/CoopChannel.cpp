@@ -14,7 +14,7 @@
 
 namespace
 {
-    // Payload as logged: at most 200 characters, the size of the rest given (a mod may send up to 4 KB) (T55, F6)
+    // Payload as logged: at most 200 characters, the size of the rest given (a mod may send up to 4 KB)
     std::string preview(const std::string& payload)
     {
         constexpr std::size_t limit = 200;
@@ -59,7 +59,7 @@ bool mwmp::CoopChannel::send(const std::string& channel, const std::string& payl
 
     PlayerPacket* packet = Main::get().getNetworking()->getPlayerPacket(ID_COOP_CHANNEL);
     packet->setPlayer(localPlayer);
-    packet->setPriority(IMMEDIATE_PRIORITY); // T80: hit results and mods' messages at once
+    packet->setPriority(IMMEDIATE_PRIORITY); // hit results and mods' messages at once
     packet->Send();
     packet->setPriority(HIGH_PRIORITY);
 

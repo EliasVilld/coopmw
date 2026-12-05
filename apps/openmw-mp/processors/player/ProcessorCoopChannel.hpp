@@ -5,7 +5,7 @@
 
 namespace mwmp
 {
-    // T108c (protocol 13): a coop channel message from a client, given to the server scripts (OnCoopChannel)
+    // Since protocol 13: a coop channel message from a client, given to the server scripts (OnCoopChannel)
     class ProcessorCoopChannel : public PlayerProcessor
     {
     public:

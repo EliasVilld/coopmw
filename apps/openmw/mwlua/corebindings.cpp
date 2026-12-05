@@ -182,7 +182,7 @@ namespace MWLua
         /*
             Start of tes3mp change (minor)
 
-            In multiplayer, the difficulty applied to combat is the one sent by the server (coop 0.52, P68)
+            In multiplayer, the difficulty applied to combat is the one sent by the server (coop 0.52)
         */
         api["getGameDifficulty"] = []() {
             if (mwmp::Main::isConnected())

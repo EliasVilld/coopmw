@@ -20,23 +20,23 @@ table.insert(config.gameSettings, { name = "allow pvp in team", value = ALLOW_PV
 -- Server-only settings, read by the other coop server scripts (never sent to the clients).
 CoopSettings = CoopSettings or {}
 
--- NPC disposition (custom/npcdisposition.lua, P33): "player" = each player has their own relation with an NPC
+-- NPC disposition (custom/npcdisposition.lua): "player" = each player has their own relation with an NPC
 -- (default, as without the script); "shared" = one value per NPC for the whole group (persuasion, bribes, crimes and
 -- scripts of one player change it for all).
 CoopSettings.npcDisposition = "player"
 
--- Rented inn rooms (custom/innrent.lua, T83-2): "player" = a room rented by one player is theirs alone (default, as in
+-- Rented inn rooms (custom/innrent.lua): "player" = a room rented by one player is theirs alone (default, as in
 -- TES3MP 0.8.1: rent_* globals are personal); "shared" = a room rented by one player is rented for the whole group
 -- (rent_* globals become worldwide: every player may sleep in the bed until the rent ends).
 CoopSettings.innRent = "player"
 
--- Spellbook rules (custom/coopspells.lua, P136, F5-2), per category of change: "acquired" (a spell, ability or power
+-- Spellbook rules (custom/coopspells.lua), per category of change: "acquired" (a spell, ability or power
 -- added to or removed from the record) and "innateRemoval" (a race or birthsign ability removed by a mod). Values:
--- "allowed" (default, logged), "requiredMods" (F5, not written yet: same as "allowed"), "refused" (not saved, the
--- client is corrected). Admin command: /coopspellrule <category> <value>.
+-- "allowed" (default, logged), "requiredMods" (required mods check, not written yet: same as "allowed"), "refused"
+-- (not saved, the client is corrected). Admin command: /coopspellrule <category> <value>.
 CoopSettings.spellbookRules = { acquired = "allowed", innateRemoval = "allowed" }
 
--- Lua mod state (custom/coopluastate.lua, P113): PLAYER scripts whose onSave state is game progression, kept by
+-- Lua mod state (custom/coopluastate.lua): PLAYER scripts whose onSave state is game progression, kept by
 -- the server per account instead of on the player's machine (script paths, e.g. "scripts/ncgdmw/player.lua").
 -- Every other PLAYER script keeps its state on the player's machine; GLOBAL scripts are always kept here.
 CoopSettings.luaStateServerScripts = {}

@@ -13,7 +13,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 /* End of tes3mp addition */
 
 #include "../mwbase/environment.hpp"
@@ -532,7 +532,7 @@ void MWWorld::InventoryStore::autoEquip()
         We need DedicatedPlayers and DedicatedActors to wear exactly what they're wearing on their
         authority client, so don't auto-equip for them
     */
-    if (mwmp::PlayerList::isDedicatedPlayer(getPtr()) || mwmp::Main::get().getCellController()->isDedicatedActor(getPtr()))
+    if (mwmp::PlayerRegistry::isDedicatedPlayer(getPtr()) || mwmp::Main::get().getCellController()->isDedicatedActor(getPtr()))
         return;
     /* End of tes3mp addition */
     // Disable model update during auto-equip

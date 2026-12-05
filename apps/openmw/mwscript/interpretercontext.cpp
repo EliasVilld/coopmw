@@ -17,7 +17,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/ObjectList.hpp"
-#include "../mwmp/ScriptController.hpp"
+#include "../mwmp/ScriptOrigin.hpp"
 /* End of tes3mp addition */
 
 #include "../mwworld/esmstore.hpp"
@@ -224,7 +224,7 @@ namespace MWScript
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();
-            objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(getContextType());
+            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(getContextType());
             objectList->originClientScript = getCurrentScriptName();
             objectList->addClientScriptLocal(mReference, index, value, mwmp::VARIABLE_TYPE::SHORT);
             objectList->sendClientScriptLocal();
@@ -254,14 +254,14 @@ namespace MWScript
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();
-            objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(getContextType());
+            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(getContextType());
             objectList->originClientScript = getCurrentScriptName();
             objectList->addClientScriptLocal(mReference, index, value, mwmp::VARIABLE_TYPE::LONG);
             objectList->sendClientScriptLocal();
         }
         /* End of tes3mp addition */
 
-        // tes3mp (coop 0.52) : valeur ecrite apres le test et l'envoi, comme en 0.8.1 (sinon rien n'etait envoye)
+        // tes3mp change (coop 0.52): value written after the test and the sending, as in 0.8.1 (otherwise nothing was sent)
         mLocals->mLongs.at(index) = value;
     }
 
@@ -293,14 +293,14 @@ namespace MWScript
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();
-            objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(getContextType());
+            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(getContextType());
             objectList->originClientScript = getCurrentScriptName();
             objectList->addClientScriptLocal(mReference, index, value);
             objectList->sendClientScriptLocal();
         }
         /* End of tes3mp addition */
 
-        // tes3mp (coop 0.52) : valeur ecrite apres le test et l'envoi, comme en 0.8.1 (sinon rien n'etait envoye)
+        // tes3mp change (coop 0.52): value written after the test and the sending, as in 0.8.1 (otherwise nothing was sent)
         mLocals->mFloats.at(index) = value;
     }
 
@@ -352,8 +352,8 @@ namespace MWScript
         }
         /* End of tes3mp addition */
 
-        // tes3mp (coop 0.52) : valeur ecrite apres les tests et l'envoi, comme en 0.8.1 ; ecrite avant, le test
-        // "deja a cette valeur" sortait toujours et aucune globale n'etait envoyee
+        // tes3mp change (coop 0.52): value written after the tests and the sending, as in 0.8.1; written before, the
+        // "already at this value" test always returned and no global was sent
         MWBase::Environment::get().getWorld()->setGlobalInt(name, value);
     }
 
@@ -379,8 +379,8 @@ namespace MWScript
         }
         /* End of tes3mp addition */
 
-        // tes3mp (coop 0.52) : valeur ecrite apres les tests et l'envoi, comme en 0.8.1 ; ecrite avant, le test
-        // "deja a cette valeur" sortait toujours et aucune globale n'etait envoyee
+        // tes3mp change (coop 0.52): value written after the tests and the sending, as in 0.8.1; written before, the
+        // "already at this value" test always returned and no global was sent
         MWBase::Environment::get().getWorld()->setGlobalInt(name, value);
     }
 
@@ -411,8 +411,8 @@ namespace MWScript
         }
         /* End of tes3mp addition */
 
-        // tes3mp (coop 0.52) : valeur ecrite apres les tests et l'envoi, comme en 0.8.1 ; ecrite avant, le test
-        // "deja a cette valeur" sortait toujours et aucune globale n'etait envoyee
+        // tes3mp change (coop 0.52): value written after the tests and the sending, as in 0.8.1; written before, the
+        // "already at this value" test always returned and no global was sent
         MWBase::Environment::get().getWorld()->setGlobalFloat(name, value);
     }
 
@@ -679,7 +679,7 @@ namespace MWScript
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();
-            objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(mContextType);
+            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(mContextType);
             objectList->originClientScript = mCurrentScriptName;
             objectList->addScriptMemberShort(id.getRefIdString(), findLocalVariableIndex(id, name, 's'), value);
             objectList->sendScriptMemberShort();

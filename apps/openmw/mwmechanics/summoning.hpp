@@ -24,7 +24,7 @@ namespace MWMechanics
 
     void purgeSummonEffect(const MWWorld::Ptr& summoner, const std::pair<ESM::RefId, ESM::RefNum>& summon);
 
-    // tes3mp change (coop 0.52) : spell id and duration are sent with ID_OBJECT_SPAWN
+    // tes3mp change (coop 0.52): spell id and duration are sent with ID_OBJECT_SPAWN
     ESM::RefNum summonCreature(ESM::RefId effectId, const MWWorld::Ptr& summoner,
         const ESM::RefId& sourceSpellId = ESM::RefId(), float duration = -1.f);
 

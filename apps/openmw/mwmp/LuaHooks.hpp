@@ -18,18 +18,18 @@ namespace mwmp
 {
     struct BaseObject;
 
-    // P28, batch (a): world writes made by OpenMW Lua mods, turned into TES3MP 0.8.1 request packets (origin
+    // World writes made by OpenMW Lua mods, turned into TES3MP 0.8.1 request packets (origin
     // CLIENT_SCRIPT_GLOBAL), like the mwscript hooks. Called from one-line hooks in apps/openmw/mwlua, after the local
     // operation (or right before it, for a removal).
     //
-    // Arbitration (batch (b)), by origin of the running code:
+    // Arbitration, by origin of the running code:
     // - LocalPlayer: always sent (whatever the cell authority);
-    // - RemotePlayer: never sent (the other player's client sends it); a new object waits for the echo (P107);
-    // - Autonomous: sent only by the client with authority over the cell; elsewhere a new object waits for the echo
-    //   (P107), other writes stay local (the authority sends the same change).
+    // - RemotePlayer: never sent (the other player's client sends it); a new object waits for the echo;
+    // - Autonomous: sent only by the client with authority over the cell; elsewhere a new object waits for the echo,
+    //   other writes stay local (the authority sends the same change).
     namespace LuaHooks
     {
-        // P28, batch (b): who triggered the Lua code that is running, carried by global/local events and by delayed
+        // Who triggered the Lua code that is running, carried by global/local events and by delayed
         // actions. LocalPlayer: the local player's scripts, the console, activations/uses by the local player.
         // RemotePlayer: activations/uses by another player, replayed on this client (that player's client shares
         // the result). Autonomous: everything else (onUpdate, timers, onActorActive...), run by every client.
@@ -42,25 +42,25 @@ namespace mwmp
 
         Origin currentOrigin();
 
-        // P127: a crime committed while handling what another player did on this client (its Open spell replayed
+        // A crime committed while handling what another player did on this client (its Open spell replayed
         // here, with OpenMW's "vanilla compatible crime" falling back on the nearby player) is not the local
         // player's: the caster's own client commits it. True when the crime must be dropped (logged).
         bool refusesCrime(const MWWorld::Ptr& player);
 
-        // P5: the scene object of a remote player (DedicatedPlayer, NPC or disguise creature). Such objects are
+        // The scene object of a remote player (DedicatedPlayer, NPC or disguise creature). Such objects are
         // registered in the Lua world model (they get a RefNum, so Lua objects can name them as attacker or caster)
-        // but have no local scripts, no onActive, and are not listed in nearby (user decision, CADRAGE-P5.md section 7)
+        // but have no local scripts, no onActive, and are not listed in nearby
         bool isRemotePlayerObject(const MWWorld::Ptr& ptr);
 
-        // P32: in multiplayer, an object placed, sent and deleted in the same frame awaits the server's echo and
-        // never becomes active. False in single player (OpenMW unchanged, T55 F4)
+        // In multiplayer, an object placed, sent and deleted in the same frame awaits the server's echo and
+        // never becomes active. False in single player (OpenMW unchanged)
         bool isAwaitingServerEcho(const MWWorld::Ptr& ptr);
 
-        // P69, P71: world time and simulation speed are set by the server in multiplayer. True when connected, with
-        // one warning per function (a mod calling every frame does not flood the log) (T55 F9)
+        // World time and simulation speed are set by the server in multiplayer. True when connected, with
+        // one warning per function (a mod calling every frame does not flood the log)
         bool isTimeChangeBlocked(const char* what);
 
-        // P28, batch (e): whether this client runs the autonomous logic of this cell (openmw.coop isAuthority).
+        // Whether this client runs the autonomous logic of this cell (openmw.coop isAuthority).
         // Offline: true. Online: the cell is active here and this client holds its authority
         bool hasAuthority(const MWWorld::CellStore* cell);
         // Origin of a handler call made on behalf of this actor (activation, item use, drop, placement)
@@ -68,7 +68,7 @@ namespace mwmp
         // Origin of the handlers of the local scripts attached to this object
         Origin originOfScripts(const MWWorld::Ptr& owner);
 
-        // P7: origin of the handlers receiving the magic effects of a spell: on an object (Lock, Open), the caster's,
+        // Origin of the handlers receiving the magic effects of a spell: on an object (Lock, Open), the caster's,
         // so that the caster's client alone shares the result; on an actor, unchanged
         Origin originOfSpell(const MWWorld::Ptr& caster, const MWWorld::Ptr& target);
 
@@ -90,24 +90,24 @@ namespace mwmp
 
         // Object teleported by Lua (after teleportNotPlayer). A local-only object (made by createObject, split off a
         // stack, taken out of a container) is sent as a placement or spawn (by the client that shares the write), and
-        // kept until the server's echo, which it adopts (P107: the mod's handle stays valid). A known object: a move
-        // within its cell is sent; a move to another cell (P108) is sent as a deletion in the former cell and a
-        // placement in the new one, as no 0.8.1 packet moves a placed object between cells (actors: P154, see
+        // kept until the server's echo, which it adopts (the mod's handle stays valid). A known object: a move
+        // within its cell is sent; a move to another cell is sent as a deletion in the former cell and a
+        // placement in the new one, as no 0.8.1 packet moves a placed object between cells (actors: see
         // objectTeleporting).
         void objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::CellStore* sourceCell);
 
-        // P155: enable/disable about to be made by Lua. True: apply it (offline, local player, or this client shares
+        // Enable/disable about to be made by Lua. True: apply it (offline, local player, or this client shares
         // the write). False: another client shares it (autonomous logic without the cell authority, or another
-        // player's action replayed here): nothing applied until the server's echo, as for locks (P7)
+        // player's action replayed here): nothing applied until the server's echo, as for locks
         bool objectStateChanging(const MWWorld::Ptr& ptr, bool enabled);
 
         // Object enabled or disabled by Lua (after the local operation)
         void objectStateChanged(const MWWorld::Ptr& ptr, bool enabled);
 
-        // P161: scale about to be set, or move within the object's own cell about to be made, by Lua. False: another
+        // Scale about to be set, or move within the object's own cell about to be made, by Lua. False: another
         // client shares the write, nothing applied here until the server's echo (same rule as objectStateChanging)
         bool objectScaleChanging(const MWWorld::Ptr& ptr);
-        // P154: a known actor moved to another cell is shared by the authority of the cell it leaves (its LocalActor
+        // A known actor moved to another cell is shared by the authority of the cell it leaves (its LocalActor
         // sends the cell change) or, when nobody holds that cell here, by the client that moves it into an active
         // cell (objectTeleported sends ID_ACTOR_CELL_CHANGE). False: nothing applied here until the server relays it
         bool objectTeleporting(const MWWorld::Ptr& ptr, const MWWorld::CellStore* destCell);
@@ -115,7 +115,7 @@ namespace mwmp
         // Scale changed by Lua (after the local operation)
         void objectScaled(const MWWorld::Ptr& ptr, float scale);
 
-        // P7: lock level (0: unlock) about to be set by Lua (before the local operation); sent by the client that
+        // Lock level (0: unlock) about to be set by Lua (before the local operation); sent by the client that
         // shares the write. False: another client shares it, nothing is applied here until the server's echo (a
         // replayed spell rolls its own magnitude, a late autonomous write would differ from the authority's)
         bool objectLockChanging(const MWWorld::Ptr& ptr, int level);
@@ -123,7 +123,7 @@ namespace mwmp
         // World object removed by Lua (before the local removal)
         void objectDeleted(const MWWorld::Ptr& ptr);
 
-        // P108: stack lying in a cell whose count Lua lowered without removing it (remove(n) with n < count, split).
+        // Stack lying in a cell whose count Lua lowered without removing it (remove(n) with n < count, split).
         // Noted, then shared once per frame by update() as a deletion and a placement of what is left (no 0.8.1
         // packet changes the count of a placed object), so that several removals in one frame make one stack
         void objectCountReduced(const MWWorld::Ptr& ptr);
@@ -132,25 +132,25 @@ namespace mwmp
         void containerItemAdded(const MWWorld::Ptr& container, const MWWorld::Ptr& item, int count);
         void containerItemRemoved(const MWWorld::Ptr& item, int count);
 
-        // P107: echo of a placement or spawn. The object created by Lua on this client that waits for an echo (same
+        // Echo of a placement or spawn. The object created by Lua on this client that waits for an echo (same
         // cell and record, the closest within a radius) takes its network number and position, instead of a second
         // object being created. True if adopted
         bool adoptEcho(MWWorld::CellStore* cell, const BaseObject& baseObject);
-        // P107: every frame; removes the objects created by Lua whose echo did not come in time (placement refused by
-        // the server, or made differently on this client than by the one that shared it). P108: shares the stacks
+        // Every frame; removes the objects created by Lua whose echo did not come in time (placement refused by
+        // the server, or made differently on this client than by the one that shared it). Also shares the stacks
         // reduced since the last frame
         void update();
 
-        // P115: forgets the objects awaiting an echo of the previous server (back to the server browser)
+        // Forgets the objects awaiting an echo of the previous server (back to the server browser)
         void reset();
 
-        // P111: mwscript global written by Lua (before the write). Sent as ID_CLIENT_SCRIPT_GLOBAL when its value
+        // mwscript global written by Lua (before the write). Sent as ID_CLIENT_SCRIPT_GLOBAL when its value
         // changes (a float: when its integer part changes) and the server synchronizes it (clientVariableScopes), as
         // the mwscript hooks do. Origin: LocalPlayer and Autonomous send (every client writes the same value, as a
         // global mwscript does; an unchanged value sends nothing), RemotePlayer waits for the other client's packet
         void globalVariableSetting(std::string_view name, float value);
 
-        // P111: around a Lua write of the mwscript local variables of a placed object: the values that changed are sent
+        // Around a Lua write of the mwscript local variables of a placed object: the values that changed are sent
         // as ID_CLIENT_SCRIPT_LOCAL when the server synchronizes this script (synchronizedClientScriptIds), the client
         // that shares the write chosen as for any other world write (origin, cell authority)
         class LocalVariablesScope
@@ -169,7 +169,7 @@ namespace mwmp
             std::vector<float> mFloats;
         };
 
-        // P112: progress of the local player written by Lua, sent as the matching mwscript instruction sends it. It
+        // Progress of the local player written by Lua, sent as the matching mwscript instruction sends it. It
         // belongs to the local player, whatever the code that writes it (no arbitration by cell); writes on another
         // player stay local. Network packets never go through the Lua bindings, so nothing is sent twice.
         // Quest stage set (after the write)
@@ -179,7 +179,7 @@ namespace mwmp
         // Topic added (before the addition): sent if new
         void topicAdding(const ESM::RefId& topic);
 
-        // P112: around a journal entry added by Lua: sent if the entry is new and valid (addEntry did not throw)
+        // Around a journal entry added by Lua: sent if the entry is new and valid (addEntry did not throw)
         class JournalEntryScope
         {
         public:
@@ -195,7 +195,7 @@ namespace mwmp
             bool mActive = false;
         };
 
-        // P112: around a Lua write of a faction of the local player (rank, joining, reputation, expulsion): what
+        // Around a Lua write of a faction of the local player (rank, joining, reputation, expulsion): what
         // changed is sent (ID_PLAYER_FACTION). Leaving a faction stays local: 0.8.1 has no packet for it (rank -1
         // would leave a broken membership on reception and on the next login)
         class FactionScope
@@ -214,7 +214,7 @@ namespace mwmp
             int mReputation = 0;
         };
 
-        // P112: around a Lua write of the spells of the local player (add, remove, clear): each spell gained or lost
+        // Around a Lua write of the spells of the local player (add, remove, clear): each spell gained or lost
         // is sent (ID_PLAYER_SPELLBOOK)
         class SpellbookScope
         {
@@ -229,7 +229,7 @@ namespace mwmp
             std::vector<ESM::RefId> mSpells;
         };
 
-        // P114: the first ID_PLAYER_JOURNAL after logging in is the whole journal of the character, loaded by the
+        // The first ID_PLAYER_JOURNAL after logging in is the whole journal of the character, loaded by the
         // server (FinishLogin, EndCharGen; sent even when empty). Its entries do not call onQuestUpdate: they are not
         // progress, and mods would replay their quest logic for every quest. Later packets (live progress, entries of
         // another player with a shared journal) still call it. Placed around the processing of every journal packet
@@ -241,10 +241,10 @@ namespace mwmp
             InitialJournalScope(const InitialJournalScope&) = delete;
             InitialJournalScope& operator=(const InitialJournalScope&) = delete;
         };
-        // P114: whether onQuestUpdate is muted (initial journal being loaded)
+        // Whether onQuestUpdate is muted (initial journal being loaded)
         bool questUpdatesMuted();
 
-        // P134: one rule for the packets that Lua writes send. On the main thread (delayed actions, no Lua worker) the
+        // One rule for the packets that Lua writes send. On the main thread (delayed actions, no Lua worker) the
         // send runs at once; on the Lua worker thread it waits in a common queue, emptied by flushLuaThreadSends on
         // the main thread right after the worker finished its update (no concurrent use of the networking state)
         void sendFromLua(std::function<void()> send);

@@ -178,9 +178,9 @@ namespace mwmp
     struct ActiveSpell
     {
         std::string id;
-        bool isStackingSpell;
-        int timestampDay;
-        double timestampHour;
+        bool isStackingSpell = false;
+        int timestampDay = 0;
+        double timestampHour = 0;
         Target caster;
         ESM::ActiveSpells::ActiveSpellParams params;
     };

@@ -17,10 +17,10 @@ namespace MWWorld
 namespace mwmp
 {
     /*
-        coop 0.52 (P76): animation diagnostics. Every animation group started on a watched actor is written to the
+        Animation diagnostics. Every animation group started on a watched actor is written to the
         client log as "[ANIM] play ...". Actors are watched by record id ("imperial guard"), so the same actor is
-        followed on every client; "all" watches every actor. Watch list: gym command "q animlog", or the environment
-        variable TES3MP_ANIM_LOG (comma-separated record ids, or "all") for a played test.
+        followed on every client; "all" watches every actor. Watch list: the test client command "q animlog", or the
+        environment variable TES3MP_ANIM_LOG (comma-separated record ids, or "all") for a played test.
     */
     class AnimLog
     {
@@ -32,7 +32,7 @@ namespace mwmp
         // Called by MWMechanics::CharacterController::update: logs each change of movement state (turn, walk...)
         static void onMoveState(const MWWorld::Ptr& ptr, int moveState, float rotation, float effectiveRotation);
 
-        // Gym "q animlog <record id>|all on|off" and "q anims <target>"
+        // Test client commands "q animlog <record id>|all on|off" and "q anims <target>"
         static std::string setWatch(const std::string& refId, bool on);
         static std::string describe(const MWWorld::Ptr& ptr);
         static std::string role(const MWWorld::Ptr& ptr);

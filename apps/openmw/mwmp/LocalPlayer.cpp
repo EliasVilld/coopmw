@@ -41,14 +41,17 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "LocalPlayer.hpp"
-#include "Disposition.hpp"
+#include "DispositionSync.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
-#include "PlayerList.hpp"
+#include "PlayerRegistry.hpp"
 #include "CellController.hpp"
-#include "GUIController.hpp"
-#include "MechanicsHelper.hpp"
-#include "RecordHelper.hpp"
+#include "GuiController.hpp"
+#include "ActiveSpellSync.hpp"
+#include "ActorSync.hpp"
+#include "ItemSync.hpp"
+#include "NetId.hpp"
+#include "RecordStore.hpp"
 
 using namespace mwmp;
 
@@ -126,7 +129,7 @@ void LocalPlayer::update()
         updateBounty();
         updateReputation();
     }
-    Disposition::update(); // coop 0.52, P33: asks the server for the NPC dispositions once logged in
+    DispositionSync::update(); // Asks the server for the NPC dispositions once logged in
 }
 
 bool LocalPlayer::processCharGen()
@@ -135,7 +138,7 @@ bool LocalPlayer::processCharGen()
 
     // Block while a TES3MP input box (e.g. password prompt) is open, even after
     // charGenState.isFinished - the server expects the user to respond first.
-    if (windowManager->containsMode(static_cast<MWGui::GuiMode>(mwmp::GUIController::GM_TES3MP_InputBox)))
+    if (windowManager->containsMode(static_cast<MWGui::GuiMode>(mwmp::GuiController::GM_TES3MP_InputBox)))
         return false;
 
     // If we haven't finished CharGen and we're in a menu, it must be
@@ -248,7 +251,7 @@ void LocalPlayer::updateStatsDynamic(bool forceUpdate)
                                     || abs(oldVal.getCurrent() - newVal.getCurrent()) >= limit);
     };
 
-    // tes3mp addition (coop 0.52, P149): also send a stat that has settled (unchanged since the previous
+    // tes3mp addition (coop 0.52): also send a stat that has settled (unchanged since the previous
     // update) on a value that differs from the last one sent, so a final change below the threshold arrives
     static MWMechanics::DynamicStat<float> prevHealth(oldHealth);
     static MWMechanics::DynamicStat<float> prevMagicka(oldMagicka);
@@ -399,12 +402,11 @@ void LocalPlayer::updateReputation(bool forceUpdate)
     }
 }
 
-// coop 0.52 (P18) : MWNet bloque updateWorld tant que la fenetre de connexion est ouverte. Le premier
-// passage de update() avait donc lieu juste apres la connexion du compte, avant la reception des stats
-// du serveur : il envoyait les attributs et competences par defaut du client, que le serveur enregistrait
-// (en 0.8.1, cet envoi partait avant la connexion et le serveur l'ignorait). On aligne ici les caches de
-// comparaison sur l'etat local, sans rien envoyer : seuls les vrais changements partent ensuite. La
-// creation d'un nouveau personnage force ses propres envois (processCharGen).
+// updateWorld is blocked while the login window is open, so the first pass of update() came right after the account
+// login, before the server's stats arrived: it sent the client's default attributes and skills, which the server
+// recorded (in 0.8.1 this sending left before the login and the server ignored it). The comparison caches are aligned
+// here on the local state without sending anything, so only real changes leave afterwards. The creation of a new
+// character forces its own sending (processCharGen).
 void LocalPlayer::primeStatsCache()
 {
     const MWWorld::Ptr ptrPlayer = getPlayerPtr();
@@ -454,9 +456,9 @@ void LocalPlayer::updatePosition(bool forceUpdate)
             isPlayingAnimation = false;
     }
 
-    // coop 0.52 : en 0.52 la rotation (controles Lua) et le deplacement physique peuvent finir de s'appliquer apres
-    // l'envoi de la derniere image de mouvement : comparer aussi avec ce qui a ete envoye, sinon le cap ou la position
-    // finale restent faux chez les autres (vu au gym : 14 degres d'ecart apres une rotation a la souris)
+    // In 0.52 the rotation (Lua controls) and the physics movement can finish applying after the last movement
+    // frame was sent: also compare with what was sent, otherwise the final heading or position stays wrong for the
+    // others (a 14 degree gap was seen after a mouse rotation)
     static float oldPos[3] = {0};
     const bool driftedSinceSent = std::abs(position.rot[0] - oldRot[0]) > 0.001f
         || std::abs(position.rot[2] - oldRot[1]) > 0.001f || std::abs(position.pos[0] - oldPos[0]) > 1.f
@@ -505,7 +507,7 @@ void LocalPlayer::updateCell(bool forceUpdate)
         /* Start of tes3mp addition - never report $Transitional Void to the server as the
            player's real cell, or the server will save it and send the player back there on
            every subsequent login */
-        if (ptrCell->mName == RecordHelper::getPlaceholderInteriorCellName())
+        if (ptrCell->mName == RecordStore::getPlaceholderInteriorCellName())
             return;
         /* End of tes3mp addition */
 
@@ -539,12 +541,12 @@ void LocalPlayer::updateCell(bool forceUpdate)
         // enable their markers
         if (!ptrCell->isExterior())
         {
-            mwmp::PlayerList::enableMarkers(*ptrCell);
+            mwmp::PlayerRegistry::enableMarkers(*ptrCell);
         }
 
-        // Coop 0.52 (P150): redraw the other players' markers on the maps of the new cell (the widgets drawn for
+        // Redraw the other players' markers on the maps of the new cell (the widgets drawn for
         // the previous cell stayed until a marker changed)
-        Main::get().getGUIController()->mPlayerMarkers.eventMarkersChanged();
+        Main::get().getGuiController()->mPlayerMarkers.eventMarkersChanged();
     }
 }
 
@@ -573,7 +575,7 @@ void LocalPlayer::updateEquipment(bool forceUpdate)
             {
                 equipmentIndexChanges.push_back(slot);
 
-                item.refId = MechanicsHelper::netId(it->getCellRef().getRefId());
+                item.refId = netId(it->getCellRef().getRefId());
                 item.count = it->getCellRef().getCount();
                 item.charge = it->getCellRef().getCharge();
                 item.enchantmentCharge = it->getCellRef().getEnchantmentCharge();
@@ -609,13 +611,13 @@ void LocalPlayer::updateInventory(bool forceUpdate)
     mwmp::Item item;
 
     auto setItem = [](Item &item, const MWWorld::Ptr &iter) {
-        item.refId = MechanicsHelper::netId(iter.getCellRef().getRefId());
+        item.refId = netId(iter.getCellRef().getRefId());
         if (item.refId.find("$dynamic") != std::string::npos)
             return true;
         item.count = iter.getCellRef().getCount();
         item.charge = iter.getCellRef().getCharge();
         item.enchantmentCharge = iter.getCellRef().getEnchantmentCharge();
-        item.soul = MechanicsHelper::netId(iter.getCellRef().getSoul());
+        item.soul = netId(iter.getCellRef().getSoul());
 
         return false;
     };
@@ -670,15 +672,15 @@ void LocalPlayer::updateAttackOrCast()
 {
     if (attack.shouldSend)
     {
-        // coop 0.52 : trace lisible des attaques envoyees (verification au gym)
+        // Readable trace of the attacks sent
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_PLAYER_ATTACK: type %i, pressed %s, success %s, isHit %s, block %s, damage %f, ranged %s/%s, strength %f, target %s, hit at %.0f,%.0f,%.0f",
             attack.type, attack.pressed ? "true" : "false", attack.success ? "true" : "false",
             attack.isHit ? "true" : "false", attack.block ? "true" : "false", attack.damage, attack.rangedWeaponId.c_str(), attack.rangedAmmoId.c_str(),
             attack.attackStrength,
-            attack.target.isPlayer ? "joueur" : (attack.target.refId.empty() ? "aucune" : attack.target.refId.c_str()),
+            attack.target.isPlayer ? "player" : (attack.target.refId.empty() ? "none" : attack.target.refId.c_str()),
             attack.hitPosition.pos[0], attack.hitPosition.pos[1], attack.hitPosition.pos[2]);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->setPlayer(this);
-        // T80 (latency): a landed hit is computed by the victim's client, it leaves at once
+        // A landed hit is computed by the victim's client, it leaves at once
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->setPriority(attack.isHit ? IMMEDIATE_PRIORITY : HIGH_PRIORITY);
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->Send();
         getNetworking()->getPlayerPacket(ID_PLAYER_ATTACK)->setPriority(HIGH_PRIORITY);
@@ -687,7 +689,7 @@ void LocalPlayer::updateAttackOrCast()
     }
     else if (cast.shouldSend)
     {
-        // coop 0.52 : trace lisible des lancers envoyes (verification au gym)
+        // Readable trace of the casts sent
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_PLAYER_CAST: type %i, spellId %s, itemId %s, pressed %s, success %s",
             cast.type, cast.spellId.c_str(), cast.itemId.c_str(), cast.pressed ? "true" : "false", cast.success ? "true" : "false");
         getNetworking()->getPlayerPacket(ID_PLAYER_CAST)->setPlayer(this);
@@ -819,18 +821,8 @@ void LocalPlayer::addSpells()
 void LocalPlayer::addSpellsActive()
 {
     MWWorld::Ptr ptrPlayer = getPlayerPtr();
-    MWMechanics::ActiveSpells& activeSpells = ptrPlayer.getClass().getCreatureStats(ptrPlayer).getActiveSpells();
-
     for (const auto& activeSpell : spellsActiveChanges.activeSpells)
-    {
-        MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
-        // coop 0.52 (P101): the caster itself, not its actor id (ids are local and may collide)
-        MWWorld::Ptr caster = MechanicsHelper::getTargetActorPtr(activeSpell.caster);
-
-        // Don't do a check for a spell's existence, because active effects from potions need to be applied here too
-        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, caster, activeSpell.timestampDay, activeSpell.timestampHour,
-            spellsActiveChanges.action == mwmp::SpellsActiveChanges::SET); // coop 0.52 : restauration par le serveur
-    }
+        ActiveSpellSync::addReceived(ptrPlayer, activeSpell);
 }
 
 void LocalPlayer::addJournalItems()
@@ -927,39 +919,12 @@ void LocalPlayer::removeSpells()
 void LocalPlayer::removeSpellsActive()
 {
     MWWorld::Ptr ptrPlayer = getPlayerPtr();
-    MWMechanics::ActiveSpells& activeSpells = ptrPlayer.getClass().getCreatureStats(ptrPlayer).getActiveSpells();
- 
     for (const auto& activeSpell : spellsActiveChanges.activeSpells)
     {
         LOG_APPEND(TimedLog::LOG_INFO, "- removing %sstacking active spell %s", activeSpell.isStackingSpell ? "" : "non-", activeSpell.id.c_str());
 
-        // Remove stacking spells based on their timestamps
-        if (activeSpell.isStackingSpell)
-        {
-            // coop 0.52 : instance recue du serveur (identite reseau), ou ajoutee ici (horodatage envoye a son ajout)
-            bool foundSpell = activeSpells.removeSpellByNetworkStamp(ptrPlayer, ESM::RefId::stringRefId(activeSpell.id),
-                activeSpell.timestampDay, activeSpell.timestampHour);
-            if (!foundSpell)
-            {
-                const ESM::RefId localId
-                    = MechanicsHelper::findLocalActiveSpellByStamp(activeSpell.timestampDay, activeSpell.timestampHour);
-                if (!localId.empty())
-                {
-                    MechanicsHelper::takeActiveSpellStamp(localId);
-                    activeSpells.removeEffectsByActiveSpellId(ptrPlayer, localId);
-                    foundSpell = true;
-                }
-            }
-
-            if (!foundSpell)
-            {
-                LOG_APPEND(TimedLog::LOG_INFO, "-- spell with this ID and timestamp could not be found!");
-            }
-        }
-        else
-        {
-            activeSpells.removeEffectsBySourceSpellId(ptrPlayer, ESM::RefId::stringRefId(activeSpell.id));
-        }
+        // Stacking spells: the instance named by its timestamp
+        ActiveSpellSync::removeReceived(ptrPlayer, activeSpell, true);
     }
 }
 
@@ -1021,7 +986,7 @@ void LocalPlayer::resurrect()
         ESM::MagicEffect::FrostDamage, ESM::MagicEffect::ShockDamage, ESM::MagicEffect::SunDamage };
 
     for (const auto &damageEffect : damageEffects)
-        MechanicsHelper::unequipItemsByEffect(ptrPlayer, ESM::Enchantment::ConstantEffect, damageEffect);
+        ItemSync::unequipItemsByEffect(ptrPlayer, ESM::Enchantment::ConstantEffect, damageEffect);
 
     Main::get().getNetworking()->getPlayerPacket(ID_PLAYER_RESURRECT)->setPlayer(this);
     Main::get().getNetworking()->getPlayerPacket(ID_PLAYER_RESURRECT)->Send();
@@ -1117,15 +1082,15 @@ void LocalPlayer::setAttributes()
         // the modifier
         if (creatureStats.mAttributes[attributeId].mMod == 0 && ptrNpcStats->getAttribute(attributeId).getModifier() > 0)
         {
-            ptrNpcStats->getActiveSpells().purgeEffectByArg(ESM::MagicEffect::FortifyAttribute, attributeIndex);
+            ActiveSpellSync::purgeEffectByArg(ptrNpcStats->getActiveSpells(), ESM::MagicEffect::FortifyAttribute, attributeIndex);
             MWBase::Environment::get().getMechanicsManager()->updateMagicEffects(ptrPlayer);
 
             // Is the modifier for this attribute still higher than 0? If so, unequip items that
             // fortify the attribute
             if (ptrNpcStats->getAttribute(attributeId).getModifier() > 0)
             {
-                MechanicsHelper::unequipItemsByEffect(ptrPlayer, ESM::Enchantment::ConstantEffect, ESM::MagicEffect::FortifyAttribute, attributeIndex, -1);
-                mwmp::Main::get().getGUIController()->refreshGuiMode(MWGui::GM_Inventory);
+                ItemSync::unequipItemsByEffect(ptrPlayer, ESM::Enchantment::ConstantEffect, ESM::MagicEffect::FortifyAttribute, attributeIndex, -1);
+                mwmp::Main::get().getGuiController()->refreshGuiMode(MWGui::GM_Inventory);
             }
         }
 
@@ -1152,15 +1117,15 @@ void LocalPlayer::setSkills()
         // the modifier
         if (npcStats.mSkills[skillId].mMod == 0 && ptrNpcStats->getSkill(skillId).getModifier() > 0)
         {
-            ptrNpcStats->getActiveSpells().purgeEffectByArg(ESM::MagicEffect::FortifySkill, skillIndex);
+            ActiveSpellSync::purgeEffectByArg(ptrNpcStats->getActiveSpells(), ESM::MagicEffect::FortifySkill, skillIndex);
             MWBase::Environment::get().getMechanicsManager()->updateMagicEffects(ptrPlayer);
 
             // Is the modifier for this skill still higher than 0? If so, unequip items that
             // fortify the skill
             if (ptrNpcStats->getSkill(skillId).getModifier() > 0)
             {
-                MechanicsHelper::unequipItemsByEffect(ptrPlayer, ESM::Enchantment::ConstantEffect, ESM::MagicEffect::FortifySkill, -1, skillIndex);
-                mwmp::Main::get().getGUIController()->refreshGuiMode(MWGui::GM_Inventory);
+                ItemSync::unequipItemsByEffect(ptrPlayer, ESM::Enchantment::ConstantEffect, ESM::MagicEffect::FortifySkill, -1, skillIndex);
+                mwmp::Main::get().getGuiController()->refreshGuiMode(MWGui::GM_Inventory);
             }
         }
 
@@ -1313,7 +1278,7 @@ void LocalPlayer::setEquipment()
         if (!currentItem.refId.empty())
         {
             auto it = std::find_if(ptrInventory.begin(), ptrInventory.end(), [&currentItem](const MWWorld::Ptr &itemPtr) {
-                return Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), currentItem.refId);
+                return Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), currentItem.refId);
             });
 
             // If the item is not in our inventory, add it as long as it's not a bound item
@@ -1391,7 +1356,7 @@ void LocalPlayer::setSpellbook()
     }
 
     /*
-        tes3mp addition (coop 0.52, P160): since OpenMW 0.48, abilities change base values (Flag_AffectsBaseValues). The base stats
+        tes3mp addition (coop 0.52): since OpenMW 0.48, abilities change base values (Flag_AffectsBaseValues). The base stats
         kept by the server were sent by this client with its abilities already applied, so the abilities a full
         spellbook brings back must not count again. In single player, a loaded game keeps its active spells already
         applied. Apply the new abilities now and put back the base values they changed (dynamic stats: the current
@@ -1503,7 +1468,7 @@ void LocalPlayer::setQuickKeys()
             MWWorld::InventoryStore &ptrInventory = ptrPlayer.getClass().getInventoryStore(ptrPlayer);
 
             auto it = std::find_if(ptrInventory.begin(), ptrInventory.end(), [&quickKey](const MWWorld::Ptr &inventoryItem) {
-                return Misc::StringUtils::ciEqual(MechanicsHelper::netId(inventoryItem.getCellRef().getRefId()), quickKey.itemId);
+                return Misc::StringUtils::ciEqual(netId(inventoryItem.getCellRef().getRefId()), quickKey.itemId);
             });
 
             if (it != ptrInventory.end())
@@ -1630,8 +1595,8 @@ void LocalPlayer::setSelectedSpell()
 
 void LocalPlayer::sendDeath(char newDeathState)
 {
-    if (MechanicsHelper::isEmptyTarget(killer))
-        killer = MechanicsHelper::getTarget(getPlayerPtr());
+    if (ActorSync::isEmptyTarget(killer))
+        killer = ActorSync::getTarget(getPlayerPtr());
 
     deathState = newDeathState;
 
@@ -1648,7 +1613,7 @@ void LocalPlayer::sendDeath(char newDeathState)
     getNetworking()->getPlayerPacket(ID_PLAYER_DEATH)->setPlayer(this);
     getNetworking()->getPlayerPacket(ID_PLAYER_DEATH)->Send();
 
-    MechanicsHelper::clearTarget(killer);
+    ActorSync::clearTarget(killer);
 }
 
 void LocalPlayer::sendClass()
@@ -1657,7 +1622,7 @@ void LocalPlayer::sendClass()
     const ESM::NPC *npcBase = world->getPlayerPtr().get<ESM::NPC>()->mBase;
     const ESM::Class *esmClass = world->getStore().get<ESM::Class>().find(npcBase->mClass);
 
-    // coop 0.52 (P179): a class made in the class creation dialog has a generated id ("Generated:0x2"), on which
+    // A class made in the class creation dialog has a generated id ("Generated:0x2"), on which
     // getRefIdString() throws; the exception came back every frame and character generation never finished
     if (npcBase->mClass.is<ESM::GeneratedRefId>()
         || (npcBase->mClass.is<ESM::StringRefId>()
@@ -1687,7 +1652,7 @@ void LocalPlayer::sendInventory()
 
     for (const auto &iter : ptrInventory)
     {
-        item.refId = MechanicsHelper::netId(iter.getCellRef().getRefId());
+        item.refId = netId(iter.getCellRef().getRefId());
 
         // Skip any items that somehow have clientside-only dynamic IDs
         if (item.refId.find("$dynamic") != std::string::npos)
@@ -1700,7 +1665,7 @@ void LocalPlayer::sendInventory()
         item.count = iter.getCellRef().getCount();
         item.charge = iter.getCellRef().getCharge();
         item.enchantmentCharge = iter.getCellRef().getEnchantmentCharge();
-        item.soul = MechanicsHelper::netId(iter.getCellRef().getSoul());
+        item.soul = netId(iter.getCellRef().getSoul());
 
         inventoryChanges.items.push_back(item);
     }
@@ -1725,7 +1690,7 @@ void LocalPlayer::sendItemChange(const mwmp::Item& item, unsigned int action)
 
 void LocalPlayer::sendItemChange(const MWWorld::Ptr& itemPtr, int count, unsigned int action)
 {
-    mwmp::Item item = MechanicsHelper::getItem(itemPtr, count);
+    mwmp::Item item = ItemSync::getItem(itemPtr, count);
     sendItemChange(item, action);
 }
 
@@ -1826,6 +1791,12 @@ void LocalPlayer::sendSpellsActive()
         packetSpell.id = ptrSpell.getSourceSpellId().getRefIdString();
         packetSpell.params.mDisplayName = ptrSpell.getDisplayName();
         packetSpell.params.mEffects = ptrSpell.getEffects();
+        packetSpell.isStackingSpell = ptrSpell.hasFlag(ESM::ActiveSpells::Flag_Stackable);
+        // Timestamp identifying this instance (unchanged if it already has one), kept by the server and sent back
+        // with its removal
+        const MWWorld::TimeStamp stamp = ActiveSpellSync::stampOf(ptrSpell.getActiveSpellId());
+        packetSpell.timestampDay = stamp.getDay();
+        packetSpell.timestampHour = stamp.getHour();
         spellsActiveChanges.activeSpells.push_back(packetSpell);
     }
 
@@ -1847,11 +1818,11 @@ void LocalPlayer::sendSpellsActiveAddition(const std::string id, bool isStacking
     mwmp::ActiveSpell spell;
     spell.id = id;
     spell.isStackingSpell = isStackingSpell;
-    spell.caster = MechanicsHelper::getTarget(caster);
+    spell.caster = ActorSync::getTarget(caster);
     spell.params.mEffects = const_cast<MWMechanics::ActiveSpells::ActiveSpellParams&>(params).getEffects();
     spell.params.mDisplayName = params.getDisplayName();
-    // coop 0.52 : horodatage unique de cette instance, renvoye a son retrait (voir MechanicsHelper)
-    const MWWorld::TimeStamp stamp = MechanicsHelper::stampActiveSpellAddition(params.getActiveSpellId());
+    // Timestamp identifying this instance, sent back with its removal
+    const MWWorld::TimeStamp stamp = ActiveSpellSync::stampAddition(params.getActiveSpellId());
     spell.timestampDay = stamp.getDay();
     spell.timestampHour = stamp.getHour();
     spellsActiveChanges.activeSpells.push_back(spell);
@@ -1934,7 +1905,7 @@ void LocalPlayer::sendJournalEntry(const std::string& quest, int index, const MW
     journalItem.type = JournalItem::ENTRY;
     journalItem.quest = quest;
     journalItem.index = index;
-    journalItem.actorRefId = MechanicsHelper::netId(actor.getCellRef().getRefId());
+    journalItem.actorRefId = netId(actor.getCellRef().getRefId());
     journalItem.hasTimestamp = false;
 
     journalChanges.push_back(journalItem);
@@ -2073,11 +2044,11 @@ void LocalPlayer::sendSelectedSpell(const std::string& newSelectedSpellId)
 
 void LocalPlayer::sendItemUse(const MWWorld::Ptr& itemPtr, bool itemMagicState, char currentDrawState)
 {
-    usedItem.refId = MechanicsHelper::netId(itemPtr.getCellRef().getRefId());
+    usedItem.refId = netId(itemPtr.getCellRef().getRefId());
     usedItem.count = itemPtr.getCellRef().getCount();
     usedItem.charge = itemPtr.getCellRef().getCharge();
     usedItem.enchantmentCharge = itemPtr.getCellRef().getEnchantmentCharge();
-    usedItem.soul = MechanicsHelper::netId(itemPtr.getCellRef().getSoul());
+    usedItem.soul = netId(itemPtr.getCellRef().getSoul());
 
     usingItemMagic = itemMagicState;
     itemUseDrawState = currentDrawState;
@@ -2126,7 +2097,7 @@ void LocalPlayer::storeCellState(const ESM::Cell& storedCell, int stateType)
 
 void LocalPlayer::storeCurrentContainer(const MWWorld::Ptr &container)
 {
-    currentContainer.refId = MechanicsHelper::netId(container.getCellRef().getRefId());
+    currentContainer.refId = netId(container.getCellRef().getRefId());
     currentContainer.refNum = container.getCellRef().getMpRefNum();
     currentContainer.mpNum = container.getCellRef().getMpNum();
 }
@@ -2151,7 +2122,7 @@ void LocalPlayer::playAnimation()
 
 void LocalPlayer::playSpeech()
 {
-    MWBase::Environment::get().getSoundManager()->say(getPlayerPtr(), Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // coop 0.52 : say() n'ajoute plus "sound/" (comme OpCommand Say)
+    MWBase::Environment::get().getSoundManager()->say(getPlayerPtr(), Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // say() no longer adds "sound/" (as OpCommand Say)
 
     MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();
     ESM::RefId caption = MWBase::Environment::get().getDialogueManager()->getVoiceCaption(ESM::RefId::stringRefId(sound));

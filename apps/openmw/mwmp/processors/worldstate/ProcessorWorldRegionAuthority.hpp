@@ -36,7 +36,7 @@ namespace mwmp
                 }
                 else
                 {
-                    BasePlayer *player = PlayerList::getPlayer(guid);
+                    BasePlayer *player = PlayerRegistry::getPlayer(guid);
 
                     if (player != nullptr)
                         LOG_APPEND(TimedLog::LOG_INFO, "- The new region authority is %s", player->npc.mName.c_str());

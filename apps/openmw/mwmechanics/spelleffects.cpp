@@ -20,8 +20,8 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/ObjectList.hpp"
-#include "../mwmp/MechanicsHelper.hpp" // coop 0.52, P128
-#include "../mwmp/PlayerList.hpp" // coop 0.52, P128
+#include "../mwmp/ActorSync.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/PlayerRegistry.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 
 #include "../mwbase/environment.hpp"
@@ -48,7 +48,7 @@
 #include "../mwworld/player.hpp"
 #include "../mwworld/worldmodel.hpp"
 
-#include "../mwmp/SpellPrediction.hpp" // tes3mp addition (coop 0.52, P147)
+#include "../mwmp/SpellPrediction.hpp" // tes3mp addition (coop 0.52)
 
 namespace
 {
@@ -380,7 +380,7 @@ namespace
         // Notify the target actor they've been hit
         bool isHarmful = magicEffect->mData.mFlags & ESM::MagicEffect::Harmful;
         if (target.getClass().isActor() && target != caster && !caster.isEmpty() && isHarmful
-            && !mwmp::PlayerList::isDedicatedPlayer(target) && !MechanicsHelper::isCopy(target)) // tes3mp change (coop 0.52, P128): the owner notifies its copy
+            && !mwmp::PlayerRegistry::isDedicatedPlayer(target) && !mwmp::ActorSync::isCopy(target)) // tes3mp change (coop 0.52): the owner notifies its copy
             target.getClass().onHit(target, {}, {}, caster, true, MWMechanics::DamageSourceType::Magical);
         // Apply resistances
         if (!(effect.mFlags & ESM::ActiveEffect::Flag_Ignore_Resistances))
@@ -522,7 +522,7 @@ namespace MWMechanics
 
                         Send a PlayerMiscellaneous packet with the player's new mark location
 
-                        (coop 0.52 : bloc perdu, OpenMW a deplace ce code de spellcasting.cpp vers ce fichier)
+                        Lost in the merge, as OpenMW moved this code from spellcasting.cpp to this file (coop 0.52).
                     */
                     mwmp::Main::get().getLocalPlayer()->sendMarkLocation(
                         target.getCell()->getCell()->getEsm3(), target.getRefData().getPosition());
@@ -677,7 +677,7 @@ namespace MWMechanics
             {
                 if (!target.isInCell())
                     return ESM::ActiveEffect::Flag_Invalid;
-                // tes3mp change (coop 0.52) : sort et duree envoyes avec ID_OBJECT_SPAWN
+                // tes3mp change (coop 0.52): spell and duration sent with ID_OBJECT_SPAWN
                 effect.mArg = summonCreature(effect.mEffectId, target, spellParams.getSourceSpellId(), effect.mDuration);
             }
             else if (effect.mEffectId == ESM::MagicEffect::BoundGloves)
@@ -1307,7 +1307,7 @@ namespace MWMechanics
                         Disable unilateral locking on this client and expect the server's reply to our
                         packet to do it instead
 
-                        (coop 0.52 : bloc perdu, OpenMW a deplace ce code de spellcasting.cpp vers ce fichier)
+                        Lost in the merge, as OpenMW moved this code from spellcasting.cpp to this file (coop 0.52).
                     */
                     // target.getCellRef().lock(magnitude);
                     mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
@@ -1347,7 +1347,7 @@ namespace MWMechanics
                             Disable unilateral unlocking on this client and expect the server's reply to our
                             packet to do it instead
 
-                            (coop 0.52 : bloc perdu, OpenMW a deplace ce code de spellcasting.cpp vers ce fichier)
+                            Lost in the merge, as OpenMW moved this code from spellcasting.cpp to this file (coop 0.52).
                         */
                         // target.getCellRef().unlock();
                         mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
@@ -1401,7 +1401,7 @@ namespace MWMechanics
                 bool isEquipment = spellParams.hasFlag(ESM::ActiveSpells::Flag_Equipment);
 
                 if (!spellParams.hasFlag(ESM::ActiveSpells::Flag_Lua))
-                    playEffects(target, *magicEffect, (isTemporary || (isEquipment && playNonLooping)) && !mwmp::SpellPrediction::consume(target, spellParams, effect)); // tes3mp change (coop 0.52, P147): hit already predicted by this caster
+                    playEffects(target, *magicEffect, (isTemporary || (isEquipment && playNonLooping)) && !mwmp::SpellPrediction::consume(target, spellParams, effect)); // tes3mp change (coop 0.52): hit already predicted by this caster
 
                 if (effect.mEffectId == ESM::MagicEffect::Soultrap && !target.getClass().isNpc()
                     && target.getType() == ESM::Creature::sRecordId

@@ -3,12 +3,14 @@
 #include "Main.hpp"
 #include "LuaHooks.hpp"
 #include "Networking.hpp"
-#include "MechanicsHelper.hpp"
+#include "ActiveSpellSync.hpp"
+#include "ActorSync.hpp"
+#include "NetId.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
-#include "PlayerList.hpp"
+#include "PlayerRegistry.hpp"
 #include "CellController.hpp"
-#include "RecordHelper.hpp"
+#include "RecordStore.hpp"
 
 #include <components/translation/translation.hpp>
 #include <components/misc/resourcehelpers.hpp>
@@ -57,7 +59,7 @@ using namespace mwmp;
 
 namespace
 {
-    // coop 0.52, P135: receivers apply a rotation in the inverse order (0.8.1 format, rotateObjects), while SetAngle
+    // Receivers apply a rotation in the inverse order (0.8.1 format, rotateObjects), while SetAngle
     // u/v/w and Lua teleport rotate in the direct order. When the stored angles, read in the inverse order, do not
     // give the node's orientation, send inverse-order angles that do.
     osg::Quat makeInverseOrderQuat(float x, float y, float z)
@@ -104,7 +106,7 @@ namespace
         position.rot[2] = z;
     }
 
-    // coop 0.52, P105: an object moved by a script (SetPos, Lua) into another exterior cell on the sender's client is
+    // An object moved by a script (SetPos, Lua) into another exterior cell on the sender's client is
     // named in its new cell, while here it is still in the former one, among the active cells
     MWWorld::Ptr searchActiveCells(const BaseObject& baseObject)
     {
@@ -159,15 +161,15 @@ mwmp::BaseObject ObjectList::getBaseObjectFromPtr(const MWWorld::Ptr& ptr)
         baseObject.isPlayer = true;
         baseObject.guid = mwmp::Main::get().getLocalPlayer()->guid;
     }
-    else if (mwmp::PlayerList::isDedicatedPlayer(ptr))
+    else if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
     {
         baseObject.isPlayer = true;
-        baseObject.guid = mwmp::PlayerList::getPlayer(ptr)->guid;
+        baseObject.guid = mwmp::PlayerRegistry::getPlayer(ptr)->guid;
     }
     else
     {
         baseObject.isPlayer = false;
-        baseObject.refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
+        baseObject.refId = netId(ptr.getCellRef().getRefId());
         baseObject.refNum = ptr.getCellRef().getMpRefNum();
         baseObject.mpNum = ptr.getCellRef().getMpNum();
     }
@@ -178,27 +180,11 @@ mwmp::BaseObject ObjectList::getBaseObjectFromPtr(const MWWorld::Ptr& ptr)
 void ObjectList::addContainerItem(mwmp::BaseObject& baseObject, const MWWorld::Ptr& itemPtr, int itemCount, int actionCount)
 {
     mwmp::ContainerItem containerItem;
-    containerItem.refId = MechanicsHelper::netId(itemPtr.getCellRef().getRefId());
+    containerItem.refId = netId(itemPtr.getCellRef().getRefId());
     containerItem.count = itemCount;
     containerItem.charge = itemPtr.getCellRef().getCharge();
     containerItem.enchantmentCharge = itemPtr.getCellRef().getEnchantmentCharge();
-    containerItem.soul = MechanicsHelper::netId(itemPtr.getCellRef().getSoul());
-    containerItem.actionCount = actionCount;
-
-    LOG_APPEND(TimedLog::LOG_VERBOSE, "--- Adding container item %s to packet with count %i and actionCount %i",
-        containerItem.refId.c_str(), itemCount, actionCount);
-
-    baseObject.containerItems.push_back(containerItem);
-}
-
-void ObjectList::addContainerItem(mwmp::BaseObject& baseObject, const MWGui::ItemStack& itemStack, int itemCount, int actionCount)
-{
-    mwmp::ContainerItem containerItem;
-    containerItem.refId = MechanicsHelper::netId(itemStack.mBase.getCellRef().getRefId());
-    containerItem.count = itemCount;
-    containerItem.charge = itemStack.mBase.getCellRef().getCharge();
-    containerItem.enchantmentCharge = itemStack.mBase.getCellRef().getEnchantmentCharge();
-    containerItem.soul = MechanicsHelper::netId(itemStack.mBase.getCellRef().getSoul());
+    containerItem.soul = netId(itemPtr.getCellRef().getSoul());
     containerItem.actionCount = actionCount;
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "--- Adding container item %s to packet with count %i and actionCount %i",
@@ -330,11 +316,11 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
                     // accounting for charge
                     for (const auto itemPtr : containerStore)
                     {
-                        if (Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), containerItem.refId))
+                        if (Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), containerItem.refId))
                         {
                             if (itemPtr.getCellRef().getCharge() == containerItem.charge &&
                                 itemPtr.getCellRef().getEnchantmentCharge() == containerItem.enchantmentCharge &&
-                                Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getSoul()), containerItem.soul))
+                                Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getSoul()), containerItem.soul))
                             {
                                 // Store the sound of the first item in a TAKE_ALL
                                 if (isLocalTakeAll && takeAllSound.empty())
@@ -430,7 +416,7 @@ void ObjectList::activateObjects(MWWorld::CellStore* cellStore)
             }
             else
             {
-                DedicatedPlayer *player = PlayerList::getPlayer(baseObject.guid);
+                DedicatedPlayer *player = PlayerRegistry::getPlayer(baseObject.guid);
 
                 if (player != 0)
                 {
@@ -455,7 +441,7 @@ void ObjectList::activateObjects(MWWorld::CellStore* cellStore)
 
             if (baseObject.activatingActor.isPlayer)
             {
-                activatingActorPtr = MechanicsHelper::getPlayerPtr(baseObject.activatingActor);
+                activatingActorPtr = ActorSync::getPlayerPtr(baseObject.activatingActor);
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object has been activated by player %s",
                     activatingActorPtr.getClass().getName(activatingActorPtr).data());
             }
@@ -506,7 +492,7 @@ void ObjectList::placeObjects(MWWorld::CellStore* cellStore)
         MWWorld::Ptr ptrFound = cellStore->searchExact(0, baseObject.mpNum);
 
         // Only create this object if it doesn't already exist
-        if (ptrFound.isEmpty() && LuaHooks::adoptEcho(cellStore, baseObject)) // coop 0.52, P107: object made by Lua
+        if (ptrFound.isEmpty() && LuaHooks::adoptEcho(cellStore, baseObject)) // Object made by Lua
             continue;
         if (ptrFound.isEmpty())
         {
@@ -561,7 +547,7 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
         // Ignore generic dynamic refIds because they could be anything on other clients
         if (baseObject.refId.find("$dynamic") != std::string::npos)
             continue;
-        else if (!RecordHelper::doesRecordIdExist<ESM::Creature>(ESM::RefId::stringRefId(baseObject.refId)) && !RecordHelper::doesRecordIdExist<ESM::NPC>(ESM::RefId::stringRefId(baseObject.refId)))
+        else if (!RecordStore::doesRecordIdExist<ESM::Creature>(ESM::RefId::stringRefId(baseObject.refId)) && !RecordStore::doesRecordIdExist<ESM::NPC>(ESM::RefId::stringRefId(baseObject.refId)))
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Ignored spawning of invalid object %s", baseObject.refId.c_str());
             continue;
@@ -570,7 +556,7 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
         MWWorld::Ptr ptrFound = cellStore->searchExact(0, baseObject.mpNum);
 
         // Only create this object if it doesn't already exist
-        if (ptrFound.isEmpty() && LuaHooks::adoptEcho(cellStore, baseObject)) // coop 0.52, P107: actor made by Lua
+        if (ptrFound.isEmpty() && LuaHooks::adoptEcho(cellStore, baseObject)) // Actor made by Lua
             continue;
         if (ptrFound.isEmpty())
         {
@@ -587,7 +573,7 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
                 MWWorld::Ptr masterPtr;
 
                 if (baseObject.master.isPlayer)
-                    masterPtr = MechanicsHelper::getPlayerPtr(baseObject.master);
+                    masterPtr = ActorSync::getPlayerPtr(baseObject.master);
                 else
                     masterPtr = cellStore->searchExact(baseObject.master.refNum, baseObject.master.mpNum, ESM::RefId::stringRefId(baseObject.master.refId));
 
@@ -608,11 +594,11 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
                     }
 
                     /*
-                        coop 0.52 : en 0.52, la creature d'une invocation est designee par l'effet actif du
-                        maitre (mArg) et par sa carte des creatures invoquees. Si le maitre est controle ici,
-                        relier la creature du serveur a l'effet en attente (summonCreature l'a laisse sans
-                        creature) : elle disparaitra a la fin de l'effet. Pour un maitre distant, son client
-                        s'en charge et enverra la suppression.
+                        In 0.52 a summoned creature is designated by the master's active effect (mArg) and
+                        by its map of summoned creatures. If the master is controlled here, link the server's
+                        creature to the pending effect (summonCreature left it without a creature): it will
+                        disappear when the effect ends. For a remote master, its client does it and will send
+                        the deletion.
                     */
                     MWMechanics::CreatureStats& masterCreatureStats = masterPtr.getClass().getCreatureStats(masterPtr);
                     MWBase::Environment::get().getWorldModel()->registerPtr(newPtr);
@@ -623,7 +609,7 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
 
                     if (masterIsLocal)
                     {
-                        const bool linked = masterCreatureStats.getActiveSpells().linkSummonedCreature(summonEffectRefId, creatureRefNum);
+                        const bool linked = ActiveSpellSync::linkSummonedCreature(masterCreatureStats.getActiveSpells(), summonEffectRefId, creatureRefNum);
 
                         auto& creatureMap = masterCreatureStats.getSummonedCreatureMap();
                         auto range = creatureMap.equal_range(summonEffectRefId);
@@ -822,7 +808,7 @@ void ObjectList::moveObjects(MWWorld::CellStore* cellStore)
 
         MWWorld::Ptr ptrFound = cellStore->searchExact(baseObject.refNum, baseObject.mpNum, ESM::RefId::stringRefId(baseObject.refId));
         if (ptrFound.isEmpty())
-            ptrFound = searchActiveCells(baseObject); // coop 0.52, P105: moved into another cell by its sender
+            ptrFound = searchActiveCells(baseObject); // Moved into another cell by its sender
 
         if (!ptrFound.isEmpty())
         {
@@ -869,7 +855,7 @@ void ObjectList::rotateObjects(MWWorld::CellStore* cellStore)
 
         MWWorld::Ptr ptrFound = cellStore->searchExact(baseObject.refNum, baseObject.mpNum, ESM::RefId::stringRefId(baseObject.refId));
         if (ptrFound.isEmpty())
-            ptrFound = searchActiveCells(baseObject); // coop 0.52, P105: moved into another cell by its sender
+            ptrFound = searchActiveCells(baseObject); // Moved into another cell by its sender
 
         if (!ptrFound.isEmpty())
         {
@@ -877,7 +863,7 @@ void ObjectList::rotateObjects(MWWorld::CellStore* cellStore)
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWBase::Environment::get().getWorld()->rotateObject(ptrFound,
-                                                                osg::Vec3f(baseObject.position.rot[0], baseObject.position.rot[1], baseObject.position.rot[2]), MWBase::RotationFlag_inverseOrder); // coop 0.52, P106: 0.8.1 default order, as SetAngle x/y/z
+                                                                osg::Vec3f(baseObject.position.rot[0], baseObject.position.rot[1], baseObject.position.rot[2]), MWBase::RotationFlag_inverseOrder); // 0.8.1 default order, as SetAngle x/y/z
         }
     }
 }
@@ -918,7 +904,7 @@ void ObjectList::playObjectSounds(MWWorld::CellStore* cellStore)
             }
             else
             {
-                DedicatedPlayer *player = PlayerList::getPlayer(baseObject.guid);
+                DedicatedPlayer *player = PlayerRegistry::getPlayer(baseObject.guid);
 
                 if (player != 0)
                 {
@@ -942,8 +928,8 @@ void ObjectList::playObjectSounds(MWWorld::CellStore* cellStore)
                 playAtPosition = localCellId == soundCellId;
             }
 
-            // tes3mp change (coop 0.52, T47, T55, T72): the only trace of a received sound, INFO under the gym only;
-            // volume, mode and distance to the local player for the gym (T65-2)
+            // The only trace of a received sound, at the client extension's trace level: volume, mode and
+            // distance to the local player
             const MWWorld::Ptr localPtr = MWBase::Environment::get().getWorld()->getPlayerPtr();
             const float soundDistance = (ptrFound.getRefData().getPosition().asVec3()
                 - localPtr.getRefData().getPosition().asVec3()).length();
@@ -1073,7 +1059,7 @@ void ObjectList::runConsoleCommands(MWWorld::CellStore* cellStore)
                 }
                 else
                 {
-                    DedicatedPlayer *player = PlayerList::getPlayer(baseObject.guid);
+                    DedicatedPlayer *player = PlayerRegistry::getPlayer(baseObject.guid);
 
                     if (player != 0)
                     {
@@ -1260,8 +1246,8 @@ void ObjectList::playMusic()
     {
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- filename: %s", baseObject.musicFilename.c_str());
 
-        // Comme OpStreamMusic : le nom recu est relatif a music/ (format 0.8.1), et le type MWScript n'est pas
-        // ecrase par la musique d'exploration geree en Lua par OpenMW 0.52
+        // As OpStreamMusic: the received name is relative to music/ (0.8.1 format), and the MWScript type is not
+        // overridden by the exploration music that OpenMW 0.52 handles in Lua
         MWBase::Environment::get().getSoundManager()->streamMusic(
             Misc::ResourceHelpers::correctMusicPath(VFS::Path::Normalized(baseObject.musicFilename)),
             MWSound::MusicType::MWScript);
@@ -1283,19 +1269,19 @@ void ObjectList::addAllContainers(MWWorld::CellStore* cellStore)
 {
     for (auto &ref : cellStore->getContainers()->mList)
     {
-        MWWorld::Ptr ptr(&ref, cellStore); // coop 0.52 : avec sa cellule, sinon le registre Lua garde un Ptr sans cellule
+        MWWorld::Ptr ptr(&ref, cellStore); // with its cell, otherwise the Lua registry keeps a Ptr without a cell
         addEntireContainer(ptr);
     }
 
     for (auto &ref : cellStore->getNpcs()->mList)
     {
-        MWWorld::Ptr ptr(&ref, cellStore); // coop 0.52 : avec sa cellule, sinon le registre Lua garde un Ptr sans cellule
+        MWWorld::Ptr ptr(&ref, cellStore); // with its cell, otherwise the Lua registry keeps a Ptr without a cell
         addEntireContainer(ptr);
     }
 
     for (auto &ref : cellStore->getCreatures()->mList)
     {
-        MWWorld::Ptr ptr(&ref, cellStore); // coop 0.52 : avec sa cellule, sinon le registre Lua garde un Ptr sans cellule
+        MWWorld::Ptr ptr(&ref, cellStore); // with its cell, otherwise the Lua registry keeps a Ptr without a cell
         addEntireContainer(ptr);
     }
 }
@@ -1332,7 +1318,7 @@ void ObjectList::addObjectActivate(const MWWorld::Ptr& ptr, const MWWorld::Ptr& 
     cell = ptr.getCell()->getCell()->getEsm3();
 
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
-    baseObject.activatingActor = MechanicsHelper::getTarget(activatingActor);
+    baseObject.activatingActor = ActorSync::getTarget(activatingActor);
 
     addBaseObject(baseObject);
 }
@@ -1342,7 +1328,7 @@ void ObjectList::addObjectHit(const MWWorld::Ptr& ptr, const MWWorld::Ptr& hitti
     cell = ptr.getCell()->getCell()->getEsm3();
 
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
-    baseObject.hittingActor = MechanicsHelper::getTarget(hittingActor);
+    baseObject.hittingActor = ActorSync::getTarget(hittingActor);
     baseObject.hitAttack.success = false;
 
     addBaseObject(baseObject);
@@ -1353,7 +1339,7 @@ void ObjectList::addObjectHit(const MWWorld::Ptr& ptr, const MWWorld::Ptr& hitti
     cell = ptr.getCell()->getCell()->getEsm3();
 
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
-    baseObject.hittingActor = MechanicsHelper::getTarget(hittingActor);
+    baseObject.hittingActor = ActorSync::getTarget(hittingActor);
     baseObject.hitAttack = hitAttack;
 
     addBaseObject(baseObject);
@@ -1361,7 +1347,7 @@ void ObjectList::addObjectHit(const MWWorld::Ptr& ptr, const MWWorld::Ptr& hitti
 
 void ObjectList::addObjectPlace(const MWWorld::Ptr& ptr, bool droppedByPlayer)
 {
-    if (MechanicsHelper::netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
+    if (netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
     {
         MWBase::Environment::get().getWindowManager()->messageBox("You cannot place unsynchronized custom items in multiplayer.");
         return;
@@ -1372,7 +1358,7 @@ void ObjectList::addObjectPlace(const MWWorld::Ptr& ptr, bool droppedByPlayer)
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
     baseObject.charge = ptr.getCellRef().getCharge();
     baseObject.enchantmentCharge = ptr.getCellRef().getEnchantmentCharge();
-    baseObject.soul = MechanicsHelper::netId(ptr.getCellRef().getSoul());
+    baseObject.soul = netId(ptr.getCellRef().getSoul());
     baseObject.droppedByPlayer = droppedByPlayer;
     baseObject.hasContainer = ptr.getClass().hasContainerStore(ptr);
 
@@ -1392,7 +1378,7 @@ void ObjectList::addObjectPlace(const MWWorld::Ptr& ptr, bool droppedByPlayer)
 
 void ObjectList::addObjectSpawn(const MWWorld::Ptr& ptr)
 {
-    if (MechanicsHelper::netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
+    if (netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
     {
         MWBase::Environment::get().getWindowManager()->messageBox("You're trying to spawn a custom object lacking a server-given refId, "
             "and those cannot be synchronized in multiplayer.");
@@ -1421,7 +1407,7 @@ void ObjectList::addObjectSpawn(const MWWorld::Ptr& ptr, const MWWorld::Ptr& mas
     baseObject.summonSpellId = spellId;
     baseObject.summonEffectId = effectId;
     baseObject.summonDuration = duration;
-    baseObject.master = MechanicsHelper::getTarget(master);
+    baseObject.master = ActorSync::getTarget(master);
 
     // Make sure we send the RefData position instead of the CellRef one, because that's what
     // we actually see on this client
@@ -1507,9 +1493,8 @@ void ObjectList::addObjectTrap(const MWWorld::Ptr& ptr, const ESM::Position& pos
     addBaseObject(baseObject);
 }
 
-// coop 0.52 (P26) : position et rotation d'un objet deplace par script (SetPos, SetAngle). En 0.8.1, ces paquets ne
-// partaient que du serveur ; il les relaie aussi quand ils viennent d'un client (traitement par defaut : renvoi aux
-// autres joueurs, sans sauvegarde)
+// Position and rotation of an object moved by a script (SetPos, SetAngle). In 0.8.1 these packets only left the
+// server; it also relays them when they come from a client (default handling: sent to the other players, not saved)
 void ObjectList::addObjectMove(const MWWorld::Ptr& ptr)
 {
     cell = ptr.getCell()->getCell()->getEsm3();
@@ -1525,7 +1510,7 @@ void ObjectList::addObjectRotate(const MWWorld::Ptr& ptr)
 
     mwmp::BaseObject baseObject = getBaseObjectFromPtr(ptr);
     baseObject.position = ptr.getRefData().getPosition();
-    toInverseOrderAngles(ptr, baseObject.position); // coop 0.52, P135
+    toInverseOrderAngles(ptr, baseObject.position);
     addBaseObject(baseObject);
 }
 
@@ -1638,7 +1623,7 @@ void ObjectList::sendObjectActivate()
 void ObjectList::sendObjectHit()
 {
     mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_HIT)->setObjectList(this);
-    mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_HIT)->setPriority(IMMEDIATE_PRIORITY); // T80: latency of a hit
+    mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_HIT)->setPriority(IMMEDIATE_PRIORITY); // Latency of a hit
     mwmp::Main::get().getNetworking()->getObjectPacket(ID_OBJECT_HIT)->Send();
 }
 

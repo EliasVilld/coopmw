@@ -106,8 +106,9 @@ void CellController::initializeCell(const ESM::Cell& cell)
 
         mwmp::Cell *mpCell = new mwmp::Cell(cellStore);
         /*
-            coop 0.52 : comme en 0.8.1, pas d'autorite par defaut (chaque client se croyait autorite et controlait
-            les memes PNJ). Si le serveur a deja annonce l'autorite de cette cellule avant son chargement, l'appliquer.
+            As in 0.8.1, no authority by default (otherwise every client believed it was the authority and
+            controlled the same NPCs). If the server announced the authority of this cell before it was loaded,
+            apply it.
         */
         auto pending = pendingAuthorities.find(mapIndex);
         if (pending != pendingAuthorities.end())

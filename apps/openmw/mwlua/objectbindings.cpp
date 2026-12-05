@@ -166,7 +166,7 @@ namespace MWLua
             if (!newPtr.getRefData().isEnabled())
                 world->enable(newPtr);
             MWBase::Environment::get().getLuaManager()->objectTeleported(newPtr);
-            mwmp::LuaHooks::objectTeleported(newPtr, srcCell); // tes3mp addition (coop 0.52, P28): placement or move sent
+            mwmp::LuaHooks::objectTeleported(newPtr, srcCell); // tes3mp addition (coop 0.52): placement or move sent
         }
 
         template <typename ObjT>
@@ -387,14 +387,14 @@ namespace MWLua
                 context.mLuaManager->addAction([object, enable] {
                     if (object.ptr().mRef->isDeleted())
                         return;
-                    if (!mwmp::LuaHooks::objectStateChanging(object.ptr(), enable)) return; // tes3mp addition (coop 0.52, P155)
+                    if (!mwmp::LuaHooks::objectStateChanging(object.ptr(), enable)) return; // tes3mp addition (coop 0.52)
                     if (object.ptr().isInCell())
                     {
                         if (enable)
                             MWBase::Environment::get().getWorld()->enable(object.ptr());
                         else
                             MWBase::Environment::get().getWorld()->disable(object.ptr());
-                        mwmp::LuaHooks::objectStateChanged(object.ptr(), enable); // tes3mp addition (coop 0.52, P28)
+                        mwmp::LuaHooks::objectStateChanged(object.ptr(), enable); // tes3mp addition (coop 0.52)
                     }
                     else
                     {
@@ -414,9 +414,9 @@ namespace MWLua
             { // Only for global scripts
                 objectT["setScale"] = [context](const GObject& object, float scale) {
                     context.mLuaManager->addAction([object, scale] {
-                        if (!mwmp::LuaHooks::objectScaleChanging(object.ptr())) return; // tes3mp addition (coop 0.52, P161)
+                        if (!mwmp::LuaHooks::objectScaleChanging(object.ptr())) return; // tes3mp addition (coop 0.52)
                         MWBase::Environment::get().getWorld()->scaleObject(object.ptr(), scale);
-                        mwmp::LuaHooks::objectScaled(object.ptr(), scale); // tes3mp addition (coop 0.52, P28)
+                        mwmp::LuaHooks::objectScaled(object.ptr(), scale); // tes3mp addition (coop 0.52)
                     });
                 };
                 objectT["addScript"] = [context](const GObject& object, std::string_view path, sol::object initData) {
@@ -472,7 +472,7 @@ namespace MWLua
                         throw std::runtime_error("Can't remove " + std::to_string(countToRemove) + " of "
                             + std::to_string(currentCount) + " items");
                     ptr.getCellRef().setCount(rawCount - signedCountToRemove); // Immediately change count
-                    if (!ptr.getContainerStore() && currentCount > countToRemove) mwmp::LuaHooks::objectCountReduced(ptr); // tes3mp addition (coop 0.52, P108): sent once per frame
+                    if (!ptr.getContainerStore() && currentCount > countToRemove) mwmp::LuaHooks::objectCountReduced(ptr); // tes3mp addition (coop 0.52): sent once per frame
                     if (!ptr.getContainerStore() && currentCount > countToRemove)
                         return std::nullopt;
                     // Delayed action to trigger side effects
@@ -482,13 +482,13 @@ namespace MWLua
                         // And now remove properly
                         if (p.getContainerStore())
                         {
-                            // tes3mp addition (coop 0.52, P28): removal from a shared container sent
+                            // tes3mp addition (coop 0.52): removal from a shared container sent
                             mwmp::LuaHooks::containerItemRemoved(p, std::abs(signedCountToRemove));
                             p.getContainerStore()->remove(p, std::abs(signedCountToRemove), false);
                         }
                         else
                         {
-                            mwmp::LuaHooks::objectDeleted(p); // tes3mp addition (coop 0.52, P28)
+                            mwmp::LuaHooks::objectDeleted(p); // tes3mp addition (coop 0.52)
                             MWBase::Environment::get().getWorld()->disable(p);
                             MWBase::Environment::get().getWorld()->deleteObject(p);
                         }
@@ -507,7 +507,7 @@ namespace MWLua
                     const MWWorld::Ptr& ptr = object.ptr();
                     MWWorld::Ptr splitted = ptr.getClass().copyToCell(ptr, *cell, count);
                     splitted.getRefData().disable();
-                    splitted.getCellRef().setMpNum(0); // tes3mp addition (coop 0.52, P108): a new object, not the stack's copy
+                    splitted.getCellRef().setMpNum(0); // tes3mp addition (coop 0.52): a new object, not the stack's copy
 
                     std::optional<DelayedRemovalFn> delayedRemovalFn = removeFn(ptr, count);
                     if (delayedRemovalFn.has_value())
@@ -532,7 +532,7 @@ namespace MWLua
                         refData.setCount(count); // temporarily undo removal to run ContainerStore::add
                         oldPtr.getRefData().enable();
                         cont.ptr().getClass().getContainerStore(cont.ptr()).add(oldPtr, count, false);
-                        mwmp::LuaHooks::containerItemAdded(cont.ptr(), oldPtr, count); // tes3mp addition (coop 0.52, P28)
+                        mwmp::LuaHooks::containerItemAdded(cont.ptr(), oldPtr, count); // tes3mp addition (coop 0.52)
                         refData.setCount(0);
                         if (delayedRemovalFn.has_value())
                             (*delayedRemovalFn)(oldPtr);
@@ -581,7 +581,7 @@ namespace MWLua
                         context.mLuaManager->addAction(
                             [object, cell, pos, rot, count, placeOnGround] {
                                 object.ptr().getCellRef().setCount(count);
-                                if (!mwmp::LuaHooks::objectTeleporting(object.ptr(), cell)) return; // tes3mp addition (coop 0.52, P161, P154)
+                                if (!mwmp::LuaHooks::objectTeleporting(object.ptr(), cell)) return; // tes3mp addition (coop 0.52)
                                 teleportNotPlayer(object.ptr(), cell, pos, rot, placeOnGround);
                             },
                             "TeleportAction");

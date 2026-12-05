@@ -67,7 +67,8 @@ void PacketPlayerAttack::Packet(RakNet::BitStream *newBitstream, bool send)
     }
     else if (!send)
     {
-        // coop 0.52 : these fields are not on the wire without a hit; don't keep the previous hit's values
+        // tes3mp change (coop 0.52): these fields are not on the wire without a hit; don't keep the previous
+        // hit's values
         player->attack.damage = 0;
         player->attack.block = false;
         player->attack.knockdown = false;

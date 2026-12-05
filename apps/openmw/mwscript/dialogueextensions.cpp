@@ -54,8 +54,8 @@ namespace MWScript
                 // Invoking Journal with a non-existing index is allowed, and triggers no errors. Seriously? :(
                 try
                 {
-                    // tes3mp (coop 0.52) : envoi AVANT l'ajout local, comme en 0.8.1 ; apres, hasEntry etait
-                    // toujours vrai et rien ne partait
+                    // tes3mp change (coop 0.52): sent BEFORE the local addition, as in 0.8.1; after it, hasEntry was
+                    // always true and nothing was sent
                     if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && !MWBase::Environment::get().getJournal()->hasEntry(quest, index))
                         mwmp::Main::get().getLocalPlayer()->sendJournalEntry(quest.getRefIdString(), index, ptr);
                     MWBase::Environment::get().getJournal()->addEntry(quest, index, ptr);
@@ -155,8 +155,8 @@ namespace MWScript
                     return;
                 }
 
-                // tes3mp (coop 0.52) : envoi d'un nouveau sujet ajoute par script (bloc 0.8.1, devenu inatteignable
-                // apres le return a la fusion) ; identifiant en minuscules, comme en 0.8.1
+                // tes3mp addition (coop 0.52): a new topic added by script is sent (0.8.1 block, made unreachable
+                // after the return by the merge); id in lower case, as in 0.8.1
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn()
                     && MWBase::Environment::get().getDialogueManager()->isNewTopic(topic))
                     mwmp::Main::get().getLocalPlayer()->sendTopic(Misc::StringUtils::lowerCase(topic.getRefIdString()));
@@ -215,8 +215,8 @@ namespace MWScript
                 if (player.getClass().getNpcStats(player).isWerewolf() && !greetWerewolves)
                     return;
 
-                // tes3mp change (coop 0.52, bloc 0.8.1 perdu, P64) : pas de nouveau dialogue si un dialogue est deja ouvert
-                // (le temps ne s'arrete pas en multijoueur : boucles de salutations sinon)
+                // tes3mp change (coop 0.52): no new dialogue if a dialogue is already open
+                // (time does not stop in multiplayer: greeting loops otherwise; 0.8.1 block lost in the merge)
                 if (!MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_Dialogue))
                     MWBase::Environment::get().getWindowManager()->pushGuiMode(MWGui::GM_Dialogue, ptr);
             }

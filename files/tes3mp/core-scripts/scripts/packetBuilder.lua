@@ -1,5 +1,18 @@
 packetBuilder = {}
 
+-- The timestamp of an active spell instance identifies it: the game time of its addition, chosen by the client that
+-- added it and sent again with its removal. An instance recorded without one (older records) gets a token of its
+-- own (day -1, hour = its index), kept in the record, so that its removal still names it
+local function getSpellActiveTimestamp(spellInstanceIndex, spellInstanceValues)
+
+    if spellInstanceValues.timestampDay == nil or spellInstanceValues.timestampHour == nil then
+        spellInstanceValues.timestampDay = -1
+        spellInstanceValues.timestampHour = tonumber(spellInstanceIndex) or 0
+    end
+
+    return spellInstanceValues.timestampDay, spellInstanceValues.timestampHour
+end
+
 packetBuilder.AddPlayerInventoryItemChange = function(pid, item)
 
     -- Use default values when necessary
@@ -26,6 +39,7 @@ packetBuilder.AddPlayerSpellsActive = function(pid, spellsActive, action)
                 end
             end
 
+            tes3mp.SetSpellActiveTimestamp(pid, getSpellActiveTimestamp(spellInstanceIndex, spellInstanceValues))
             tes3mp.AddSpellActive(pid, spellId, spellInstanceValues.displayName,
                 spellInstanceValues.stackingState)
         end
@@ -252,6 +266,7 @@ packetBuilder.AddActorSpellsActive = function(actorUniqueIndex, spellsActive, ac
                 end
             end
 
+            tes3mp.SetActorSpellActiveTimestamp(getSpellActiveTimestamp(spellInstanceIndex, spellInstanceValues))
             tes3mp.AddActorSpellActive(spellId, spellInstanceValues.displayName,
                 spellInstanceValues.stackingState)
         end

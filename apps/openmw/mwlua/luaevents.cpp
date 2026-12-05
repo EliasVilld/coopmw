@@ -39,13 +39,13 @@ namespace MWLua
     {
         for (const Global& e : mGlobalEventBatch)
         {
-            mwmp::LuaHooks::OriginScope origin(e.mMpOrigin); // tes3mp addition (coop 0.52, P28)
+            mwmp::LuaHooks::OriginScope origin(e.mMpOrigin); // tes3mp addition (coop 0.52)
             mGlobalScripts.receiveEvent(e.mEventName, e.mEventData);
         }
         mGlobalEventBatch.clear();
         for (const Local& e : mLocalEventBatch)
         {
-            mwmp::LuaHooks::OriginScope origin(e.mMpOrigin); // tes3mp addition (coop 0.52, P28)
+            mwmp::LuaHooks::OriginScope origin(e.mMpOrigin); // tes3mp addition (coop 0.52)
             MWWorld::Ptr ptr = MWBase::Environment::get().getWorldModel()->getPtr(e.mDest);
             LocalScripts* scripts = ptr.isEmpty() ? nullptr : ptr.getRefData().getLuaScripts();
             if (scripts)

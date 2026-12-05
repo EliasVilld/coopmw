@@ -19,7 +19,7 @@ bool PlayerProcessor::Process(RakNet::Packet &packet) noexcept
             if (!processor.second->avoidReading)
             {
                 myPacket->Read();
-                if (!myPacket->isPacketValid()) // T108a: truncated or oversized packet
+                if (!myPacket->isPacketValid()) // truncated or oversized packet
                 {
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Received %s from %s that failed integrity check and was ignored!",
                         processor.second->strPacketID.c_str(), packet.systemAddress.ToString());

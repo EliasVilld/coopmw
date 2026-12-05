@@ -46,6 +46,15 @@ Approach
   network packets; logic that every client runs is shared by the cell authority; mods can talk to the server through a
   generic channel. Rules that only make sense for one player (advancing or pausing time, saving or loading the game) are
   refused online with a warning.
+* **Lua writes are applied first, then confirmed.** A write made by a Lua script on the client that shares it (the
+  player's own actions, or the cell authority for logic every client runs) is applied at once on that client, then sent
+  to the server, which relays it to the other players. If a server script refuses it, the writing client is not rolled
+  back: it keeps its change until the cell is reloaded, while the other players never see it. Objects placed again by
+  Lua are the exception: a new object (placed or spawned), or a known object moved to another cell or whose stack is
+  reduced, waits for the server's echo and is removed if none comes within five seconds (an object from a content file,
+  or one in a cell this client does not run, is removed at once and comes back with the echo). On the other clients,
+  enabling, scaling, moving and locking wait for the server's echo; removals and container changes made by the same
+  logic are applied locally and not sent.
 * **Single-player behaviour is the reference.** A game rule in multiplayer behaves as in single-player OpenMW 0.52, except
   where several players make it impossible (one shared clock, no pause).
 * **Tested with automated clients.** Changes are checked by scenarios played by scripted clients on a local server.

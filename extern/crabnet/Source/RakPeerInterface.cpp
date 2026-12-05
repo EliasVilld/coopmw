@@ -1,41 +1,31 @@
 #include "RakPeerInterface.h"
 using namespace RakNet;
 
-#if defined(_WIN32)
+#include <atomic>
+#include <chrono>
+#include <random>
 
-#include "GetTime.h"
-#include "RakSleep.h"
-
+// tes3mp change (coop 0.52): the identifier must differ between processes on the same machine. It was derived from
+// GetTimeUS(), which counts from the first call in the process, with only 8 bits of sleep jitter added: a client
+// started on the server's machine often got the server's own GUID, and the server then sent its handshake request
+// to itself (loopback) and kicked the client. Mix an OS random source with the wall clock instead.
 uint64_t RakPeerInterface::Get64BitUniqueRandomNumber(void)
 {
-    uint64_t g=RakNet::GetTimeUS();
-
-    RakNet::TimeUS lastTime, thisTime;
-    int j;
-    // Sleep a small random time, then use the last 4 bits as a source of randomness
-    for (j=0; j < 8; j++)
+    static std::atomic<uint64_t> counter{0};
+    uint64_t g = 0;
+    try
     {
-        lastTime = RakNet::GetTimeUS();
-        RakSleep(1);
-        RakSleep(0);
-        thisTime = RakNet::GetTimeUS();
-        RakNet::TimeUS diff = thisTime-lastTime;
-        unsigned int diff4Bits = (unsigned int) (diff & 15);
-        diff4Bits <<= 32-4;
-        diff4Bits >>= j*4;
-        ((char*)&g)[j] ^= diff4Bits;
+        std::random_device device;
+        g = (static_cast<uint64_t>(device()) << 32) ^ static_cast<uint64_t>(device());
     }
+    catch (...)
+    {
+        // no entropy source on this platform: the wall clock and the counter below still differ between processes
+    }
+    g ^= static_cast<uint64_t>(std::chrono::system_clock::now().time_since_epoch().count());
+    g ^= (++counter) * 0x9E3779B97F4A7C15ull;
+    // all bits set is UNASSIGNED_CRABNET_GUID
+    if (g == static_cast<uint64_t>(-1))
+        g ^= 1;
     return g;
 }
-#else
-#include "gettimeofday.h"
-
-uint64_t RakPeerInterface::Get64BitUniqueRandomNumber(void)
-{
-    // Mac address is a poor solution because you can't have multiple connections from the same system
-
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return tv.tv_usec + tv.tv_sec * 1000000;
-}
-#endif

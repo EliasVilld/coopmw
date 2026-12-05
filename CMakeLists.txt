@@ -48,9 +48,7 @@ option(BUILD_NAVMESHTOOL        "Build navmesh tool" ON)
 option(BUILD_BULLETOBJECTTOOL   "Build Bullet object tool" ON)
 option(BUILD_OPENCS_TESTS       "Build OpenMW Construction Set tests" OFF)
 option(BUILD_OPENMW_TESTS       "Build OpenMW tests" OFF)
-option(BUILD_TES3MP_TESTS       "Build TES3MP protocol and server tests" OFF)
-option(BUILD_TES3MP_FUZZERS     "Build TES3MP libFuzzer targets" OFF)
-option(TES3MP_TESTS_ONLY        "Configure only dependency-free TES3MP protocol tests" OFF)
+option(BUILD_TES3MP_TESTS       "Build TES3MP network protocol tests" OFF)
 option(PRECOMPILE_HEADERS_WITH_MSVC "Precompile most common used headers with MSVC (alternative to ccache)" ON)
 
 set(OpenGL_GL_PREFERENCE LEGACY)  # Use LEGACY as we use GL2; GLNVD is for GL3 and up.
@@ -68,19 +66,6 @@ IF(NOT CMAKE_BUILD_TYPE)
         FORCE)
     set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS None Debug Release RelWithDebInfo MinSizeRel)
 ENDIF()
-
-# Keep the security-critical protocol tests runnable on clean builders without
-# first installing the complete OpenMW rendering and editor dependency stack.
-if (TES3MP_TESTS_ONLY)
-    enable_testing()
-    add_subdirectory(apps/tes3mp_tests)
-
-    if (BUILD_TES3MP_FUZZERS)
-        add_subdirectory(apps/tes3mp_fuzz)
-    endif()
-
-    return()
-endif()
 
 if (APPLE)
     set(CMAKE_FIND_FRAMEWORK LAST) # prefer dylibs over frameworks
@@ -108,7 +93,7 @@ set(OPENMW_VERSION_COMMITHASH "")
 set(OPENMW_VERSION_TAGHASH "")
 set(OPENMW_VERSION_COMMITDATE "")
 
-# TES3MP: version, protocol and connection password are defined in components/openmw-mp/Version.hpp (T108a)
+# TES3MP: version, protocol and connection password are defined in components/openmw-mp/Version.hpp
 
 set(OPENMW_VERSION "${OPENMW_VERSION_MAJOR}.${OPENMW_VERSION_MINOR}.${OPENMW_VERSION_RELEASE}")
 
@@ -380,7 +365,7 @@ if (OPENMW_USE_SYSTEM_YAML_CPP)
     find_package(yaml-cpp REQUIRED)
 endif()
 
-if ((BUILD_COMPONENTS_TESTS OR BUILD_OPENCS_TESTS OR BUILD_OPENMW_TESTS) AND OPENMW_USE_SYSTEM_GOOGLETEST)
+if ((BUILD_COMPONENTS_TESTS OR BUILD_OPENCS_TESTS OR BUILD_OPENMW_TESTS OR BUILD_TES3MP_TESTS) AND OPENMW_USE_SYSTEM_GOOGLETEST) # tes3mp change (coop 0.52)
     find_package(GTest 1.10 REQUIRED)
     find_package(GMock 1.10 REQUIRED)
 endif()
@@ -846,10 +831,6 @@ endif()
 if (BUILD_TES3MP_TESTS)
     enable_testing()
     add_subdirectory(apps/tes3mp_tests)
-endif()
-
-if (BUILD_TES3MP_FUZZERS)
-    add_subdirectory(apps/tes3mp_fuzz)
 endif()
 
 if (BUILD_BENCHMARKS)

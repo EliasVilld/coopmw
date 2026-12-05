@@ -66,8 +66,8 @@
 
     Include additional headers for multiplayer purposes
 */
-#include "../mwmp/MechanicsHelper.hpp"
-#include "../mwmp/ClientExtension.hpp" // tes3mp addition (coop 0.52, T69)
+#include "../mwmp/CastSync.hpp"
+#include "../mwmp/ClientExtension.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 
 namespace
@@ -328,7 +328,7 @@ namespace MWWorld
 
             Otherwise, set the projectileOrigin for a DedicatedPlayer or DedicatedActor
         */
-        mwmp::Cast* localCast = MechanicsHelper::getLocalCast(caster);
+        mwmp::Cast* localCast = mwmp::CastSync::getLocalCast(caster);
 
         if (localCast)
         {
@@ -343,7 +343,7 @@ namespace MWWorld
         }
         else
         {
-            mwmp::Cast* dedicatedCast = MechanicsHelper::getDedicatedCast(caster);
+            mwmp::Cast* dedicatedCast = mwmp::CastSync::getDedicatedCast(caster);
 
             if (dedicatedCast)
             {
@@ -614,7 +614,7 @@ namespace MWWorld
             if (projectile->getHitWater())
                 mRendering->emitWaterRipple(hitPosition);
 
-            mwmp::ClientExtension::logShotHit("arrow", caster, target, hitPosition); // tes3mp addition (coop 0.52, T69)
+            mwmp::ClientExtension::logShotHit("arrow", caster, target, hitPosition); // tes3mp addition (coop 0.52)
             MWMechanics::projectileHit(caster, target, bow, projectileRef.getPtr(), hitPosition,
                 projectileState.mAttackStrength, projectileState.mAttackWindUp);
             projectileState.mToDelete = true;
@@ -650,7 +650,7 @@ namespace MWWorld
                 hitNormal = projectile->velocity();
                 hitNormal.normalize();
             }
-            mwmp::ClientExtension::logShotHit("bolt", caster, target, hitPos); // tes3mp addition (coop 0.52, T69)
+            mwmp::ClientExtension::logShotHit("bolt", caster, target, hitPos); // tes3mp addition (coop 0.52)
             MWBase::Environment::get().getLuaManager()->magicProjectileHit(
                 magicBoltState.mSpellId, caster, magicBoltState.mItem, target, hitPos, hitNormal);
 

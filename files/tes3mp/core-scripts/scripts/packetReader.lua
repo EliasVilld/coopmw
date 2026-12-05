@@ -140,6 +140,8 @@ packetReader.GetPlayerPacketTables = function(pid, packetType)
                 effects = {},
                 displayName = tes3mp.GetSpellsActiveDisplayName(pid, changesIndex),
                 stackingState = tes3mp.GetSpellsActiveStackingState(pid, changesIndex),
+                timestampDay = tes3mp.GetSpellsActiveTimestampDay(pid, changesIndex),
+                timestampHour = tes3mp.GetSpellsActiveTimestampHour(pid, changesIndex),
                 startTime = os.time(),
                 caster = {}
             }
@@ -277,6 +279,8 @@ packetReader.GetActorPacketTables = function(packetType)
                     effects = {},
                     displayName = tes3mp.GetActorSpellsActiveDisplayName(packetIndex, spellIndex),
                     stackingState = tes3mp.GetActorSpellsActiveStackingState(packetIndex, spellIndex),
+                    timestampDay = tes3mp.GetActorSpellsActiveTimestampDay(packetIndex, spellIndex),
+                    timestampHour = tes3mp.GetActorSpellsActiveTimestampHour(packetIndex, spellIndex),
                     startTime = os.time(),
                     caster = {}
                 }

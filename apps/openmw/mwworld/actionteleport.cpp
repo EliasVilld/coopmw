@@ -14,7 +14,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ActorList.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ActorSync.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -95,10 +95,10 @@ namespace MWWorld
                 actor.getClass().getCreatureStats(actor).getAiSequence().stopCombat();
                 return;
             }
-            /* tes3mp change (coop 0.52, P93): assign the destination cell, lost at the merge */
+            /* tes3mp change (coop 0.52): assign the destination cell, lost at the merge */
             newCellStore = &worldModel->getCell(mCellId);
-            /* tes3mp addition (coop 0.52, P93): let a DedicatedActor's cell change be approved */
-            MechanicsHelper::onCopyCellChange(actor, newCellStore);
+            /* tes3mp addition (coop 0.52): let a DedicatedActor's cell change be approved */
+            mwmp::ActorSync::onCopyCellChange(actor, newCellStore);
             teleported = world->moveObject(actor, newCellStore, mPosition.asVec3(), true, true);
 
                 /*
@@ -135,7 +135,7 @@ namespace MWWorld
             // Send ActorAI to bring all players in the new cell up to speed with this follower
             actorList->cell = baseActor.cell;
             baseActor.aiAction = mwmp::BaseActorList::FOLLOW;
-            baseActor.aiTarget = MechanicsHelper::getTarget(world->getPlayerPtr());
+            baseActor.aiTarget = mwmp::ActorSync::getTarget(world->getPlayerPtr());
             actorList->addAiActor(baseActor);
             actorList->sendAiActors();
             /* End of tes3mp addition */

@@ -13,7 +13,7 @@ namespace MWLua
 
 namespace mwmp
 {
-    class GUIController;
+    class GuiController;
     class CellController;
     class LocalSystem;
     class LocalPlayer;
@@ -40,20 +40,20 @@ namespace mwmp
         static void destroy();
         static const Main &get();
         static void frame(float dt);
-        // T91 (latency): the local player's attack or cast prepared by this frame's mechanics leaves in this frame
+        // Latency: the local player's attack or cast prepared by this frame's mechanics leaves in this frame
         static void flushFrameSends();
 
         // Deferred connect: called by in-game server browser after init()
-        static bool connectTo(const std::string &host, unsigned short port);
+        static bool connectTo(const std::string &host, unsigned short port, const std::string &password = ""); // typed in the browser, empty: the configured one
         static bool isNewGamePending();
         static void clearNewGamePending();
         static bool isPostInitDone();
         static bool isPendingReturnToBrowser();
         static void clearPendingReturnToBrowser();
         static void requestReturnToBrowser();
-        // P115: back to the server browser, before the world is cleaned up: forgets everything of the previous server
+        // Back to the server browser, before the world is cleaned up: forgets everything of the previous server
         static void resetCoopState();
-        // T77: the one way out of a server (return to the browser, ESC "New game", kick, lost connection, quit):
+        // The one way out of a server (return to the browser, ESC "New game", kick, lost connection, quit):
         // final local capture of the Lua mod state, then the disconnection if still connected. Called by the
         // engine's main loop while Lua is idle, before resetCoopState
         static void leaveServer(MWLua::LuaManager& lua, const char* why);
@@ -66,7 +66,7 @@ namespace mwmp
         Networking *getNetworking() const;
         LocalSystem *getLocalSystem() const;
         LocalPlayer *getLocalPlayer() const;
-        GUIController *getGUIController() const;
+        GuiController *getGuiController() const;
         CellController *getCellController() const;
 
         void updateWorld(float dt) const;
@@ -89,7 +89,7 @@ namespace mwmp
         LocalSystem *mLocalSystem;
         LocalPlayer *mLocalPlayer;
 
-        GUIController *mGUIController;
+        GuiController *mGuiController;
         CellController *mCellController;
 
         std::string server;

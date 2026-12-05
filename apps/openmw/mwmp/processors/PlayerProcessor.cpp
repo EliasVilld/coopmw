@@ -34,7 +34,7 @@ bool PlayerProcessor::Process(RakNet::Packet &packet)
 
             BasePlayer *player = 0;
             if (guid != myGuid)
-                player = PlayerList::getPlayer(guid);
+                player = PlayerRegistry::getPlayer(guid);
             else
                 player = Main::get().getLocalPlayer();
 
@@ -42,7 +42,7 @@ bool PlayerProcessor::Process(RakNet::Packet &packet)
             {
                 myPacket->setPlayer(player);
                 myPacket->Read();
-                if (!myPacket->isPacketValid()) // T108a: truncated or oversized packet
+                if (!myPacket->isPacketValid()) // truncated or oversized packet
                 {
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Received %s that failed integrity check and was ignored!", processor.second->strPacketID.c_str());
                     return true;

@@ -1,0 +1,1376 @@
+#include "ServerBrowserWindow.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <ctime>
+#include <fstream>
+#include <mutex>
+#include <numeric>
+#include <set>
+#include <sstream>
+
+#include <MyGUI_Gui.h>
+#include <MyGUI_InputManager.h>
+#include <MyGUI_LanguageManager.h>
+#include <MyGUI_RenderManager.h>
+#include <MyGUI_TextBox.h>
+#include <MyGUI_EditBox.h>
+
+#include <components/openmw-mp/TimedLog.hpp>
+#include <components/openmw-mp/Version.hpp>
+#include <components/openmw-mp/VersionCheck.hpp>
+
+#include "apps/openmw/mwbase/environment.hpp"
+#include "apps/openmw/mwbase/windowmanager.hpp"
+#include "apps/openmw/mwbase/statemanager.hpp"
+#include "apps/openmw/mwgui/mode.hpp"
+
+#include "../Main.hpp"
+#include "../GuiController.hpp"
+#include "../Networking.hpp"
+#include "../MasterQuery.hpp"
+#include "../ClientExtension.hpp"
+#include "../ClientSettings.hpp"
+
+using namespace mwmp;
+using namespace mwmp::gui;
+
+// server of the last connection attempt, kept while the browser is destroyed during the connection; a wrong
+// password refusal read when the browser comes back asks its password again
+static std::string sLastJoinAddr;
+// servers that refused a wrong password, asked first while the list is empty (browser recreated) or unlisted
+static std::set<std::string> sPasswordRefused;
+
+static std::string oneLine(std::string text)
+{
+    std::replace(text.begin(), text.end(), '\n', ' ');
+    return text;
+}
+
+// answer of our servers to an unconnected ping:
+// "TES3MP|<version>|<protocol>[|<maxPlayers>|<passworded>|<name>]" (the last three in newer servers)
+// "TES3MP|<version>|<protocol>|<maxPlayers>|<passworded>|<players>|<descriptionLength>|<description>|<name>"
+struct PingAnswer
+{
+    std::string version;
+    int protocol = -1;
+    int maxPlayers = -1;
+    int passworded = -1;
+    int players = -1;
+    std::string description;
+    std::string name;
+};
+
+static bool allDigits(const std::string& text)
+{
+    return !text.empty() && std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+static bool parsePingAnswer(const std::string& text, PingAnswer& answer)
+{
+    if (text.rfind("TES3MP|", 0) != 0)
+        return false;
+    std::vector<std::string> fields;
+    std::size_t start = 7;
+    while (fields.size() < 4)
+    {
+        const std::size_t bar = text.find('|', start);
+        fields.push_back(text.substr(start, bar == std::string::npos ? std::string::npos : bar - start));
+        if (bar == std::string::npos)
+        {
+            start = std::string::npos;
+            break;
+        }
+        start = bar + 1;
+    }
+    if (fields.size() < 2)
+        return false;
+    answer.version = fields[0];
+    answer.protocol = std::atoi(fields[1].c_str());
+    if (fields.size() >= 4 && start != std::string::npos)
+    {
+        answer.maxPlayers = std::atoi(fields[2].c_str());
+        answer.passworded = std::atoi(fields[3].c_str());
+        answer.name = text.substr(start);
+        // players and description (its length first: it may hold '|'), then the name
+        const std::size_t bar1 = text.find('|', start);
+        const std::size_t bar2 = bar1 == std::string::npos ? std::string::npos : text.find('|', bar1 + 1);
+        if (bar2 != std::string::npos && allDigits(text.substr(start, bar1 - start))
+            && allDigits(text.substr(bar1 + 1, bar2 - bar1 - 1)))
+        {
+            const std::size_t length = std::strtoul(text.substr(bar1 + 1, bar2 - bar1 - 1).c_str(), nullptr, 10);
+            const std::size_t end = bar2 + 1 + length;
+            if (end < text.size() && text[end] == '|')
+            {
+                answer.players = std::atoi(text.substr(start, bar1 - start).c_str());
+                answer.description = text.substr(bar2 + 1, length);
+                answer.name = text.substr(end + 1);
+            }
+        }
+    }
+    return true;
+}
+
+static bool splitAddress(const std::string& addr, std::string& host, unsigned short& port)
+{
+    const size_t colon = addr.rfind(':');
+    if (colon == std::string::npos || colon == 0)
+        return false;
+    const int value = std::atoi(addr.c_str() + colon + 1);
+    if (value <= 0 || value > 65535)
+        return false;
+    host = addr.substr(0, colon);
+    port = static_cast<unsigned short>(value);
+    return true;
+}
+
+
+// colours of the compatibility (version cell of the list, line of the card)
+// local time "HH:MM" of the last list received
+static std::string clockText()
+{
+    const std::time_t now = std::time(nullptr);
+    std::tm local {};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    char text[8];
+    std::strftime(text, sizeof(text), "%H:%M", &local);
+    return text;
+}
+
+static const MyGUI::Colour COLOUR_COMPATIBLE(0.45f, 0.80f, 0.35f);
+static const MyGUI::Colour COLOUR_UNKNOWN(0.90f, 0.70f, 0.25f);
+static const MyGUI::Colour COLOUR_INCOMPATIBLE(0.90f, 0.30f, 0.25f);
+
+static MyGUI::Colour fontColour(const std::string& name)
+{
+    return MyGUI::Colour::parse(MyGUI::LanguageManager::getInstance().replaceTags("#{fontcolour=" + name + "}"));
+}
+
+static bool isLocalAddress(const std::string& addr)
+{
+    return addr.rfind("127.0.0.1:", 0) == 0 || addr.rfind("localhost:", 0) == 0;
+}
+
+// one format for every server, never decorated: "0.9.0", "0.8.1", "?" (no answer)
+static std::string shownVersion(const ServerEntry& sd)
+{
+    return sd.version.empty() ? "?" : sd.version;
+}
+
+static const char* tabName(ServerBrowserWindow::Tab tab)
+{
+    switch (tab)
+    {
+        case ServerBrowserWindow::Tab::Favorites: return "favorites";
+        case ServerBrowserWindow::Tab::Direct: return "direct";
+        default: return "internet";
+    }
+}
+
+// Columns of the server list (Tes3mpRowList, which sorts them); the name takes the room left; players are sorted
+// descending first (most players on top)
+// favourite and password shown by an icon, in narrow columns without a header; version, players and ping
+// narrowed to their longest text, the rest for the name
+static const std::vector<Tes3mpRowList::Column> COLUMNS = {
+    { "favorite", "", 22, MyGUI::Align::Left, true, false },
+    { "name", "Name", 0 },
+    { "password", "", 22, MyGUI::Align::Left, true, false },
+    { "version", "Version", 72 },
+    { "players", "Players", 70, MyGUI::Align::Left, false },
+    { "ping", "Ping", 78 },
+    { "mode", "Mode", 100 },
+};
+enum ColumnIndex { COL_FAVORITE, COL_NAME, COL_PASSWORD, COL_VERSION, COL_PLAYERS, COL_PING, COL_MODE };
+
+// icons (files/data/textures/tes3mp), ping in three states
+static const char* ICON_FAVORITE = "textures/tes3mp/favourite.png";
+static const char* ICON_PASSWORD = "textures/tes3mp/lock.png";
+static const char* ICON_WARNING = "textures/tes3mp/warning.png";
+static const int PING_GOOD = 100; // ms, under: good
+static const int PING_FAIR = 250; // ms, under: fair, else bad
+
+static const char* pingState(int ping)
+{
+    if (ping < 0)
+        return "";
+    return ping < PING_GOOD ? "good" : (ping < PING_FAIR ? "fair" : "bad");
+}
+
+static bool isFull(const ServerEntry& sd)
+{
+    return sd.queryData.GetMaxPlayers() > 0 && sd.queryData.GetPlayers() >= sd.queryData.GetMaxPlayers();
+}
+
+static std::string iconName(const std::string& path)
+{
+    const std::size_t slash = path.rfind('/');
+    const std::size_t dot = path.rfind('.');
+    return path.substr(slash + 1, dot - slash - 1);
+}
+
+ServerBrowserWindow::ServerBrowserWindow()
+    : WindowModal("tes3mp_server_browser.layout")
+    , mPing(std::make_shared<PingState>())
+{
+    mViewSize = MyGUI::RenderManager::getInstance().getViewSize();
+    fitToScreen();
+    setVisible(false);
+
+    getWidget(mTabs,                 "Tabs");
+    getWidget(mListPanel,            "ListPanel");
+    getWidget(mDirectPanel,          "DirectPanel");
+    getWidget(mCard,                 "Card");
+    getWidget(mServerList,           "ServerList");
+    getWidget(mCardName,             "CardName");
+    getWidget(mCardAddress,          "CardAddress");
+    getWidget(mCardVersion,          "CardVersion");
+    getWidget(mCardCompat,           "CardCompat");
+    getWidget(mCardPlayers,          "CardPlayers");
+    getWidget(mCardPing,             "CardPing");
+    getWidget(mCardMode,             "CardMode");
+    getWidget(mCardPassword,         "CardPassword");
+    getWidget(mCardDescription,      "CardDescription");
+    getWidget(mEmptyLabel,           "EmptyLabel");
+    mCardPlayersColour = mCardPlayers->getTextColour();
+    // Description under the name, smaller and dimmer than the other lines
+    const MyGUI::Colour sand = mCardDescription->getTextColour();
+    mCardDescription->setTextColour(MyGUI::Colour(sand.red * 0.75f, sand.green * 0.75f, sand.blue * 0.75f, sand.alpha));
+    // 2 px under the name (14 px with the default font size of 16), following the player's font size setting
+    mCardDescription->setFontHeight(std::max(10, mCardName->getFontHeight() - 2));
+    getWidget(mPlayerList,           "PlayerList");
+    getWidget(mEditAddress,          "EditAddress");
+    getWidget(mButtonRefresh,        "ButtonRefresh");
+    getWidget(mButtonJoin,           "ButtonJoin");
+    getWidget(mButtonCancel,         "ButtonCancel");
+    getWidget(mButtonFavorite,       "ButtonFavorite");
+    getWidget(mButtonDirectJoin,     "ButtonDirectJoin");
+    getWidget(mButtonDirectFavorite, "ButtonDirectFavorite");
+    getWidget(mFilterCheck,          "FilterCheck");
+    getWidget(mStatusLabel,          "StatusLabel");
+    // a font larger than the layout's (font size setting) spreads the lines of the card (22 px a line drawn for a
+    // 16 px font); the list of players keeps its bottom and gives the room. The UI scale setting changes the view, which
+    // fitToScreen follows.
+    const float spread = std::max(1.f, (defaultFontHeight() + 6) / 22.f);
+    if (spread > 1.f)
+    {
+        const int listBottom = mPlayerList->getBottom();
+        for (size_t i = 0; i < mCard->getChildCount(); ++i)
+        {
+            MyGUI::Widget* child = mCard->getChildAt(i);
+            if (child == mPlayerList || child == mButtonJoin || child == mButtonFavorite)
+                continue;
+            const MyGUI::IntCoord coord = child->getCoord();
+            child->setCoord(coord.left, static_cast<int>(coord.top * spread), coord.width,
+                static_cast<int>(coord.height * spread));
+        }
+        const int top = static_cast<int>(mPlayerList->getTop() * spread);
+        mPlayerList->setCoord(mPlayerList->getLeft(), top, mPlayerList->getWidth(), std::max(40, listBottom - top));
+    }
+
+    mTabs->eventTabChangeSelect += MyGUI::newDelegate(this, &ServerBrowserWindow::onTabChanged);
+    mServerList->setColumns(COLUMNS);
+    mServerList->eventSelectionChanged += MyGUI::newDelegate(this, &ServerBrowserWindow::onSelectionChanged);
+    mServerList->eventRowActivated += MyGUI::newDelegate(this, &ServerBrowserWindow::onRowActivated);
+    mServerList->eventSortChanged += MyGUI::newDelegate(this, &ServerBrowserWindow::onSortChanged);
+    mServerList->eventUnhandledKey += MyGUI::newDelegate(this, &ServerBrowserWindow::onUnhandledKey);
+
+    mButtonRefresh->eventMouseButtonClick        += MyGUI::newDelegate(this, &ServerBrowserWindow::onRefreshClicked);
+    mButtonJoin->eventMouseButtonClick           += MyGUI::newDelegate(this, &ServerBrowserWindow::onJoinClicked);
+    mButtonCancel->eventMouseButtonClick         += MyGUI::newDelegate(this, &ServerBrowserWindow::onCancelClicked);
+    mButtonFavorite->eventMouseButtonClick       += MyGUI::newDelegate(this, &ServerBrowserWindow::onFavoriteClicked);
+    mButtonDirectJoin->eventMouseButtonClick     += MyGUI::newDelegate(this, &ServerBrowserWindow::onDirectJoinClicked);
+    mButtonDirectFavorite->eventMouseButtonClick += MyGUI::newDelegate(this, &ServerBrowserWindow::onDirectFavoriteClicked);
+    mFilterCheck->eventCheckChanged              += MyGUI::newDelegate(this, &ServerBrowserWindow::onFilterChanged);
+
+    const std::string defaultAddress = ClientSettings::getString("General", "destinationAddress", "localhost");
+    const int defaultPort = ClientSettings::getInt("General", "port", 25565);
+    mEditAddress->setCaption(defaultAddress + ":" + std::to_string(defaultPort));
+
+    loadPreferences();
+    setShowIncompatible(mShowIncompatible);
+    selectTab(Tab::Internet);
+
+    mConnectDialog = std::make_unique<gui::PromptDialog>();
+    mConnectDialog->setFrameOwner([this](float dt) { onFrame(dt); });
+
+    // the reason of a refusal or of a disconnection that brought the player back here
+    const std::string lastErr = Main::get().getNetworking()->getLastError();
+    if (!lastErr.empty())
+    {
+        Main::get().getNetworking()->setLastError("");
+        reportError(lastErr);
+    }
+
+    startQuery();
+}
+
+ServerBrowserWindow::~ServerBrowserWindow()
+{
+    mPing->closed = true; // a ping thread still running keeps the shared state alive and writes nothing here
+    if (mConnectDialog)
+        mConnectDialog->close();
+    if (mQueryThread.joinable())
+        mQueryThread.join();
+}
+
+void ServerBrowserWindow::onOpen()
+{
+    WindowModal::onOpen();
+    // arrows and Enter act on the server list
+    MyGUI::InputManager::getInstance().setKeyFocusWidget(mServerList);
+    // an error read while the browser was hidden (created, or back from a refusal) is shown over it now
+    if (!mPendingReport.empty())
+    {
+        const std::string error = mPendingReport;
+        mPendingReport.clear();
+        reportError(error, false); // status line already set
+    }
+}
+void ServerBrowserWindow::loadPreferences()
+{
+    std::ifstream file(ClientSettings::folder() / "mwnet-browser.cfg");
+    std::string line;
+    while (std::getline(file, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (line.rfind("favorite=", 0) == 0)
+        {
+            const std::string addr = line.substr(9);
+            std::string host;
+            unsigned short port;
+            if (splitAddress(addr, host, port) && std::find(mFavorites.begin(), mFavorites.end(), addr) == mFavorites.end())
+                mFavorites.push_back(addr);
+        }
+        else if (line.rfind("showIncompatible=", 0) == 0)
+            mShowIncompatible = line.substr(17) == "1";
+        else if (line.rfind("sort=", 0) == 0)
+        {
+            const std::string value = line.substr(5);
+            const size_t colon = value.find(':');
+            setSort(value.substr(0, colon), colon == std::string::npos || value.substr(colon + 1) != "desc");
+        }
+    }
+}
+
+void ServerBrowserWindow::savePreferences() const
+{
+    const std::filesystem::path path = ClientSettings::folder() / "mwnet-browser.cfg";
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    std::ofstream file(path, std::ios::trunc);
+    if (!file)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Server browser: cannot write %s", path.string().c_str());
+        return;
+    }
+    file << "# MWNet-Coop server browser: favourite servers and filter\n";
+    file << "showIncompatible=" << (mShowIncompatible ? 1 : 0) << "\n";
+    file << "sort=" << sortText() << "\n";
+    for (const std::string& addr : mFavorites)
+        file << "favorite=" << addr << "\n";
+}
+
+
+void ServerBrowserWindow::showError(const std::string& error)
+{
+    mError = oneLine(error);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s", mError.c_str());
+    updateStatus();
+}
+
+// a stable code per kind of connection error, for support ("MWN-1xx"), read from the reason
+// (the refusal packet keeps its frozen format: the code is the client's); 100: any other
+struct ConnectionErrorKind
+{
+    int code;
+    const char* match;
+    const char* title; // short, in the window title after the code
+};
+static const ConnectionErrorKind CONNECTION_ERRORS[] = {
+    { 101, "Connection failed", "Server unreachable" },
+    { 101, "No answer from the server", "Server unreachable" },
+    { 101, "Connection attempt failed", "Server unreachable" },
+    { 102, "The server is full", "Server full" },
+    { 103, "Version mismatch", "Version mismatch" },
+    { 103, "Network protocol mismatch", "Version mismatch" },
+    { 104, "not a MWNet-Coop server", "Not a MWNet-Coop server" },
+    { 105, VersionCheck::REFUSAL_WRONG_PASSWORD, "Wrong password" },
+    { 106, "connected too recently", "Reconnecting too fast" },
+    { 107, "banned from this server", "Banned" },
+    { 108, "Plugin not found", "Data files mismatch" },
+    { 108, "client-only mods", "Client-only mods refused" },
+    { 109, "Disconnected during connection attempt", "Connection refused" },
+    { 109, "The server refused the connection", "Connection refused" },
+};
+
+static const ConnectionErrorKind& connectionErrorKind(const std::string& error)
+{
+    static const ConnectionErrorKind OTHER { 100, "", "Connection error" };
+    for (const ConnectionErrorKind& kind : CONNECTION_ERRORS)
+        if (error.find(kind.match) != std::string::npos)
+            return kind;
+    return OTHER;
+}
+
+static std::string connectionErrorCode(const std::string& error)
+{
+    return "MWN-" + std::to_string(connectionErrorKind(error).code);
+}
+
+// one sentence per line in the window ("A. B" -> "A.\nB", "(...), your" -> "(...),\nyour")
+static std::string readableError(std::string text)
+{
+    std::replace(text.begin(), text.end(), '\n', ' ');
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        out += text[i];
+        const bool sentence = (text[i] == '.' || text[i] == '!') && i + 1 < text.size() && text[i + 1] == ' ';
+        const bool clause = text[i] == ',' && i > 0 && text[i - 1] == ')' && i + 1 < text.size() && text[i + 1] == ' ';
+        if (sentence || clause)
+        {
+            out += '\n';
+            ++i; // the space
+        }
+    }
+    return out;
+}
+
+// the error in full in a modal window, its summary in the status line; a wrong password is asked again
+void ServerBrowserWindow::reportError(const std::string& error, bool status)
+{
+    const std::string code = connectionErrorCode(error);
+    if (status)
+        showError(code + " : " + error); // the code first
+    const bool wrongPassword = error == VersionCheck::REFUSAL_WRONG_PASSWORD;
+    if (wrongPassword && !sLastJoinAddr.empty())
+        sPasswordRefused.insert(sLastJoinAddr);
+    if (!isVisible())
+    {
+        mPendingReport = error;
+        return;
+    }
+    const std::string retryAddr = wrongPassword ? sLastJoinAddr : std::string();
+    gui::PromptDialog::Options options;
+    options.title = code + " : " + connectionErrorKind(error).title; // the code is in the title
+    options.message = readableError(error);
+    mConnectErrorCode = code;
+    mConnectDialog->open(options, nullptr,
+        [this, retryAddr]()
+        {
+            if (!retryAddr.empty() && isVisible())
+                askPassword(retryAddr);
+        });
+}
+
+bool ServerBrowserWindow::needsPassword(const std::string& addr) const
+{
+    for (const ServerEntry& sd : mServers)
+        if (sd.addr == addr && !sd.version.empty())
+            return sd.queryData.GetPassword();
+    return sPasswordRefused.count(addr) != 0; // not listed (direct connect, list refilling): known from a refusal
+}
+
+// as TES3MP 0.8.1, a server with a lock asks its password before the connection (masked, OK / Cancel)
+void ServerBrowserWindow::askPassword(const std::string& addr)
+{
+    std::string name;
+    for (const ServerEntry& sd : mServers)
+        if (sd.addr == addr && !sd.version.empty())
+            name = sd.queryData.GetName();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: password asked for %s", addr.c_str());
+    gui::PromptDialog::Options options;
+    options.title = "Password needed";
+    options.message = (name.empty() ? std::string() : name + "\n") + "This server asks for a password."; // no address: sensitive
+    options.input = true;
+    options.masked = true;
+    options.cancel = true;
+    mConnectErrorCode.clear();
+    mConnectDialog->open(options,
+        [this, addr](const std::string& password) { connectWith(addr, password); },
+        [addr]() { LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: password cancelled for %s", addr.c_str()); });
+}
+
+// one line of the card, cut with "..." and whole in its tool tip when longer than the card
+static void setCardLine(MyGUI::TextBox* box, const std::string& text)
+{
+    const bool cut = setFittedCaption(box, text, box->getWidth());
+    setTextToolTip(box, cut ? text : std::string());
+    box->setNeedMouseFocus(cut);
+}
+
+// the status keeps one line, cut with "..." (whole in its tool tip); errors in full in the window
+void ServerBrowserWindow::setStatus(const std::string& text)
+{
+    mStatusText = text;
+    setCardLine(mStatusLabel, text);
+}
+
+void ServerBrowserWindow::updateStatus()
+{
+    // the empty list text follows the list even while an error is shown in the status line
+    const std::string empty = emptyText();
+    mEmptyLabel->setCaption(empty);
+    mEmptyLabel->setVisible(!empty.empty());
+    if (!mError.empty())
+    {
+        mStatusLabel->setTextColour(COLOUR_INCOMPATIBLE);
+        setStatus(mError);
+        return;
+    }
+    mStatusLabel->setTextColour(fontColour("normal"));
+    if (mTab == Tab::Direct)
+        setStatus("Type the address of a server and its port, then Join.");
+    else if (mQueryRunning) // the wait is shown, a dot more every 0.4 s
+        setStatus("Refreshing" + std::string(mRefreshDots, '.'));
+    else
+    {
+        size_t total = 0;
+        for (const ServerEntry& sd : mServers)
+            if (mTab == Tab::Internet || sd.favorite)
+                ++total;
+        const size_t shown = mListed.size();
+        std::string status = std::to_string(shown) + " server(s) shown";
+        if (shown < total)
+            status += ", " + std::to_string(total - shown) + " incompatible hidden";
+        if (mTab == Tab::Favorites && total == 0)
+            status = "No favourite yet: select a server, then Add to favourites";
+        else if (mTab == Tab::Internet && mServers.empty())
+            status = "No server answered. Check your connection, then Refresh";
+        if (mTab == Tab::Internet && !mMasterConfigured)
+            status += ". No master server set";
+        else if (mTab == Tab::Internet && !mMasterAnswered)
+            status += ". The master server does not answer";
+        status += ".";
+        if (!mUpdatedAt.empty())
+            status += " Updated at " + mUpdatedAt + ".";
+        setStatus(status);
+    }
+}
+
+// why the list is empty, over the list
+std::string ServerBrowserWindow::emptyText() const
+{
+    if (mTab == Tab::Direct || mQueryRunning || !mListed.empty())
+        return "";
+    size_t total = 0;
+    for (const ServerEntry& sd : mServers)
+        if (mTab == Tab::Internet || sd.favorite)
+            ++total;
+    if (mTab == Tab::Favorites && total == 0)
+        return "No favourite yet.\nSelect a server in the Internet tab, then Add to favourites.";
+    if (total == 0 && !mMasterConfigured)
+        return "No master server is set, and no server of this computer was found.\n"
+               "Set one in Settings, Multiplayer tab, or join a server by its address in Direct connect.";
+    if (total == 0 && !mMasterAnswered)
+        return "The master server does not answer, and no server of this computer was found.\n"
+               "Check your connection, then Refresh, or join a server by its address in Direct connect.";
+    if (total == 0)
+        return "No server answered.\nRefresh to try again, or join a server by its address in Direct connect.";
+    return "No compatible server: " + std::to_string(total) + " incompatible hidden.\n"
+           "Tick Show incompatible servers to see them.";
+}
+
+void ServerBrowserWindow::updateRefreshing(float dt)
+{
+    const bool running = mQueryRunning;
+    if (mButtonRefresh->getEnabled() == running)
+        mButtonRefresh->setEnabled(!running);
+    if (!running)
+    {
+        mRefreshAnim = 0.f;
+        return;
+    }
+    mRefreshAnim += dt;
+    const int dots = 1 + static_cast<int>(mRefreshAnim / 0.4f) % 3;
+    if (dots != mRefreshDots)
+    {
+        mRefreshDots = dots;
+        updateStatus();
+    }
+}
+
+void ServerBrowserWindow::fitToScreen()
+{
+    // the layout is drawn at its full size; its widgets follow a smaller window by their alignments
+    static const MyGUI::IntSize FULL_SIZE(1097, 670); // MW_Window, title bar
+    const MyGUI::IntSize view = mTestView.width > 0 ? mTestView : mViewSize;
+    mMainWidget->setSize(std::min(FULL_SIZE.width, view.width - 16), std::min(FULL_SIZE.height, view.height - 16));
+    center();
+}
+
+void ServerBrowserWindow::fitToTestView(const MyGUI::IntSize& view)
+{
+    mTestView = view;
+    fitToScreen();
+    updateStatus(); // cut again at the new width
+}
+
+void ServerBrowserWindow::refresh()
+{
+    // a refusal or a disconnection reason stays shown until the player acts
+    const std::string lastErr = Main::get().getNetworking()->getLastError();
+    if (!lastErr.empty())
+    {
+        Main::get().getNetworking()->setLastError("");
+        reportError(lastErr);
+    }
+    if (mQueryRunning)
+    {
+        mRefreshPending = true; // a favourite added during a query is listed by the next one
+        return;
+    }
+    mServers.clear();
+    populateList();
+    startQuery();
+    mRefreshAnim = 0.f;
+    mRefreshDots = 1;
+    updateRefreshing(0.f);
+    updateStatus();
+}
+void ServerBrowserWindow::startQuery()
+{
+    mQueryDone    = false;
+    mQueryRunning = true;
+    updateStatus(); // wait shown, empty list text hidden at once
+
+    if (mQueryThread.joinable())
+        mQueryThread.join();
+
+    const std::vector<std::string> favorites = mFavorites;
+    // Master server of the settings; none set: no query, only the servers of this computer and the favourites
+    const std::string masterAddress = ClientSettings::masterAddress();
+    const unsigned short masterPort = ClientSettings::masterPort();
+    mMasterConfigured = !masterAddress.empty();
+    if (mMasterConfigured)
+        LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: querying master server %s:%u",
+            masterAddress.c_str(), static_cast<unsigned>(masterPort));
+    else
+        LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: no master server set, no master query");
+    mQueryThread = std::thread([this, favorites, masterAddress, masterPort]()
+    {
+        decltype(MasterQuery().query()) result;
+        bool masterAnswered = true;
+        if (!masterAddress.empty())
+        {
+            MasterQuery mq;
+            mq.setServer(masterAddress, masterPort);
+            result = mq.query();
+            masterAnswered = mq.answered();
+        }
+
+        // Build entries first (without ping)
+        std::vector<ServerEntry> tmp;
+        std::vector<std::pair<std::string, unsigned short>> pingTargets;
+        for (auto& kv : result)
+        {
+            ServerEntry entry;
+            entry.addrRak   = kv.first;
+            entry.queryData = kv.second;
+            std::string host = kv.first.ToString(false);
+            unsigned short port = kv.first.GetPort();
+            entry.addr = host + ":" + std::to_string(port);
+            entry.ping = -1;
+            entry.version = kv.second.GetVersion();
+            pingTargets.push_back({host, port});
+            tmp.push_back(std::move(entry));
+        }
+
+        // servers of this computer (ports 25565 to 25569), listed when they answer with one of our versions;
+        // favourites, always listed
+        std::vector<std::string> extraAddrs;
+        for (unsigned short port = 25565; port < 25570; ++port)
+            extraAddrs.push_back("127.0.0.1:" + std::to_string(port));
+        for (const std::string& addr : favorites)
+            if (std::find(extraAddrs.begin(), extraAddrs.end(), addr) == extraAddrs.end())
+                extraAddrs.push_back(addr);
+        for (const std::string& addr : extraAddrs)
+        {
+            std::string host;
+            unsigned short port;
+            if (!splitAddress(addr, host, port))
+                continue;
+            if (std::none_of(tmp.begin(), tmp.end(), [&](const ServerEntry& e) { return e.addr == addr; }))
+                pingTargets.push_back({ host, port });
+        }
+
+        // Ping all servers in parallel (single 2s wait for all)
+        std::map<std::string, std::string> answers;
+        auto pings = MasterQuery::pingServers(pingTargets, &answers);
+        for (const std::string& addr : extraAddrs)
+        {
+            if (std::any_of(tmp.begin(), tmp.end(), [&](const ServerEntry& e) { return e.addr == addr; }))
+                continue;
+            const bool favorite = std::find(favorites.begin(), favorites.end(), addr) != favorites.end();
+            const bool answered = answers.count(addr) != 0;
+            if (!answered && !favorite)
+                continue;
+            ServerEntry entry;
+            entry.addr = addr;
+            entry.addrRak.FromString(addr.c_str(), ':');
+            entry.queryData.SetName(answered ? ("Port " + addr.substr(addr.rfind(':') + 1) + " of this computer").c_str()
+                                             : "(no answer)");
+            entry.queryData.SetGameMode(answered ? "local" : "");
+            entry.queryData.SetPlayers(0);
+            entry.queryData.SetMaxPlayers(0);
+            entry.queryData.SetPassword(0);
+            entry.ping = -1;
+            tmp.push_back(std::move(entry));
+        }
+
+        const VersionCheck::Info own = VersionCheck::own();
+        for (auto& entry : tmp)
+        {
+            auto it = pings.find(entry.addr);
+            if (it != pings.end())
+                entry.ping = it->second;
+            entry.favorite = std::find(favorites.begin(), favorites.end(), entry.addr) != favorites.end();
+
+            // version and protocol from the ping answer of our servers, else the version announced to the
+            // master server (protocol unknown: TES3MP 0.8.1 servers do not give it)
+            PingAnswer answer;
+            auto text = answers.find(entry.addr);
+            if (text != answers.end() && parsePingAnswer(text->second, answer))
+            {
+                entry.version = answer.version;
+                entry.protocol = answer.protocol;
+                if (!answer.name.empty())
+                    entry.queryData.SetName(answer.name.c_str());
+                if (answer.maxPlayers >= 0 && entry.queryData.GetMaxPlayers() == 0)
+                    entry.queryData.SetMaxPlayers(answer.maxPlayers);
+                if (answer.passworded >= 0)
+                    entry.queryData.SetPassword(answer.passworded);
+                if (answer.players >= 0)
+                    entry.queryData.SetPlayers(answer.players);
+                entry.description = answer.description;
+            }
+            // else the description relayed by the master server
+            const auto rule = entry.queryData.rules.find("description");
+            if (entry.description.empty() && rule != entry.queryData.rules.end() && rule->second.type == 's')
+                entry.description = rule->second.str.substr(0, 400);
+            entry.compatible = !entry.version.empty() && entry.version == own.version
+                && (entry.protocol < 0 || entry.protocol == static_cast<int>(own.protocol));
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mServersMutex);
+            mPendingServers = std::move(tmp);
+            mPendingMasterAnswered = masterAnswered;
+        }
+        mQueryDone    = true;
+        mQueryRunning = false;
+    });
+}
+
+
+bool ServerBrowserWindow::isFavorite(const std::string& addr) const
+{
+    return std::find(mFavorites.begin(), mFavorites.end(), addr) != mFavorites.end();
+}
+
+const ServerEntry* ServerBrowserWindow::selectedEntry() const
+{
+    if (mSelectedAddr.empty())
+        return nullptr;
+    for (size_t index : mListed)
+        if (mServers[index].addr == mSelectedAddr)
+            return &mServers[index];
+    return nullptr;
+}
+
+std::string ServerBrowserWindow::compatibilityText(const ServerEntry& sd) const
+{
+    if (sd.version.empty())
+        return "No answer: version unknown.";
+    if (sd.compatible)
+        return "Compatible with your client.";
+    const VersionCheck::Info own = VersionCheck::own();
+    if (sd.version == own.version)
+        return "Incompatible: protocol " + std::to_string(sd.protocol) + ", you use " + std::to_string(own.protocol) + ".";
+    return "Incompatible: you run TES3MP " + own.version + "."; // short, one line of the card
+}
+
+void ServerBrowserWindow::populateList()
+{
+    // Compatibility against the version of the client now (the test bench may change it between two lists)
+    const VersionCheck::Info own = VersionCheck::own();
+    for (ServerEntry& sd : mServers)
+    {
+        sd.compatible = !sd.version.empty() && sd.version == own.version
+            && (sd.protocol < 0 || sd.protocol == static_cast<int>(own.protocol));
+        sd.favorite = isFavorite(sd.addr);
+    }
+
+    // Sort: favourites first, then most players; equal players sorted by ping asc; unqueried (-1) go last
+    // (sort by column)
+    std::vector<size_t> order(mServers.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::sort(order.begin(), order.end(), [this](size_t a, size_t b) {
+        if (mServers[a].favorite != mServers[b].favorite)
+            return mServers[a].favorite;
+        int pa = mServers[a].ping, pb = mServers[b].ping;
+        bool aQueried = pa >= 0, bQueried = pb >= 0;
+        if (!aQueried && !bQueried)
+            return std::string(mServers[a].queryData.GetName()) < std::string(mServers[b].queryData.GetName());
+        if (!aQueried) return false;
+        if (!bQueried) return true;
+        int playersA = mServers[a].queryData.GetPlayers();
+        int playersB = mServers[b].queryData.GetPlayers();
+        if (playersA != playersB) return playersA > playersB; // most players first
+        return pa < pb; // equal players: lower ping first
+    });
+    // rows of the list widget, in the default order; the list sorts them by the chosen column,
+    // ties in the default order, unknown values (no answer) last (icons and tool tips in the cells)
+    mListed.clear();
+    std::vector<Tes3mpRowList::Row> rows;
+    for (size_t i : order)
+    {
+        if (mTab == Tab::Direct)
+            break;
+        const ServerEntry& sd = mServers[i];
+        if (mTab == Tab::Favorites && !sd.favorite)
+            continue;
+        // incompatible servers hidden unless asked; a favourite without answer stays (version unknown)
+        if (!sd.compatible && !mShowIncompatible && !sd.version.empty())
+            continue;
+
+        std::string name = sd.queryData.GetName();
+        if (name.empty())
+            name = "(unnamed)";
+        Tes3mpRowList::Row row;
+        row.key = sd.addr;
+        row.dimmed = !sd.compatible && !sd.version.empty();
+        row.cells.resize(COLUMNS.size());
+        // icons and tool tips (favourite, password, incompatible version, ping in three states), full in red
+        if (sd.favorite)
+        {
+            row.cells[COL_FAVORITE].icon = ICON_FAVORITE;
+            row.cells[COL_FAVORITE].toolTip = "In your favourites";
+        }
+        row.cells[COL_NAME].text = name;
+        row.cells[COL_NAME].toolTip = sd.description;
+        if (!sd.version.empty() && sd.queryData.GetPassword())
+        {
+            row.cells[COL_PASSWORD].icon = ICON_PASSWORD;
+            row.cells[COL_PASSWORD].toolTip = "A password is needed to join";
+        }
+        row.cells[COL_VERSION].text = shownVersion(sd);
+        row.cells[COL_VERSION].unknown = sd.version.empty();
+        // compatibility in colour, on the version cell
+        row.cells[COL_VERSION].colour = sd.version.empty() ? COLOUR_UNKNOWN : (sd.compatible ? COLOUR_COMPATIBLE : COLOUR_INCOMPATIBLE);
+        row.cells[COL_VERSION].toolTip = compatibilityText(sd);
+        if (!sd.version.empty() && !sd.compatible)
+            row.cells[COL_VERSION].icon = ICON_WARNING;
+        row.cells[COL_PLAYERS].text = std::to_string(sd.queryData.GetPlayers()) + "/" + std::to_string(sd.queryData.GetMaxPlayers());
+        row.cells[COL_PLAYERS].sortNumber = sd.queryData.GetPlayers();
+        if (isFull(sd))
+        {
+            row.cells[COL_PLAYERS].colour = COLOUR_INCOMPATIBLE;
+            row.cells[COL_PLAYERS].toolTip = "The server is full";
+        }
+        row.cells[COL_PING].text = sd.ping >= 0 ? std::to_string(sd.ping) + " ms" : "---";
+        row.cells[COL_PING].sortNumber = sd.ping;
+        row.cells[COL_PING].unknown = sd.ping < 0;
+        if (sd.ping >= 0)
+        {
+            row.cells[COL_PING].icon = std::string("textures/tes3mp/ping_") + pingState(sd.ping) + ".png";
+            row.cells[COL_PING].toolTip = "Ping " + std::to_string(sd.ping) + " ms: " + pingState(sd.ping);
+        }
+        else
+            row.cells[COL_PING].toolTip = "No answer";
+        row.cells[COL_MODE].text = sd.queryData.GetGameMode();
+        rows.push_back(std::move(row));
+        mListed.push_back(i);
+    }
+    mServerList->setRows(std::move(rows));
+
+    updateSelection();
+}
+
+void ServerBrowserWindow::updateSelection()
+{
+    mServerList->setSelectedKey(mSelectedAddr);
+    updateDetails();
+    updateStatus();
+}
+
+void ServerBrowserWindow::updateDetails()
+{
+    mPlayerList->removeAllItems();
+    const ServerEntry* sd = selectedEntry();
+    if (sd == nullptr)
+    {
+        setCardLine(mCardName, "No server selected");
+        for (MyGUI::TextBox* box : { mCardAddress, mCardVersion, mCardCompat, mCardPlayers, mCardPing, mCardMode, mCardPassword })
+            box->setCaption("");
+        mCardDescription->setOnlyText("");
+        mButtonJoin->setEnabled(false);
+        mButtonFavorite->setCaption("Add to favourites");
+        mButtonFavorite->setEnabled(false);
+        return;
+    }
+
+    setCardLine(mCardName, sd->queryData.GetName());
+    setCardLine(mCardAddress, sd->addr + (isLocalAddress(sd->addr) ? "  (this computer)" : ""));
+    std::string version = sd->version.empty() ? "unknown" : "TES3MP " + sd->version;
+    if (sd->protocol >= 0)
+        version += ", protocol " + std::to_string(sd->protocol);
+    setCardLine(mCardVersion, version);
+    setCardLine(mCardCompat, compatibilityText(*sd));
+    mCardCompat->setTextColour(sd->version.empty() ? COLOUR_UNKNOWN : (sd->compatible ? COLOUR_COMPATIBLE : COLOUR_INCOMPATIBLE));
+    mCardPlayers->setCaption(std::to_string(sd->queryData.GetPlayers()) + " / " + std::to_string(sd->queryData.GetMaxPlayers())
+        + (isFull(*sd) ? "  (full)" : ""));
+    mCardPlayers->setTextColour(isFull(*sd) ? COLOUR_INCOMPATIBLE : mCardPlayersColour);
+    // description given by the server, as text (no MyGUI colour tags)
+    mCardDescription->setOnlyText(sd->description);
+    mCardPing->setCaption(sd->ping >= 0 ? std::to_string(sd->ping) + " ms" : "---");
+    setCardLine(mCardMode, sd->queryData.GetGameMode());
+    mCardPassword->setCaption(sd->version.empty() ? "unknown" : (sd->queryData.GetPassword() ? "yes" : "no"));
+    for (const auto& player : sd->queryData.players)
+        mPlayerList->addItem(player);
+
+    mButtonJoin->setEnabled(true);
+    mButtonFavorite->setCaption(sd->favorite ? "Remove from favourites" : "Add to favourites");
+    mButtonFavorite->setEnabled(true);
+}
+
+void ServerBrowserWindow::onTabChanged(MyGUI::TabControl* /*sender*/, size_t index)
+{
+    selectTab(static_cast<Tab>(std::min<size_t>(index, 2)));
+}
+
+void ServerBrowserWindow::selectTab(Tab tab)
+{
+    mTab = tab;
+    if (mTabs->getIndexSelected() != static_cast<size_t>(tab))
+        mTabs->setIndexSelected(static_cast<size_t>(tab));
+    const bool direct = tab == Tab::Direct;
+    mListPanel->setVisible(!direct);
+    mCard->setVisible(!direct);
+    mDirectPanel->setVisible(direct);
+    populateList();
+    MyGUI::InputManager::getInstance().setKeyFocusWidget(direct ? static_cast<MyGUI::Widget*>(mEditAddress) : mServerList);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: tab %s", tabName(tab));
+}
+
+bool ServerBrowserWindow::selectServer(const std::string& addr)
+{
+    for (size_t index : mListed)
+    {
+        if (mServers[index].addr != addr)
+            continue;
+        mSelectedAddr = addr;
+        updateSelection(); // scrolled into view by the list
+        return true;
+    }
+    return false;
+}
+
+void ServerBrowserWindow::onSelectionChanged(Tes3mpRowList* /*sender*/, const std::string& addr)
+{
+    mSelectedAddr = addr;
+    updateDetails();
+    updateStatus();
+}
+
+void ServerBrowserWindow::onRowActivated(Tes3mpRowList* /*sender*/, const std::string& addr)
+{
+    if (selectServer(addr))
+        onJoinClicked(nullptr);
+}
+
+void ServerBrowserWindow::onUnhandledKey(Tes3mpRowList* /*sender*/, MyGUI::KeyCode key)
+{
+    if (key == MyGUI::KeyCode::F5)
+        onRefreshClicked(nullptr);
+}
+
+bool ServerBrowserWindow::pressKey(const std::string& key)
+{
+    static const std::map<std::string, MyGUI::KeyCode> KEYS = { { "up", MyGUI::KeyCode::ArrowUp },
+        { "down", MyGUI::KeyCode::ArrowDown }, { "home", MyGUI::KeyCode::Home }, { "end", MyGUI::KeyCode::End },
+        { "pageup", MyGUI::KeyCode::PageUp }, { "pagedown", MyGUI::KeyCode::PageDown },
+        { "enter", MyGUI::KeyCode::Return }, { "f5", MyGUI::KeyCode::F5 } };
+    const auto it = KEYS.find(key);
+    if (it == KEYS.end())
+        return false;
+    mServerList->injectKey(it->second);
+    return true;
+}
+
+bool ServerBrowserWindow::clickHeader(const std::string& column)
+{
+    return mServerList->clickHeader(column);
+}
+
+void ServerBrowserWindow::clickFilterCheck()
+{
+    mFilterCheck->toggle();
+}
+
+bool ServerBrowserWindow::clickRefresh()
+{
+    if (!mButtonRefresh->getEnabled())
+        return false;
+    onRefreshClicked(mButtonRefresh);
+    return true;
+}
+
+void ServerBrowserWindow::onRefreshClicked(MyGUI::Widget* /*sender*/)
+{
+    if (mQueryRunning) // Refresh is greyed while a query runs (F5 too)
+        return;
+    mError.clear();
+    refresh();
+}
+
+void ServerBrowserWindow::onJoinClicked(MyGUI::Widget* /*sender*/)
+{
+    const ServerEntry* sd = selectedEntry();
+    if (sd != nullptr)
+        doConnect(sd->addr);
+}
+
+void ServerBrowserWindow::onDirectJoinClicked(MyGUI::Widget* /*sender*/)
+{
+    const std::string addr = mEditAddress->getCaption().asUTF8();
+    if (!addr.empty())
+        doConnect(addr);
+}
+
+void ServerBrowserWindow::onDirectFavoriteClicked(MyGUI::Widget* /*sender*/)
+{
+    addFavorite(mEditAddress->getCaption().asUTF8());
+}
+
+void ServerBrowserWindow::onCancelClicked(MyGUI::Widget* /*sender*/)
+{
+    cancel();
+}
+
+void ServerBrowserWindow::cancel()
+{
+    // back to the main menu (single player possible, Quit is there), not out of the game
+    mConnectDialog->close();
+    setVisible(false);
+    MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+    if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_NoGame
+        && !windowManager->containsMode(MWGui::GM_MainMenu))
+        windowManager->pushGuiMode(MWGui::GM_MainMenu);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: cancelled, back to the main menu");
+}
+
+void ServerBrowserWindow::onFavoriteClicked(MyGUI::Widget* /*sender*/)
+{
+    const ServerEntry* sd = selectedEntry();
+    if (sd == nullptr)
+        return;
+    const std::string addr = sd->addr;
+    if (sd->favorite)
+        removeFavorite(addr);
+    else
+        addFavorite(addr);
+}
+
+void ServerBrowserWindow::onFilterChanged(Tes3mpCheckBox* /*sender*/, bool checked)
+{
+    setShowIncompatible(checked);
+    savePreferences();
+}
+
+bool ServerBrowserWindow::addFavorite(const std::string& addr)
+{
+    std::string host;
+    unsigned short port;
+    if (!splitAddress(addr, host, port))
+    {
+        showError("Not a server address (host:port): " + addr);
+        return false;
+    }
+    if (!isFavorite(addr))
+        mFavorites.push_back(addr);
+    savePreferences();
+    mError.clear();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: favourite added %s", addr.c_str());
+    populateList();
+    refresh();
+    return true;
+}
+
+bool ServerBrowserWindow::removeFavorite(const std::string& addr)
+{
+    auto it = std::find(mFavorites.begin(), mFavorites.end(), addr);
+    if (it == mFavorites.end())
+        return false;
+    mFavorites.erase(it);
+    savePreferences();
+    mError.clear();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: favourite removed %s", addr.c_str());
+    populateList();
+    refresh();
+    return true;
+}
+
+std::string ServerBrowserWindow::sortText() const
+{
+    // the sort is the list's
+    if (mServerList->getSortKey().empty())
+        return "default";
+    return mServerList->getSortKey() + (mServerList->getSortAscending() ? ":asc" : ":desc");
+}
+
+bool ServerBrowserWindow::setSort(const std::string& column, bool ascending)
+{
+    const bool known = std::any_of(COLUMNS.begin(), COLUMNS.end(), [&](const Tes3mpRowList::Column& c) { return c.key == column; });
+    if (!known && column != "default")
+        return false;
+    mServerList->setSort(known ? column : std::string(), ascending);
+    updateSelection();
+    return true;
+}
+
+void ServerBrowserWindow::onSortChanged(Tes3mpRowList* /*sender*/, const std::string& /*column*/, bool /*ascending*/)
+{
+    // Already sorted by the list
+    savePreferences();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: sorted by %s", sortText().c_str());
+}
+
+void ServerBrowserWindow::setShowIncompatible(bool show)
+{
+    mShowIncompatible = show;
+    mFilterCheck->setChecked(show);
+    populateList();
+}
+
+std::string ServerBrowserWindow::describeConnectDialog() const
+{
+    const gui::PromptDialog& dialog = *mConnectDialog;
+    if (!dialog.isOpen())
+        return "dialog=none";
+    const gui::PromptDialog::Options& options = dialog.getOptions();
+    std::string message = options.message;
+    std::replace(message.begin(), message.end(), '\n', ' ');
+    const std::string focus = dialog.focusedPart();
+    std::ostringstream out;
+    out << "dialog=" << (options.input ? "password" : "error") << " dialogtitle=\"" << options.title
+        << "\" dialogtext=\"" << message << "\" masked=" << (options.masked ? 1 : 0)
+        << " typed=" << dialog.getInput().size() << " focus=" << (focus == "input" ? "password" : focus)
+        << " dialogcode=" << (mConnectErrorCode.empty() ? "-" : mConnectErrorCode);
+    return out.str();
+}
+
+std::string ServerBrowserWindow::describe() const
+{
+    std::ostringstream out;
+    out << "visible=" << (isVisible() ? 1 : 0)
+        << " mainmenu=" << (MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_MainMenu) ? 1 : 0)
+        << " querying=" << (mQueryRunning ? 1 : 0) << " pinging=" << (mPing->running ? 1 : 0)
+        << " incompatible=" << (mShowIncompatible ? "shown" : "hidden") << " sort=" << sortText() << " tab=" << tabName(mTab)
+        << " listed=" << mListed.size() << "/" << mServers.size() << " favorites=";
+    for (size_t i = 0; i < mFavorites.size(); ++i)
+        out << (i ? "," : "") << mFavorites[i];
+    out << " status=\"" << mStatusText << "\"";
+    // wait shown during a query, Refresh greyed, lit rows, window size fitted to the screen
+    const MyGUI::IntSize size = mMainWidget->getSize();
+    out << " refreshing=" << (mStatusText.rfind("Refreshing", 0) == 0 ? 1 : 0)
+        << " refreshbutton=" << (mButtonRefresh->getEnabled() ? 1 : 0) << " stripes=" << mServerList->getStripeCount()
+        << " size=" << size.width << "x" << size.height << " listwidth=" << mServerList->getWidth()
+        << " cardleft=" << mCard->getLeft();
+    // widgets as shown (check box, headers, row selected in the list)
+    out << " check=" << (mFilterCheck->getChecked() ? 1 : 0) << " headers=\"" << mServerList->describeHeaders()
+        << "\" listselected=\"" << (mServerList->getSelectedIndex() >= 0 ? mServerList->getSelectedKey() : "") << "\"";
+    // selection and card (address, version, compatibility as shown)
+    out << " selected=\"" << mSelectedAddr << "\" card=\"" << mCardName->getCaption().asUTF8() << "|"
+        << mCardAddress->getCaption().asUTF8() << "|" << mCardVersion->getCaption().asUTF8() << "|"
+        << mCardCompat->getCaption().asUTF8() << "\" join=" << (mButtonJoin->getEnabled() ? 1 : 0);
+    // description in the card, empty list explained, master server answer
+    out << " carddescription=\"" << oneLine(mCardDescription->getOnlyText().asUTF8()) << "\" empty=\""
+        << oneLine(mEmptyLabel->getVisible() ? mEmptyLabel->getCaption().asUTF8() : "") << "\" master="
+        << (!mMasterConfigured ? "none" : mMasterAnswered ? "1" : "0");
+    // password or error window over the browser
+    out << " " << describeConnectDialog()
+        << " statuscut=" << (mStatusLabel->getCaption().asUTF8() != mStatusText ? 1 : 0); // one line, "..."
+    // Rows as shown (sorted by the list)
+    for (size_t r = 0; r < mServerList->getRowCount(); ++r)
+    {
+        const Tes3mpRowList::Row& row = mServerList->getRow(r);
+        const auto found = std::find_if(mServers.begin(), mServers.end(), [&](const ServerEntry& e) { return e.addr == row.key; });
+        if (found == mServers.end())
+            continue;
+        const ServerEntry& sd = *found;
+        out << " | " << sd.addr << " name=\"" << sd.queryData.GetName() << "\" version=" << (sd.version.empty() ? "?" : sd.version)
+            << " protocol=" << sd.protocol << " compatible=" << (sd.compatible ? 1 : 0) << " favorite=" << (sd.favorite ? 1 : 0)
+            << " max=" << sd.queryData.GetMaxPlayers() << " shown=" << row.cells[COL_VERSION].text
+            << " local=" << (isLocalAddress(sd.addr) ? 1 : 0);
+        // icons and colours as shown, description
+        std::string icons;
+        for (const Tes3mpRowList::Cell& cell : row.cells)
+            if (!cell.icon.empty())
+                icons += (icons.empty() ? "" : ",") + iconName(cell.icon);
+        out << " players=" << row.cells[COL_PLAYERS].text << " full=" << (row.cells[COL_PLAYERS].colour ? 1 : 0)
+            << " icons=" << (icons.empty() ? "-" : icons) << " description=\"" << oneLine(sd.description) << "\"";
+    }
+    return out.str();
+}
+
+void ServerBrowserWindow::doConnect(const std::string& addr)
+{
+    std::string host;
+    unsigned short port;
+    if (!splitAddress(addr, host, port))
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR,
+            "ServerBrowserWindow::doConnect: invalid address '%s'", addr.c_str());
+        showError("Not a server address (host:port): " + addr);
+        return;
+    }
+
+    if (needsPassword(addr))
+    {
+        askPassword(addr);
+        return;
+    }
+    connectWith(addr, "");
+}
+
+void ServerBrowserWindow::connectWith(const std::string& addr, const std::string& password)
+{
+    std::string host;
+    unsigned short port;
+    if (!splitAddress(addr, host, port))
+        return;
+    mError.clear();
+    mConnectDialog->close();
+    sLastJoinAddr = addr;
+    if (Main::connectTo(host, port, password))
+    {
+        // Accepted without a password: an older refusal no longer says that this server asks for one
+        if (password.empty())
+            sPasswordRefused.erase(addr);
+        // sNewGamePending is now set; engine.cpp render loop will call newGame()
+        setVisible(false);
+    }
+    else
+    {
+        // the reason given by Networking (version, not one of our servers, full, unreachable...)
+        std::string error = Main::get().getNetworking()->getLastError();
+        Main::get().getNetworking()->setLastError(""); // shown once, not again by the next refresh
+        if (error.empty())
+            error = "Connection failed. Check the address and try again.";
+        // A server that is not ours does not give its version at the connection: the one it announced, if listed
+        const VersionCheck::Info own = VersionCheck::own();
+        for (const ServerEntry& sd : mServers)
+            if (sd.addr == addr && !sd.version.empty() && sd.version != own.version)
+                error += " The server announces TES3MP " + sd.version + ".";
+        reportError(error);
+    }
+}
+
+bool ServerBrowserWindow::pingNow()
+{
+    if (mServers.empty() || mQueryRunning)
+        return false;
+    if (!mPing->running)
+    {
+        mPingTimer = 0.f;
+        startPingRefresh();
+    }
+    return mPing->running;
+}
+
+void ServerBrowserWindow::startPingRefresh()
+{
+    if (mQueryRunning || mPing->running)
+        return;
+
+    std::vector<std::pair<std::string, unsigned short>> targets;
+    for (auto& s : mServers)
+    {
+        std::string host;
+        unsigned short port;
+        if (splitAddress(s.addr, host, port))
+            targets.push_back({host, port});
+    }
+    if (targets.empty()) return;
+
+    // the thread owns a share of the state, never the browser, which may be destroyed before it ends
+    std::shared_ptr<PingState> state = mPing;
+    state->running = true;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Server browser: ping refresh of %d server(s)", (int) targets.size());
+    std::thread([state, targets]() {
+        auto pings = MasterQuery::pingServers(targets);
+        {
+            std::lock_guard<std::mutex> lock(state->mutex);
+            state->results = std::move(pings);
+        }
+        state->done = true;
+        state->running = false;
+        if (state->closed)
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: ping refresh ended after the browser was closed, results dropped");
+    }).detach();
+}
+
+void ServerBrowserWindow::onFrame(float dt)
+{
+    // recentred when the game window size changes
+    const MyGUI::IntSize viewSize = MyGUI::RenderManager::getInstance().getViewSize();
+    if (viewSize != mViewSize)
+    {
+        mViewSize = viewSize;
+        fitToScreen();
+        updateStatus(); // cut again at the new width
+    }
+    updateRefreshing(dt);
+
+    if (mQueryDone)
+    {
+        mQueryDone = false;
+        mPingTimer = 0.f;
+        {
+            std::lock_guard<std::mutex> lock(mServersMutex);
+            mServers = std::move(mPendingServers);
+            mPendingServers.clear();
+            mMasterAnswered = mPendingMasterAnswered;
+        }
+        mUpdatedAt = clockText();
+        populateList();
+    }
+
+    if (mPing->done)
+    {
+        mPing->done = false;
+        {
+            std::lock_guard<std::mutex> lock(mPing->mutex);
+            for (auto& s : mServers)
+            {
+                auto it = mPing->results.find(s.addr);
+                if (it != mPing->results.end())
+                    s.ping = it->second;
+            }
+            mPing->results.clear();
+        }
+        populateList();
+    }
+
+    if (mRefreshPending && !mQueryRunning)
+    {
+        mRefreshPending = false;
+        refresh();
+    }
+
+    if (!mServers.empty() && !mQueryRunning && !mPing->running)
+    {
+        mPingTimer += dt;
+        if (mPingTimer >= 5.f)
+        {
+            mPingTimer = 0.f;
+            startPingRefresh();
+        }
+    }
+}

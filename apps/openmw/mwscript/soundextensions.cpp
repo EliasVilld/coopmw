@@ -8,7 +8,7 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ObjectList.hpp"
-#include "../mwmp/ScriptController.hpp"
+#include "../mwmp/ScriptOrigin.hpp"
 /* End of tes3mp addition */
 
 #include <components/compiler/opcodes.hpp>
@@ -89,7 +89,7 @@ namespace MWScript
                 {
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
-                    objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
                     objectList->addMusicPlay(std::string(music));
                     objectList->sendMusicPlay();

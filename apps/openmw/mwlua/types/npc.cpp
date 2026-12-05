@@ -16,14 +16,14 @@
 #include "apps/openmw/mwmechanics/npcstats.hpp"
 #include "apps/openmw/mwworld/class.hpp"
 #include "apps/openmw/mwworld/esmstore.hpp"
-#include "apps/openmw/mwmp/Disposition.hpp" // tes3mp addition (coop 0.52, P33)
+#include "apps/openmw/mwmp/DispositionSync.hpp" // tes3mp addition (coop 0.52)
 
 #include "../classbindings.hpp"
 #include "../localscripts.hpp"
 #include "../luamanagerimp.hpp"
 #include "../racebindings.hpp"
 #include "../stats.hpp"
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P112)
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
 
 namespace sol
 {
@@ -296,7 +296,7 @@ namespace MWLua
             verifyPlayer(player);
             verifyNpc(cls);
             cls.getNpcStats(o.ptr()).setBaseDisposition(value);
-            mwmp::Disposition::onChanged(o.ptr()); // tes3mp addition (coop 0.52, P33)
+            mwmp::DispositionSync::onChanged(o.ptr()); // tes3mp addition (coop 0.52)
         };
 
         npc["modifyBaseDisposition"] = [](Object& o, const Object& player, int value) {
@@ -308,7 +308,7 @@ namespace MWLua
             verifyNpc(cls);
             auto& stats = cls.getNpcStats(o.ptr());
             stats.setBaseDisposition(stats.getBaseDisposition() + value);
-            mwmp::Disposition::onChanged(o.ptr()); // tes3mp addition (coop 0.52, P33)
+            mwmp::DispositionSync::onChanged(o.ptr()); // tes3mp addition (coop 0.52)
         };
 
         npc["createRecordDraft"] = tableToNPC;
@@ -340,7 +340,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
 
             const ESM::Faction* factionPtr
                 = MWBase::Environment::get().getESMStore()->get<ESM::Faction>().find(factionId);
@@ -374,7 +374,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
 
             const ESM::Faction* factionPtr
                 = MWBase::Environment::get().getESMStore()->get<ESM::Faction>().search(factionId);
@@ -418,7 +418,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
 
             if (ptr == MWBase::Environment::get().getWorld()->getPlayerPtr())
             {
@@ -438,7 +438,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
 
             if (ptr == MWBase::Environment::get().getWorld()->getPlayerPtr())
             {
@@ -462,7 +462,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
 
             ptr.getClass().getNpcStats(ptr).setFactionReputation(factionId, value);
         };
@@ -473,7 +473,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
 
             MWMechanics::NpcStats& npcStats = ptr.getClass().getNpcStats(ptr);
             int existingReputation = npcStats.getFactionReputation(factionId);
@@ -486,7 +486,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
             ptr.getClass().getNpcStats(ptr).expell(factionId, false);
         };
         npc["clearExpelled"] = [](Object& actor, std::string_view faction) {
@@ -495,7 +495,7 @@ namespace MWLua
 
             const MWWorld::Ptr ptr = actor.ptr();
             ESM::RefId factionId = parseFactionId(faction);
-            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52, P112)
+            mwmp::LuaHooks::FactionScope coopScope(ptr, factionId); // tes3mp addition (coop 0.52)
             ptr.getClass().getNpcStats(ptr).clearExpelled(factionId);
         };
         npc["isExpelled"] = [](const Object& actor, std::string_view faction) {

@@ -1,0 +1,27 @@
+#ifndef OPENMW_MWMP_GAMESETTINGSSYNC_HPP
+#define OPENMW_MWMP_GAMESETTINGSSYNC_HPP
+
+#include <string>
+
+namespace mwmp
+{
+    // Settings sent by the server in config.gameSettings (ID_GAME_SETTINGS)
+    namespace GameSettingsSync
+    {
+        // Coop settings, never copied into the player's OpenMW settings
+        inline constexpr const char* SETTING_ALLOW_PVP = "allow pvp";
+        inline constexpr const char* SETTING_ALLOW_PVP_IN_TEAM = "allow pvp in team";
+        bool isCoopSetting(const std::string& name);
+        // Boolean value of a coop setting ("false"/"0" = false), or defaultValue if the server does not send it
+        bool getCoopSetting(const std::string& name, bool defaultValue);
+        // OpenMW [Game] setting enforced by the server (config.gameSettings). In 0.52 the engine reads typed values
+        // cached at startup (Settings::game()): writing the string alone would have no effect.
+        // Only the cached value changes, the player's settings.cfg keeps their own values
+        void applyServerGameSetting(const std::string& name, const std::string& value);
+        // Gives the player back their own values for the settings enforced by the server (new settings packet,
+        // connection to another server, disconnection)
+        void restorePlayerGameSettings();
+    }
+}
+
+#endif // OPENMW_MWMP_GAMESETTINGSSYNC_HPP

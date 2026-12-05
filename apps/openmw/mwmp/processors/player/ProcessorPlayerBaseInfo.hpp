@@ -39,7 +39,7 @@ namespace mwmp
                 if (player == nullptr)
                 {
                     LOG_APPEND(TimedLog::LOG_INFO, "- Exchanging data with new player");
-                    player = PlayerList::newPlayer(guid);
+                    player = PlayerRegistry::newPlayer(guid);
 
                     packet.setPlayer(player);
                     packet.Read();

@@ -10,7 +10,7 @@
 #include "../mwbase/inputmanager.hpp"
 #include "../mwbase/luamanager.hpp"
 #include "../mwbase/windowmanager.hpp"
-#include "../mwmp/GUIController.hpp"
+#include "../mwmp/GuiController.hpp"
 #include "../mwmp/Main.hpp"
 
 #include "actions.hpp"
@@ -25,8 +25,8 @@ namespace MWInput
 
     void KeyboardManager::textInput(const SDL_TextInputEvent& arg)
     {
-        mwmp::GUIController* guiController
-            = mwmp::Main::isInitialized() ? mwmp::Main::get().getGUIController() : nullptr;
+        mwmp::GuiController* guiController
+            = mwmp::Main::isInitialized() ? mwmp::Main::get().getGuiController() : nullptr;
         const bool chatEditing = guiController && guiController->getChatEditState();
 
         MyGUI::UString ustring(&arg.text[0]);
@@ -59,8 +59,8 @@ namespace MWInput
             its keys through MyGUI before the regular bindings manager.
         */
         MWBase::InputManager* input = MWBase::Environment::get().getInputManager();
-        mwmp::GUIController* guiController
-            = mwmp::Main::isInitialized() ? mwmp::Main::get().getGUIController() : nullptr;
+        mwmp::GuiController* guiController
+            = mwmp::Main::isInitialized() ? mwmp::Main::get().getGuiController() : nullptr;
         if (!arg.repeat && guiController && guiController->pressedKey(arg.keysym.scancode))
         {
             mBindingsManager->setPlayerControlsEnabled(!guiController->getChatEditState());
@@ -123,8 +123,8 @@ namespace MWInput
         input->setJoystickLastUsed(false);
         auto kc = SDLUtil::sdlKeyToMyGUI(arg.keysym.sym);
 
-        mwmp::GUIController* guiController
-            = mwmp::Main::isInitialized() ? mwmp::Main::get().getGUIController() : nullptr;
+        mwmp::GuiController* guiController
+            = mwmp::Main::isInitialized() ? mwmp::Main::get().getGuiController() : nullptr;
         const bool chatEditing = guiController && guiController->getChatEditState();
         const bool isFunctionKey
             = arg.keysym.scancode >= SDL_SCANCODE_F1 && arg.keysym.scancode <= SDL_SCANCODE_F12;

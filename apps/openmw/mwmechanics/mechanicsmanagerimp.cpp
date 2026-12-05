@@ -25,11 +25,11 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/Disposition.hpp"
-#include "../mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P138)
-#include "../mwmp/Crime.hpp" // tes3mp addition (coop 0.52, T83-4)
+#include "../mwmp/DispositionSync.hpp"
+#include "../mwmp/AiSync.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/CrimeSync.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
@@ -1219,7 +1219,7 @@ namespace MWMechanics
                 
                     We need player-controlled NPCs to not report crimes committed by other players
                 */
-                if (mwmp::PlayerList::isDedicatedPlayer(neighbor))
+                if (mwmp::PlayerRegistry::isDedicatedPlayer(neighbor))
                     continue;
                 /* End of tes3mp addition */
 
@@ -1441,7 +1441,7 @@ namespace MWMechanics
                 dispositionModifier = std::clamp(dispositionModifier, -currentDisposition, 100 - currentDisposition);
                 int baseDisposition = observerStats.getBaseDisposition();
                 observerStats.setBaseDisposition(baseDisposition + dispositionModifier);
-                mwmp::Disposition::onChanged(actor); // tes3mp addition (coop 0.52, P33)
+                mwmp::DispositionSync::onChanged(actor); // tes3mp addition (coop 0.52)
             }
             else if (dispositionModifier != 0 && !applyOnlyIfHostile)
             {
@@ -1461,7 +1461,7 @@ namespace MWMechanics
                 {
                     observerStats.getAiSequence().stack(AiPursue(player), actor);
                 }
-                mwmp::Crime::onPursuit(actor, player, player.getClass().getNpcStats(player).getBounty() + bounty); // tes3mp addition (coop 0.52, T83-4)
+                mwmp::CrimeSync::onPursuit(actor, player, player.getClass().getNpcStats(player).getBounty() + bounty); // tes3mp addition (coop 0.52)
             }
             else
             {
@@ -1582,7 +1582,7 @@ namespace MWMechanics
         */
         if (!attacker.isEmpty()
             && (attacker.getClass().getCreatureStats(attacker).getAiSequence().isInCombat(target) || attacker == player
-                || mwmp::PlayerList::isDedicatedPlayer(attacker) || mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
+                || mwmp::PlayerRegistry::isDedicatedPlayer(attacker) || mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
             && !seq.isInCombat(attacker))
         /* End of tes3mp change (major)*/
         {
@@ -1782,7 +1782,7 @@ namespace MWMechanics
             }
         }
         stats.getAiSequence().stack(MWMechanics::AiCombat(target), ptr);
-        MechanicsHelper::sendStartCombat(ptr, target); // tes3mp addition (coop 0.52, P138)
+        mwmp::AiSync::sendStartCombat(ptr, target); // tes3mp addition (coop 0.52)
         if (target == getPlayer())
         {
             // if guard starts combat with player, guards pursuing player should do the same

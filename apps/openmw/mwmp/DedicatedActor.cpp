@@ -32,7 +32,9 @@
 #include "DedicatedActor.hpp"
 #include "Main.hpp"
 #include "CellController.hpp"
-#include "MechanicsHelper.hpp"
+#include "ActiveSpellSync.hpp"
+#include "ActorSync.hpp"
+#include "NetId.hpp"
 #include <components/vfs/pathutil.hpp>
 
 using namespace mwmp;
@@ -60,7 +62,7 @@ DedicatedActor::~DedicatedActor()
 
 void DedicatedActor::update(float dt)
 {
-    updateAttackHold(dt); // P86
+    updateAttackHold(dt);
 
     // Only move and set anim flags if the framerate isn't too low
     if (dt < 0.1)
@@ -72,7 +74,7 @@ void DedicatedActor::update(float dt)
     setStatsDynamic();
 }
 
-// P86 : the copy's own AiCombat no longer writes its attack flag (aicombat.cpp); the received press drives it alone.
+// The copy's own AiCombat no longer writes its attack flag (aicombat.cpp); the received press drives it alone.
 // A press is applied at once, but its release waits until the copy has started the wind up (it may still be ending
 // the follow of its previous attack) and held it as long as the authority did, so the attack is neither skipped nor
 // shortened, and the strength (hence the follow animation) matches the authority's
@@ -172,7 +174,7 @@ void DedicatedActor::move(float dt)
     if (shouldInterpolate && !hasChangedCell)
     {
         static const int timeMultiplier = 15;
-        osg::Vec3f lerp = MechanicsHelper::getLinearInterpolation(refPos.asVec3(), position.asVec3(), dt * timeMultiplier);
+        osg::Vec3f lerp = ActorSync::getLinearInterpolation(refPos.asVec3(), position.asVec3(), dt * timeMultiplier);
         refPos.pos[0] = lerp.x();
         refPos.pos[1] = lerp.y();
         refPos.pos[2] = lerp.z();
@@ -267,7 +269,7 @@ void DedicatedActor::setEquipment()
 
         if (it != invStore.end())
         {
-            storeRefId = MechanicsHelper::netId(it->getCellRef().getRefId());
+            storeRefId = netId(it->getCellRef().getRefId());
 
             if (!Misc::StringUtils::ciEqual(storeRefId, packetRefId)) // if other item equiped
                 invStore.unequipSlot(slot);
@@ -324,7 +326,7 @@ void DedicatedActor::setAi()
     }
     else if (aiAction == mwmp::BaseActorList::COMBAT && !hasAiTarget)
     {
-        // coop 0.52 (P22) : "combat sans cible" = fin de combat demandee par un script chez un autre joueur
+        // "Combat without a target": end of combat asked by a script on another player's client
         LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Stopping combat");
         MWBase::Environment::get().getMechanicsManager()->stopCombat(ptr);
     }
@@ -334,7 +336,7 @@ void DedicatedActor::setAi()
 
         if (aiTarget.isPlayer)
         {
-            targetPtr = MechanicsHelper::getPlayerPtr(aiTarget);
+            targetPtr = ActorSync::getPlayerPtr(aiTarget);
 
             LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Has player target %s",
                 std::string(targetPtr.getClass().getName(targetPtr)).c_str());
@@ -423,7 +425,7 @@ void DedicatedActor::playSound()
     if (!sound.empty())
     {
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Actor %s says %s", refId.c_str(), sound.c_str());
-        MWBase::Environment::get().getSoundManager()->say(ptr, Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // coop 0.52 : say() n'ajoute plus "sound/" (comme OpCommand Say)
+        MWBase::Environment::get().getSoundManager()->say(ptr, Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // say() no longer adds "sound/" (as OpCommand Say)
 
         MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();
         ESM::RefId caption = MWBase::Environment::get().getDialogueManager()->getVoiceCaption(ESM::RefId::stringRefId(sound));
@@ -438,7 +440,7 @@ bool DedicatedActor::hasItem(std::string itemId, int charge)
 {
     for (const auto &itemPtr : ptr.getClass().getInventoryStore(ptr))
     {
-        if (::Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
+        if (::Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
             return true;
     }
 
@@ -449,7 +451,7 @@ void DedicatedActor::equipItem(std::string itemId, int charge, bool noSound)
 {
     for (const auto &itemPtr : ptr.getClass().getInventoryStore(ptr))
     {
-        if (::Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
+        if (::Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
         {
             std::shared_ptr<MWWorld::Action> action = itemPtr.getClass().use(itemPtr);
             action->execute(ptr, noSound);
@@ -460,39 +462,16 @@ void DedicatedActor::equipItem(std::string itemId, int charge, bool noSound)
 
 void DedicatedActor::addSpellsActive()
 {
-    MWMechanics::ActiveSpells& activeSpells = getPtr().getClass().getCreatureStats(getPtr()).getActiveSpells();
-
+    // No createSpellGfx (see DedicatedPlayer::addSpellsActive): ActiveSpells handles the VFX
     for (const auto& activeSpell : spellsActiveChanges.activeSpells)
-    {
-        MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
-        // coop 0.52 (P101): the caster itself, not its actor id (ids are local and may collide)
-        MWWorld::Ptr caster = MechanicsHelper::getTargetActorPtr(activeSpell.caster);
-
-        // coop 0.52 : no createSpellGfx (see DedicatedPlayer::addSpellsActive), ActiveSpells handles the VFX
-
-        // Don't do a check for a spell's existence, because active effects from potions need to be applied here too
-        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, caster, activeSpell.timestampDay, activeSpell.timestampHour,
-            spellsActiveChanges.action == mwmp::SpellsActiveChanges::SET); // coop 0.52 : restauration par le serveur
-    }
+        ActiveSpellSync::addReceived(getPtr(), activeSpell);
 }
 
 void DedicatedActor::removeSpellsActive()
 {
-    MWMechanics::ActiveSpells& activeSpells = getPtr().getClass().getCreatureStats(getPtr()).getActiveSpells();
-
+    // Stacking spells: the instance named by its timestamp
     for (const auto& activeSpell : spellsActiveChanges.activeSpells)
-    {
-        // Remove stacking spells based on their timestamps
-        if (activeSpell.isStackingSpell)
-        {
-            activeSpells.removeSpellByNetworkStamp(getPtr(), ESM::RefId::stringRefId(activeSpell.id),
-                activeSpell.timestampDay, activeSpell.timestampHour);
-        }
-        else
-        {
-            activeSpells.removeEffectsBySourceSpellId(getPtr(), ESM::RefId::stringRefId(activeSpell.id));
-        }
-    }
+        ActiveSpellSync::removeReceived(getPtr(), activeSpell, false);
 }
 
 void DedicatedActor::setSpellsActive()
@@ -513,7 +492,7 @@ void DedicatedActor::setPtr(const MWWorld::Ptr& newPtr)
 {
     ptr = newPtr;
 
-    refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
+    refId = netId(ptr.getCellRef().getRefId());
     refNum = ptr.getCellRef().getMpRefNum();
     mpNum = ptr.getCellRef().getMpNum();
 

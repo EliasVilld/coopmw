@@ -14,7 +14,7 @@
 
 #include "context.hpp"
 #include "object.hpp"
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P111)
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
 
 #include <stdexcept>
 
@@ -84,7 +84,7 @@ namespace MWLua
 
     void setGlobalVariableValue(const std::string_view globalId, float value)
     {
-        mwmp::LuaHooks::globalVariableSetting(globalId, value); // tes3mp addition (coop 0.52, P111)
+        mwmp::LuaHooks::globalVariableSetting(globalId, value); // tes3mp addition (coop 0.52)
         char varType = MWBase::Environment::get().getWorld()->getGlobalVariableType(globalId);
         if (varType == 'f')
         {
@@ -172,7 +172,7 @@ namespace MWLua
             });
         mwscriptVars[sol::meta_function::new_index] = sol::overload(
             [](MWScriptVariables& s, std::string_view var, double val) {
-                mwmp::LuaHooks::LocalVariablesScope coopScope(s.mRef.mObj ? s.mRef.mObj->ptr() : MWWorld::Ptr(), s.mRef.mId); // tes3mp addition (coop 0.52, P111)
+                mwmp::LuaHooks::LocalVariablesScope coopScope(s.mRef.mObj ? s.mRef.mObj->ptr() : MWWorld::Ptr(), s.mRef.mId); // tes3mp addition (coop 0.52)
                 MWScript::Locals& locals = s.mRef.getLocals();
                 if (!locals.setVar(s.mRef.mId, Misc::StringUtils::lowerCase(var), val))
                     throw std::runtime_error(
@@ -182,7 +182,7 @@ namespace MWLua
                 auto& locals = s.mRef.getLocals();
                 if (index < 1 || locals.getSize(s.mRef.mId) < index)
                     throw std::runtime_error("Index out of range in mwscript " + s.mRef.mId.toDebugString());
-                mwmp::LuaHooks::LocalVariablesScope coopScope(s.mRef.mObj ? s.mRef.mObj->ptr() : MWWorld::Ptr(), s.mRef.mId); // tes3mp addition (coop 0.52, P111)
+                mwmp::LuaHooks::LocalVariablesScope coopScope(s.mRef.mObj ? s.mRef.mObj->ptr() : MWWorld::Ptr(), s.mRef.mId); // tes3mp addition (coop 0.52)
                 if (index <= locals.mShorts.size())
                 {
                     locals.mShorts[index - 1] = static_cast<Interpreter::Type_Short>(val);

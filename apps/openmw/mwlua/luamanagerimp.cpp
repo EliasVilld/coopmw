@@ -40,10 +40,10 @@
 #include "types/types.hpp"
 #include "userdataserializer.hpp"
 
-#include "apps/openmw/mwmp/LuaCoop.hpp" // tes3mp addition (coop 0.52, P28): openmw.coop
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the running Lua code
-#include "apps/openmw/mwmp/LuaState.hpp" // tes3mp addition (coop 0.52, P113): Lua mod state kept online
-#include "apps/openmw/mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P6): hits on remote actors
+#include "apps/openmw/mwmp/LuaCoop.hpp" // tes3mp addition (coop 0.52): openmw.coop
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52): origin of the running Lua code
+#include "apps/openmw/mwmp/LuaState.hpp" // tes3mp addition (coop 0.52): Lua mod state kept online
+#include "apps/openmw/mwmp/CombatSync.hpp" // tes3mp addition (coop 0.52): hits on remote actors
 
 namespace MWLua
 {
@@ -254,12 +254,12 @@ namespace MWLua
             return l == nullptr || l->getPtrOrEmpty().isEmpty() || l->getPtrOrEmpty().mRef->isDeleted();
         });
 
-        if (mwmp::LuaState::holdUpdates()) return; // tes3mp addition (coop 0.52, P153): scripts wait for their state
+        if (mwmp::LuaState::holdUpdates()) return; // tes3mp addition (coop 0.52): scripts wait for their state
         mGlobalScripts.statsNextFrame();
         for (const LuaUtil::ScriptsContainerWeakPtr& ptr : mActiveLocalScripts)
             asLocal(ptr)->statsNextFrame();
 
-        mwmp::LuaCoop::deliverPending(*this); // tes3mp addition (coop 0.52, P28): openmw.coop CoopMessage events
+        mwmp::LuaCoop::deliverPending(*this); // tes3mp addition (coop 0.52): openmw.coop CoopMessage events
         mLuaEvents.finalizeEventBatch();
 
         MWWorld::DateTimeManager& timeManager = *MWBase::Environment::get().getWorld()->getTimeManager();
@@ -269,7 +269,7 @@ namespace MWLua
             mGlobalScripts.processTimers(timeManager.getSimulationTime(), timeManager.getGameTime());
             for (const LuaUtil::ScriptsContainerWeakPtr& ptr : mActiveLocalScripts)
             {
-                // tes3mp addition (coop 0.52, P28): the local player's scripts act for the local player
+                // tes3mp addition (coop 0.52): the local player's scripts act for the local player
                 mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfScripts(asLocal(ptr)->getPtrOrEmpty()));
                 asLocal(ptr)->processTimers(timeManager.getSimulationTime(), timeManager.getGameTime());
             }
@@ -291,7 +291,7 @@ namespace MWLua
             float frameDuration = MWBase::Environment::get().getFrameDuration();
             for (const LuaUtil::ScriptsContainerWeakPtr& ptr : mActiveLocalScripts)
             {
-                // tes3mp addition (coop 0.52, P28): the local player's scripts act for the local player
+                // tes3mp addition (coop 0.52): the local player's scripts act for the local player
                 mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfScripts(asLocal(ptr)->getPtrOrEmpty()));
                 asLocal(ptr)->update(isPaused ? 0 : frameDuration);
             }
@@ -350,11 +350,11 @@ namespace MWLua
         MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
         PlayerScripts* playerScripts
             = mPlayer.isEmpty() ? nullptr : dynamic_cast<PlayerScripts*>(mPlayer.getRefData().getLuaScripts());
-        if (mwmp::LuaState::holdFrame()) playerScripts = nullptr; // tes3mp addition (coop 0.52, P153): idem, onFrame
+        if (mwmp::LuaState::holdFrame()) playerScripts = nullptr; // tes3mp addition (coop 0.52): idem, onFrame
         // We apply input events in `synchronizedUpdate` rather than in `update` in order to reduce input latency.
         {
             BoolScopeGuard processingGuard(mProcessingInputEvents);
-            // tes3mp addition (coop 0.52, P28): input, menus and onFrame act for the local player
+            // tes3mp addition (coop 0.52): input, menus and onFrame act for the local player
             mwmp::LuaHooks::OriginScope playerOrigin(mwmp::LuaHooks::LocalPlayer);
 
             for (const auto& event : mMenuInputEvents)
@@ -385,7 +385,7 @@ namespace MWLua
 
         applyDelayedActions();
 
-        mwmp::LuaState::synchronizedUpdate(*this); // tes3mp addition (coop 0.52, P113): capture, or restore by reload
+        mwmp::LuaState::synchronizedUpdate(*this); // tes3mp addition (coop 0.52): capture, or restore by reload
 
         if (mReloadAllScriptsRequested)
         {
@@ -556,7 +556,7 @@ namespace MWLua
         const MWWorld::Ptr& target, const std::vector<int>& effects, bool ignoreReflect, bool ignoreSpellAbsorption,
         bool stackable, bool isReflect)
     {
-        mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfSpell(caster, target)); // tes3mp addition (coop 0.52, P7)
+        mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfSpell(caster, target)); // tes3mp addition (coop 0.52)
         if (!target.isEmpty() && !effects.empty())
         {
             mLua.protectedCall([&](LuaUtil::LuaView& view) {
@@ -698,8 +698,8 @@ namespace MWLua
         const MWWorld::Ptr& ammo, int attackType, float attackStrength, float attackWindUp, float damage, bool isHealth,
         const osg::Vec3f& hitPos, bool successful, MWMechanics::DamageSourceType sourceType)
     {
-        // tes3mp addition (coop 0.52, P6): a hit on an actor simulated by another client is handled by that client
-        if (MechanicsHelper::redirectHitToVictimOwner(attacker, victim, damage, hitPos, successful, sourceType, isHealth))
+        // tes3mp addition (coop 0.52): a hit on an actor simulated by another client is handled by that client
+        if (mwmp::CombatSync::redirectHitToVictimOwner(attacker, victim, damage, hitPos, successful, sourceType, isHealth))
             return;
         mLua.protectedCall([&](LuaUtil::LuaView& view) {
             sol::table damageTable = view.newTable();
@@ -746,7 +746,7 @@ namespace MWLua
         if (ptr.isEmpty())
             return;
         mObjectLists.objectAddedToScene(ptr); // assigns generated RefNum if it is not set yet.
-        // tes3mp change (coop 0.52, P5): a remote player is registered above, but gets no onActive and no local scripts
+        // tes3mp change (coop 0.52): a remote player is registered above, but gets no onActive and no local scripts
         if (mwmp::LuaHooks::isRemotePlayerObject(ptr))
             return;
         mEngineEvents.addToQueue(EngineEvents::OnActive{ getId(ptr) });
@@ -951,7 +951,7 @@ namespace MWLua
             scripts->save(data);
             localData[id] = std::move(data);
         }
-        mwmp::LuaState::beforeReload(*this, globalData, localData); // tes3mp addition (coop 0.52, P113): restored state
+        mwmp::LuaState::beforeReload(*this, globalData, localData); // tes3mp addition (coop 0.52): restored state
 
         initConfiguration(true);
 
@@ -987,7 +987,7 @@ namespace MWLua
         PlayerScripts* playerScripts = nullptr;
         if (!mPlayer.isEmpty())
             playerScripts = dynamic_cast<PlayerScripts*>(mPlayer.getRefData().getLuaScripts());
-        // tes3mp addition (coop 0.52, P28): the console acts for the local player
+        // tes3mp addition (coop 0.52): the console acts for the local player
         mwmp::LuaHooks::OriginScope playerOrigin(mwmp::LuaHooks::LocalPlayer);
         bool processed = mMenuScripts.consoleCommand(consoleMode, command);
         if (playerScripts)
@@ -1034,7 +1034,7 @@ namespace MWLua
     {
         if (mApplyingDelayedActions)
             throw std::runtime_error("DelayedAction is not allowed to create another DelayedAction");
-        // tes3mp change (coop 0.52, P28): the action runs with the origin of the code that queued it
+        // tes3mp change (coop 0.52): the action runs with the origin of the code that queued it
         mActionQueue.emplace_back(&mLua, mwmp::LuaHooks::bindOrigin(std::move(action)), name);
     }
 

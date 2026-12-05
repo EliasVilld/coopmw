@@ -68,7 +68,7 @@ void PacketActorSpellsActive::Actor(BaseActor &actor, bool send)
 
         for (auto&& effect : activeSpell.params.mEffects)
         {
-            // coop 0.52 : format reseau de 0.8.1 (voir ActiveEffectWire.hpp)
+            // tes3mp change (coop 0.52): 0.8.1 network format (see ActiveEffectWire.hpp)
             ActiveEffectWire wire;
             if (send)
                 wire = toWire(effect);

@@ -63,7 +63,7 @@ namespace MWScript
                 Used for tracking and checking the type of this InterpreterContext, as well as
                 its current script
             */
-            unsigned short mContextType = 0xFFFF; // aucun contexte suivi : origine CLIENT_GAMEPLAY (jamais indeterminee)
+            unsigned short mContextType = 0xFFFF; // no tracked context: CLIENT_GAMEPLAY origin (never undetermined)
             std::string mCurrentScriptName = "";
 
             virtual unsigned short getContextType() const;

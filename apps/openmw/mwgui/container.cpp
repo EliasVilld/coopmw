@@ -5,18 +5,7 @@
 
 #include <components/settings/values.hpp>
 
-/*
-    Start of tes3mp addition
-
-    Include additional headers for multiplayer purposes
-*/
-#include <components/openmw-mp/TimedLog.hpp>
-#include "../mwmp/Main.hpp"
-#include "../mwmp/Networking.hpp"
-#include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/ObjectList.hpp"
-#include "../mwmp/CellController.hpp"
-/* End of tes3mp addition */
+#include "../mwmp/ContainerSync.hpp" // tes3mp addition (coop 0.52)
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -132,42 +121,7 @@ namespace MWGui
         if (!mModel->onTakeItem(item.mBase, static_cast<int>(count)))
             return;
 
-        /*
-            Start of tes3mp addition
-
-            Send an ID_CONTAINER packet every time an item starts being dragged
-            from a container
-        */
-        // coop: a container whose Ptr has no cell crashed here (CellVariant::getEsm3 on null)
-        if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
-        {
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
-                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().toDebugString().c_str(), "drag");
-            return;
-        }
-        mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-        objectList->reset();
-        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-        objectList->cell = mPtr.getCell()->getCell()->getEsm3();
-        objectList->action = mwmp::BaseObjectList::REMOVE;
-        objectList->containerSubAction = mwmp::BaseObjectList::DRAG;
-
-        mwmp::BaseObject baseObject = objectList->getBaseObjectFromPtr(mPtr);
-        MWWorld::Ptr itemPtr = mModel->getItem(mSelectedItem).mBase;
-        objectList->addContainerItem(baseObject, itemPtr, itemPtr.getCellRef().getCount(), count);
-        objectList->addBaseObject(baseObject);
-        objectList->sendContainer();
-        /* End of tes3mp addition */
-
-        /*
-            Start of tes3mp change (major)
-
-            Avoid running any of the original code for dragging items, to prevent possibilities
-            for item duping or interaction with restricted containers
-        */
-        return;
-        /* End of tes3mp change (major)*/
-
+        return mwmp::ContainerSync::requestTake(mPtr, item.mBase, static_cast<int>(count), false); // tes3mp change (coop 0.52): the server's reply starts the drag
         mDragAndDrop->startDrag(mSelectedItem, mSortModel, mModel, mItemView, count);
     }
 
@@ -181,34 +135,7 @@ namespace MWGui
         if (!mModel->onTakeItem(item.mBase, static_cast<int>(count)))
             return;
 
-        /*
-            Start of tes3mp change (major)
-
-            (coop 0.52) OpenMW 0.52's quick transfer moved items unilaterally on this client, with no
-            packet: send the same ID_CONTAINER as a drag instead, and have the server's reply move the
-            item into the player's inventory rather than onto the cursor (see dragItemByPtr)
-        */
-        if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
-        {
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
-                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().toDebugString().c_str(), "transfer");
-            return;
-        }
-        mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
-        objectList->reset();
-        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-        objectList->cell = mPtr.getCell()->getCell()->getEsm3();
-        objectList->action = mwmp::BaseObjectList::REMOVE;
-        objectList->containerSubAction = mwmp::BaseObjectList::DRAG;
-        mwmp::BaseObject baseObject = objectList->getBaseObjectFromPtr(mPtr);
-        objectList->addContainerItem(baseObject, item.mBase, item.mBase.getCellRef().getCount(), static_cast<int>(count));
-        objectList->addBaseObject(baseObject);
-        objectList->sendContainer();
-        ++mPendingQuickTransfers;
-        MWBase::Environment::get().getWindowManager()->playSound(item.mBase.getClass().getUpSoundId(item.mBase));
-        return;
-        /* End of tes3mp change (major) */
-
+        return mwmp::ContainerSync::requestTake(mPtr, item.mBase, static_cast<int>(count), true); // tes3mp change (coop 0.52): the server's reply moves the item to the inventory
         mItemTransfer->apply(item, count, *mItemView);
     }
 
@@ -219,42 +146,9 @@ namespace MWGui
 
         bool success = mModel->onDropItem(mDragAndDrop->mItem.mBase, static_cast<int>(mDragAndDrop->mDraggedCount));
 
-        /*
-            Start of tes3mp addition
-
-            Send an ID_CONTAINER packet every time an item is dropped in a container
-        */
-        // coop: same guard as dragItem (Ptr without a cell)
-        if (success && !mPtr.isEmpty() && mPtr.getCell() != nullptr)
-        {
-            mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-            objectList->reset();
-            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-            objectList->cell = mPtr.getCell()->getCell()->getEsm3();
-            objectList->action = mwmp::BaseObjectList::ADD;
-            objectList->containerSubAction = mwmp::BaseObjectList::DROP;
-
-            mwmp::BaseObject baseObject = objectList->getBaseObjectFromPtr(mPtr);
-            MWWorld::Ptr itemPtr = mDragAndDrop->mItem.mBase;
-            objectList->addContainerItem(baseObject, itemPtr, mDragAndDrop->mDraggedCount, 0);
-            objectList->addBaseObject(baseObject);
-            objectList->sendContainer();
-        }
-        /* End of tes3mp addition */
-
-        /*
-            Start of tes3mp change (major)
-
-            For valid drops, avoid running the original code for the item transfer, to prevent unilateral
-            item duping or interaction on this client
-
-            Instead, finish the drag in a way that removes the items in it, and let the server's reply handle
-            the rest
-        */
+        if (success) mwmp::ContainerSync::requestDrop(mPtr, mDragAndDrop->mItem.mBase, static_cast<int>(mDragAndDrop->mDraggedCount)); // tes3mp addition (coop 0.52): the server's reply adds the item
         if (success)
-            // mDragAndDrop->drop(mModel, mItemView);
-            mDragAndDrop->finish(true);
-        /* End of tes3mp change (major)*/
+            mDragAndDrop->finish(true); // tes3mp change (coop 0.52): was drop(mModel, mItemView), the server's reply moves the item
     }
 
     void ContainerWindow::onBackgroundSelected()
@@ -267,41 +161,10 @@ namespace MWGui
     {
         if (container.isEmpty() || (container.getType() != ESM::REC_CONT && !container.getClass().isActor()))
             throw std::runtime_error("Invalid argument in ContainerWindow::setPtr");
-        /*
-            Start of tes3mp addition
-
-            coop (OpenMW 0.52): the container can arrive without its cell (seen on the first
-            opening of "chargen barrel fatigue" right after leaving the census office). The
-            multiplayer hooks need the cell, so look the object up again in the active cells.
-        */
-        if (container.getCell() == nullptr)
-        {
-            MWWorld::Ptr found = MWBase::Environment::get().getWorld()->searchPtrViaUniqueIndex(
-                container.getCellRef().getMpRefNum(), container.getCellRef().getMpNum());
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Container %s opened without a cell, active-cell lookup %s",
-                container.getCellRef().getRefId().toDebugString().c_str(),
-                (!found.isEmpty() && found.getCell() != nullptr) ? "succeeded" : "failed");
-            if (!found.isEmpty() && found.getCell() != nullptr)
-            {
-                setPtr(found);
-                return;
-            }
-        }
-        /* End of tes3mp addition */
         bool lootAnyway = mTreatNextOpenAsLoot;
         mTreatNextOpenAsLoot = false;
 
-            /*
-            Start of tes3mp addition
-
-            Mark this container as open for multiplayer logic purposes
-        */
-        mwmp::Main::get().getLocalPlayer()->storeCurrentContainer(container);
-        // coop: trace to understand containers opened without a cell
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Opening container %s %u-%u, cell: %s",
-            container.getCellRef().getRefId().toDebugString().c_str(), container.getCellRef().getMpRefNum(),
-            container.getCellRef().getMpNum(), container.getCell() ? "yes" : "NONE");
-        /* End of tes3mp addition */
+        mwmp::ContainerSync::onOpen(container); // tes3mp addition (coop 0.52)
         mPtr = container;
 
         bool loot = mPtr.getClass().isActor() && mPtr.getClass().getCreatureStats(mPtr).isDead();
@@ -351,15 +214,7 @@ namespace MWGui
 
     void ContainerWindow::onClose()
     {
-
-            /*
-            Start of tes3mp addition
-
-            Mark this container as closed for multiplayer logic purposes
-        */
-        mwmp::Main::get().getLocalPlayer()->clearCurrentContainer();
-        mPendingQuickTransfers = 0;
-        /* End of tes3mp addition */
+        mwmp::ContainerSync::onClose(); // tes3mp addition (coop 0.52)
         // Make sure the window was actually closed and not temporarily hidden.
         if (MWBase::Environment::get().getWindowManager()->containsMode(GM_Container))
             return;
@@ -388,53 +243,7 @@ namespace MWGui
 
         MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mCloseButton);
 
-        /*
-            Start of tes3mp addition
-
-            Send an ID_CONTAINER packet every time the Take All button is used on
-            a container
-        */
-        // coop: a container whose Ptr has no cell crashed here (CellVariant::getEsm3 on null)
-        if (mPtr.isEmpty() || mPtr.getCell() == nullptr)
-        {
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Container %s has no cell, ignoring %s",
-                mPtr.isEmpty() ? "(empty)" : mPtr.getCellRef().getRefId().toDebugString().c_str(), "take all");
-            return;
-        }
-        mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-        objectList->reset();
-        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-        objectList->cell = mPtr.getCell()->getCell()->getEsm3();
-        objectList->action = mwmp::BaseObjectList::REMOVE;
-        objectList->containerSubAction = mwmp::BaseObjectList::TAKE_ALL;
-        mwmp::BaseObject baseObject = objectList->getBaseObjectFromPtr(mPtr);
-
-        for (size_t i = 0; i < mModel->getItemCount(); ++i)
-        {
-            const ItemStack& item = mModel->getItem(i);
-
-            // Trigger crimes related to the attempted taking of these items, if applicable
-            if (!mModel->onTakeItem(item.mBase, item.mCount))
-                break;
-
-            objectList->addContainerItem(baseObject, item, item.mCount, item.mCount);
-        }
-
-        if (baseObject.containerItems.size() > 0)
-        {
-            objectList->addBaseObject(baseObject);
-            objectList->sendContainer();
-        }
-        /* End of tes3mp addition */
-
-        /*
-            Start of tes3mp change (major)
-
-            Avoid running any of the original code for taking all items, to prevent
-            possibilities for item duping or interaction with restricted containers
-        */
-        return;
-        /* End of tes3mp change (major)*/
+        return mwmp::ContainerSync::requestTakeAll(mPtr, *mModel); // tes3mp change (coop 0.52): the server's reply moves the items
 
         // transfer everything into the player's inventory
         ItemModel* playerModel = MWBase::Environment::get().getWindowManager()->getInventoryWindow()->getModel();
@@ -492,15 +301,7 @@ namespace MWGui
                 MWBase::Environment::get().getWindowManager()->messageBox("#{sDisposeCorpseFail}");
             else
             {
-                /*
-                    Start of tes3mp change (major)
-
-                    Instead of deleting the corpse on this client, increasing the death count and
-                    running the dead actor's script, simply send an ID_OBJECT_DELETE packet to the server
-                    as a request for the deletion
-                */
-
-                /*
+                return mwmp::ContainerSync::requestDelete(ptr); // tes3mp change (coop 0.52): the server deletes the corpse, runs no script here
                 MWMechanics::CreatureStats& creatureStats = ptr.getClass().getCreatureStats(ptr);
 
                 // If we dispose corpse before end of death animation, we should update death counter counter manually.
@@ -544,14 +345,6 @@ namespace MWGui
                 }
 
                 MWBase::Environment::get().getWorld()->deleteObject(ptr);
-                */
-
-                mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-                objectList->reset();
-                objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-                objectList->addObjectGeneric(ptr);
-                objectList->sendObjectDelete();
-                /* End of tes3mp change (major)*/
             }
         }
     }
@@ -630,38 +423,29 @@ namespace MWGui
             mUpdateNextFrame = true;
     }
 
-        /*
-        Start of tes3mp addition
-
-        Make it possible to check from elsewhere whether there is currently an
-        item being dragged in the container window
-    */
-    void ContainerWindow::dropQuickTransfer()
+    // tes3mp addition (coop 0.52): quick transfer from the inventory window, through the server-approved drop.
+    // False for a bound item, which the inventory window transfers as usual.
+    bool ContainerWindow::dropQuickTransfer(
+        int index, SortFilterItemModel* sortModel, ItemModel* sourceModel, ItemView* sourceView, std::size_t count)
     {
+        if (sourceModel->getItem(index).mFlags & ItemStack::Flag_Bound)
+            return false;
+        mDragAndDrop->startDrag(index, sortModel, sourceModel, sourceView, count);
         dropItem();
+        return true;
     }
 
+    // tes3mp addition (coop 0.52): whether an item is being dragged in the container window
     bool ContainerWindow::isOnDragAndDrop()
     {
         return mDragAndDrop->mIsOnDragAndDrop;
     }
-    /* End of tes3mp addition */
-        /*
-        Start of tes3mp addition
 
-        Make it possible to drag a specific item Ptr instead of having to rely
-        on an index that may have changed in the meantime, for drags that
-        require approval from the server
-    */
+    // tes3mp addition (coop 0.52): drag a specific item Ptr, not an index that may have changed while waiting for the
+    // server's approval. False when the item is not dragged: the server's reply then moves it to the inventory.
     bool ContainerWindow::dragItemByPtr(const MWWorld::Ptr& itemPtr, int dragCount)
     {
-        // coop 0.52 : a quick transfer is not a drag; returning false makes the server's reply
-        // move the item straight into the player's inventory
-        if (mPendingQuickTransfers > 0)
-        {
-            --mPendingQuickTransfers;
-            return false;
-        }
+        if (mwmp::ContainerSync::consumeQuickTransfer()) return false; // tes3mp addition (coop 0.52): a quick transfer is not a drag
 
         ItemModel::ModelIndex newIndex = -1;
         for (unsigned int i = 0; i < mModel->getItemCount(); ++i)
@@ -681,5 +465,4 @@ namespace MWGui
 
         return false;
     }
-    /* End of tes3mp addition */
 }

@@ -188,7 +188,7 @@ void MWWorld::WorldModel::clearCellStore(const ESM::Cell& cell)
             return;
         store = it->second;
     }
-    // Reset in place (P56): the CellStore keeps its address, so the pointers held elsewhere stay valid (Lua cell
+    // Reset in place: the CellStore keeps its address, so the pointers held elsewhere stay valid (Lua cell
     // objects, the player's Mark, mIdCache, mInteriors/mExteriors) while its content is dropped, as for a cell never
     // loaded. The references of the old store deregister themselves from mPtrRegistry (~LiveCellRefBase).
     // Its own cell description is reused (the one received with the reset only names the cell).

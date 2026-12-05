@@ -1,6 +1,6 @@
 #include "animation.hpp"
 
-#include "../mwmp/AnimLog.hpp" // tes3mp addition (coop 0.52, P76)
+#include "../mwmp/AnimLog.hpp" // tes3mp addition (coop 0.52)
 
 #include <algorithm>
 #include <limits>
@@ -893,7 +893,7 @@ namespace MWRender
             return;
         }
 
-        mwmp::AnimLog::onPlay(mPtr, groupname, priority, blendMask, start, stop, startpoint, loops); // tes3mp addition (coop 0.52, P76)
+        mwmp::AnimLog::onPlay(mPtr, groupname, priority, blendMask, start, stop, startpoint, loops); // tes3mp addition (coop 0.52)
 
         AnimStateMap::iterator foundstateiter = mStates.find(groupname);
         if (foundstateiter != mStates.end())

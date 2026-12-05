@@ -336,7 +336,7 @@ MWWorld::ContainerStoreIterator MWWorld::ContainerStore::unstack(const Ptr& ptr,
         Send an ID_PLAYER_INVENTORY packet every time an item stack gets added for a player here,
         to balance the REMOVE that remove() sends below for the same items
 
-        (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+        Restored from 0.8.1, lost in the merge (coop 0.52).
     */
     {
         Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();

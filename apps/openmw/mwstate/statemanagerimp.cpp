@@ -217,7 +217,7 @@ void MWState::StateManager::saveGame(std::string_view description, const Slot* s
         Start of tes3mp addition
 
         The multiplayer world belongs to the server: no local save while connected, including from
-        Lua menu scripts (menu.saveGame, autosave mods) (coop 0.52, P69)
+        Lua menu scripts (menu.saveGame, autosave mods) (coop 0.52)
     */
     if (mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected())
     {
@@ -390,7 +390,7 @@ void MWState::StateManager::quickSave(std::string name)
         Start of tes3mp change (major)
 
         It should not be possible to quicksave the game in multiplayer, so it has been disabled
-        (coop 0.52, P63 : bloc 0.8.1 perdu a la fusion)
+        Restored from 0.8.1, lost in the merge (coop 0.52).
     */
     if (mwmp::Main::isInitialized())
         return;
@@ -736,8 +736,8 @@ void MWState::StateManager::quickLoad()
         Start of tes3mp change (major)
 
         It should not be possible to quickload the game in multiplayer, so it has been disabled
-        (coop 0.52, P63 : bloc 0.8.1 perdu a la fusion ; charger une partie solo en ligne remplacait le monde local.
-        Hors connexion, le chargement reste permis comme pour le bouton Charger du menu)
+        Restored from 0.8.1, lost in the merge (coop 0.52): loading a single-player game online replaced the local world.
+        Offline, loading stays allowed, as with the menu's Load button.
     */
     if (mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected())
         return;
@@ -808,7 +808,7 @@ void MWState::StateManager::update(float duration)
         Start of tes3mp addition
 
         A new game or a loaded save would replace the multiplayer world while connected: refuse the requests
-        made by Lua menu scripts (menu.newGame, menu.loadGame) as the menu buttons already are (coop 0.52, P69)
+        made by Lua menu scripts (menu.newGame, menu.loadGame) as the menu buttons already are (coop 0.52)
     */
     if (mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected()
         && (mNewGameRequest.has_value() || mLoadRequest.has_value()))

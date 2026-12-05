@@ -14,7 +14,7 @@
     Include additional headers for multiplayer purposes
 */
 #include "../mwmp/Main.hpp"
-#include "../mwmp/GUIController.hpp"
+#include "../mwmp/GuiController.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/windowmanager.hpp"
@@ -124,7 +124,7 @@ namespace MWGui
                 OpenMW's normal game-mode focus reset at the end of every frame.
             */
             const bool chatEditing = mwmp::Main::isInitialized()
-                && mwmp::Main::get().getGUIController()->getChatEditState();
+                && mwmp::Main::get().getGuiController()->getChatEditState();
             if (!chatEditing)
                 MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(nullptr);
             /* End of tes3mp addition */

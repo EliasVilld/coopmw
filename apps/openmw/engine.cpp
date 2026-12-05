@@ -51,9 +51,9 @@
 */
 #include <components/openmw-mp/TimedLog.hpp>
 #include "mwmp/Main.hpp"
-#include "mwmp/HitResult.hpp" // coop 0.52, T80
-#include "mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P134)
-#include "mwmp/GUIController.hpp"
+#include "mwmp/HitResult.hpp" // tes3mp addition (coop 0.52)
+#include "mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
+#include "mwmp/GuiController.hpp"
 #include "mwmp/LocalPlayer.hpp"
 /* End of tes3mp addition */
 #include <components/misc/frameratelimiter.hpp>
@@ -261,7 +261,8 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
                     Start of tes3mp change (major)
 
                     The game cannot be paused in multiplayer, so prevent that from happening even here
-                    (coop 0.52, P61 : bloc 0.8.1 perdu a la fusion ; une fenetre reduite arretait tout, reseau compris)
+                    Restored from 0.8.1, lost in the merge (coop 0.52):
+                    a minimized window stopped everything, network included.
                 */
                 if (!mwmp::Main::isInitialized())
                     return false;
@@ -380,7 +381,7 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
             ScopedProfile<UserStatsType::Gui> profile(frameStart, frameNumber, *timer, *stats);
             mWindowManager->update(frametime);
         }
-        mwmp::Main::flushFrameSends(); // tes3mp addition (coop 0.52, T91): attack or cast leaves in the frame that set it
+        mwmp::Main::flushFrameSends(); // tes3mp addition (coop 0.52): attack or cast leaves in the frame that set it
     }
     catch (const std::exception& e)
     {
@@ -427,8 +428,8 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
     mViewer->renderingTraversals();
 
     mLuaWorker->finishUpdate(frameStart, frameNumber, *stats);
-    mwmp::HitResult::flush(); // tes3mp addition (coop 0.52, T80): hit results leave in the frame that computed them
-    mwmp::LuaHooks::flushLuaThreadSends(); // tes3mp addition (coop 0.52, P134): packets of the Lua writes made on the Lua thread
+    mwmp::HitResult::flush(); // tes3mp addition (coop 0.52): hit results leave in the frame that computed them
+    mwmp::LuaHooks::flushLuaThreadSends(); // tes3mp addition (coop 0.52): packets of the Lua writes made on the Lua thread
 
     // The Lua state is unused until the next frame starts: the worker collects
     // garbage through the frame tail and the framerate-limiter sleep.
@@ -491,11 +492,11 @@ OMW::Engine::~Engine()
         /*
         Start of tes3mp addition
 
-        Free up memory allocated by multiplayer's GUIController before mWindowManager
-        is destroyed, to prevent use-after-free in GUIChat/MyGUI widget destruction.
+        Free up memory allocated by multiplayer's GuiController before mWindowManager
+        is destroyed, to prevent use-after-free in ChatWindow/MyGUI widget destruction.
     */
     if (mwmp::Main::isInitialized())
-        mwmp::Main::get().getGUIController()->cleanUp();
+        mwmp::Main::get().getGuiController()->cleanUp();
     /* End of tes3mp addition */
 
     mWindowManager = nullptr;
@@ -1201,7 +1202,7 @@ void OMW::Engine::go()
             game world from here (the main loop) rather than from the GUI
             callback, so that newGame()'s cleanup() runs at a safe point.
         */
-        // tes3mp addition (coop 0.52, P115): newGame() and cleanup() below clear the Lua state: stop the background Lua GC first (it runs
+        // tes3mp addition (coop 0.52): newGame() and cleanup() below clear the Lua state: stop the background Lua GC first (it runs
         // between frames, see frame()), otherwise both threads collect at once and the client hangs
         if (mwmp::Main::isInitialized() && (mwmp::Main::isNewGamePending() || mwmp::Main::isPendingReturnToBrowser()))
             mLuaWorker->finishGc();
@@ -1216,13 +1217,13 @@ void OMW::Engine::go()
         if (mwmp::Main::isInitialized() && mwmp::Main::isPendingReturnToBrowser())
         {
             mwmp::Main::clearPendingReturnToBrowser();
-            mwmp::Main::get().getGUIController()->destroyServerBrowser();
-            mwmp::Main::leaveServer(*mLuaManager, "browser"); // tes3mp addition (coop 0.52, T77): final capture, disconnection
-            mwmp::Main::resetCoopState(); // tes3mp addition (coop 0.52, P115): nothing of the previous server kept
+            mwmp::Main::get().getGuiController()->destroyServerBrowser();
+            mwmp::Main::leaveServer(*mLuaManager, "browser"); // tes3mp addition (coop 0.52): final capture, disconnection
+            mwmp::Main::resetCoopState(); // tes3mp addition (coop 0.52): nothing of the previous server kept
             mStateManager->cleanup();
             mwmp::Main::postInit();
             mWindowManager->pushGuiMode(MWGui::GM_MainMenu);
-            mwmp::Main::get().getGUIController()->showServerBrowser();
+            mwmp::Main::get().getGuiController()->showServerBrowser();
         }
         /* End of tes3mp addition */
 
@@ -1265,7 +1266,7 @@ void OMW::Engine::go()
         frameRateLimiter.limit();
     }
 
-    // tes3mp addition (coop 0.52, T77): quitting while online leaves the server the same way (final capture first)
+    // tes3mp addition (coop 0.52): quitting while online leaves the server the same way (final capture first)
     if (mwmp::Main::isConnected()) { mLuaWorker->finishGc(); mwmp::Main::leaveServer(*mLuaManager, "quit"); }
 
     mLuaWorker->join();

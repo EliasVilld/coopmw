@@ -10,6 +10,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <vector>
 
 #include <Base64.h>
 
@@ -32,10 +33,13 @@ namespace
 
     const std::string Channel = "lua.state";
     constexpr std::size_t ChunkSize = 3000;
+    // Most chunks the server keeps for one state: MAX_CHUNKS of files/tes3mp/coop-server-scripts/coopluastate.lua,
+    // keep both equal (with ChunkSize = CHUNK there). A bigger state is not sent: the server would refuse it.
+    constexpr std::size_t MaxChunks = 64;
     constexpr double AnswerTimeoutSec = 10.0;
     constexpr double DefaultPeriodSec = 60.0;
 
-    // T98 (P153): Lua updates held from the connection until the kept state is restored (read by the Lua worker thread)
+    // Lua updates held from the connection until the kept state is restored (read by the Lua worker thread)
     std::atomic<bool> sHold{ false };
     Clock::time_point sHoldStart;
 
@@ -86,7 +90,7 @@ namespace
         std::string mLastLocal, mLastServerPlayer, mLastGlobal;
         unsigned mSeq = 0;
         bool mListening = false;
-        // T77 (T64-q): paths reset by /luastatereset, left out of every capture until the next connection, and the
+        // paths reset by /luastatereset, left out of every capture until the next connection, and the
         // resets not applied yet ("local" or "server", path)
         std::set<std::string> mExcluded;
         std::vector<std::pair<std::string, std::string>> mPendingResets;
@@ -98,7 +102,7 @@ namespace
         return s;
     }
 
-    // T98 (P153): from the connection on, the scripts wait for their kept state, as onLoad comes first in a loaded
+    // from the connection on, the scripts wait for their kept state, as onLoad comes first in a loaded
     // game: the game starts a few seconds before the login (character received from the server), and the state comes
     // after the login. Not during the creation of a new character (chargen asked by the server): the mods run there
     // as in a new game, and nothing is kept for them yet. Main thread only (reads the local player).
@@ -253,7 +257,7 @@ namespace
     }
 
     // Replaces the data of the scripts found in `restored` (simulation timers moved to the current simulation time).
-    // T98 (P153): a restored script missing from `data` is added, as a saved game would have it. With the Lua updates
+    // a restored script missing from `data` is added, as a saved game would have it. With the Lua updates
     // held until the restoration, a container may never have been loaded: it then saves only the scripts that already
     // had data, and an auto-started script without an entry would start again from onInit.
     int merge(const LuaUtil::ScriptsConfiguration& cfg, ESM::LuaScripts& data, const SavedMap& restored,
@@ -349,13 +353,34 @@ namespace
                 ec.message().c_str());
     }
 
-    void sendToServer(const char* kind, const std::string& blob)
+    // The largest scripts of a state, for a warning: "path (N bytes), ..."
+    std::string largestScripts(const SavedMap& scripts)
+    {
+        std::vector<std::pair<std::size_t, std::string>> sizes;
+        for (const auto& [path, saved] : scripts)
+            sizes.emplace_back(saved.mData.size(), path);
+        std::sort(sizes.rbegin(), sizes.rend());
+        std::string out;
+        for (std::size_t i = 0; i < sizes.size() && i < 3; ++i)
+            out += (i ? ", " : "") + sizes[i].second + " (" + std::to_string(sizes[i].first) + " bytes)";
+        return out;
+    }
+
+    void sendToServer(const char* kind, const std::string& blob, const SavedMap& scripts)
     {
         State& s = state();
-        // T77: an empty state (all scripts reset) is sent as an empty chunk; Base64::Encode overruns on less than
+        // An empty state (all scripts reset) is sent as an empty chunk; Base64::Encode overruns on less than
         // 2 bytes (in_len - 2 wraps around)
         const std::string b64 = blob.empty() ? std::string() : Base64::Base64::Encode(blob);
         const std::size_t n = std::max<std::size_t>(1, (b64.size() + ChunkSize - 1) / ChunkSize);
+        if (n > MaxChunks)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,
+                "[LUASTATE] %s state not sent to the server: %zu characters once encoded, more than it keeps (%zu "
+                "chunks of %zu); largest scripts: %s",
+                kind, b64.size(), MaxChunks, ChunkSize, largestScripts(scripts).c_str());
+            return;
+        }
         ++s.mSeq;
         for (std::size_t i = 0; i < n; ++i)
         {
@@ -415,7 +440,7 @@ namespace
             }
             else if (payload.rfind("reset ", 0) == 0)
             {
-                // T77 (T64-q): "reset <local|server> <path>", applied at the next capture (main thread, Lua idle)
+                // "reset <local|server> <path>", applied at the next capture (main thread, Lua idle)
                 std::istringstream in(payload.substr(6));
                 std::string kind, path;
                 in >> kind;
@@ -474,7 +499,7 @@ namespace
         lua.reloadAllScripts();
     }
 
-    // T77 (T64-q): resets asked by the server, then paths excluded until the next connection
+    // resets asked by the server, then paths excluded until the next connection
     void applyResets(SavedMap& player, SavedMap& global)
     {
         State& s = state();
@@ -514,13 +539,13 @@ namespace
         }
         if (body(serverBlob) != body(s.mLastServerPlayer))
         {
-            sendToServer("player", serverBlob);
+            sendToServer("player", serverBlob, serverPlayer);
             s.mLastServerPlayer = serverBlob;
             changed = true;
         }
         if (s.mHost && body(globalBlob) != body(s.mLastGlobal))
         {
-            sendToServer("global", globalBlob);
+            sendToServer("global", globalBlob, global);
             s.mLastGlobal = globalBlob;
             changed = true;
         }
@@ -540,7 +565,7 @@ void mwmp::LuaState::synchronizedUpdate(MWLua::LuaManager& lua)
     const bool online = Main::isInitialized() && Main::isConnected() && Main::get().getLocalPlayer()->isLoggedIn();
     struct HoldGuard
     {
-        ~HoldGuard() { refreshHold(); } // T98 (P153): state restored or not, at the end of this frame's step
+        ~HoldGuard() { refreshHold(); } // state restored or not, at the end of this frame's step
     } holdGuard;
     if (!online || lua.mPlayer.isEmpty() || !lua.mGlobalScriptsStarted)
         return;
@@ -602,7 +627,7 @@ void mwmp::LuaState::beforeReload(
     s.mRestoreGlobal.clear();
     s.mStep = Step::Running;
     s.mNextCapture = Clock::now() + std::chrono::milliseconds(static_cast<long long>(s.mPeriodSec * 1000));
-    setHold(false); // T98 (P153): the reloaded scripts run from this frame on
+    setHold(false); // the reloaded scripts run from this frame on
 }
 
 bool mwmp::LuaState::holdUpdates()
@@ -617,8 +642,8 @@ bool mwmp::LuaState::holdFrame()
 
 std::string mwmp::LuaState::finalCapture(MWLua::LuaManager& lua)
 {
-    // T77 (T64-2): last capture of the personal state when leaving the server (return to the browser, quit). Local
-    // only (decision T64-2): nothing is sent, the connection may already be closed. Only once the state was
+    // last capture of the personal state when leaving the server (return to the browser, quit). Local
+    // only (decision): nothing is sent, the connection may already be closed. Only once the state was
     // restored, otherwise an empty state would overwrite the file
     State& s = state();
     if (s.mStep != Step::Running)

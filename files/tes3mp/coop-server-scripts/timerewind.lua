@@ -1,4 +1,4 @@
--- Hourly time synchronisation after a backwards hour change (P99), for TES3MP 0.8.1.
+-- Hourly time synchronisation after a backwards hour change, for TES3MP 0.8.1.
 -- UpdateTime (serverCore.lua) only stores the hour, updates the time scale and sends the time to the players when
 -- floor(hourCounter) exceeds its local previousHourFloor: after /sethour to an earlier hour, nothing happened until
 -- the clock passed the old hour again. The global UpdateTime, called by name by the server timer, is wrapped: when
@@ -18,7 +18,7 @@ customEventHooks.registerHandler("OnServerInit", function(eventStatus)
     local coreUpdateTime = UpdateTime
     local index = type(coreUpdateTime) == "function" and findUpvalue(coreUpdateTime, "previousHourFloor")
     if not index then
-        tes3mp.LogMessage(enumerations.log.WARN, "[timerewind] previousHourFloor not found, P99 fix not installed")
+        tes3mp.LogMessage(enumerations.log.WARN, "[timerewind] previousHourFloor not found, rewind fix not installed")
         return
     end
 

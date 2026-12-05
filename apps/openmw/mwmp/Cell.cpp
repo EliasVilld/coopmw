@@ -13,8 +13,9 @@
 #include "Networking.hpp"
 #include "LocalPlayer.hpp"
 #include "CellController.hpp"
-#include "Crime.hpp"
-#include "MechanicsHelper.hpp"
+#include "CrimeSync.hpp"
+#include "CastSync.hpp"
+#include "CombatSync.hpp"
 
 using namespace mwmp;
 
@@ -138,7 +139,7 @@ void Cell::updateDedicated(float dt)
         uninitializeDedicatedActors();
 }
 
-// coop 0.52 (P76): the AI still runs on copies (head tracking, combat target), but whatever it wrote into the
+// The AI still runs on copies (head tracking, combat target), but whatever it wrote into the
 // movement settings (wander turns and steps) is replaced by the intent received from the authority, otherwise the
 // copy plays a turn or walk animation forever while its position is held by the network
 void Cell::applyDedicatedMovement()
@@ -146,7 +147,7 @@ void Cell::applyDedicatedMovement()
     for (auto &actor : dedicatedActors)
     {
         actor.second->setMovementSettings();
-        // coop 0.52 (P79): the copy's own AiWander sheathes it every frame (draw state "nothing"), so a creature
+        // The copy's own AiWander sheathes it every frame (draw state "nothing"), so a creature
         // copy never got ready to attack before a hit gave it its own AiCombat; the authority's draw state wins
         actor.second->setAnimFlags();
     }
@@ -260,7 +261,7 @@ void Cell::readDeath(ActorList& actorList)
         if (dedicatedActors.count(mapIndex) > 0)
         {
             DedicatedActor *actor = dedicatedActors[mapIndex];
-            Crime::onCopyDeath(actor->getPtr(), baseActor.killer); // coop 0.52 (P129): murder reported to the killer
+            CrimeSync::onCopyDeath(actor->getPtr(), baseActor.killer); // murder reported to the killer
             actor->creatureStats.mDead = true;
             actor->creatureStats.mDynamic[0].mCurrent = 0;
 
@@ -360,9 +361,9 @@ void Cell::readAi(ActorList& actorList)
 {
     initializeDedicatedActors(actorList);
 
-    // coop 0.52 (P59) : chez l'autorite, l'acteur local passe ici par DedicatedActor::setAi, qui met sa combativite
-    // a 0 (prevu pour les copies d'acteurs distants) ; on la retablit, sinon un StartCombat recu retombait aussitot
-    // et l'acteur gardait une combativite nulle (herite de 0.8.1)
+    // At the authority, the local actor goes through DedicatedActor::setAi here, which sets its fight rating to 0
+    // (meant for copies of remote actors); it is restored, otherwise a received StartCombat stopped at once and the
+    // actor kept a fight rating of 0 (inherited from 0.8.1)
     const bool localAuthority = hasLocalAuthority();
 
     for (const auto &baseActor : actorList.baseActors)
@@ -386,7 +387,7 @@ void Cell::readAi(ActorList& actorList)
                 stats.setAiSetting(MWMechanics::AiSetting::Fight, fight);
         }
         else
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "ID_ACTOR_AI about %s %i-%i ignored: no such actor here", // P138
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "ID_ACTOR_AI about %s %i-%i ignored: no such actor here",
                 baseActor.refId.c_str(), baseActor.refNum, baseActor.mpNum);
     }
 
@@ -407,9 +408,9 @@ void Cell::readAttack(ActorList& actorList)
             DedicatedActor *actor = dedicatedActors[mapIndex];
             actor->attack = baseActor.attack;
 
-            MechanicsHelper::processAttack(actor->attack, actor->getPtr());
+            CombatSync::processAttack(actor->attack, actor->getPtr());
             if (actor->attack.type == mwmp::Attack::MELEE)
-                actor->receiveAttackPress(); // P86
+                actor->receiveAttackPress();
         }
     }
 }
@@ -435,7 +436,7 @@ void Cell::readCast(ActorList& actorList)
                 actor->setAnimFlags();
             }
 
-            MechanicsHelper::processCast(actor->cast, actor->getPtr());
+            CastSync::processCast(actor->cast, actor->getPtr());
         }
     }
 }

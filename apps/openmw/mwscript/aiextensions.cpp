@@ -13,8 +13,8 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ActorList.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
-#include "../mwmp/CellController.hpp" // tes3mp addition (coop 0.52, P138)
+#include "../mwmp/AiSync.hpp"
+#include "../mwmp/CellController.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 
 #include <components/compiler/extensions.hpp>
@@ -586,7 +586,7 @@ namespace MWScript
                     cell authority or not; the server can decide if it wants to comply with them by
                     forwarding them to the cell authority
                 */
-                // tes3mp change (coop 0.52, P138): for a local actor, startCombat has already sent it
+                // tes3mp change (coop 0.52): for a local actor, startCombat has already sent it
                 if (!target.isEmpty() && !alreadyInCombatWithTarget && !mwmp::Main::get().getCellController()->isLocalActor(actor))
                 {
                     mwmp::ActorList *actorList = mwmp::Main::get().getNetworking()->getActorList();
@@ -608,10 +608,10 @@ namespace MWScript
                 MWWorld::Ptr actor = R()(runtime);
                 if (!actor.getClass().isActor())
                     return;
-                // tes3mp addition (coop 0.52, P22) : fin de combat envoyee aux autres joueurs, comme StartCombat
+                // tes3mp addition (coop 0.52): end of combat sent to the other players, like StartCombat
                 const bool wasInCombat = actor.getClass().getCreatureStats(actor).getAiSequence().isInCombat();
                 MWBase::Environment::get().getMechanicsManager()->stopCombat(actor);
-                MechanicsHelper::sendStopCombat(actor, wasInCombat);
+                mwmp::AiSync::sendStopCombat(actor, wasInCombat);
             }
         };
 
@@ -620,7 +620,7 @@ namespace MWScript
         public:
             void execute(Interpreter::Runtime& runtime) override
             {
-                if (MechanicsHelper::isAIToggleBlocked()) // tes3mp addition (coop 0.52, D3)
+                if (mwmp::AiSync::isAIToggleBlocked()) // tes3mp addition (coop 0.52)
                     return runtime.getContext().report("AI toggling is not available in coop");
                 bool enabled = MWBase::Environment::get().getMechanicsManager()->toggleAI();
 

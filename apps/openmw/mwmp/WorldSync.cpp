@@ -1,0 +1,165 @@
+#include <map>
+
+#include <components/esm3/loadalch.hpp>
+#include <components/esm3/loadappa.hpp>
+#include <components/esm3/loadarmo.hpp>
+#include <components/esm3/loadbook.hpp>
+#include <components/esm3/loadclot.hpp>
+#include <components/esm3/loadingr.hpp>
+#include <components/esm3/loadmisc.hpp>
+#include <components/esm3/loadrepa.hpp>
+#include <components/esm3/loadweap.hpp>
+#include <components/misc/resourcehelpers.hpp>
+#include <components/misc/strings/algorithm.hpp>
+#include <components/misc/strings/lower.hpp>
+#include <components/openmw-mp/TimedLog.hpp>
+#include <components/openmw-mp/Utils.hpp>
+#include <components/vfs/pathutil.hpp>
+
+#include "../mwbase/environment.hpp"
+#include "../mwbase/world.hpp"
+#include "../mwphysics/collisiontype.hpp"
+#include "../mwphysics/physicssystem.hpp"
+#include "../mwworld/cellstore.hpp"
+#include "../mwworld/class.hpp"
+#include "../mwworld/esmstore.hpp"
+#include "../mwworld/worldmodel.hpp"
+
+#include "Main.hpp"
+#include "LocalPlayer.hpp"
+#include "Networking.hpp"
+#include "ObjectList.hpp"
+#include "WorldSync.hpp"
+
+using namespace mwmp;
+
+void mwmp::WorldSync::addPlacedObjectCollision(const MWWorld::Ptr& ptr, const std::string& mesh,
+    const osg::Quat& rotation, MWPhysics::PhysicsSystem& physics)
+{
+    if (mesh.empty())
+        return;
+    // Same classes as in 0.8.1
+    const unsigned int type = ptr.getType();
+    if (type != ESM::Apparatus::sRecordId && type != ESM::Armor::sRecordId && type != ESM::Book::sRecordId
+        && type != ESM::Clothing::sRecordId && type != ESM::Ingredient::sRecordId
+        && type != ESM::Miscellaneous::sRecordId && type != ESM::Potion::sRecordId && type != ESM::Repair::sRecordId
+        && type != ESM::Weapon::sRecordId)
+        return;
+    mwmp::BaseWorldstate* worldstate = mwmp::Main::get().getNetworking()->getWorldstate();
+    // Called for every inserted object: cheap tests first
+    if (!worldstate->hasPlacedObjectCollision && worldstate->enforcedCollisionRefIds.empty())
+        return;
+    // Ids compared without case: the server sends them as typed, the engine keeps those of the data files.
+    // A record created by a Lua mod has a generated id, which getRefIdString refuses (exception)
+    const ESM::RefId& id = ptr.getCellRef().getRefId();
+    bool enforced = false;
+    if (id.is<ESM::StringRefId>())
+    {
+        const std::string& refId = id.getRefIdString();
+        enforced = std::any_of(worldstate->enforcedCollisionRefIds.begin(), worldstate->enforcedCollisionRefIds.end(),
+            [&](const std::string& enforcedId) { return Misc::StringUtils::ciEqual(enforcedId, refId); });
+    }
+    if (!worldstate->hasPlacedObjectCollision && !enforced)
+        return;
+    physics.addObject(ptr, VFS::Path::Normalized(mesh), rotation,
+        worldstate->useActorCollisionForPlacedObjects ? MWPhysics::CollisionType_Actor : MWPhysics::CollisionType_World);
+}
+
+ESM::RefId mwmp::WorldSync::getDoorDestinationCell(const ESM::RefId& destCell)
+{
+    const auto& overrides = mwmp::Main::get().getNetworking()->getWorldstate()->destinationOverrides;
+    if (overrides.empty())
+        return destCell;
+    MWWorld::WorldModel* worldModel = MWBase::Environment::get().getWorldModel();
+    const MWWorld::CellStore* store = worldModel->findCell(destCell);
+    if (store == nullptr)
+        return destCell;
+    // Keys are cell descriptions, as the server scripts write them ("Balmora, maison de Vori", "-2, -9")
+    const auto it = overrides.find(store->getCell()->getEsm3().getShortDescription());
+    if (it == overrides.end())
+        return destCell;
+    const MWWorld::CellStore* target = worldModel->findCell(it->second);
+    if (target == nullptr)
+        return destCell;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Door destination %s replaced by %s (server override)",
+        it->first.c_str(), it->second.c_str());
+    return target->getCell()->getId();
+}
+
+namespace
+{
+    constexpr float sScriptedTransformInterval = 0.25f;
+
+    struct PendingTransform
+    {
+        bool moved = false;
+        bool rotated = false;
+        float sinceSent = sScriptedTransformInterval; // first change goes out at once
+    };
+
+    std::map<ESM::RefNum, PendingTransform> sPendingTransforms;
+
+    void sendTransform(const MWWorld::Ptr& ptr, PendingTransform& pending)
+    {
+        mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
+        if (pending.moved)
+        {
+            objectList->reset();
+            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+            objectList->addObjectMove(ptr);
+            objectList->sendObjectMove();
+        }
+        if (pending.rotated)
+        {
+            objectList->reset();
+            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
+            objectList->addObjectRotate(ptr);
+            objectList->sendObjectRotate();
+        }
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[TRANSFORM] sent%s%s of %s after %.2f s", pending.moved ? " move" : "",
+            pending.rotated ? " rotate" : "", ptr.getCellRef().getRefId().toDebugString().c_str(), pending.sinceSent);
+        pending.moved = pending.rotated = false;
+        pending.sinceSent = 0.f;
+    }
+}
+
+void mwmp::WorldSync::queueScriptedTransform(const MWWorld::Ptr& ptr, bool moved, bool rotated)
+{
+    if (ptr.isEmpty() || !ptr.isInCell() || ptr.getClass().isActor() || !mwmp::Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    const ESM::RefNum refNum = ptr.getCellRef().getRefNum();
+    if (!refNum.hasContentFile() && refNum.mIndex == 0)
+        return;
+    PendingTransform& pending = sPendingTransforms[refNum];
+    pending.moved |= moved;
+    pending.rotated |= rotated;
+    if (pending.sinceSent >= sScriptedTransformInterval)
+        sendTransform(ptr, pending);
+}
+
+void mwmp::WorldSync::updateScriptedTransforms(float dt)
+{
+    for (auto it = sPendingTransforms.begin(); it != sPendingTransforms.end();)
+    {
+        PendingTransform& pending = it->second;
+        pending.sinceSent += dt;
+        if ((pending.moved || pending.rotated) && pending.sinceSent >= sScriptedTransformInterval)
+        {
+            // Looked up again: the object may have changed cell or been unloaded since
+            const MWWorld::Ptr ptr = MWBase::Environment::get().getWorldModel()->getPtr(it->first);
+            if (!ptr.isEmpty() && ptr.isInCell())
+                sendTransform(ptr, pending);
+            else
+                pending.moved = pending.rotated = false;
+        }
+        if (!pending.moved && !pending.rotated && pending.sinceSent > 5.f)
+            it = sPendingTransforms.erase(it);
+        else
+            ++it;
+    }
+}
+
+void mwmp::WorldSync::reset()
+{
+    sPendingTransforms.clear();
+}

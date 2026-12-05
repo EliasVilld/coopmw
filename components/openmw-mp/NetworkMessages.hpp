@@ -113,7 +113,7 @@ enum GameMessages
     ID_WORLD_DESTINATION_OVERRIDE,
     ID_ACTOR_SPELLS_ACTIVE,
     ID_PLAYER_COOLDOWNS,
-    ID_COOP_CHANNEL, // T108c (protocol 13): generic channel between the clients and the server scripts
+    ID_COOP_CHANNEL, // since protocol 13: generic channel between the clients and the server scripts
     ID_PLACEHOLDER
 };
 

@@ -34,7 +34,7 @@
 #include "../mwworld/failedaction.hpp"
 #include "../mwworld/ptr.hpp"
 #include "../mwworld/worldmodel.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/WorldSync.hpp"
 
 #include "../mwgui/tooltips.hpp"
 
@@ -230,9 +230,9 @@ namespace MWClass
                 }
                 else
                 {
-                    // tes3mp change (coop 0.52) : destination remplacee par le serveur (bloc 0.8.1 perdu a la fusion)
+                    // tes3mp change (coop 0.52): destination replaced by the server's (0.8.1 block lost in the merge)
                     std::unique_ptr<MWWorld::Action> action = std::make_unique<MWWorld::ActionTeleport>(
-                        MechanicsHelper::getDoorDestinationCell(ptr.getCellRef().getDestCell()),
+                        mwmp::WorldSync::getDoorDestinationCell(ptr.getCellRef().getDestCell()),
                         ptr.getCellRef().getDoorDest(), true);
                     action->setSound(openSound);
                     return action;

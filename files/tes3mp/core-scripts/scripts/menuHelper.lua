@@ -244,7 +244,8 @@ function menuHelper.CheckCondition(pid, condition)
         end
     elseif condition.conditionType == "skill" then
 
-        -- coop 0.52 (T108d): a menu may still name a skill the 0.8.1 way ("Handtohand"); the file uses the OpenMW name
+        -- tes3mp change (coop 0.52): a menu may still name a skill the 0.8.1 way ("Handtohand"); the file uses
+        -- the OpenMW name
         local skillName = tes3mp.GetSkillName(tes3mp.GetSkillId(condition.skillName))
         if targetPlayer.data.skills[skillName].base >= condition.skillValue then
             return true

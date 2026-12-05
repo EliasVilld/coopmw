@@ -36,7 +36,7 @@ namespace mwmp
         void sendClientGlobal(std::string varName, int value, mwmp::VARIABLE_TYPE variableType);
         void sendClientGlobal(std::string varName, float value);
         void sendMapExplored(int cellX, int cellY, const std::vector<char>& imageData);
-        // coop 0.52 (P35) : tuiles de la carte du monde, depuis GlobalMap::exploreCell et copyResult
+        // Tiles of the world map, from GlobalMap::exploreCell and copyResult
         void trackMapTile(int imageX, int imageY, int cellX, int cellY);
         void onMapTileCopied(int imageX, int imageY, const osg::Image& image);
         void sendWeather(std::string region, int currentWeather, int nextWeather, int queuedWeather, float transitionFactor);

@@ -133,7 +133,7 @@ namespace MWMechanics
             /*
                 Start of tes3mp change (major)
 
-                (coop 0.52, d'apres 0.8.1) The creature is created by the server for everyone:
+                As in 0.8.1 (coop 0.52), the creature is created by the server for everyone:
                 - summoner controlled by another client (dedicated player or actor) : nothing here, the
                   creature arrives with an ID_OBJECT_SPAWN packet;
                 - summoner controlled here (local player or local actor) : place the creature to get its

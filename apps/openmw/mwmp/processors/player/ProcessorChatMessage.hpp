@@ -4,7 +4,7 @@
 
 #include "../PlayerProcessor.hpp"
 #include "apps/openmw/mwmp/Main.hpp"
-#include "apps/openmw/mwmp/GUIController.hpp"
+#include "apps/openmw/mwmp/GuiController.hpp"
 
 namespace mwmp
 {
@@ -19,7 +19,7 @@ namespace mwmp
         void Do(PlayerPacket &packet, BasePlayer *player) override
         {
             if (player != nullptr)
-                Main::get().getGUIController()->printChatMessage(player->chatMessage);
+                Main::get().getGuiController()->printChatMessage(player->chatMessage);
         }
     };
 }

@@ -63,7 +63,7 @@ foreach(res_file ${WIZARD_RES})
     set(res_output ${CMAKE_CURRENT_BINARY_DIR}/qrc_${res_name}.cpp)
     add_custom_command(
         OUTPUT ${res_output}
-        COMMAND Qt6::rcc ${res_file} -o ${res_output}
+        COMMAND Qt6::rcc -name ${res_name} ${res_file} -o ${res_output} # tes3mp change (coop 0.52): one init symbol per resource, as qt_add_resources does
         DEPENDS ${res_file}
         COMMENT "Compiling Qt resource ${res_file}"
     )

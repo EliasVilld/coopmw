@@ -257,7 +257,7 @@ sol::table mwmp::LuaCoop::initPackage(const MWLua::Context& context)
     api["request"] = [manager](const std::string& channel, const sol::object& payload) {
         if (channel.empty() || channel.size() > 64 || channel.find('\n') != std::string::npos)
             throw std::runtime_error("openmw.coop.request: the channel must be 1 to 64 characters, without newline");
-        // D4 (T80): the engine's own channels are refused, so a mod cannot forge a hit result (coop.echo and coop.relay
+        // The engine's own channels are refused, so a mod cannot forge a hit result (coop.echo and coop.relay
         // stay open to mods)
         if (channel == HitResult::Channel)
             throw std::runtime_error("openmw.coop.request: the channel " + channel + " is reserved to the engine");
@@ -282,7 +282,7 @@ sol::table mwmp::LuaCoop::initPackage(const MWLua::Context& context)
         return true;
     };
 
-    HitResult::addToApi(api, manager); // D4 (T80): openmw.coop._sendHitResult, internal
+    HitResult::addToApi(api, manager); // openmw.coop._sendHitResult, internal
 
     return LuaUtil::makeReadOnly(api);
 }
@@ -312,7 +312,7 @@ void mwmp::LuaCoop::deliverPending(MWLua::LuaManager& manager)
                     message.mChannel.c_str());
                 continue;
             }
-            if (message.mChannel == HitResult::Channel) // D4 (T80): replayed on the copy, then CoopMessage as usual
+            if (message.mChannel == HitResult::Channel) // replayed on the copy, then CoopMessage as usual
                 HitResult::apply(manager, lua, message.mSender, *payload);
             sol::table data(lua, sol::create);
             data["channel"] = message.mChannel;

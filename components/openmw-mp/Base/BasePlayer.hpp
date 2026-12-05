@@ -188,7 +188,7 @@ namespace mwmp
 
         GUIMessageBox guiMessageBox;
 
-        // T108c: message of the coop channel (ID_COOP_CHANNEL). Client -> server: channel and payload; server ->
+        // Message of the coop channel (ID_COOP_CHANNEL). Client -> server: channel and payload; server ->
         // client: channel, sender (a player's account name, empty for the server itself) and payload
         struct CoopChannelMessage
         {

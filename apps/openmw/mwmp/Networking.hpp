@@ -39,7 +39,7 @@ namespace mwmp
         ObjectPacket *getObjectPacket(RakNet::MessageID id);
         WorldstatePacket *getWorldstatePacket(RakNet::MessageID id);
 
-        // T80 (latency): RakNet's average round trip to the server, in ms (transport only, -1 when unknown)
+        // Latency: RakNet's average round trip to the server, in ms (transport only, -1 when unknown)
         int averagePing() { return peer != nullptr ? peer->GetAveragePing(serverAddr) : -1; }
 
         RakNet::SystemAddress serverAddress()
@@ -49,13 +49,13 @@ namespace mwmp
 
         bool isConnected();
         void disconnect();
-        void dropForTest(); // T77 (P123): gym only
-        void sendRawForTest(const std::string &bytes); // T108a: gym only, malformed packets
+        void dropForTest(); // test client only
+        void sendRawForTest(const std::string &bytes); // test client only, malformed packets
         void setLastError(const std::string& msg) { lastError = msg; }
 
-        // coop 0.52 : mods Lua purement client (.omwscripts). Ils ne font pas partie de la liste de fichiers verifiee
-        // par le serveur (TES3MP 0.8.1 n'a pas de scripts Lua cote client) ; le serveur les autorise ou non par le
-        // reglage "allow client-only mods" de config.gameSettings (autorises s'il ne l'envoie pas)
+        // Purely client-side Lua mods (.omwscripts). They are not part of the file list checked by the server
+        // (TES3MP 0.8.1 has no client-side Lua scripts); the server allows them or not with the setting
+        // "allow client-only mods" of config.gameSettings (allowed if it does not send it)
         static constexpr const char* CLIENT_ONLY_MODS_SETTING = "allow client-only mods";
         const std::vector<std::string>& getClientOnlyMods() const { return clientOnlyMods; }
         void applyClientOnlyModsPolicy(bool allowed);

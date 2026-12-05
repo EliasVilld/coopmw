@@ -42,10 +42,13 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/LocalActor.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/DedicatedPlayer.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ActorSync.hpp"
+#include "../mwmp/AiSync.hpp"
+#include "../mwmp/CastSync.hpp"
+#include "../mwmp/CombatSync.hpp"
 #include "../mwmp/AnimLog.hpp"
 /* End of tes3mp addition */
 
@@ -890,7 +893,7 @@ namespace MWMechanics
 
     void CharacterController::playRandomDeath(float startpoint)
     {
-        startpoint = MechanicsHelper::getDeathStartPoint(mPtr, startpoint); // tes3mp addition (coop 0.52, P96)
+        startpoint = mwmp::ActorSync::getDeathStartPoint(mPtr, startpoint); // tes3mp addition (coop 0.52)
 
         if (mPtr == getPlayer())
         {
@@ -907,12 +910,12 @@ namespace MWMechanics
             || (mAnimation && !mAnimation->hasAnimation(deathStateToAnimGroup(mDeathState))))
             mDeathState = chooseRandomDeathState();
 
-        // tes3mp addition (coop 0.52, d'apres 0.8.1) : un joueur ou acteur distant joue l'animation recue ;
-        // la mort du joueur ou d'un acteur local est envoyee au serveur
-        if (int remoteDeathState; MechanicsHelper::getRemoteDeathState(mPtr, remoteDeathState))
+        // tes3mp addition (coop 0.52): a remote player or actor plays the received animation;
+        // the death of the local player or of a local actor is sent to the server (as in 0.8.1)
+        if (int remoteDeathState; mwmp::ActorSync::getRemoteDeathState(mPtr, remoteDeathState))
             mDeathState = static_cast<CharacterState>(remoteDeathState);
         else
-            MechanicsHelper::sendLocalDeath(mPtr, mDeathState);
+            mwmp::ActorSync::sendLocalDeath(mPtr, mDeathState);
 
         // Do not interrupt scripted animation by death
         if (!mAnimation || isScriptedAnimPlaying())
@@ -1200,7 +1203,7 @@ namespace MWMechanics
                 local player and local actors, relying on Cast packets to cause spells to be cast
                 for dedicated players and actors
 
-                (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
+                Restored from 0.8.1, lost in the merge (coop 0.52).
             */
             if (mCanCast && (mPtr == getPlayer() || mwmp::Main::get().getCellController()->isLocalActor(mPtr)))
                 MWBase::Environment::get().getWorld()->castSpell(mPtr, mCastingScriptedSpell);
@@ -1295,8 +1298,8 @@ namespace MWMechanics
         ESM::WeaponType::Class weapclass = getWeaponType(mWeaponType)->mWeaponClass;
         if (weapclass != ESM::WeaponType::Ranged)
         {
-            // tes3mp change (coop 0.52, P81) : a copy never rolls its own hit, the authority's hit comes by packet
-            if (weapclass != ESM::WeaponType::Thrown && MechanicsHelper::getDedicatedAttack(mPtr) == nullptr)
+            // tes3mp change (coop 0.52): a copy never rolls its own hit, the authority's hit comes by packet
+            if (weapclass != ESM::WeaponType::Thrown && mwmp::CombatSync::getDedicatedAttack(mPtr) == nullptr)
             {
                 mAttackSuccess = mPtr.getClass().evaluateHit(mPtr, mAttackVictim, mAttackHitPos);
                 if (!mAttackSuccess)
@@ -1557,7 +1560,7 @@ namespace MWMechanics
                 if (!cls.isBipedal(mPtr)
                     && (!mAnimation->hasAnimation(mCurrentWeapon) || isRandomAttackAnimation(mCurrentWeapon)))
                 {
-                    mCurrentWeapon = MechanicsHelper::chooseCreatureAttackGroup(mPtr, mAttackType, chooseRandomAttackAnimation(), *mAnimation); // tes3mp change (coop 0.52, P89): same group on both clients
+                    mCurrentWeapon = mwmp::CombatSync::chooseCreatureAttackGroup(mPtr, mAttackType, chooseRandomAttackAnimation(), *mAnimation); // tes3mp change (coop 0.52): same group on both clients
                 }
 
                 if (mWeaponType == ESM::Weapon::Spell)
@@ -1565,7 +1568,7 @@ namespace MWMechanics
                     // Unset casting flag, otherwise pressing the mouse button down would
                     // continue casting every frame if there is no animation
                     setAttackingOrSpell(false);
-                    MechanicsHelper::notifyDedicatedWindUp(mPtr, true); // tes3mp addition (coop 0.52, P84): a cast starts at once, like an instant wind up
+                    mwmp::CombatSync::notifyDedicatedWindUp(mPtr, true); // tes3mp addition (coop 0.52): a cast starts at once, like an instant wind up
                     if (mPtr == getPlayer())
                     {
                         // For the player, set the spell we want to cast
@@ -1619,17 +1622,17 @@ namespace MWMechanics
                             If this mPtr belongs to a LocalPlayer or LocalActor, get their Cast and prepare
                             it for sending
 
-                            (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1. Les objets enchantes
-                            sont envoyes par World::castSpell avec le type ITEM, qui lance le sort chez les
-                            autres des reception : ne pas envoyer en plus le debut d'incantation pour eux.)
+                            Restored from 0.8.1, lost in the merge (coop 0.52). Enchanted items
+                            are sent by World::castSpell with the ITEM type, which casts the spell for the
+                            others on receipt: do not also send the start of the casting for them.
                         */
                         if (mCanCast && !isMagicItem)
                         {
-                            mwmp::Cast* localCast = MechanicsHelper::getLocalCast(mPtr);
+                            mwmp::Cast* localCast = mwmp::CastSync::getLocalCast(mPtr);
 
                             if (localCast)
                             {
-                                MechanicsHelper::resetCast(localCast);
+                                mwmp::CastSync::resetCast(localCast);
                                 localCast->type = mwmp::Cast::REGULAR;
                                 localCast->spellId = spellid.is<ESM::StringRefId>() ? spellid.getRefIdString()
                                                                                      : spellid.serializeText();
@@ -1736,15 +1739,15 @@ namespace MWMechanics
 
                     MWBase::LuaManager::ActorControls* actorControls
                         = MWBase::Environment::get().getLuaManager()->getActorControls(mPtr);
-                    // tes3mp change (coop 0.52) : les joueurs distants n'ont pas de controles Lua (id genere)
+                    // tes3mp change (coop 0.52): remote players have no Lua controls (generated id)
                     const bool aiInactive = (actorControls != nullptr && actorControls->mDisableAI)
-                        || !MechanicsHelper::isAIEnabled(); // tes3mp change (coop 0.52, P120)
+                        || !mwmp::AiSync::isAIEnabled(); // tes3mp change (coop 0.52)
                     if (mWeaponType != ESM::Weapon::PickProbe && !isRandomAttackAnimation(mCurrentWeapon))
                     {
-                        mwmp::Attack* dedicatedAttack = MechanicsHelper::getDedicatedAttack(mPtr); // tes3mp addition (coop 0.52, P81)
+                        mwmp::Attack* dedicatedAttack = mwmp::CombatSync::getDedicatedAttack(mPtr); // tes3mp addition (coop 0.52)
                         if (weapclass == ESM::WeaponType::Ranged || weapclass == ESM::WeaponType::Thrown)
                             mAttackType = "shoot";
-                        // tes3mp addition (coop 0.52, P81) : a copy (remote player or actor) plays the received type
+                        // tes3mp addition (coop 0.52): a copy (remote player or actor) plays the received type
                         else if (dedicatedAttack != nullptr && !dedicatedAttack->attackAnimation.empty())
                             mAttackType = dedicatedAttack->attackAnimation;
                         else if (mPtr == getPlayer())
@@ -1772,18 +1775,18 @@ namespace MWMechanics
                             if (mAttackType == "")
                                 mAttackType = getRandomAttackType();
                         }
-                        // tes3mp change (coop 0.52, P81) : keep the type set by AiCombat (it is the one sent)
+                        // tes3mp change (coop 0.52): keep the type set by AiCombat (it is the one sent)
                         else if (mAttackType.empty())
                             mAttackType = getRandomAttackType();
 
                         // else if (mPtr != getPlayer()) use mAttackType set by AiCombat
-                        MechanicsHelper::recordLocalAttackType(mPtr, mAttackType); // tes3mp addition (coop 0.52, P81)
+                        mwmp::CombatSync::recordLocalAttackType(mPtr, mAttackType); // tes3mp addition (coop 0.52)
                         startKey = mAttackType + ' ' + startKey;
                         stopKey = mAttackType + " max attack";
                     }
 
                     mUpperBodyState = UpperBodyState::AttackWindUp;
-                    MechanicsHelper::notifyDedicatedWindUp(mPtr, mWeaponType == ESM::Weapon::PickProbe || isRandomAttackAnimation(mCurrentWeapon)); // tes3mp addition (coop 0.52, P86)
+                    mwmp::CombatSync::notifyDedicatedWindUp(mPtr, mWeaponType == ESM::Weapon::PickProbe || isRandomAttackAnimation(mCurrentWeapon)); // tes3mp addition (coop 0.52)
 
                     // Reset the attack results when the attack starts.
                     // Strictly speaking this should probably be done when the attack ends,
@@ -2102,7 +2105,7 @@ namespace MWMechanics
             }
 
             // tes3mp addition: movement settings rotations are reset below, so read the movement intent now
-            MechanicsHelper::updateLocalDirection(mPtr, movementSettings.mPosition, movementSettings.mRotation);
+            mwmp::ActorSync::updateLocalDirection(mPtr, movementSettings.mPosition, movementSettings.mRotation);
 
             osg::Vec3f rot = cls.getRotationVector(mPtr);
             osg::Vec3f vec(movementSettings.asVec3());
@@ -2445,7 +2448,7 @@ namespace MWMechanics
                     movestate = mMovementState;
                 }
             }
-            mwmp::AnimLog::onMoveState(mPtr, movestate, rot.z(), effectiveRotation); // tes3mp addition (coop 0.52, P76)
+            mwmp::AnimLog::onMoveState(mPtr, movestate, rot.z(), effectiveRotation); // tes3mp addition (coop 0.52)
 
             if (movestate != CharState_None)
             {

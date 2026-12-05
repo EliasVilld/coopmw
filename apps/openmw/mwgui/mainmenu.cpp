@@ -28,7 +28,7 @@
     Start of tes3mp addition
 */
 #include "../mwmp/Main.hpp"
-#include "../mwmp/GUIController.hpp"
+#include "../mwmp/GuiController.hpp"
 #include "../mwmp/Networking.hpp"
 /* End of tes3mp addition */
 
@@ -173,7 +173,7 @@ namespace MWGui
         if (mwmp::Main::isConnected())
         {
             MWBase::Environment::get().getWindowManager()->removeGuiMode(MWGui::GM_MainMenu);
-            mwmp::Main::requestReturnToBrowser(); // tes3mp change (coop 0.52, T77): one way out, see Main::leaveServer
+            mwmp::Main::requestReturnToBrowser(); // tes3mp change (coop 0.52): one way out, see Main::leaveServer
             return;
         }
         /* End of tes3mp change (minor) */
@@ -218,7 +218,7 @@ namespace MWGui
             */
             if (mwmp::Main::isInitialized())
             {
-                mwmp::Main::get().getGUIController()->showServerBrowser();
+                mwmp::Main::get().getGuiController()->showServerBrowser();
             }
             else
             /* End of tes3mp change (major) */
@@ -357,8 +357,8 @@ namespace MWGui
         */
         buttons.emplace_back("newgame");
 
-        // (P63) pas de chargement d'une partie solo pendant qu'on est connecte a un serveur : le monde local serait
-        // remplace et desynchronise
+        // No loading of a single-player game while connected to a server: the local world would be
+        // replaced and desynchronized
         const bool connected = mwmp::Main::isInitialized() && mwmp::Main::get().getNetworking()->isConnected();
         if (!connected && MWBase::Environment::get().getStateManager()->characterBegin()
             != MWBase::Environment::get().getStateManager()->characterEnd())

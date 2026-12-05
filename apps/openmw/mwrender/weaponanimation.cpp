@@ -16,7 +16,7 @@
 #include "../mwmechanics/combat.hpp"
 #include "../mwmechanics/weapontype.hpp"
 
-#include "../mwmp/MechanicsHelper.hpp" // tes3mp addition
+#include "../mwmp/CombatSync.hpp" // tes3mp addition
 
 #include "animation.hpp"
 #include "rotatecontroller.hpp"
@@ -133,7 +133,7 @@ namespace MWRender
             osg::Vec3f launchPos = osg::computeLocalToWorld(nodepaths[0]).getTrans();
 
             // tes3mp addition: shot sent by a local shooter, or strength and origin of a remote one applied
-            MechanicsHelper::updateRangedAttack(actor, *weapon, MWWorld::Ptr(), attackStrength, launchPos, orient);
+            mwmp::CombatSync::updateRangedAttack(actor, *weapon, MWWorld::Ptr(), attackStrength, launchPos, orient);
 
             float fThrownWeaponMinSpeed = gmst.find("fThrownWeaponMinSpeed")->mValue.getFloat();
             float fThrownWeaponMaxSpeed = gmst.find("fThrownWeaponMaxSpeed")->mValue.getFloat();
@@ -164,7 +164,7 @@ namespace MWRender
             osg::Vec3f launchPos = osg::computeLocalToWorld(nodepaths[0]).getTrans();
 
             // tes3mp addition: shot sent by a local shooter, or strength and origin of a remote one applied
-            MechanicsHelper::updateRangedAttack(actor, *weapon, *ammo, attackStrength, launchPos, orient);
+            mwmp::CombatSync::updateRangedAttack(actor, *weapon, *ammo, attackStrength, launchPos, orient);
 
             float fProjectileMinSpeed = gmst.find("fProjectileMinSpeed")->mValue.getFloat();
             float fProjectileMaxSpeed = gmst.find("fProjectileMaxSpeed")->mValue.getFloat();

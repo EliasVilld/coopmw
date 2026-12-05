@@ -37,8 +37,8 @@
 
 #include "Networking.hpp"
 #include "Main.hpp"
-#include "MechanicsHelper.hpp"
-#include "GUIController.hpp"
+#include "GameSettingsSync.hpp"
+#include "GuiController.hpp"
 #include "processors/ProcessorInitializer.hpp"
 #include "processors/SystemProcessor.hpp"
 #include "processors/PlayerProcessor.hpp"
@@ -220,7 +220,7 @@ Networking::Networking(): peer(RakNet::RakPeerInterface::GetInstance()), systemP
     ProcessorInitializer();
 
     /*
-        T91 (latency): packets of an action the player waits for (spell, active effect, item taken or dropped,
+        Latency: packets of an action the player waits for (spell, active effect, item taken or dropped,
         door, activation, container) wake CrabNet's update thread at once instead of waiting up to its 10 ms tick
         (15.6 ms under Windows). Client side only, protocol unchanged; CrabNet keeps the send order (one FIFO of
         buffered commands), IMMEDIATE_PRIORITY only wakes the thread.
@@ -281,7 +281,7 @@ void Networking::update()
             case ID_NO_FREE_INCOMING_CONNECTIONS:
                 errmsg = "The server is full.";
                 break;
-            case VersionCheck::ID_MWNET_REFUSED: // T108b (P175): why the server closes our connection
+            case VersionCheck::ID_MWNET_REFUSED: // why the server closes our connection
             {
                 std::string reason;
                 lastError = VersionCheck::readRefusal(*packet, reason) ? reason : "The server refused the connection.";
@@ -291,14 +291,14 @@ void Networking::update()
             case ID_DISCONNECTION_NOTIFICATION:
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Disconnected from server.");
                 connected = false;
-                MechanicsHelper::restorePlayerGameSettings(); // P70
-                Main::get().getGUIController()->requestShowBrowser();
+                GameSettingsSync::restorePlayerGameSettings();
+                Main::get().getGuiController()->requestShowBrowser();
                 return;
             case ID_CONNECTION_LOST:
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Connection to server lost.");
                 connected = false;
-                MechanicsHelper::restorePlayerGameSettings(); // P70
-                Main::get().getGUIController()->requestShowBrowser();
+                GameSettingsSync::restorePlayerGameSettings();
+                Main::get().getGuiController()->requestShowBrowser();
                 return;
             default:
                 receiveMessage(packet);
@@ -311,25 +311,25 @@ void Networking::update()
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, errmsg.c_str());
         lastError = errmsg;
         connected = false;
-        MechanicsHelper::restorePlayerGameSettings(); // P70
-        Main::get().getGUIController()->requestShowBrowser();
+        GameSettingsSync::restorePlayerGameSettings();
+        Main::get().getGuiController()->requestShowBrowser();
     }
 }
 
 void Networking::connect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections)
 {
-    lastError.clear(); // T108b: the reason shown is the one of this attempt
-    // P70: settings enforced by a previous server do not follow the player to this one
-    MechanicsHelper::restorePlayerGameSettings();
+    lastError.clear(); // the reason shown is the one of this attempt
+    // Settings enforced by a previous server do not follow the player to this one
+    GameSettingsSync::restorePlayerGameSettings();
 
     RakNet::SystemAddress master;
     master.SetBinaryAddress(ip.c_str());
     master.SetPortHostOrder(port);
     std::string errmsg = "";
 
-    // T108a: fixed password of our protocol (Version.hpp); versions are compared by ID_MWNET_VERSION
+    // Fixed password of our protocol (Version.hpp); versions are compared by ID_MWNET_VERSION
     std::string password = TES3MP_CONNECTION_PASSWORD;
-    // T108b: the test bench may use another one, as a server that is not ours would (TES3MP 0.8.1: P175 message)
+    // A server may use another one, as a server that is not ours would (TES3MP 0.8.1: wrong password message)
     const char *testPassword = std::getenv("TES3MP_TEST_CONNECTION_PASSWORD");
     if (testPassword != nullptr && *testPassword != 0)
         password = testPassword;
@@ -341,7 +341,7 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
         return result == RakNet::CONNECTION_ATTEMPT_STARTED || result == RakNet::CONNECTION_ATTEMPT_ALREADY_IN_PROGRESS
             || result == RakNet::ALREADY_CONNECTED_TO_ENDPOINT;
     };
-    // T77: packets left from the previous connection (its own end, after a disconnection from this side) belong to
+    // Packets left from the previous connection (its own end, after a disconnection from this side) belong to
     // it, not to this attempt
     for (RakNet::Packet *packet = peer->Receive(); packet; peer->DeallocatePacket(packet), packet = peer->Receive())
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Packet %i of the previous connection dropped", packet->data[0]);
@@ -353,7 +353,7 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
         queue = false;
     }
 
-    // T77 (P123): every answer ends the wait (before, an unexpected one, such as ID_ALREADY_CONNECTED, left the
+    // Every answer ends the wait (before, an unexpected one, such as ID_ALREADY_CONNECTED, left the
     // client waiting forever). ID_ALREADY_CONNECTED: the server still holds our previous connection (kick or drop
     // not acknowledged yet, up to 10 s): try again until it is closed
     const auto start = std::chrono::steady_clock::now();
@@ -410,7 +410,7 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
                 }
                 case ID_INVALID_PASSWORD:
                 {
-                    // T108a: the RakNet password is the same for all our versions: this is not one of our servers
+                    // The RakNet password is the same for all our versions: this is not one of our servers
                     errmsg = "Connection refused: this server is not a MWNet-Coop server (TES3MP 0.8.1 or another build). "
                         "Your client runs " + VersionCheck::describe(VersionCheck::own()) + ".";
                     queue = false;
@@ -433,7 +433,7 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Received ID_CONNECTION_REQUESTED_ACCEPTED from %s",
                                        serverAddr.ToString());
 
-                    // T108a: our version first; the server answers only a mismatch (read during preInit)
+                    // Our version first; the server answers only a mismatch (read during preInit)
                     RakNet::BitStream versionStream;
                     VersionCheck::write(versionStream, VersionCheck::own());
                     peer->Send(&versionStream, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, serverAddr, false);
@@ -508,8 +508,8 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         if (!ext.empty() && ext[0] == '.')
             ext = ext.substr(1);
 
-        // coop 0.52 : un .omwscripts est un mod Lua purement client, hors de la liste verifiee par le serveur
-        // (voir applyClientOnlyModsPolicy)
+        // An .omwscripts file is a purely client-side Lua mod, outside the list checked by the server
+        // (see applyClientOnlyModsPolicy)
         if (Misc::StringUtils::ciEqual(ext, "omwscripts"))
         {
             clientOnlyMods.push_back(*it);
@@ -565,7 +565,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
                 connected = false;
                 done = true;
                 break;
-            case VersionCheck::ID_MWNET_VERSION: // T108a: the server refused our version
+            case VersionCheck::ID_MWNET_VERSION: // the server refused our version
             {
                 VersionCheck::Info server;
                 const VersionCheck::Info client = VersionCheck::own();
@@ -605,7 +605,7 @@ void Networking::receiveMessage(RakNet::Packet *packet)
 {
     if (packet->length < 2)
         return;
-    if (BasePacket::trace) // T91: gym command nettrace
+    if (BasePacket::trace) // test client command "nettrace"
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[NET] recv id=%u", (unsigned)packet->data[0]);
 
     if (systemPacketController.ContainsPacket(packet->data[0]))
@@ -692,8 +692,9 @@ bool Networking::isConnected()
 
 void Networking::applyClientOnlyModsPolicy(bool allowed)
 {
-    // Appele a chaque ID_GAME_SETTINGS : le serveur en envoie plusieurs a la connexion, pas tous avec ses
-    // config.gameSettings. Un paquet sans le reglage vaut "autorise" sans rien figer ; le refus est montre une fois
+    // Called on every ID_GAME_SETTINGS: the server sends several at connection, not all with its
+    // config.gameSettings. A packet without the setting counts as "allowed" without settling anything; the refusal
+    // is shown once
     if (allowed || clientOnlyMods.empty())
     {
         if (!clientOnlyModsPolicyApplied)
@@ -707,14 +708,14 @@ void Networking::applyClientOnlyModsPolicy(bool allowed)
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Client-only mods refused by the server (%d in use)",
         (int)clientOnlyMods.size());
 
-    std::string message = "Connexion refusée par le serveur\n\n"
-                          "Ce serveur n'autorise pas les mods Lua purement client (.omwscripts).\n\n"
-                          "Mods en conflit :";
+    std::string message = "Connection refused by the server\n\n"
+                          "This server does not allow purely client-side Lua mods (.omwscripts).\n\n"
+                          "Conflicting mods:";
     for (const std::string& mod : clientOnlyMods)
         message += "\n- " + mod;
-    message += "\n\nRetirez-les de votre configuration (lignes content=) pour rejoindre ce serveur.";
+    message += "\n\nRemove them from your configuration (content= lines) to join this server.";
 
-    MWBase::Environment::get().getWindowManager()->interactiveMessageBox(message, { "Quitter le serveur" });
+    MWBase::Environment::get().getWindowManager()->interactiveMessageBox(message, { "Leave the server" });
     clientOnlyModsRefusalShown = true;
 }
 
@@ -729,30 +730,30 @@ void Networking::updateClientOnlyModsRefusal()
     std::string mods;
     for (const std::string& mod : clientOnlyMods)
         mods += (mods.empty() ? "" : ", ") + mod;
-    lastError = "Refuse : mods client seul non autorises (" + mods + ")";
+    lastError = "Connection refused: this server does not allow client-only mods (" + mods + ").";
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s", lastError.c_str());
     disconnect();
-    Main::get().getGUIController()->requestShowBrowser();
+    Main::get().getGuiController()->requestShowBrowser();
 }
 
 void Networking::sendRawForTest(const std::string &bytes)
 {
-    // T108a (gym "badpacket"): bytes sent as they are, to check that the server rejects a malformed packet
+    // Test client command "badpacket": bytes sent as they are, to check that the server rejects a malformed packet
     if (connected && !bytes.empty())
         peer->Send(bytes.data(), (int) bytes.size(), HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, serverAddr, false);
 }
 
 void Networking::dropForTest()
 {
-    // T77 (P123, gym "drop"): the connection is closed without notifying the server, which keeps it until its
+    // Test client command "drop": the connection is closed without notifying the server, which keeps it until its
     // timeout (as a crash or a lost acknowledgement would), then back to the browser
     if (connected)
     {
         peer->CloseConnection(serverAddr, false, 0);
         connected = false;
     }
-    MechanicsHelper::restorePlayerGameSettings(); // P70
-    Main::get().getGUIController()->requestShowBrowser();
+    GameSettingsSync::restorePlayerGameSettings();
+    Main::get().getGuiController()->requestShowBrowser();
 }
 
 void Networking::disconnect()
@@ -762,5 +763,5 @@ void Networking::disconnect()
         peer->CloseConnection(serverAddr, true, 0);
         connected = false;
     }
-    MechanicsHelper::restorePlayerGameSettings(); // P70
+    GameSettingsSync::restorePlayerGameSettings();
 }

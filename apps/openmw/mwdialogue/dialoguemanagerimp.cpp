@@ -38,7 +38,7 @@
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/LocalActor.hpp"
-#include "../mwmp/Disposition.hpp"
+#include "../mwmp/DispositionSync.hpp"
 #include "../mwgui/dialogue.hpp"
 /* End of tes3mp addition */
 
@@ -141,8 +141,8 @@ namespace MWDialogue
 
         for (const auto& topicId : parseTopicIdsFromText(text))
         {
-            // tes3mp addition (coop 0.52) : envoi AVANT l'insertion, comme en 0.8.1 (apres, isNewTopic etait
-            // toujours faux et aucun sujet appris en dialogue ne partait)
+            // tes3mp addition (coop 0.52): sent BEFORE the insertion, as in 0.8.1 (after it, isNewTopic was
+            // always false and no topic learned in dialogue was sent)
             if (mActorKnownTopics.count(topicId) && isNewTopic(topicId))
                 mwmp::Main::get().getLocalPlayer()->sendTopic(Misc::StringUtils::lowerCase(topicId.getRefIdString()));
 
@@ -181,7 +181,7 @@ namespace MWDialogue
         mGoodbye = false;
         mChoices.clear();
 
-        mwmp::Disposition::onDialogueStart(actor); // tes3mp addition (coop 0.52, P33)
+        mwmp::DispositionSync::onDialogueStart(actor); // tes3mp addition (coop 0.52)
         mActor = actor;
 
         MWMechanics::CreatureStats& creatureStats = actor.getClass().getCreatureStats(actor);
@@ -493,7 +493,7 @@ namespace MWDialogue
             // Clamp new permanent disposition to avoid negative derived disposition (can be caused by intimidate)
             int disposition = std::clamp(mOriginalDisposition + mPermanentDispositionChange, -zero, 100 - zero);
             npcStats.setBaseDisposition(disposition);
-            mwmp::Disposition::onChanged(mActor); // tes3mp addition (coop 0.52, P33)
+            mwmp::DispositionSync::onChanged(mActor); // tes3mp addition (coop 0.52)
         }
         mPermanentDispositionChange = 0;
         mOriginalDisposition = 0;

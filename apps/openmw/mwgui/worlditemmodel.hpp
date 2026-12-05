@@ -3,15 +3,7 @@
 
 #include "itemmodel.hpp"
 
-/*
-    Start of tes3mp addition
-
-    Include additional headers for multiplayer purposes
-*/
-#include "../mwmp/Main.hpp"
-#include "../mwmp/Networking.hpp"
-#include "../mwmp/ObjectList.hpp"
-/* End of tes3mp addition */
+#include "../mwmp/ContainerSync.hpp" // tes3mp addition (coop 0.52)
 
 #include <apps/openmw/mwbase/environment.hpp>
 #include <apps/openmw/mwbase/world.hpp>
@@ -42,30 +34,8 @@ namespace MWGui
 
             dropped.getCellRef().setOwner(ESM::RefId());
 
-            /*
-                Start of tes3mp addition
-
-                Send an ID_OBJECT_PLACE packet every time an object is dropped into the world from
-                the inventory screen
-
-                (coop 0.52 : ce bloc etait dans WorldItemModel de hud.cpp en 0.8.1 ; OpenMW a deplace
-                la classe ici et la fusion l'avait perdu)
-            */
-            mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
-            objectList->reset();
-            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-            objectList->addObjectPlace(dropped, true);
-            objectList->sendObjectPlace();
-            /* End of tes3mp addition */
-
-            /*
-                Start of tes3mp change (major)
-
-                Instead of actually keeping this object as is, delete it after sending the packet
-                and wait for the server to send it back with a unique mpNum of its own
-            */
-            world.deleteObject(dropped);
-            /* End of tes3mp change (major) */
+            mwmp::ContainerSync::requestPlace(dropped); // tes3mp addition (coop 0.52): the server sends it back with its own mpNum
+            world.deleteObject(dropped); // tes3mp addition (coop 0.52)
 
             return dropped;
         }

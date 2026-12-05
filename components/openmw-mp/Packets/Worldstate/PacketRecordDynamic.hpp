@@ -15,9 +15,8 @@ namespace mwmp
 
         void ProcessEffects(ESM::EffectList &effectList, bool send);
 
-        // TES3MP 0.8.1 (format du serveur) envoie competences, attributs et effets magiques sous forme d'indices
-        // entiers ; OpenMW 0.52 les garde en RefId. RW d'un RefId l'enverrait comme une chaine et decalerait tout
-        // le reste du paquet (P47).
+        // TES3MP 0.8.1 (the server format) sends skills, attributes and magic effects as integer indexes; OpenMW 0.52
+        // keeps them as RefId. RW of a RefId would send it as a string and shift the rest of the packet.
         template <class Int, class Table>
         void RWAsIndex(ESM::RefId &id, bool send)
         {

@@ -23,7 +23,7 @@
     Include additional headers for multiplayer purposes
 */
 #include "../mwmp/Main.hpp"
-#include "../mwmp/GUIController.hpp"
+#include "../mwmp/GuiController.hpp"
 /* End of tes3mp addition */
 #include <components/myguiplatform/myguitexture.hpp>
 #include <components/settings/values.hpp>
@@ -202,7 +202,7 @@ namespace MWGui
 
             Add a MyGUI delegate for updating player markers
         */
-        mwmp::Main::get().getGUIController()->mPlayerMarkers.eventMarkersChanged += MyGUI::newDelegate(this, &LocalMapBase::updatePlayerMarkers);
+        mwmp::Main::get().getGuiController()->mPlayerMarkers.eventMarkersChanged += MyGUI::newDelegate(this, &LocalMapBase::updatePlayerMarkers);
         /* End of tes3mp addition */
     }
 
@@ -215,7 +215,7 @@ namespace MWGui
 
             Remove a MyGUI delegate for updating player markers
         */
-        mwmp::Main::get().getGUIController()->mPlayerMarkers.eventMarkersChanged -= MyGUI::newDelegate(this, &LocalMapBase::updatePlayerMarkers);
+        mwmp::Main::get().getGuiController()->mPlayerMarkers.eventMarkersChanged -= MyGUI::newDelegate(this, &LocalMapBase::updatePlayerMarkers);
         /* End of tes3mp addition */
     }
 
@@ -403,13 +403,13 @@ namespace MWGui
     /* Start of tes3mp addition */
     void LocalMapBase::updatePlayerMarkers()
     {
-        mwmp::Main::get().getGUIController()->updatePlayersMarkers(this);
+        mwmp::Main::get().getGuiController()->updatePlayersMarkers(this);
     }
     void MapWindow::updatePlayerMarkers()
     {
         LocalMapBase::updatePlayerMarkers();
 
-        mwmp::Main::get().getGUIController()->updateGlobalMapMarkerTooltips(this);
+        mwmp::Main::get().getGuiController()->updateGlobalMapMarkerTooltips(this);
     }
     /* End of tes3mp addition */
 

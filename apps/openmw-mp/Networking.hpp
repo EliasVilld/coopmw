@@ -35,7 +35,7 @@ namespace  mwmp
 
         unsigned short numberOfConnections() const;
         unsigned int maxConnections() const;
-        void setMaxConnections(unsigned int count); // T108b: new connections beyond it get "server full"
+        void setMaxConnections(unsigned int count); // new connections beyond it get "server full"
         int getAvgPing(RakNet::AddressOrGUID) const;
         unsigned short getPort() const;
 
@@ -73,10 +73,20 @@ namespace  mwmp
 
         void postInit();
 
+        // tes3mp change (coop 0.52): answer to unconnected pings (server browser), built again when one of its
+        // values changes:
+        // "TES3MP|<version>|<protocol>|<maxPlayers>|<passworded>|<players>|<descriptionLength>|<description>|<name>"
+        void setPingName(const std::string &name);
+        void setDescription(const std::string &description);
+        void updatePingResponse();
+
         PacketPreInit::PluginContainer &getSamples();
     private:
         bool preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn);
         std::string serverPassword;
+        std::string pingName;
+        std::string pingDescription;
+        std::string pingResponse;
         static Networking *sThis;
 
         RakNet::RakPeerInterface *peer;

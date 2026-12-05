@@ -1,11 +1,11 @@
 #ifndef OPENMW_ACTIVEEFFECTWIRE_HPP
 #define OPENMW_ACTIVEEFFECTWIRE_HPP
 
-// coop 0.52 : format reseau d'un effet actif, identique a TES3MP 0.8.1 (le serveur est le binaire 0.8.1, qui relit
-// et renvoie ces paquets avec ce format) : int32 effectId (index), int32 arg (index de competence ou d'attribut,
-// -1 sinon), float magnitude, float duration, float timeLeft.
-// En 0.52, ESM::ActiveEffect porte un RefId et un variant<RefId, RefNum> : ecrits tels quels, ils arrivaient
-// illisibles chez les autres joueurs ("MagicEffect 'Empty{}' not found").
+// tes3mp change (coop 0.52): network format of an active effect, the same as TES3MP 0.8.1 (the server reads and
+// sends back these packets in this format): int32 effectId (index), int32 arg (skill or attribute index, -1
+// otherwise), float magnitude, float duration, float timeLeft.
+// In 0.52, ESM::ActiveEffect holds a RefId and a variant<RefId, RefNum>: written as they are, they could not be
+// read by the other players ("MagicEffect 'Empty{}' not found").
 
 #include <cstdint>
 #include <variant>
@@ -52,8 +52,8 @@ namespace mwmp
                 wire.arg = ESM::Attribute::refIdToIndex(*arg);
         }
         wire.magnitude = effect.mMagnitude;
-        // coop 0.52 (P34): a per second effect is sent before its first real tick, so its magnitude is still 0.
-        // Send the middle of the range, which the resistances of the sender have already scaled
+        // tes3mp change (coop 0.52): a per second effect is sent before its first real tick, so its magnitude is
+        // still 0. Send the middle of the range, which the resistances of the sender have already scaled
         if (wire.magnitude == 0.f && effect.mDuration > 0.f)
             wire.magnitude = (effect.mMinMagnitude + effect.mMaxMagnitude) / 2.f;
         wire.duration = effect.mDuration;
@@ -77,7 +77,7 @@ namespace mwmp
         effect.mMaxMagnitude = wire.magnitude;
         effect.mDuration = wire.duration;
         effect.mTimeLeft = wire.timeLeft;
-        // coop 0.52 (P34): as in 0.8.1, a received effect is applied as it is, the sender has resolved the
+        // tes3mp change (coop 0.52): as in 0.8.1, a received effect is applied as it is, the sender has resolved the
         // protections. Rolling them again would scale the copy twice, or reflect the spell on this client only
         effect.mFlags = ESM::ActiveEffect::Flag_Ignore_Resistances | ESM::ActiveEffect::Flag_Ignore_Reflect
             | ESM::ActiveEffect::Flag_Ignore_SpellAbsorption;

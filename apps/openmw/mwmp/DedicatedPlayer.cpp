@@ -39,10 +39,12 @@
 
 #include "DedicatedPlayer.hpp"
 #include "Main.hpp"
-#include "GUIController.hpp"
+#include "GuiController.hpp"
 #include "CellController.hpp"
-#include "MechanicsHelper.hpp"
-#include "RecordHelper.hpp"
+#include "ActiveSpellSync.hpp"
+#include "ActorSync.hpp"
+#include "NetId.hpp"
+#include "RecordStore.hpp"
 
 
 using namespace mwmp;
@@ -116,7 +118,7 @@ void DedicatedPlayer::update(float dt)
 
     ptrCreatureStats->setAttacked(false);
 
-    // coop 0.52 (P12): the abilities of the copy raise its base values, while the received values already include
+    // The abilities of the copy raise its base values, while the received values already include
     // them, so apply the received ones again once they have arrived
     if (creatureStats.mAttributes[ESM::Attribute::Speed].mBase > 0)
         setAttributes();
@@ -149,7 +151,7 @@ void DedicatedPlayer::move(float dt)
     if (shouldInterpolate)
     {
         static const int timeMultiplier = 15;
-        osg::Vec3f lerp = MechanicsHelper::getLinearInterpolation(refPos.asVec3(), position.asVec3(), dt * timeMultiplier);
+        osg::Vec3f lerp = ActorSync::getLinearInterpolation(refPos.asVec3(), position.asVec3(), dt * timeMultiplier);
 
         world->moveObject(ptr, osg::Vec3f(lerp.x(), lerp.y(), lerp.z()));
     }
@@ -175,10 +177,10 @@ void DedicatedPlayer::move(float dt)
 void DedicatedPlayer::setBaseInfo()
 {
     // Use the previous race if the new one doesn't exist
-    if (!RecordHelper::doesRecordIdExist<ESM::Race>(npc.mRace))
+    if (!RecordStore::doesRecordIdExist<ESM::Race>(npc.mRace))
         npc.mRace = ESM::RefId::stringRefId(previousRace);
 
-    // coop 0.52 (P12): npc starts as a copy of the local player's record, whose spell list holds the local abilities
+    // Npc starts as a copy of the local player's record, whose spell list holds the local abilities
     // and spells. Keep only the powers of the remote birthsign (race powers are added to the instance itself)
     npc.mSpells.mList.clear();
     if (const ESM::BirthSign* sign = MWBase::Environment::get().getESMStore()->get<ESM::BirthSign>().search(
@@ -187,12 +189,12 @@ void DedicatedPlayer::setBaseInfo()
 
     if (!reference)
     {
-        npc.mId = RecordHelper::createRecord(npc)->mId;
+        npc.mId = RecordStore::createRecord(npc)->mId;
         createReference(npc.mId);
     }
     else
     {
-        RecordHelper::overrideRecord(npc);
+        RecordStore::overrideRecord(npc);
         reloadPtr();
     }
 
@@ -201,7 +203,7 @@ void DedicatedPlayer::setBaseInfo()
     {
         setEquipment();
 
-        // coop 0.52 (P12): an existing reference keeps its own spells when its record changes (the birthsign arrives
+        // An existing reference keeps its own spells when its record changes (the birthsign arrives
         // in a later ID_PLAYER_BASEINFO than the first one), so rebuild them from the race and the record
         MWMechanics::Spells& spells = ptr.getClass().getCreatureStats(ptr).getSpells();
         spells.clear();
@@ -215,7 +217,7 @@ void DedicatedPlayer::setBaseInfo()
 
 void DedicatedPlayer::setClass()
 {
-    // coop 0.52 (P179): npc starts as a copy of the local player's record, so it carried the local player's class
+    // Npc starts as a copy of the local player's record, so it carried the local player's class
     MWWorld::ESMStore& store = *MWBase::Environment::get().getESMStore();
 
     if (charClass.mId.empty() && charClass.mName.empty())
@@ -359,7 +361,7 @@ void DedicatedPlayer::setEquipment()
 
         if (it != invStore.end())
         {
-            ptrItemId = MechanicsHelper::netId(it->getCellRef().getRefId());
+            ptrItemId = netId(it->getCellRef().getRefId());
 
             if (!Misc::StringUtils::ciEqual(ptrItemId, packetRefId)) // if other item is now equipped
             {
@@ -413,7 +415,7 @@ void DedicatedPlayer::setShapeshift()
 
     if (creatureRefId != previousCreatureRefId || displayCreatureName != previousDisplayCreatureName)
     {
-        if (!creatureRefId.empty() && RecordHelper::doesRecordIdExist<ESM::Creature>(ESM::RefId::stringRefId(creatureRefId)))
+        if (!creatureRefId.empty() && RecordStore::doesRecordIdExist<ESM::Creature>(ESM::RefId::stringRefId(creatureRefId)))
         {
             deleteReference();
 
@@ -428,14 +430,14 @@ void DedicatedPlayer::setShapeshift()
             // and reuse it
             if (creatureRecordId.empty())
             {
-                creature.mId = RecordHelper::createRecord(creature)->mId;
+                creature.mId = RecordStore::createRecord(creature)->mId;
                 creatureRecordId = creature.mId;
                 LOG_APPEND(TimedLog::LOG_INFO, "- Creating new creature record %s", creatureRecordId.toDebugString().c_str());
             }
             else
             {
                 creature.mId = creatureRecordId;
-                RecordHelper::overrideRecord(creature);
+                RecordStore::overrideRecord(creature);
             }
 
             LOG_APPEND(TimedLog::LOG_INFO, "- Creating reference for %s", creature.mId.toDebugString().c_str());
@@ -450,7 +452,7 @@ void DedicatedPlayer::setShapeshift()
                 deleteReference();
             }
 
-            RecordHelper::overrideRecord(npc);
+            RecordStore::overrideRecord(npc);
             createReference(npc.mId);
             reloadPtr();
         }
@@ -538,7 +540,7 @@ void DedicatedPlayer::playAnimation()
 
 void DedicatedPlayer::playSpeech()
 {
-    MWBase::Environment::get().getSoundManager()->say(getPtr(), Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // coop 0.52 : say() n'ajoute plus "sound/" (comme OpCommand Say)
+    MWBase::Environment::get().getSoundManager()->say(getPtr(), Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // say() no longer adds "sound/" (as OpCommand Say)
 
     MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();
     ESM::RefId caption = MWBase::Environment::get().getDialogueManager()->getVoiceCaption(ESM::RefId::stringRefId(sound));
@@ -551,7 +553,7 @@ void DedicatedPlayer::equipItem(std::string itemId, bool noSound)
     if (ptr.isEmpty()) return;
     for (const auto& itemPtr : ptr.getClass().getInventoryStore(ptr))
     {
-        if (::Misc::StringUtils::ciEqual(MechanicsHelper::netId(itemPtr.getCellRef().getRefId()), itemId))
+        if (::Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), itemId))
         {
             std::shared_ptr<MWWorld::Action> action = itemPtr.getClass().use(itemPtr);
             action->execute(ptr, noSound);
@@ -589,41 +591,18 @@ void DedicatedPlayer::resurrect()
 void DedicatedPlayer::addSpellsActive()
 {
     if (ptr.isEmpty()) return;
-    MWMechanics::ActiveSpells& activeSpells = getPtr().getClass().getCreatureStats(getPtr()).getActiveSpells();
-
+    // No createSpellGfx: ActiveSpells plays the effect VFX itself when it applies them and removes them with the
+    // effect, while createSpellGfx left looping VFX (fire...) that nothing removed
     for (const auto& activeSpell : spellsActiveChanges.activeSpells)
-    {
-        MWWorld::TimeStamp timestamp = MWWorld::TimeStamp(activeSpell.timestampHour, activeSpell.timestampDay);
-        // coop 0.52 (P101): the caster itself, not its actor id (ids are local and may collide)
-        MWWorld::Ptr caster = MechanicsHelper::getTargetActorPtr(activeSpell.caster);
-
-        // coop 0.52 : no createSpellGfx here any more. ActiveSpells plays the effect VFX itself when it applies them
-        // and removes them with the effect, while createSpellGfx left looping VFX (fire...) that nothing removed
-
-        // Don't do a check for a spell's existence, because active effects from potions need to be applied here too
-        activeSpells.addSpell(ESM::RefId::stringRefId(activeSpell.id), activeSpell.isStackingSpell, activeSpell.params.mEffects, activeSpell.params.mDisplayName, caster, activeSpell.timestampDay, activeSpell.timestampHour,
-            spellsActiveChanges.action == mwmp::SpellsActiveChanges::SET); // coop 0.52 : restauration par le serveur
-    }
+        ActiveSpellSync::addReceived(getPtr(), activeSpell);
 }
 
 void DedicatedPlayer::removeSpellsActive()
 {
     if (ptr.isEmpty()) return;
-    MWMechanics::ActiveSpells& activeSpells = getPtr().getClass().getCreatureStats(getPtr()).getActiveSpells();
-
+    // Stacking spells: the instance named by its timestamp
     for (const auto& activeSpell : spellsActiveChanges.activeSpells)
-    {
-        // Remove stacking spells based on their timestamps
-        if (activeSpell.isStackingSpell)
-        {
-            activeSpells.removeSpellByNetworkStamp(getPtr(), ESM::RefId::stringRefId(activeSpell.id),
-                activeSpell.timestampDay, activeSpell.timestampHour);
-        }
-        else
-        {
-            activeSpells.removeEffectsBySourceSpellId(getPtr(), ESM::RefId::stringRefId(activeSpell.id));
-        }
-    }
+        ActiveSpellSync::removeReceived(getPtr(), activeSpell, false);
 }
 
 void DedicatedPlayer::setSpellsActive()
@@ -642,7 +621,7 @@ void DedicatedPlayer::updateMarker()
         return;
     }
 
-    GUIController* gui = Main::get().getGUIController();
+    GuiController* gui = Main::get().getGuiController();
 
     if (gui->mPlayerMarkers.contains(marker))
     {
@@ -652,7 +631,7 @@ void DedicatedPlayer::updateMarker()
     }
     else
     {
-        // Coop 0.52 (P150): rebuild the marker, the one kept since it was removed has a stale cell and position
+        // Rebuild the marker, the one kept since it was removed has a stale cell and position
         marker = gui->createMarker(guid);
         gui->mPlayerMarkers.addMarker(marker, true);
     }
@@ -670,11 +649,11 @@ void DedicatedPlayer::removeMarker()
         return;
 
     markerEnabled = false;
-    GUIController* gui = Main::get().getGUIController();
+    GuiController* gui = Main::get().getGuiController();
 
     if (gui->mPlayerMarkers.contains(marker))
     {
-        Main::get().getGUIController()->mPlayerMarkers.deleteMarker(marker);
+        Main::get().getGuiController()->mPlayerMarkers.deleteMarker(marker);
     }
 }
 
@@ -688,8 +667,8 @@ void DedicatedPlayer::createReference(const ESM::RefId& recId)
 
     ptr = world->placeObject(reference->getPtr(), Main::get().getCellController()->getCellStore(cell), position);
 
-    ESM::CustomMarker mEditingMarker = Main::get().getGUIController()->createMarker(guid);
-    marker = mEditingMarker;
+    // A new reference (first one, or a shapeshift): drop the marker still shown for the previous one, then rebuild it
+    removeMarker();
     enableMarker();
 }
 

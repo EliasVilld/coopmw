@@ -35,7 +35,7 @@
 
 #include "vismask.hpp"
 
-// tes3mp addition: shared map exploration (P35)
+// tes3mp addition (coop 0.52): shared map exploration
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/Worldstate.hpp"

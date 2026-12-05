@@ -2,7 +2,8 @@
 #include "Main.hpp"
 #include "Networking.hpp"
 #include "LocalPlayer.hpp"
-#include "MechanicsHelper.hpp"
+#include "ActorSync.hpp"
+#include "NetId.hpp"
 
 #include "../mwworld/class.hpp"
 
@@ -94,8 +95,8 @@ void ActorList::addAiActor(const MWWorld::Ptr& actorPtr, const MWWorld::Ptr& tar
     baseActor.refNum = actorPtr.getCellRef().getMpRefNum();
     baseActor.mpNum = actorPtr.getCellRef().getMpNum();
     baseActor.aiAction = aiAction;
-    baseActor.aiTarget = MechanicsHelper::getTarget(targetPtr);
-    baseActor.hasAiTarget = !targetPtr.isEmpty(); // coop 0.52 (P138): left uninitialised in 0.8.1, read as "stop combat"
+    baseActor.aiTarget = ActorSync::getTarget(targetPtr);
+    baseActor.hasAiTarget = !targetPtr.isEmpty(); // left uninitialised in 0.8.1, read as "stop combat"
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Preparing to send ID_ACTOR_AI about %s %i-%i\n- action: %i",
         actorPtr.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum, aiAction);
@@ -256,13 +257,13 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
 
     for (auto &ref : cellStore->getNpcs()->mList)
     {
-        MWWorld::Ptr ptr(&ref, cellStore); // coop 0.52 : avec sa cellule, sinon le registre Lua garde un Ptr sans cellule
+        MWWorld::Ptr ptr(&ref, cellStore); // with its cell, otherwise the Lua registry keeps a Ptr without a cell
 
         // If this Ptr is lacking a unique index, ignore it
         if (ptr.getCellRef().getMpRefNum() == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
-        actor.refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
+        actor.refId = netId(ptr.getCellRef().getRefId());
         actor.refNum = ptr.getCellRef().getMpRefNum();
         actor.mpNum = ptr.getCellRef().getMpNum();
 
@@ -271,13 +272,13 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
 
     for (auto &ref : cellStore->getCreatures()->mList)
     {
-        MWWorld::Ptr ptr(&ref, cellStore); // coop 0.52 : avec sa cellule, sinon le registre Lua garde un Ptr sans cellule
+        MWWorld::Ptr ptr(&ref, cellStore); // with its cell, otherwise the Lua registry keeps a Ptr without a cell
 
         // If this Ptr is lacking a unique index, ignore it
         if (ptr.getCellRef().getMpRefNum() == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
-        actor.refId = MechanicsHelper::netId(ptr.getCellRef().getRefId());
+        actor.refId = netId(ptr.getCellRef().getRefId());
         actor.refNum = ptr.getCellRef().getMpRefNum();
         actor.mpNum = ptr.getCellRef().getMpNum();
 

@@ -3,7 +3,6 @@
 
 #include "apps/openmw/mwmp/Main.hpp"
 #include "../PlayerProcessor.hpp"
-#include "apps/openmw/mwmp/MechanicsHelper.hpp"
 
 namespace mwmp
 {
@@ -17,8 +16,6 @@ namespace mwmp
 
         void Do(PlayerPacket &packet, BasePlayer *player) override
         {
-            //if (player != nullptr)
-            //    MechanicsHelper::processInteraction(player->interaction, static_cast<DedicatedPlayer*>(player)->getPtr());
         }
     };
 }

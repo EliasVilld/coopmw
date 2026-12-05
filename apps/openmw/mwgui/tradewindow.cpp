@@ -10,16 +10,7 @@
 #include <components/misc/strings/format.hpp>
 #include <components/widgets/numericeditbox.hpp>
 
-
-    /*
-    Start of tes3mp addition
-
-    Include additional headers for multiplayer purposes
-*/
-#include "../mwmp/Main.hpp"
-#include "../mwmp/Networking.hpp"
-#include "../mwmp/ObjectList.hpp"
-/* End of tes3mp addition */
+#include "../mwmp/ContainerSync.hpp" // tes3mp addition (coop 0.52)
 #include "../mwbase/dialoguemanager.hpp"
 #include "../mwbase/environment.hpp"
 #include "../mwbase/inputmanager.hpp"
@@ -480,23 +471,7 @@ namespace MWGui
         if (mCurrentBalance != 0)
         {
             addOrRemoveGold(mCurrentBalance, player);
-            /*
-                Start of tes3mp change (major)
-
-                Don't unilaterally change the merchant's gold pool on our client and instead let the server do it
-
-                (coop 0.52 : bloc perdu dans la fusion, repris de 0.8.1)
-            */
-            // mPtr.getClass().getCreatureStats(mPtr).setGoldPool(
-            //     mPtr.getClass().getCreatureStats(mPtr).getGoldPool() - mCurrentBalance);
-            mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
-            objectList->reset();
-            objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-            MWMechanics::CreatureStats& merchantCreatureStats = mPtr.getClass().getCreatureStats(mPtr);
-            objectList->addObjectMiscellaneous(mPtr, merchantCreatureStats.getGoldPool() - mCurrentBalance,
-                merchantCreatureStats.getLastRestockTime().getHour(), merchantCreatureStats.getLastRestockTime().getDay());
-            objectList->sendObjectMiscellaneous();
-            /* End of tes3mp change (major) */
+            mwmp::ContainerSync::requestMerchantGold(mPtr, mCurrentBalance); // tes3mp change (coop 0.52): was setGoldPool(getGoldPool() - mCurrentBalance), the server sets it
         }
 
         eventTradeDone();

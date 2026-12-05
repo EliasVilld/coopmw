@@ -1,4 +1,4 @@
--- NPC disposition in coop (P28 batch (d), P33) for TES3MP 0.8.1, on the coop channel (custom/coopchannel.lua,
+-- NPC disposition in coop (Lua mod synchronisation) for TES3MP 0.8.1, on the coop channel (custom/coopchannel.lua,
 -- channel "npc.disposition"). The coop 0.52 client sends every permanent change of an NPC's base disposition
 -- ("<key>\t<value>", key "<refNum>-<mpNum> <refId>") and asks for its values once logged in ("?").
 -- Mode (custom/coopsettings.lua, CoopSettings.npcDisposition):
@@ -94,7 +94,7 @@ CoopChannel.registerHandler(CHANNEL, function(pid, payload)
         local senderName = Players[pid].accountName
         for otherPid, _ in pairs(coopPids) do
             if otherPid ~= pid and Players[otherPid] ~= nil and Players[otherPid]:IsLoggedIn() then
-                tes3mp.SendCoopChannel(otherPid, CHANNEL, senderName, message) -- T108c: ID_COOP_CHANNEL
+                tes3mp.SendCoopChannel(otherPid, CHANNEL, senderName, message) -- ID_COOP_CHANNEL
             end
         end
     end

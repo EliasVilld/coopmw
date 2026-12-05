@@ -18,11 +18,11 @@ namespace mwmp
 
         void updateLocal(bool forceUpdate);
         void updateDedicated(float dt);
-        // P76: re-apply the movement received from the authority after the AI ran on the copies
+        // Re-apply the movement received from the authority after the AI ran on the copies
         void applyDedicatedMovement();
 
         void initializeCell(const ESM::Cell& cell);
-        // coop 0.52 : autorite annoncee par le serveur pour une cellule pas encore chargee, appliquee au chargement
+        // Authority announced by the server for a cell not loaded yet, applied when it loads
         void setPendingAuthority(const ESM::Cell& cell, const RakNet::RakNetGUID& guid);
         void clearPendingAuthority(const ESM::Cell& cell);
         void uninitializeCell(const ESM::Cell& cell);
@@ -78,7 +78,7 @@ namespace mwmp
 
         int getCellSize() const;
 
-        // P115: every cell, actor and pending table of the previous server forgotten (back to the server browser)
+        // Every cell, actor and pending table of the previous server forgotten (back to the server browser)
         void reset();
         static size_t getInitializedCellCount() { return cellsInitialized.size(); }
 

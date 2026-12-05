@@ -22,7 +22,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ItemSync.hpp"
 /* End of tes3mp addition */
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
@@ -487,7 +487,7 @@ namespace MWGui
                 }
                 */
 
-                MechanicsHelper::useQuickKeyItem(item, false); // tes3mp change (coop 0.52, P117): 0.8.1 arguments
+                mwmp::ItemSync::useQuickKeyItem(item, false); // tes3mp change (coop 0.52): 0.8.1 arguments
                 /* End of tes3mp change (major)*/
             }
             else if (key->type == ESM::QuickKeys::Type::MagicItem)
@@ -517,7 +517,7 @@ namespace MWGui
                 MWBase::Environment::get().getWorld()->getPlayer().setDrawState(MWMechanics::DrawState::Spell);
                 */
 
-                MechanicsHelper::useQuickKeyItem(item, true); // tes3mp change (coop 0.52, P117): item chosen as cast source
+                mwmp::ItemSync::useQuickKeyItem(item, true); // tes3mp change (coop 0.52): item chosen as cast source
                 /* End of tes3mp change (major)*/
             }
         }

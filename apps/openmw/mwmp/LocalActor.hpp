@@ -56,7 +56,7 @@ namespace mwmp
         MWMechanics::DynamicStat<float> oldHealth;
         MWMechanics::DynamicStat<float> oldMagicka;
         MWMechanics::DynamicStat<float> oldFatigue;
-        // tes3mp addition (coop 0.52, P149): values seen at the previous update, to detect a settled stat
+        // Values seen at the previous update, to detect a settled stat
         MWMechanics::DynamicStat<float> prevHealth;
         MWMechanics::DynamicStat<float> prevMagicka;
         MWMechanics::DynamicStat<float> prevFatigue;

@@ -12,9 +12,9 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/ObjectList.hpp"
-#include "../mwmp/ScriptController.hpp"
+#include "../mwmp/ScriptOrigin.hpp"
 #include <components/interpreter/context.hpp>
 /* End of tes3mp addition */
 
@@ -134,14 +134,14 @@ namespace MWScript
                 // coop: as in 0.8.1, never for the local player (its changes go through
                 // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
                 // object, rejected by the server as failing its integrity check.
-                // tes3mp change (coop 0.52, P65) : depuis la console, sur un autre conteneur que le joueur, l'ajout ou le
-                // retrait local est laisse a l'echo du serveur (comme en 0.8.1) ; sinon il etait applique deux fois
+                // tes3mp change (coop 0.52): from the console, on a container other than the player, the local addition
+                // or removal is left to the server's echo (as in 0.8.1); otherwise it was applied twice
                 bool waitForServer = false;
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
                     ptr != MWMechanics::getPlayer() &&
-                    (!ptr.getClass().isActor() || !mwmp::PlayerList::isDedicatedPlayer(ptr)))
+                    (!ptr.getClass().isActor() || !mwmp::PlayerRegistry::isDedicatedPlayer(ptr)))
                 {
-                    unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    unsigned char packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
                     objectList->packetOrigin = packetOrigin;
@@ -338,14 +338,14 @@ namespace MWScript
                 // coop: as in 0.8.1, never for the local player (its changes go through
                 // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
                 // object, rejected by the server as failing its integrity check.
-                // tes3mp change (coop 0.52, P65) : depuis la console, sur un autre conteneur que le joueur, l'ajout ou le
-                // retrait local est laisse a l'echo du serveur (comme en 0.8.1) ; sinon il etait applique deux fois
+                // tes3mp change (coop 0.52): from the console, on a container other than the player, the local addition
+                // or removal is left to the server's echo (as in 0.8.1); otherwise it was applied twice
                 bool waitForServer = false;
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
                     ptr != MWMechanics::getPlayer() &&
-                    (!ptr.getClass().isActor() || !mwmp::PlayerList::isDedicatedPlayer(ptr)))
+                    (!ptr.getClass().isActor() || !mwmp::PlayerRegistry::isDedicatedPlayer(ptr)))
                 {
-                    unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    unsigned char packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
                     objectList->packetOrigin = packetOrigin;

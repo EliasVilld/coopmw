@@ -79,7 +79,8 @@ void MasterClient::SetRuleString(std::string key, std::string value)
         ServerRule rule;
         rule.str = value;
         rule.type = ServerRule::Type::string;
-        queryData.rules.insert({key, rule});
+        // tes3mp change (coop 0.52): a rule set again is replaced (insert kept the first value)
+        queryData.rules[key] = rule;
         updated = true;
     }
     mutexData.unlock();

@@ -16,7 +16,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/ObjectList.hpp"
-#include "../mwmp/ScriptController.hpp"
+#include "../mwmp/ScriptOrigin.hpp"
 /* End of tes3mp addition */
 #include <components/compiler/locals.hpp>
 #include <components/compiler/opcodes.hpp>
@@ -265,7 +265,7 @@ namespace MWScript
                 */
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell())
                 {
-                    unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    unsigned char packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
 
                     if (packetOrigin == mwmp::CLIENT_CONSOLE || packetOrigin == mwmp::CLIENT_DIALOGUE ||
                         ptr.getRefData().getLastCommunicatedState() != MWWorld::RefData::StateCommunication::Enabled)
@@ -311,7 +311,7 @@ namespace MWScript
                 {
                     ptr = R()(runtime);
                 }
-                // tes3mp change (coop 0.52, P104): send for implicit references too, as 0.8.1 did
+                // tes3mp change (coop 0.52): send for implicit references too, as 0.8.1 did
                 /*
                     Start of tes3mp addition
 
@@ -322,7 +322,7 @@ namespace MWScript
                 */
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell())
                 {
-                    unsigned char packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    unsigned char packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
 
                     if (packetOrigin == mwmp::CLIENT_CONSOLE || packetOrigin == mwmp::CLIENT_DIALOGUE ||
                         ptr.getRefData().getLastCommunicatedState() != MWWorld::RefData::StateCommunication::Disabled)
@@ -374,7 +374,7 @@ namespace MWScript
                 {
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
-                    objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
                     objectList->addVideoPlay(std::string(name), allowSkipping);
                     objectList->sendVideoPlay();
@@ -466,16 +466,16 @@ namespace MWScript
                     runtime.pop();
                 }
 
-                // tes3mp addition (coop 0.52) : envoi apres la lecture du niveau demande, comme en 0.8.1 ; a la fusion,
-                // le bloc etait tombe dans la branche "pas de niveau" (toujours 100, ou rien si deja verrouille)
-                // P29 : aussi quand l'objet est deverrouille avec le meme niveau (Lock sans argument : niveau negatif
-                // garde par unlock), et toujours un niveau positif sur le reseau (negatif = ouvert en 0.8.1)
+                // tes3mp addition (coop 0.52): sent after reading the requested level, as in 0.8.1; at the merge,
+                // the block had fallen into the "no level" branch (always 100, or nothing if already locked).
+                // Also sent when the object is unlocked with the same level (Lock without argument: negative level
+                // kept by unlock), and always a positive level on the network (negative = unlocked in 0.8.1)
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn()
                     && (ptr.getCellRef().getLockLevel() != lockLevel || !ptr.getCellRef().isLocked()))
                 {
                     mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
-                    objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(
+                    objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(
                         static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     objectList->originClientScript
                         = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
@@ -512,7 +512,7 @@ namespace MWScript
                 {
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
-                    objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
                     objectList->addObjectLock(ptr, 0);
                     objectList->sendObjectLock();
@@ -1040,7 +1040,7 @@ namespace MWScript
 
                         mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                         objectList->reset();
-                        objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                        objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                         objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
                         objectList->addObjectGeneric(ptr);
                         objectList->sendObjectDelete();

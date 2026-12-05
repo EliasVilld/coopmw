@@ -10,11 +10,12 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/PlayerList.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/CellController.hpp"
-#include "../mwmp/ScriptController.hpp"
-#include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/ScriptOrigin.hpp"
+#include "../mwmp/ActorSync.hpp"
+#include "../mwmp/WorldSync.hpp"
 /* End of tes3mp addition */
 
 #include <components/sceneutil/positionattitudetransform.hpp>
@@ -154,7 +155,7 @@ namespace MWScript
 
                     if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell())
                     {
-                        if (mwmp::PlayerList::isDedicatedPlayer(ptr))
+                        if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
                         {
                             MWBase::Environment::get().getWindowManager()->
                                 messageBox("You can't change the scales of other players. Only the server can.");
@@ -163,7 +164,7 @@ namespace MWScript
                         {
                             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                             objectList->reset();
-                            objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                             objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
                             objectList->addObjectScale(ptr, scale);
                             objectList->sendObjectScale();
@@ -238,7 +239,7 @@ namespace MWScript
                 else if (axis == "w")
                     MWBase::Environment::get().getWorld()->rotateObject(
                         ptr, osg::Vec3f(ax, ay, angle), MWBase::RotationFlag_none);
-                MechanicsHelper::queueScriptedTransform(ptr, false, true); // tes3mp addition (coop 0.52, P26)
+                mwmp::WorldSync::queueScriptedTransform(ptr, false, true); // tes3mp addition (coop 0.52)
             }
         };
 
@@ -387,7 +388,7 @@ namespace MWScript
 
                 const MWWorld::Ptr moved = MWBase::Environment::get().getWorld()->moveObjectBy(ptr, newPos - curPos, true);
                 dynamic_cast<MWScript::InterpreterContext&>(runtime.getContext()).updatePtr(ptr, moved);
-                MechanicsHelper::queueScriptedTransform(moved, true, false); // tes3mp addition (coop 0.52, P26)
+                mwmp::WorldSync::queueScriptedTransform(moved, true, false); // tes3mp addition (coop 0.52)
             }
         };
 
@@ -483,10 +484,10 @@ namespace MWScript
                 const ESM::Cell originalCell = ptr.getCell()->getCell()->getEsm3(); // tes3mp addition (coop 0.52)
                 ptr = world->moveObject(ptr, store, osg::Vec3f(x, y, z));
                 dynamic_cast<MWScript::InterpreterContext&>(runtime.getContext()).updatePtr(base, ptr);
-                { // tes3mp addition (coop 0.52) : cellule et position demandees (voir P23)
+                { // tes3mp addition (coop 0.52): requested cell and position
                     ESM::Position targetPos = ptr.getRefData().getPosition();
                     targetPos.pos[0] = x; targetPos.pos[1] = y; targetPos.pos[2] = z;
-                    MechanicsHelper::sendActorCellChangeIfMoved(ptr, originalCell, store->getCell()->getEsm3(), targetPos);
+                    mwmp::ActorSync::sendActorCellChangeIfMoved(ptr, originalCell, store->getCell()->getEsm3(), targetPos);
                 }
 
                 auto rot = ptr.getRefData().getPosition().asRotationVec3();
@@ -607,7 +608,7 @@ namespace MWScript
                 {
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
-                    objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
                     if (placed.getClass().isActor())
                     {
@@ -619,8 +620,8 @@ namespace MWScript
                         objectList->addObjectPlace(placed);
                         objectList->sendObjectPlace();
                     }
-                    // tes3mp change (coop 0.52, bloc 0.8.1 perdu a la fusion) : l'objet local est retire apres l'envoi ;
-                    // le serveur le renvoie avec son identifiant reseau (sinon : un double chez le lanceur)
+                    // tes3mp change (coop 0.52): the local object is removed after sending (0.8.1 block lost in the merge);
+                    // the server sends it back with its network id (otherwise: a duplicate for the caster)
                     MWBase::Environment::get().getWorld()->deleteObject(placed);
                 }
                 /* End of tes3mp addition */
@@ -681,7 +682,7 @@ namespace MWScript
                 {
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();
-                    objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                    objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                     objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
                     if (placed.getClass().isActor())
                     {
@@ -693,8 +694,8 @@ namespace MWScript
                         objectList->addObjectPlace(placed);
                         objectList->sendObjectPlace();
                     }
-                    // tes3mp change (coop 0.52, bloc 0.8.1 perdu a la fusion) : l'objet local est retire apres l'envoi ;
-                    // le serveur le renvoie avec son identifiant reseau (sinon : un double chez le lanceur)
+                    // tes3mp change (coop 0.52): the local object is removed after sending (0.8.1 block lost in the merge);
+                    // the server sends it back with its network id (otherwise: a duplicate for the caster)
                     MWBase::Environment::get().getWorld()->deleteObject(placed);
                 }
                 /* End of tes3mp addition */
@@ -748,7 +749,7 @@ namespace MWScript
                         {
                             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                             objectList->reset();
-                            objectList->packetOrigin = ScriptController::getPacketOriginFromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
+                            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType());
                             objectList->originClientScript = static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getCurrentScriptName();
 
                             if (ptr.getClass().isActor())
@@ -761,8 +762,8 @@ namespace MWScript
                                 objectList->addObjectPlace(ptr);
                                 objectList->sendObjectPlace();
                             }
-                            // tes3mp change (coop 0.52, bloc 0.8.1 perdu a la fusion) : l'objet local est retire apres l'envoi ;
-                            // le serveur le renvoie avec son identifiant reseau (sinon : un double chez le lanceur)
+                            // tes3mp change (coop 0.52): the local object is removed after sending (0.8.1 block lost in the merge);
+                            // the server sends it back with its network id (otherwise: a duplicate for the caster)
                             MWBase::Environment::get().getWorld()->deleteObject(ptr);
                         }
                         /* End of tes3mp addition */

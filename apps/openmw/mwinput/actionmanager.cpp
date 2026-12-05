@@ -14,7 +14,7 @@
 */
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/GUIController.hpp"
+#include "../mwmp/GuiController.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/inputmanager.hpp"
@@ -189,7 +189,7 @@ namespace MWInput
 
             Don't allow the main menu to be toggled while TES3MP listboxes are open
         */
-        if (MWBase::Environment::get().getWindowManager()->getMode() == mwmp::GUIController::GM_TES3MP_ListBox)
+        if (MWBase::Environment::get().getWindowManager()->getMode() == mwmp::GuiController::GM_TES3MP_ListBox)
         {
             return;
         }

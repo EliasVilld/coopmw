@@ -31,7 +31,7 @@ float scaleDamage(float damage, const MWWorld::Ptr& attacker, const MWWorld::Ptr
 
         Use difficulty setting received from server instead of basing it on client settings
 
-        (coop 0.52, P60 : bloc 0.8.1 perdu a la fusion ; chaque joueur gardait sa propre difficulte)
+        Restored from 0.8.1, lost in the merge (coop 0.52): each player kept their own difficulty.
     */
     const int difficultySetting = std::clamp(mwmp::Main::get().getLocalPlayer()->difficulty, -500, 500);
     const float difficultyTerm = 0.01f * difficultySetting;

@@ -1,0 +1,320 @@
+#include "ActiveSpellSync.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <string>
+#include <variant>
+
+#include <components/esm3/loadmgef.hpp>
+#include <components/esm/attr.hpp>
+#include <components/openmw-mp/Base/BaseStructs.hpp>
+#include <components/openmw-mp/TimedLog.hpp>
+
+#include "../mwbase/environment.hpp"
+#include "../mwbase/world.hpp"
+#include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/creaturestats.hpp"
+#include "../mwworld/class.hpp"
+#include "../mwworld/esmstore.hpp"
+
+#include "CellController.hpp"
+#include "ClientExtension.hpp"
+#include "LocalActor.hpp"
+#include "LocalPlayer.hpp"
+#include "Main.hpp"
+#include "ActorSync.hpp"
+#include "CombatSync.hpp"
+#include "NetId.hpp"
+
+namespace
+{
+    using mwmp::ActiveSpellSync::Params;
+
+    // Timestamps sent with the additions of this client's instances, by active spell id
+    std::map<ESM::RefId, MWWorld::TimeStamp> sSentStamps;
+    bool sRemovalMuted = false;
+    unsigned int sCopyCounter = 0;
+
+    // Start of the active spell id of a copy received from the network. Six decimals: the hour read back from it is
+    // the sender's to about 1e-6, well within the comparison tolerance (sameStamp, and the server's)
+    std::string receivedIdPrefix(const std::string& spellId, int day, double hour)
+    {
+        char key[64];
+        std::snprintf(key, sizeof(key), "@%d:%.6f", day, hour);
+        return "net:" + spellId + key + "#";
+    }
+
+    bool isReceivedCopy(const ESM::RefId& activeSpellId)
+    {
+        return activeSpellId.is<ESM::StringRefId>() && activeSpellId.getRefIdString().rfind("net:", 0) == 0;
+    }
+
+    bool sameStamp(const MWWorld::TimeStamp& stamp, int day, double hour)
+    {
+        return stamp.getDay() == day && std::abs(stamp.getHour() - hour) < 0.00005;
+    }
+
+    // The client that sends an actor's active spells: the local player's, or a local actor's
+    enum class Owner
+    {
+        None,
+        Player,
+        Actor
+    };
+
+    Owner ownerOf(const MWWorld::Ptr& actor)
+    {
+        if (actor == MWMechanics::getPlayer())
+            return Owner::Player;
+        if (mwmp::Main::get().getCellController()->isLocalActor(actor))
+            return Owner::Actor;
+        return Owner::None;
+    }
+
+    // Timestamp already known for this instance: the one sent with its addition (taken out of the table if take),
+    // or, for an instance received from the server (restored at the connection, or received before this client took
+    // over the actor), the one its id carries, chosen at its addition and kept by the server
+    bool knownStamp(const ESM::RefId& activeSpellId, bool take, MWWorld::TimeStamp& stamp)
+    {
+        auto it = sSentStamps.find(activeSpellId);
+        if (it != sSentStamps.end())
+        {
+            stamp = it->second;
+            if (take)
+                sSentStamps.erase(it);
+            return true;
+        }
+        // Generated id: neither sent from here nor a network copy (getRefIdString refuses it)
+        if (!isReceivedCopy(activeSpellId))
+            return false;
+        const std::string& key = activeSpellId.getRefIdString();
+        const std::size_t at = key.rfind('@');
+        int day = 0;
+        double hour = 0;
+        if (at == std::string::npos || std::sscanf(key.c_str() + at, "@%d:%lf", &day, &hour) != 2)
+            return false;
+        stamp = MWWorld::TimeStamp(static_cast<float>(hour), day);
+        return true;
+    }
+}
+
+namespace mwmp::ActiveSpellSync
+{
+    QueueSnapshot prepareQueue(const MWWorld::Ptr& actor, std::vector<Params>& queue, const Collection& spells)
+    {
+        QueueSnapshot snapshot;
+        if (queue.empty())
+            return snapshot;
+        const Owner owner = ownerOf(actor);
+        if (owner == Owner::None)
+            return snapshot;
+        if (owner == Owner::Player)
+        {
+            for (auto it = queue.begin(); it != queue.end();)
+            {
+                if (!isReceivedCopy(it->getActiveSpellId()) && !CombatSync::removePvpBlockedEffects(actor, *it))
+                    it = queue.erase(it);
+                else
+                    ++it;
+            }
+        }
+        snapshot.mActive = true;
+        snapshot.mKnown.reserve(spells.size());
+        for (const Params& spell : spells)
+            snapshot.mKnown.push_back(spell.getActiveSpellId());
+        return snapshot;
+    }
+
+    void sendAdded(const MWWorld::Ptr& actor, const QueueSnapshot& snapshot, const Collection& spells)
+    {
+        if (!snapshot.mActive)
+            return;
+        const Owner owner = ownerOf(actor);
+        for (const Params& spell : spells)
+        {
+            const ESM::RefId activeSpellId = spell.getActiveSpellId();
+            if (isReceivedCopy(activeSpellId)
+                || std::find(snapshot.mKnown.begin(), snapshot.mKnown.end(), activeSpellId) != snapshot.mKnown.end())
+                continue;
+            const std::string id = netId(spell.getSourceSpellId());
+            const bool stacking = spell.hasFlag(ESM::ActiveSpells::Flag_Stackable);
+            if (owner == Owner::Player)
+                Main::get().getLocalPlayer()->sendSpellsActiveAddition(id, stacking, spell);
+            else if (LocalActor* localActor = Main::get().getCellController()->getLocalActor(actor))
+                localActor->sendSpellsActiveAddition(id, stacking, spell);
+        }
+    }
+
+    void onEffectRemoved(const MWWorld::Ptr& actor, const Params& spell)
+    {
+        if (spell.getEffects().empty())
+            onSpellRemoved(actor, spell);
+    }
+
+    void onSpellRemoved(const MWWorld::Ptr& actor, const Params& spell)
+    {
+        if (sRemovalMuted)
+            return;
+        const Owner owner = ownerOf(actor);
+        if (owner == Owner::None)
+            return;
+        const std::string id = netId(spell.getSourceSpellId());
+        const bool stacking = isStackingSpell(id);
+        // The timestamp sent with this instance's addition tells the others (and the server) which instance ended
+        MWWorld::TimeStamp stamp;
+        knownStamp(spell.getActiveSpellId(), true, stamp);
+        if (owner == Owner::Player)
+            Main::get().getLocalPlayer()->sendSpellsActiveRemoval(id, stacking, stamp);
+        else if (LocalActor* localActor = Main::get().getCellController()->getLocalActor(actor))
+            localActor->sendSpellsActiveRemoval(id, stacking, stamp);
+    }
+
+    RemovalMute::RemovalMute()
+        : mPrevious(sRemovalMuted)
+    {
+        sRemovalMuted = true;
+    }
+
+    RemovalMute::~RemovalMute()
+    {
+        sRemovalMuted = mPrevious;
+    }
+
+    void addReceived(const MWWorld::Ptr& actor, const ActiveSpell& spell)
+    {
+        if (actor.isEmpty())
+            return;
+        // The caster itself, not its actor id (actor ids are local and may collide)
+        const MWWorld::Ptr caster = ActorSync::getTargetActorPtr(spell.caster);
+        // No check of the spell's existence: effects of potions, ingredients and items come this way too
+        Params params(caster, ESM::RefId::stringRefId(spell.id), spell.params.mDisplayName, ESM::RefNum());
+        params.getEffects() = spell.params.mEffects;
+        params.setActiveSpellId(ESM::RefId::stringRefId(
+            receivedIdPrefix(spell.id, spell.timestampDay, spell.timestampHour) + std::to_string(++sCopyCounter)));
+        // Temporary: it ends with its duration or with the removal packet (Flag_SpellStore would drop it, since it
+        // does not come from the spellbook)
+        params.setFlag(ESM::ActiveSpells::Flag_Temporary);
+        if (spell.isStackingSpell)
+            params.setFlag(ESM::ActiveSpells::Flag_Stackable);
+        actor.getClass().getCreatureStats(actor).getActiveSpells().addSpell(params);
+    }
+
+    void removeReceived(const MWWorld::Ptr& actor, const ActiveSpell& spell, bool localPlayer)
+    {
+        if (actor.isEmpty())
+            return;
+        MWMechanics::ActiveSpells& activeSpells = actor.getClass().getCreatureStats(actor).getActiveSpells();
+        if (!spell.isStackingSpell)
+        {
+            activeSpells.removeEffectsBySourceSpellId(actor, ESM::RefId::stringRefId(spell.id));
+            return;
+        }
+        // Stacking spell: the instance named by the sender's timestamp. Removed by purge, so that every effect is
+        // undone and its VFX removed. If it already expired here (same duration on both sides), nothing is removed
+        const std::string prefix = receivedIdPrefix(spell.id, spell.timestampDay, spell.timestampHour);
+        for (const Params& instance : activeSpells)
+        {
+            const ESM::RefId activeSpellId = instance.getActiveSpellId();
+            if (isReceivedCopy(activeSpellId) && activeSpellId.getRefIdString().rfind(prefix, 0) == 0)
+            {
+                activeSpells.removeEffectsByActiveSpellId(actor, activeSpellId);
+                return;
+            }
+        }
+        if (localPlayer)
+        {
+            // An instance added on this client: its timestamp was sent with its addition
+            for (auto it = sSentStamps.begin(); it != sSentStamps.end(); ++it)
+            {
+                if (sameStamp(it->second, spell.timestampDay, spell.timestampHour))
+                {
+                    const ESM::RefId activeSpellId = it->first;
+                    sSentStamps.erase(it);
+                    activeSpells.removeEffectsByActiveSpellId(actor, activeSpellId);
+                    return;
+                }
+            }
+            LOG_APPEND(ClientExtension::traceLevel(), "-- spell with this ID and timestamp could not be found!");
+        }
+    }
+
+    MWWorld::TimeStamp stampAddition(const ESM::RefId& activeSpellId)
+    {
+        MWWorld::TimeStamp stamp = MWBase::Environment::get().getWorld()->getTimeStamp();
+        // Two instances added at the same game time (same frame) still need distinct identities
+        bool taken = true;
+        while (taken)
+        {
+            taken = false;
+            for (const auto& [id, sent] : sSentStamps)
+            {
+                if (sameStamp(sent, stamp.getDay(), stamp.getHour()))
+                {
+                    stamp = MWWorld::TimeStamp(stamp.getHour() + 0.0001f, stamp.getDay());
+                    taken = true;
+                    break;
+                }
+            }
+        }
+        // Instances ended otherwise than by expiry (dispel, death...) are never taken back: keep the table bounded
+        // (the smallest id is dropped, not the oldest one)
+        if (sSentStamps.size() >= 512)
+            sSentStamps.erase(sSentStamps.begin());
+        sSentStamps[activeSpellId] = stamp;
+        return stamp;
+    }
+
+    MWWorld::TimeStamp stampOf(const ESM::RefId& activeSpellId)
+    {
+        MWWorld::TimeStamp stamp;
+        if (knownStamp(activeSpellId, false, stamp))
+            return stamp;
+        return stampAddition(activeSpellId);
+    }
+
+    bool linkSummonedCreature(MWMechanics::ActiveSpells& spells, const ESM::RefId& effectId, ESM::RefNum creature)
+    {
+        for (Params& spell : spells.getSpellsForSync())
+        {
+            for (ESM::ActiveEffect& effect : spell.getEffects())
+            {
+                if (effect.mEffectId != effectId)
+                    continue;
+                const ESM::RefNum* current = std::get_if<ESM::RefNum>(&effect.mArg);
+                if (current == nullptr || !current->isSet())
+                {
+                    effect.mArg = creature;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    void purgeEffectByArg(MWMechanics::ActiveSpells& spells, const ESM::RefId& effectId, int effectArg)
+    {
+        const ESM::RefId argRefId = ESM::Attribute::indexToRefId(effectArg);
+        for (Params& spell : spells.getSpellsForSync())
+        {
+            auto& effects = spell.getEffects();
+            effects.erase(std::remove_if(effects.begin(), effects.end(),
+                              [&](const ESM::ActiveEffect& effect) {
+                                  return effect.mEffectId == effectId && std::holds_alternative<ESM::RefId>(effect.mArg)
+                                      && std::get<ESM::RefId>(effect.mArg) == argRefId;
+                              }),
+                effects.end());
+        }
+    }
+
+    bool isStackingSpell(const std::string& id)
+    {
+        return !MWBase::Environment::get().getWorld()->getStore().get<ESM::Spell>().search(ESM::RefId::stringRefId(id));
+    }
+
+    void reset()
+    {
+        sSentStamps.clear();
+    }
+}

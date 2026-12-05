@@ -239,7 +239,8 @@ namespace MWGui
                 Start of tes3mp change (major)
 
                 Multiplayer requires that time not get advanced here
-                (coop 0.52, P67 : bloc 0.8.1 perdu a la fusion ; l'horloge du voyageur avancait de plusieurs heures)
+                Restored from 0.8.1, lost in the merge (coop 0.52):
+                the traveller's clock moved forward by several hours.
             */
             //MWBase::Environment::get().getWorld()->advanceTime(hours);
             /* End of tes3mp change (major) */

@@ -1,0 +1,40 @@
+#ifndef OPENMW_MWMP_AISYNC_HPP
+#define OPENMW_MWMP_AISYNC_HPP
+
+#include "../mwworld/ptr.hpp"
+
+namespace mwmp
+{
+    // AI of the actors in multiplayer: where it runs, and the combat starts and stops sent as ID_ACTOR_AI
+    namespace AiSync
+    {
+        // What scripts and the character controller should read as "AI enabled". In multiplayer the global
+        // AI flag stays off (0.8.1 legacy) while local actors run their AI, so this is true; offline, the real flag.
+        bool isAIEnabled();
+
+        // True when this client runs the AI of the actor: offline, or an actor we have authority over. The global
+        // AI flag stays off online, which must not turn off collision avoidance for our own actors.
+        bool isAIRunHere(const MWWorld::Ptr& ptr);
+
+        // "tai" and debug.toggleAI would turn the AI of every copied actor back on, against
+        // the cell authority. True (logged) when the toggle is refused because we are online.
+        bool isAIToggleBlocked();
+
+        // A local actor entering combat on its own (engageCombat, hit, crime) tells the other players; their copy
+        // only goes into combat on ID_ACTOR_AI (combat music, AI.getTargets of the copy)
+        void sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
+
+        // End of an actor's combat by a script (StopCombat), sent as ID_ACTOR_AI "COMBAT without a target": the
+        // server relays it as is, and our client stops the combat (DedicatedActor::setAi). Not "CANCEL": it would
+        // empty the actor's whole AI (a companion would stop following).
+        // wasInCombat: local state before the stop. An actor whose authority is another player has no combat in its
+        // local AI (it runs on the authority): the stop is then sent unconditionally, at most once per second and per
+        // actor (a script can call StopCombat every frame)
+        void sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat);
+
+        // Forgets the stops sent on the previous server (return to the server browser)
+        void reset();
+    }
+}
+
+#endif // OPENMW_MWMP_AISYNC_HPP

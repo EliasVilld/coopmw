@@ -1,7 +1,7 @@
 // Copied from MWGui::CustomMarkerCollection
 
-#ifndef OPENMW_PLAYERMARKERCOLLECTION_HPP
-#define OPENMW_PLAYERMARKERCOLLECTION_HPP
+#ifndef OPENMW_MWMP_GUI_PLAYERMARKERCOLLECTION_HPP
+#define OPENMW_MWMP_GUI_PLAYERMARKERCOLLECTION_HPP
 
 #include <components/esm/refid.hpp>
 #include <components/esm3/custommarkerstate.hpp>
@@ -9,7 +9,7 @@
 #include <MyGUI_Common.h>
 #include <MyGUI_Colour.h>
 
-namespace mwmp
+namespace mwmp::gui
 {
     class PlayerMarkerCollection
     {
@@ -41,4 +41,4 @@ namespace mwmp
     };
 }
 
-#endif //OPENMW_PLAYERMARKERCOLLECTION_HPP
+#endif //OPENMW_MWMP_GUI_PLAYERMARKERCOLLECTION_HPP

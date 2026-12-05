@@ -24,7 +24,7 @@ namespace mwmp
             }
             else if (player != nullptr)
             {
-                LuaHooks::InitialJournalScope initialJournal; // coop 0.52, P114
+                LuaHooks::InitialJournalScope initialJournal;
                 static_cast<LocalPlayer*>(player)->addJournalItems();
             }
         }

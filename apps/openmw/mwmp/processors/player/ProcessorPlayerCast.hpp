@@ -3,7 +3,7 @@
 
 #include "apps/openmw/mwmp/Main.hpp"
 #include "../PlayerProcessor.hpp"
-#include "apps/openmw/mwmp/MechanicsHelper.hpp"
+#include "apps/openmw/mwmp/CastSync.hpp"
 
 namespace mwmp
 {
@@ -24,7 +24,7 @@ namespace mwmp
                 MWBase::World* world = MWBase::Environment::get().getWorld();
                 world->moveObject(playerPtr, osg::Vec3f(dedicatedPlayer.position.pos[0], dedicatedPlayer.position.pos[1], dedicatedPlayer.position.pos[2]));
                 world->rotateObject(playerPtr, osg::Vec3f(dedicatedPlayer.position.rot[0], 0, dedicatedPlayer.position.rot[2]));
-                MechanicsHelper::processCast(player->cast, playerPtr);
+                CastSync::processCast(player->cast, playerPtr);
             }
         }
     };

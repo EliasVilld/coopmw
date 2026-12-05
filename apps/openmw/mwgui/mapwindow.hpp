@@ -16,11 +16,11 @@
 /*
     Start of tes3mp addition
 
-    Declare GUIController here so we can use it for delegates
+    Declare GuiController here so we can use it for delegates
 */
 namespace mwmp
 {
-    class GUIController;
+    class GuiController;
 }
 /* End of tes3mp addition */
 
@@ -88,9 +88,9 @@ namespace MWGui
         /*
             Start of tes3mp addition
 
-            Allow the use of GUIController by declaring it as a friend class
+            Allow the use of GuiController by declaring it as a friend class
         */
-        friend class mwmp::GUIController;
+        friend class mwmp::GuiController;
         /* End of tes3mp addition */
     public:
         LocalMapBase(CustomMarkerCollection& markers, MWRender::LocalMap* localMapRender, bool fogOfWarEnabled);
@@ -187,7 +187,7 @@ namespace MWGui
         /*
             Start of tes3mp addition
 
-            Send the LocalMapBase to our GUIController when updating player markers
+            Send the LocalMapBase to our GuiController when updating player markers
         */
         virtual void updatePlayerMarkers();
         /* End of tes3mp addition */
@@ -265,9 +265,9 @@ namespace MWGui
         /*
             Start of tes3mp addition
 
-            Allow the use of GUIController by declaring it as a friend class
+            Allow the use of GuiController by declaring it as a friend class
         */
-        friend class mwmp::GUIController;
+        friend class mwmp::GuiController;
         /* End of tes3mp addition */
     public:
         MapWindow(CustomMarkerCollection& customMarkers, DragAndDrop* drag, MWRender::LocalMap* localMapRender,
@@ -311,7 +311,7 @@ namespace MWGui
         /*
             Start of tes3mp addition
 
-            Send the MapWindow to our GUIController when updating player markers
+            Send the MapWindow to our GuiController when updating player markers
         */
         virtual void updatePlayerMarkers();
         /* End of tes3mp addition */

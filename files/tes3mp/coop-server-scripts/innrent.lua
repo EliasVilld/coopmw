@@ -1,4 +1,4 @@
--- Rented inn rooms (T83-2): personal (TES3MP 0.8.1 default) or shared by the whole group, from
+-- Rented inn rooms: personal (TES3MP 0.8.1 default) or shared by the whole group, from
 -- CoopSettings.innRent (custom/coopsettings.lua, loaded before) or the admin command /innrent [player|shared].
 -- The inn scripts of the data files set a rent_* global (bed and door ownership); clientVariableScopes lists them as
 -- "personal". In "shared" mode they are moved to "worldwide", so the server stores them in the world and sends them

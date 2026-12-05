@@ -15,9 +15,9 @@ namespace mwmp
     class BasePacket
     {
     public:
-        // T80 (latency): a client may send a packet at once (IMMEDIATE_PRIORITY) instead of at the next RakNet update
+        // Latency: a client may send a packet at once (IMMEDIATE_PRIORITY) instead of at the next RakNet update
         void setPriority(PacketPriority value) { priority = value; }
-        // T91 (latency): timestamped "[NET] send" log line for each packet sent (gym command nettrace)
+        // Latency: timestamped "[NET] send" log line for each packet sent (enabled by the test tools)
         static bool trace;
 
         explicit BasePacket(RakNet::RakPeerInterface *peer);
@@ -53,7 +53,7 @@ namespace mwmp
         }
 
     protected:
-        // T108a (protocol 12): a read past the end of the packet marks it invalid; processors drop invalid packets
+        // Since protocol 12: a read past the end of the packet marks it invalid; processors drop invalid packets
         bool checkRead(bool result)
         {
             if (!result)
@@ -61,7 +61,7 @@ namespace mwmp
             return result;
         }
 
-        // T108a: an element count read from the network can not exceed the bytes left in the packet (each element
+        // An element count read from the network can not exceed the bytes left in the packet (each element
         // takes at least one byte); a larger count marks the packet invalid and is read as 0, so that no oversized
         // vector is allocated
         template<class CountType>
@@ -88,10 +88,10 @@ namespace mwmp
         template<class templateType>
         bool RW(templateType &data, bool write, bool compress = 0)
         {
-            // Copie d'octets : un RefId (ou un tableau de RefId) enverrait de la memoire, et le format 0.8.1 attend
-            // la plupart du temps un indice entier a la place (P47 : RWAsIndex)
+            // Byte copy: a RefId (or an array of RefId) would send memory, and the 0.8.1 format mostly expects an
+            // integer index instead (see PacketRecordDynamic::RWAsIndex)
             static_assert(!std::is_same_v<std::remove_cv_t<std::remove_all_extents_t<templateType>>, ESM::RefId>,
-                "RefId : utiliser RW(ESM::RefId&) pour une chaine, ou un indice entier comme en 0.8.1");
+                "RefId: use RW(ESM::RefId&) for a string, or an integer index as in 0.8.1");
             if (write)
             {
                 if (compress)
@@ -157,7 +157,7 @@ namespace mwmp
         {
             if (write)
             {
-                // coop 0.52 : records created on this client (enchantments, spells, potions...) have
+                // tes3mp change (coop 0.52): records created on this client (enchantments, spells, potions...) have
                 // generated ids ("Generated:0x..."), which getRefIdString() refuses with an exception.
                 // TES3MP 0.8.1 sent its own "$dynamic" ids as plain text: do the same with the text form,
                 // which the server only uses to link an item to the enchantment sent just before it.

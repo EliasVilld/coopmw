@@ -39,14 +39,14 @@ namespace MWLua
             else if (object.ptr().getCellRef().getLockLevel() > 0)
                 level = object.ptr().getCellRef().getLockLevel();
 
-            if (!mwmp::LuaHooks::objectLockChanging(object.ptr(), level)) return; // tes3mp addition (coop 0.52, P7)
-            object.ptr().getCellRef().setLocked(true); // tes3mp change (coop 0.52, P7): moved below the hook
+            if (!mwmp::LuaHooks::objectLockChanging(object.ptr(), level)) return; // tes3mp addition (coop 0.52)
+            object.ptr().getCellRef().setLocked(true); // tes3mp change (coop 0.52): moved below the hook
             object.ptr().getCellRef().setLockLevel(level);
         };
         lockable["unlock"] = [](const GObject& object) {
             if (!object.ptr().getCellRef().isLocked())
                 return;
-            if (!mwmp::LuaHooks::objectLockChanging(object.ptr(), 0)) return; // tes3mp addition (coop 0.52, P7)
+            if (!mwmp::LuaHooks::objectLockChanging(object.ptr(), 0)) return; // tes3mp addition (coop 0.52)
             object.ptr().getCellRef().setLocked(false);
 
             object.ptr().getCellRef().setLockLevel(-object.ptr().getCellRef().getLockLevel());

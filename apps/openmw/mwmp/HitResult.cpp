@@ -35,8 +35,9 @@
 #include "LuaCoop.hpp"
 #include "LocalPlayer.hpp"
 #include "Main.hpp"
-#include "MechanicsHelper.hpp"
-#include "PlayerList.hpp"
+#include "ActorSync.hpp"
+#include "NetId.hpp"
+#include "PlayerRegistry.hpp"
 
 namespace
 {
@@ -112,7 +113,7 @@ namespace
     }
 
     // The victim key sent with the result: "" for the local player (the sender name identifies it), the key of
-    // Disposition::keyOf for an actor simulated here ("<mpRefNum>-<mpNum> <refId>"); false for a copy
+    // DispositionSync::keyOf for an actor simulated here ("<mpRefNum>-<mpNum> <refId>"); false for a copy
     bool ownerKey(const MWWorld::Ptr& actor, std::string& key)
     {
         if (actor == MWMechanics::getPlayer())
@@ -124,7 +125,7 @@ namespace
             return false;
         const MWWorld::CellRef& ref = actor.getCellRef();
         key = std::to_string(ref.getMpRefNum()) + "-" + std::to_string(ref.getMpNum()) + " "
-            + MechanicsHelper::netId(ref.getRefId());
+            + mwmp::netId(ref.getRefId());
         return true;
     }
 
@@ -132,7 +133,7 @@ namespace
     {
         if (key.empty())
         {
-            for (const auto& [guid, player] : mwmp::PlayerList::getPlayers())
+            for (const auto& [guid, player] : mwmp::PlayerRegistry::getPlayers())
                 if (player != nullptr && player->npc.mName == sender)
                     return player->getPtr();
             return {};
@@ -248,7 +249,7 @@ void mwmp::HitResult::addToApi(sol::table& api, MWLua::LuaManager* manager)
             const MWWorld::Ptr attacker = ptrOf(attackerObject);
             if (attacker == MWMechanics::getPlayer())
                 result["attacker"] = mwmp::Main::get().getLocalPlayer()->npc.mName;
-            else if (mwmp::DedicatedPlayer* player = mwmp::PlayerList::getPlayer(attacker))
+            else if (mwmp::DedicatedPlayer* player = mwmp::PlayerRegistry::getPlayer(attacker))
                 result["attacker"] = player->npc.mName;
         }
         const bool successful = result.get_or("successful", false);
@@ -299,8 +300,8 @@ void mwmp::HitResult::apply(
     const std::string key = result.get_or<std::string>("victim", "");
     const char* kind = result.get_or("successful", false) ? "hit" : "miss";
     const MWWorld::Ptr victim = findVictim(sender, key);
-    const bool remotePlayer = !victim.isEmpty() && PlayerList::isDedicatedPlayer(victim);
-    if (victim.isEmpty() || (!remotePlayer && !::MechanicsHelper::isCopy(victim)))
+    const bool remotePlayer = !victim.isEmpty() && PlayerRegistry::isDedicatedPlayer(victim);
+    if (victim.isEmpty() || (!remotePlayer && !::mwmp::ActorSync::isCopy(victim)))
     {
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "[HITRESULT] received %s from %s for '%s': no copy here, ignored",
             kind, sender.c_str(), key.c_str());

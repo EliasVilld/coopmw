@@ -18,19 +18,9 @@
 
 #include <components/settings/values.hpp>
 
-
-    /*
-    Start of tes3mp addition
-
-    Include additional headers for multiplayer purposes
-*/
-#include "../mwmp/Main.hpp"
-#include "../mwmp/Networking.hpp"
-#include "../mwmp/ObjectList.hpp"
-#include "../mwmp/LocalPlayer.hpp"
-#include "../mwmp/MechanicsHelper.hpp" // tes3mp addition (coop 0.52, P118)
-#include "../mwworld/cellstore.hpp"
-/* End of tes3mp addition */
+#include "../mwmp/ContainerSync.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/ItemSync.hpp" // tes3mp addition (coop 0.52)
+#include "../mwworld/cellstore.hpp" // tes3mp addition (coop 0.52)
 #include "../mwbase/environment.hpp"
 #include "../mwbase/inputmanager.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -436,20 +426,7 @@ namespace MWGui
     void InventoryWindow::transferItem(MyGUI::Widget* /*sender*/, std::size_t count)
     {
         ensureSelectedItemUnequipped(static_cast<int>(count));
-        /*
-            Start of tes3mp change (major)
-
-            (coop 0.52) A quick transfer into an open container goes through the container window's
-            drop logic, which sends an ID_CONTAINER and lets the server's reply add the item
-        */
-        if (mGuiMode == GM_Container && !(mTradeModel->getItem(mSelectedItem).mFlags & ItemStack::Flag_Bound))
-        {
-            mDragAndDrop->startDrag(mSelectedItem, mSortModel, mTradeModel, mItemView, count);
-            MWBase::Environment::get().getWindowManager()->getContainerWindow()->dropQuickTransfer();
-            notifyContentChanged();
-            return;
-        }
-        /* End of tes3mp change (major) */
+        if (mGuiMode == GM_Container && MWBase::Environment::get().getWindowManager()->getContainerWindow()->dropQuickTransfer(mSelectedItem, mSortModel, mTradeModel, mItemView, count)) return notifyContentChanged(); // tes3mp addition (coop 0.52): through the open container's server-approved drop
         mItemTransfer->apply(mTradeModel->getItem(mSelectedItem), count, *mItemView);
         notifyContentChanged();
     }
@@ -679,7 +656,7 @@ namespace MWGui
                 ptr.getRefData().getLocals().setVarByInt(script, "pcskipequip", 1);
         }
 
-        MechanicsHelper::notifyItemUse(ptr); // tes3mp addition (coop 0.52, P118): the server is told, the use stays instant
+        mwmp::ItemSync::notifyItemUse(ptr); // tes3mp addition (coop 0.52): the server is told, the use stays instant
         std::unique_ptr<MWWorld::Action> action = ptr.getClass().use(ptr, force);
 
         MWWorld::InventoryStore& invStore = mPtr.getClass().getInventoryStore(mPtr);
@@ -875,18 +852,7 @@ namespace MWGui
         // can't use ActionTake here because we need an MWWorld::Ptr to the newly inserted object
         MWWorld::Ptr newObject = *player.getClass().getContainerStore(player).add(object, count);
 
-        /*
-            Start of tes3mp addition
-
-            Send an ID_OBJECT_DELETE packet every time an item from the world is picked up
-            by the player through the inventory HUD
-        */
-        mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-        objectList->reset();
-        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-        objectList->addObjectGeneric(object);
-        objectList->sendObjectDelete();
-        /* End of tes3mp addition */
+        mwmp::ContainerSync::requestDelete(object); // tes3mp addition (coop 0.52): picked up through the inventory
 
         // remove from world
         MWBase::Environment::get().getWorld()->deleteObject(object);
@@ -976,15 +942,7 @@ namespace MWGui
         if (!found || selected == cycled)
             return;
 
-        /*
-            Start of tes3mp change (major)
-
-            Instead of unilaterally using an item, send an ID_PLAYER_ITEM_USE packet and let the server
-            decide if the item actually gets used
-        */
-        useItem(model.getItem(cycled).mBase); // tes3mp change (coop 0.52, P118): instant, useItem tells the server
-        //mwmp::Main::get().getLocalPlayer()->sendItemUse(model.getItem(cycled).mBase);
-        /* End of tes3mp change (major)*/
+        useItem(model.getItem(cycled).mBase); // tes3mp change (coop 0.52): instant, useItem tells the server
     }
 
     void InventoryWindow::rebuildAvatar()

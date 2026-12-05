@@ -31,7 +31,7 @@ using namespace mwmp;
 
 namespace
 {
-    // T108a: connections whose ID_MWNET_VERSION matched ours, until their ID_GAME_PREINIT
+    // Connections whose ID_MWNET_VERSION matched ours, until their ID_GAME_PREINIT
     std::unordered_set<uint64_t> versionChecked;
 }
 
@@ -128,9 +128,9 @@ void Networking::processSystemPacket(RakNet::Packet *packet)
             {
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Wrong server password %s used by client at %s",
                     baseSystem.serverPassword.c_str(), packet->systemAddress.ToString());
-                // T108b (P175): the client is told why before the connection closes
+                // The client is told why before the connection closes
                 RakNet::BitStream refusal;
-                VersionCheck::writeRefusal(refusal, "Connection refused: wrong server password.");
+                VersionCheck::writeRefusal(refusal, VersionCheck::REFUSAL_WRONG_PASSWORD);
                 peer->Send(&refusal, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, packet->systemAddress, false);
                 kickPlayer(player->guid);
                 return;
@@ -187,7 +187,7 @@ void Networking::processPlayerPacket(RakNet::Packet *packet)
 
         myPacket->setPlayer(player);
         myPacket->Read();
-        if (!myPacket->isPacketValid()) // T108a: truncated or oversized packet
+        if (!myPacket->isPacketValid()) // truncated or oversized packet
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Invalid ID_PLAYER_BASEINFO from %s was ignored", packet->systemAddress.ToString());
             return;
@@ -255,7 +255,7 @@ bool Networking::preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn)
         peer->CloseConnection(packet->systemAddress, true);
     }
 
-    // T108a: a client that sent no version, or a refused one, does not get further
+    // A client that sent no version, or a refused one, does not get further
     if (versionChecked.erase(packet->guid.g) == 0)
     {
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s sent no accepted version before ID_GAME_PREINIT: connection closed",
@@ -398,7 +398,7 @@ void Networking::newPlayer(RakNet::RakNetGUID guid)
             playerPacketController->GetPacket(ID_PLAYER_POSITION)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_CELL_CHANGE)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_EQUIPMENT)->Send(guid);
-            // coop 0.52 (P179): class of each player already there
+            // tes3mp change (coop 0.52): class of each player already there
             if (!pl->second->charClass.mId.empty() || !pl->second->charClass.mName.empty())
             {
                 playerPacketController->GetPacket(ID_PLAYER_CHARCLASS)->setPlayer(pl->second);
@@ -575,18 +575,18 @@ int Networking::mainLoop()
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "The server is full");
                     break;
                 case ID_DISCONNECTION_NOTIFICATION:
-                    versionChecked.erase(packet->guid.g); // T108a
+                    versionChecked.erase(packet->guid.g); // version check state of this connection
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,  "Client at %s has disconnected", packet->systemAddress.ToString());
                     disconnectPlayer(packet->guid);
                     break;
                 case ID_CONNECTION_LOST:
-                    versionChecked.erase(packet->guid.g); // T108a
+                    versionChecked.erase(packet->guid.g); // version check state of this connection
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Client at %s has lost connection", packet->systemAddress.ToString());
                     disconnectPlayer(packet->guid);
                     break;
                 case VersionCheck::ID_MWNET_VERSION:
                 {
-                    // T108a: first packet of a client; a mismatch is answered with our version, then refused
+                    // Version check, first packet of a client; a mismatch is answered with our version, then refused
                     VersionCheck::Info client;
                     const VersionCheck::Info server = VersionCheck::own();
                     const bool valid = VersionCheck::read(*packet, client);
@@ -623,6 +623,7 @@ int Networking::mainLoop()
             }
         }
         TimerAPI::Tick();
+        updatePingResponse(); // tes3mp change (coop 0.52): players, maximum and password as they are now
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
@@ -678,6 +679,49 @@ MasterClient *Networking::getMasterClient()
 void Networking::InitQuery(std::string queryAddr, unsigned short queryPort)
 {
     mclient = new MasterClient(peer, queryAddr, queryPort);
+}
+
+// tes3mp change (coop 0.52): longest description given in the ping answer; the whole answer stays under the
+// 400 bytes of RakNet's offline data (MAX_OFFLINE_DATA_LENGTH), the server name being cut first
+static const std::size_t PING_DESCRIPTION_MAX = 160;
+static const std::size_t PING_RESPONSE_MAX = 399;
+
+static std::string cutUtf8(const std::string &text, std::size_t length)
+{
+    if (text.size() <= length)
+        return text;
+    while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
+        --length;
+    return text.substr(0, length);
+}
+
+void Networking::setPingName(const std::string &name)
+{
+    pingName = name;
+    updatePingResponse();
+}
+
+void Networking::setDescription(const std::string &description)
+{
+    std::string text = description;
+    for (char &c : text)
+        if (static_cast<unsigned char>(c) < 0x20 && c != '\n')
+            c = ' ';
+    pingDescription = cutUtf8(text, PING_DESCRIPTION_MAX);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server description set (%u bytes)", (unsigned) pingDescription.size());
+    updatePingResponse();
+}
+
+void Networking::updatePingResponse()
+{
+    std::string head = std::string(TES3MP_PING_RESPONSE) + "|" + std::to_string(maxConnections()) + "|"
+        + (isPassworded() ? "1" : "0") + "|" + std::to_string(players->size()) + "|"
+        + std::to_string(pingDescription.size()) + "|" + pingDescription + "|";
+    std::string response = head + cutUtf8(pingName, head.size() < PING_RESPONSE_MAX ? PING_RESPONSE_MAX - head.size() : 0);
+    if (response == pingResponse)
+        return;
+    pingResponse = response;
+    peer->SetOfflinePingResponse(pingResponse.c_str(), (unsigned int) pingResponse.size());
 }
 
 void Networking::postInit()

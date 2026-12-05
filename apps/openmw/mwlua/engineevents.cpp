@@ -12,7 +12,7 @@
 #include "localscripts.hpp"
 #include "object.hpp"
 
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P28): origin of the handler calls
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52): origin of the handler calls
 
 namespace MWLua
 {
@@ -30,8 +30,8 @@ namespace MWLua
             MWWorld::Ptr ptr = getPtr(event.mObject);
             if (ptr.isEmpty())
                 return;
-            if (mwmp::LuaHooks::isAwaitingServerEcho(ptr)) return; // tes3mp addition (coop 0.52, P32): no onActive before the server's echo
-            // tes3mp change (coop 0.52, P5): no onActive for a remote player (no global onActorActive either)
+            if (mwmp::LuaHooks::isAwaitingServerEcho(ptr)) return; // tes3mp addition (coop 0.52): no onActive before the server's echo
+            // tes3mp change (coop 0.52): no onActive for a remote player (no global onActorActive either)
             if (mwmp::LuaHooks::isRemotePlayerObject(ptr))
                 return;
             if (ptr.getCellRef().getRefId() == "player")
@@ -67,7 +67,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (actor.isEmpty() || obj.isEmpty())
                 return;
-            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52)
             mGlobalScripts.onActivate(GObject(obj), GObject(actor));
             if (auto* scripts = getLocalScripts(obj))
                 scripts->onActivated(LObject(actor));
@@ -79,7 +79,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (actor.isEmpty() || obj.isEmpty())
                 return;
-            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52)
             mGlobalScripts.onUseItem(GObject(obj), GObject(actor), event.mForce);
         }
 
@@ -99,7 +99,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (obj.isEmpty() || actor.isEmpty())
                 return;
-            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52)
             mGlobalScripts.onDropped(GObject(obj), GObject(actor), event.mPosition, event.mRotation);
         }
 
@@ -109,7 +109,7 @@ namespace MWLua
             MWWorld::Ptr actor = getPtr(event.mActor);
             if (obj.isEmpty() || actor.isEmpty())
                 return;
-            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52, P28)
+            mwmp::LuaHooks::OriginScope origin(mwmp::LuaHooks::originOfActor(actor)); // tes3mp addition (coop 0.52)
             mGlobalScripts.onPlaced(GObject(obj), GObject(actor), event.mPosition, event.mRotation);
         }
 

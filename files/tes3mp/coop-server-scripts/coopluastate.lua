@@ -1,4 +1,4 @@
--- Lua mod state kept online (P113) for TES3MP 0.8.1, on the coop channel (custom/coopchannel.lua, channel
+-- Lua mod state kept online, on the coop channel (custom/coopchannel.lua, channel
 -- "lua.state"). Online there is no saved game, so the coop 0.52 client captures the onSave data of the Lua mods
 -- itself (apps/openmw/mwmp/LuaState) and restores it with onLoad after the login:
 --   - PLAYER scripts (personal state: settings, pins, marks) stay on the player's machine, never sent here,
@@ -13,19 +13,23 @@
 --                     "period <seconds>"                    capture period (sent again on a change)
 --                     "scripts <path>;<path>..."            CoopSettings.luaStateServerScripts
 --                     "data <player|global> <i>/<n> <chunk>", then "end"   answer to "get"
---                     "reset <local|server> <path>"         /luastatereset (T77): drop this script's kept state
+--                     "reset <local|server> <path>"         /luastatereset: drop this script's kept state
 -- Capture period: CoopSettings.luaStateSavePeriod, in minutes (default 1); admin command /luastateperiod [minutes]
 -- (until the next server restart). Server scripts: CoopSettings.luaStateServerScripts; admin command
 -- /luastatescripts [path;path... | none] (until the next server restart, sent to the clients that log in afterwards).
--- Reset (T77, T64-q): /luastatereset <path> drops the player's own kept state of one script (its local file, on its
+-- Reset: /luastatereset <path> drops the player's own kept state of one script (its local file, on its
 -- machine); /luastatereset server <path> (admin) drops the state kept here (global, and players' server scripts):
 -- every coop client leaves the path out of its captures until its next connection, the host sends the global state
 -- again without it. The mod starts again from onInit at the next connection.
 -- Storage: data/custom/coopluastate.json ({ global = b64, players = { [account] = b64 } }).
+-- Bounds of a "put": 1 <= i <= n <= MAX_CHUNKS, each chunk at most CHUNK characters, so a kept state is at most
+-- MAX_CHUNKS * CHUNK characters; a chunk out of bounds is ignored with a warning (the state is not saved).
+-- The client does not send a bigger state (apps/openmw/mwmp/LuaState.cpp, MaxChunks and ChunkSize): keep them equal.
 
 local FILE = "custom/coopluastate.json"
 local CHANNEL = "lua.state"
 local CHUNK = 3000
+local MAX_CHUNKS = 64
 
 local data = nil
 local periodOverride = nil -- minutes, set by /luastateperiod
@@ -93,6 +97,12 @@ local function onGet(pid)
 end
 
 local function onPut(pid, kind, seq, i, n, chunk)
+    if n < 1 or n > MAX_CHUNKS or i < 1 or i > n or #chunk > CHUNK then
+        CoopChannel.warn(pid, "luastate", "[CoopLuaState] lua.state chunk from " .. name(pid) .. " ignored: " ..
+            kind .. " " .. i .. "/" .. n .. ", " .. #chunk .. " chars (at most " .. MAX_CHUNKS .. " chunks of " ..
+            CHUNK .. ")")
+        return
+    end
     pending[pid] = pending[pid] or {}
     local p = pending[pid][kind]
     if p == nil or p.seq ~= seq or p.n ~= n then
@@ -131,7 +141,7 @@ CoopChannel.registerHandler(CHANNEL, function(pid, payload)
     end
     local kind, seq, i, n, chunk = string.match(payload, "^put (%a+) (%d+) (%d+)/(%d+) (.*)$")
     if kind ~= "player" and kind ~= "global" then
-        tes3mp.LogMessage(enumerations.log.WARN, "[CoopLuaState] malformed message from " .. name(pid))
+        CoopChannel.warn(pid, "luastate", "[CoopLuaState] lua.state message from " .. name(pid) .. " ignored: malformed")
         return
     end
     onPut(pid, kind, tonumber(seq), tonumber(i), tonumber(n), chunk)

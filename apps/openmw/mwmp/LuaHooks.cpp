@@ -31,18 +31,18 @@
 #include "Cell.hpp"
 #include "CellController.hpp"
 #include "LocalPlayer.hpp"
-#include "MechanicsHelper.hpp"
+#include "NetId.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
 #include "ObjectList.hpp"
-#include "PlayerList.hpp"
+#include "PlayerRegistry.hpp"
 #include "Worldstate.hpp"
 
 namespace
 {
     constexpr const char* sLuaOrigin = "OpenMW Lua";
 
-    // P134: static initialization runs on the main thread, before the Lua worker exists
+    // Static initialization runs on the main thread, before the Lua worker exists
     const std::thread::id sMainThread = std::this_thread::get_id();
     std::mutex sLuaThreadSendsMutex;
     std::vector<std::function<void()>> sLuaThreadSends;
@@ -53,17 +53,17 @@ namespace
     }
 
     // One warning per kind of write (a mod writing every frame does not flood the log)
-    std::set<std::string> sWarned; // cleared by reset() (T77, P133)
+    std::set<std::string> sWarned; // cleared by reset()
 
     void warnOnce(const std::string& what)
     {
         if (sWarned.insert(what).second)
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Lua (P28): %s", what.c_str());
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Lua: %s", what.c_str());
     }
 
     mwmp::LuaHooks::Origin sOrigin = mwmp::LuaHooks::Autonomous;
 
-    // P114: true from the start and from the return to the server browser until the first journal packet
+    // True from the start and from the return to the server browser until the first journal packet
     bool sInitialJournalPending = true;
     bool sQuestUpdatesMuted = false;
 
@@ -127,7 +127,7 @@ namespace
             return false;
         if (container == MWMechanics::getPlayer())
             return false;
-        if (container.getClass().isActor() && mwmp::PlayerList::isDedicatedPlayer(container))
+        if (container.getClass().isActor() && mwmp::PlayerRegistry::isDedicatedPlayer(container))
         {
             warnOnce("change to another player's inventory kept local");
             return false;
@@ -135,7 +135,7 @@ namespace
         return true;
     }
 
-    // P107: objects created by Lua on this client, kept until the server's echo of their placement or spawn
+    // Objects created by Lua on this client, kept until the server's echo of their placement or spawn
     struct PendingEcho
     {
         ESM::RefNum refNum;
@@ -153,17 +153,17 @@ namespace
         sPendingEchoes.push_back({ ptr.getCellRef().getRefNum(), std::chrono::steady_clock::now() + sEchoTimeout });
     }
 
-    // P108: stacks lowered by Lua since the last frame, shared by update()
+    // Stacks lowered by Lua since the last frame, shared by update()
     std::vector<ESM::RefNum> sReducedStacks;
 
-    // P108: the object leaves the server's world where it was (deletion in sourceCell) and comes back as a new placement
+    // The object leaves the server's world where it was (deletion in sourceCell) and comes back as a new placement
     // where it is now, with its current count: no 0.8.1 packet changes the count or the cell of a placed object (as a
     // pickup followed by a drop). The local copy gives way to the echo: kept, adopting it, when the server numbered it
-    // and it stays in an active cell (P107: the mod's handle stays valid); removed when it comes from a content file
+    // and it stays in an active cell (the mod's handle stays valid); removed when it comes from a content file
     // (the echo of the deletion finds it by its reference number) or lies in a cell this client does not run
     void sendReplacement(const MWWorld::Ptr& ptr, const MWWorld::CellStore* sourceCell)
     {
-        if (::MechanicsHelper::netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
+        if (::mwmp::netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
         {
             warnOnce("change of the count or cell of an object with an unsynchronized record kept local");
             return;
@@ -210,7 +210,7 @@ namespace
             && mwmp::Main::get().getCellController()->isActiveWorldCell(cell->getCell()->getEsm3());
     }
 
-    // P154: actor moved by Lua from a cell nobody holds here into an active cell: the move is applied here, sent to
+    // Actor moved by Lua from a cell nobody holds here into an active cell: the move is applied here, sent to
     // the server (ID_ACTOR_CELL_CHANGE, 0.8.1 format; the other clients apply it when the server relays it,
     // Cell::readCellChange) and, under this client's authority, the actor becomes a LocalActor of its new cell
     void shareActorCellChange(const MWWorld::Ptr& actor, const MWWorld::CellStore* sourceCell)
@@ -225,7 +225,7 @@ namespace
         mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
         actorList->reset();
         actorList->cell = sourceCell->getCell()->getEsm3();
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (P154): ID_ACTOR_CELL_CHANGE sent for %s %i-%i, %s to %s",
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua: ID_ACTOR_CELL_CHANGE sent for %s %i-%i, %s to %s",
             actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum,
             actorList->cell.getShortDescription().c_str(), baseActor.cell.getShortDescription().c_str());
         actorList->addCellChangeActor(baseActor);
@@ -239,10 +239,10 @@ namespace
             cell->initializeLocalActor(actor);
     }
 
-    // P154: a known actor (not a player) moved by Lua to another cell
+    // A known actor (not a player) moved by Lua to another cell
     bool isSharedActorMove(const MWWorld::Ptr& ptr)
     {
-        return ptr.getClass().isActor() && !isLocalOnly(ptr) && !mwmp::PlayerList::isDedicatedPlayer(ptr)
+        return ptr.getClass().isActor() && !isLocalOnly(ptr) && !mwmp::PlayerRegistry::isDedicatedPlayer(ptr)
             && ptr != MWMechanics::getPlayer() && isOnline();
     }
 }
@@ -251,9 +251,9 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
 {
     if (ptr.isEmpty() || !ptr.isInCell())
         return;
-    // P108: a known object leaving its cell is shared by whoever shares the cell it leaves
+    // A known object leaving its cell is shared by whoever shares the cell it leaves
     const bool changesCell = !isLocalOnly(ptr) && sourceCell != nullptr && sourceCell != ptr.getCell();
-    // P154: an actor leaving a cell nobody holds here, into an active cell, is shared by the client that moved it
+    // An actor leaving a cell nobody holds here, into an active cell, is shared by the client that moved it
     if (changesCell && isSharedActorMove(ptr) && !isActiveCell(sourceCell))
     {
         if (isActiveCell(ptr.getCell()) && sOrigin != mwmp::LuaHooks::RemotePlayer)
@@ -265,7 +265,7 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
         return;
     if (decision == Decision::Echo)
     {
-        // Another client shares this write: a new object waits for its echo, which it adopts (P107)
+        // Another client shares this write: a new object waits for its echo, which it adopts
         if (isLocalOnly(ptr))
             waitForEcho(ptr);
         return;
@@ -274,7 +274,7 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
     if (isLocalOnly(ptr))
     {
         // New object in the world: placement request to the server, which sends it back to everyone (sender included)
-        // with its network number. Unlike PlaceAt in mwscript, the local object is kept and adopts the echo (P107):
+        // with its network number. Unlike PlaceAt in mwscript, the local object is kept and adopts the echo:
         // a Lua mod keeps a handle on it (scripts added, scale, id saved)
         mwmp::ObjectList* objectList = newObjectList();
         if (ptr.getClass().isActor())
@@ -305,48 +305,48 @@ void mwmp::LuaHooks::objectTeleported(const MWWorld::Ptr& ptr, const MWWorld::Ce
         objectList->sendObjectRotate();
     }
     else if (ptr.getClass().isActor())
-        return; // P154: sent by its LocalActor (Cell::updateLocal), or requested by objectTeleporting
+        return; // sent by its LocalActor (Cell::updateLocal), or requested by objectTeleporting
     else
-        sendReplacement(ptr, sourceCell); // P108
+        sendReplacement(ptr, sourceCell);
 }
 
 namespace
 {
-    // P155, P161: true when another client shares this write to a known object (autonomous logic without the cell
+    // True when another client shares this write to a known object (autonomous logic without the cell
     // authority, or another player's action replayed here): nothing is applied before the server's echo
-    bool isLeftToEcho(const MWWorld::Ptr& ptr, const char* what, const char* problem)
+    bool isLeftToEcho(const MWWorld::Ptr& ptr, const char* what)
     {
         if (ptr.isEmpty() || !ptr.isInCell() || isLocalOnly(ptr))
             return false;
         if (decide(ptr.getCell(), what) != Decision::Echo)
             return false;
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (%s): %s of %s left to the client sharing it (server echo)",
-            problem, what, ptr.getCellRef().getRefId().toDebugString().c_str());
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua: %s of %s left to the client sharing it (server echo)",
+            what, ptr.getCellRef().getRefId().toDebugString().c_str());
         return true;
     }
 }
 
 bool mwmp::LuaHooks::objectStateChanging(const MWWorld::Ptr& ptr, bool enabled)
 {
-    return !isLeftToEcho(ptr, enabled ? "enable" : "disable", "P155");
+    return !isLeftToEcho(ptr, enabled ? "enable" : "disable");
 }
 
 bool mwmp::LuaHooks::objectScaleChanging(const MWWorld::Ptr& ptr)
 {
     // The scale of another player stays local (objectScaled warns): only the server can change it
-    if (!ptr.isEmpty() && ptr.getClass().isActor() && mwmp::PlayerList::isDedicatedPlayer(ptr))
+    if (!ptr.isEmpty() && ptr.getClass().isActor() && mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
         return true;
-    return !isLeftToEcho(ptr, "setScale", "P161");
+    return !isLeftToEcho(ptr, "setScale");
 }
 
 bool mwmp::LuaHooks::objectTeleporting(const MWWorld::Ptr& ptr, const MWWorld::CellStore* destCell)
 {
     if (ptr.isEmpty() || !ptr.isInCell())
         return true;
-    // A move within the cell (P161)
+    // A move within the cell
     if (ptr.getCell() == destCell)
-        return !isLeftToEcho(ptr, "teleport", "P161");
-    // P154: a known actor (not a player) moved to another cell
+        return !isLeftToEcho(ptr, "teleport");
+    // A known actor (not a player) moved to another cell
     if (!isSharedActorMove(ptr))
         return true;
     const std::string from = ptr.getCell()->getCell()->getEsm3().getShortDescription();
@@ -355,9 +355,9 @@ bool mwmp::LuaHooks::objectTeleporting(const MWWorld::Ptr& ptr, const MWWorld::C
     // the other clients wait for the server's echo
     if (isActiveCell(ptr.getCell()))
     {
-        if (isLeftToEcho(ptr, "teleport to another cell", "P154"))
+        if (isLeftToEcho(ptr, "teleport to another cell"))
             return false;
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (P154): teleport of %s from %s to %s applied (shared by its LocalActor)",
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua: teleport of %s from %s to %s applied (shared by its LocalActor)",
             ptr.getCellRef().getRefId().toDebugString().c_str(), from.c_str(), to.c_str());
         return true;
     }
@@ -368,14 +368,14 @@ bool mwmp::LuaHooks::objectTeleporting(const MWWorld::Ptr& ptr, const MWWorld::C
     if (!isActiveCell(destCell))
     {
         // Nobody can share it: local, as in single player
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua (P154): teleport of %s from %s to %s kept local (no active cell)",
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua: teleport of %s from %s to %s kept local (no active cell)",
             ptr.getCellRef().getRefId().toDebugString().c_str(), from.c_str(), to.c_str());
         return true;
     }
     if (sOrigin != mwmp::LuaHooks::RemotePlayer)
         return true; // applied, then shared by objectTeleported
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO,
-        "Lua (P154): teleport to another cell of %s left to the client sharing it (server echo)",
+        "Lua: teleport to another cell of %s left to the client sharing it (server echo)",
         ptr.getCellRef().getRefId().toDebugString().c_str());
     return false;
 }
@@ -400,7 +400,7 @@ void mwmp::LuaHooks::objectScaled(const MWWorld::Ptr& ptr, float scale)
 {
     if (ptr.isEmpty() || !ptr.isInCell() || isLocalOnly(ptr) || !shouldShare(ptr.getCell(), "setScale"))
         return;
-    if (ptr.getClass().isActor() && mwmp::PlayerList::isDedicatedPlayer(ptr))
+    if (ptr.getClass().isActor() && mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
     {
         warnOnce("scale of another player kept local (only the server can change it)");
         return;
@@ -477,7 +477,7 @@ bool mwmp::LuaHooks::hasAuthority(const MWWorld::CellStore* cell)
 
 bool mwmp::LuaHooks::isRemotePlayerObject(const MWWorld::Ptr& ptr)
 {
-    return PlayerList::isDedicatedPlayerObject(ptr);
+    return PlayerRegistry::isDedicatedPlayerObject(ptr);
 }
 
 bool mwmp::LuaHooks::isAwaitingServerEcho(const MWWorld::Ptr& ptr)
@@ -504,14 +504,14 @@ mwmp::LuaHooks::Origin mwmp::LuaHooks::originOfActor(const MWWorld::Ptr& actor)
         return Autonomous;
     if (actor == MWMechanics::getPlayer())
         return LocalPlayer;
-    if (actor.getClass().isActor() && mwmp::PlayerList::isDedicatedPlayer(actor))
+    if (actor.getClass().isActor() && mwmp::PlayerRegistry::isDedicatedPlayer(actor))
         return RemotePlayer;
     return Autonomous;
 }
 
 mwmp::LuaHooks::Origin mwmp::LuaHooks::originOfScripts(const MWWorld::Ptr& owner)
 {
-    // Only the local player has player scripts on this client (remote players have no Lua scripts, P5)
+    // Only the local player has player scripts on this client (remote players have no Lua scripts)
     return !owner.isEmpty() && owner == MWMechanics::getPlayer() ? LocalPlayer : Autonomous;
 }
 
@@ -555,7 +555,7 @@ void mwmp::LuaHooks::reset()
     sPendingEchoes.clear();
     sReducedStacks.clear();
     sInitialJournalPending = true;
-    sWarned.clear(); // T77 (P133)
+    sWarned.clear();
 }
 
 bool mwmp::LuaHooks::adoptEcho(MWWorld::CellStore* cell, const mwmp::BaseObject& baseObject)
@@ -634,7 +634,7 @@ void mwmp::LuaHooks::update()
         if (ptr.isEmpty() || !ptr.isInCell() || ptr.getCellRef().getMpNum() != 0 || ptr.getCellRef().getCount() == 0)
             continue;
         // No echo: the server refused the placement, or this client made the object differently from the one that
-        // shared it (it would double the shared one): as before P107, the local copy goes
+        // shared it (it would double the shared one): as before objects adopted their echo, the local copy goes
         warnOnce("object created without an echo from the server removed ("
             + ptr.getCellRef().getRefId().toDebugString() + ")");
         MWBase::Environment::get().getWorld()->deleteObject(ptr);
@@ -689,7 +689,7 @@ mwmp::LuaHooks::LocalVariablesScope::~LocalVariablesScope()
 {
     if (!mActive)
         return;
-    // The changes are read now; the shared object list is filled and sent on the main thread (P134)
+    // The changes are read now; the shared object list is filled and sent on the main thread
     struct Change
     {
         int index;
@@ -732,7 +732,7 @@ namespace
             return false;
         if (ptr != MWMechanics::getPlayer())
         {
-            if (mwmp::PlayerList::isDedicatedPlayer(ptr))
+            if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
                 warnOnce("progress of another player written by Lua kept local");
             return false;
         }
@@ -856,7 +856,7 @@ mwmp::LuaHooks::InitialJournalScope::InitialJournalScope()
         return;
     sInitialJournalPending = false;
     sQuestUpdatesMuted = true;
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Initial journal: onQuestUpdate muted while it is loaded (P114)");
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Initial journal: onQuestUpdate muted while it is loaded");
 }
 
 mwmp::LuaHooks::InitialJournalScope::~InitialJournalScope()
@@ -889,7 +889,7 @@ void mwmp::LuaHooks::flushLuaThreadSends()
             return;
         sends.swap(sLuaThreadSends);
     }
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua thread sends flushed on the main thread: %zu (P134)", sends.size());
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua thread sends flushed on the main thread: %zu", sends.size());
     // Left the server in the meantime: nothing to send
     if (!isOnline())
         return;

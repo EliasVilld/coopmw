@@ -40,7 +40,7 @@
 #include "object.hpp"
 #include "objectvariant.hpp"
 #include "recordstore.hpp"
-#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52, P112)
+#include "apps/openmw/mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
 
 namespace MWLua
 {
@@ -643,7 +643,7 @@ namespace MWLua
                 throw std::runtime_error("Local scripts can modify only spells of the actor they are attached to.");
             context.mLuaManager->addAction([obj = spells.mActor.object(), spell = toSpell(spellOrId)]() {
                 const MWWorld::Ptr& ptr = obj.ptr();
-                mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52, P112)
+                mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52)
                 if (ptr.getClass().isActor())
                     ptr.getClass().getCreatureStats(ptr).getSpells().add(spell, false);
             });
@@ -655,7 +655,7 @@ namespace MWLua
                 throw std::runtime_error("Local scripts can modify only spells of the actor they are attached to.");
             context.mLuaManager->addAction([obj = spells.mActor.object(), spell = toSpell(spellOrId)]() {
                 const MWWorld::Ptr& ptr = obj.ptr();
-                mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52, P112)
+                mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52)
                 if (ptr.getClass().isActor())
                     ptr.getClass().getCreatureStats(ptr).getSpells().remove(spell, false);
             });
@@ -667,7 +667,7 @@ namespace MWLua
                 throw std::runtime_error("Local scripts can modify only spells of the actor they are attached to.");
             context.mLuaManager->addAction([obj = spells.mActor.object()]() {
                 const MWWorld::Ptr& ptr = obj.ptr();
-                mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52, P112)
+                mwmp::LuaHooks::SpellbookScope coopScope(ptr); // tes3mp addition (coop 0.52)
                 if (ptr.getClass().isActor())
                     ptr.getClass().getCreatureStats(ptr).getSpells().clear();
             });

@@ -31,6 +31,7 @@
 
 #include "../Main.hpp"
 #include "../CharacterRegistry.hpp"
+#include "../ServerPasswords.hpp"
 #include "../GuiController.hpp"
 #include "../Networking.hpp"
 #include "../MasterQuery.hpp"
@@ -43,6 +44,8 @@ using namespace mwmp::gui;
 // server of the last connection attempt, kept while the browser is destroyed during the connection; a wrong
 // password refusal read when the browser comes back asks its password again
 static std::string sLastJoinAddr;
+// its known character, played without the Character window (Continue, My characters); empty otherwise
+static std::string sLastPlayedAccount;
 // servers that refused a wrong password, asked first while the list is empty (browser recreated) or unlisted
 static std::set<std::string> sPasswordRefused;
 
@@ -562,7 +565,10 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
         showError(code + " : " + shownError(error)); // the code first
     const bool wrongPassword = error == VersionCheck::REFUSAL_WRONG_PASSWORD;
     if (wrongPassword && !sLastJoinAddr.empty())
+    {
         sPasswordRefused.insert(sLastJoinAddr);
+        ServerPasswords::forget(sLastJoinAddr); // changed on the server
+    }
     if (!isVisible())
     {
         mPendingReport = error;
@@ -572,15 +578,16 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
     if (showRequiredMods(code + " : " + tr(connectionErrorKind(error).title)))
         return;
     const std::string retryAddr = wrongPassword ? sLastJoinAddr : std::string();
+    const std::string retryAccount = wrongPassword ? sLastPlayedAccount : std::string();
     gui::PromptDialog::Options options;
     options.title = code + " : " + tr(connectionErrorKind(error).title); // the code is in the title
     options.message = readableError(shownError(error));
     mConnectErrorCode = code;
     mConnectDialog->open(options, nullptr,
-        [this, retryAddr]()
+        [this, retryAddr, retryAccount]()
         {
             if (!retryAddr.empty() && isVisible())
-                askPassword(retryAddr);
+                askPassword(retryAddr, retryAccount);
         });
 }
 
@@ -682,7 +689,7 @@ bool ServerBrowserWindow::needsPassword(const std::string& addr) const
 }
 
 // as TES3MP 0.8.1, a server with a lock asks its password before the connection (masked, OK / Cancel)
-void ServerBrowserWindow::askPassword(const std::string& addr)
+void ServerBrowserWindow::askPassword(const std::string& addr, const std::string& account)
 {
     std::string name;
     for (const ServerEntry& sd : mServers)
@@ -697,7 +704,13 @@ void ServerBrowserWindow::askPassword(const std::string& addr)
     options.cancel = true;
     mConnectErrorCode.clear();
     mConnectDialog->open(options,
-        [this, addr](const std::string& password) { connectWith(addr, password); },
+        [this, addr, account](const std::string& password)
+        {
+            if (account.empty())
+                connectWith(addr, password);
+            else
+                playCharacter(addr, account, password);
+        },
         [addr]() { LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: password cancelled for %s", addr.c_str()); });
 }
 
@@ -1842,7 +1855,7 @@ void ServerBrowserWindow::doConnect(const std::string& addr)
         return;
     }
 
-    if (needsPassword(addr))
+    if (needsPassword(addr) && ServerPasswords::find(addr).empty())
     {
         askPassword(addr);
         return;
@@ -1868,14 +1881,21 @@ void ServerBrowserWindow::askCharacterAt(const std::string& addr, const std::str
     askCharacter(addr, "", name, message);
 }
 
-void ServerBrowserWindow::playCharacter(const std::string& addr, const std::string& account)
+void ServerBrowserWindow::playCharacter(
+    const std::string& addr, const std::string& account, const std::string& serverPassword)
 {
+    if (serverPassword.empty() && needsPassword(addr) && ServerPasswords::find(addr).empty()
+        && !Main::hasServerPassword())
+    {
+        askPassword(addr, account);
+        return;
+    }
     KnownCharacter character;
     const std::string hash = CharacterRegistry::find(addr, account, character)
         ? CharacterRegistry::keptPasswordHash(character) : std::string();
-    if (hash.empty() || needsPassword(addr))
+    if (hash.empty())
     {
-        askCharacterAt(addr, account, "");
+        askCharacter(addr, serverPassword, account);
         return;
     }
     // its kept password: signed in at once, kept again once accepted
@@ -1884,7 +1904,7 @@ void ServerBrowserWindow::playCharacter(const std::string& addr, const std::stri
     CharacterRegistry::setPending(addr, serverNameOf(addr), true);
     mCharacterDialog->setRemember(true); // asked again (password changed on the server): still offered to keep
     Main::setSignInHash(account, BaseSystem::IntentResume, hash);
-    connectNow(addr, "");
+    connectNow(addr, serverPassword, account);
 }
 
 std::string ServerBrowserWindow::serverNameOf(const std::string& addr) const
@@ -2009,7 +2029,8 @@ void ServerBrowserWindow::onConnected(const std::string& addr, const std::string
     setVisible(false);
 }
 
-void ServerBrowserWindow::connectNow(const std::string& addr, const std::string& password)
+void ServerBrowserWindow::connectNow(
+    const std::string& addr, const std::string& typedPassword, const std::string& playedAccount)
 {
     std::string host;
     unsigned short port;
@@ -2019,6 +2040,11 @@ void ServerBrowserWindow::connectNow(const std::string& addr, const std::string&
     mConnectDialog->close();
     mDetailsWindow->close();
     sLastJoinAddr = addr;
+    sLastPlayedAccount = playedAccount;
+    ServerPasswords::setPending(addr, typedPassword); // kept once accepted
+    const std::string password = typedPassword.empty() ? ServerPasswords::find(addr) : typedPassword;
+    if (typedPassword.empty() && !password.empty())
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s joined with its kept server password", addr.c_str());
     if (Main::connectTo(host, port, password))
         onConnected(addr, password);
     else if (Main::isSignInRetry())

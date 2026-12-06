@@ -26,6 +26,7 @@
 #include "ClientSettings.hpp"
 #include "MasterQuery.hpp"
 #include "SecretStore.hpp"
+#include "ServerPasswords.hpp"
 
 namespace mwmp
 {
@@ -372,6 +373,7 @@ namespace mwmp
         std::error_code error;
         std::filesystem::remove(path(), error);
         std::filesystem::remove(ClientSettings::folder() / OLD_FILE_NAME, error);
+        ServerPasswords::forgetAll();
     }
 
     std::string CharacterRegistry::keptPasswordHash(const KnownCharacter& character)

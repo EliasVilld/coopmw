@@ -2938,6 +2938,7 @@ namespace MWMechanics
 
         resetCurrentDeathState();
         mWeaponType = ESM::Weapon::None;
+        if (mwmp::ActorSync::sheatheResurrected(mPtr, *mAnimation)) resetCurrentWeaponState(); // tes3mp addition (coop 0.52)
 
         // Do not leave the actor's skeleton in its last death pose until the
         // next mechanics update. This is particularly visible when a

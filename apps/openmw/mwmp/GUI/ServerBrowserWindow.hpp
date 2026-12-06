@@ -89,7 +89,9 @@ namespace mwmp::gui
         // Character window to create one on that server (New character... of My characters)
         void newCharacterAt(const std::string& addr) { askCharacter(addr, "", "", "", true); }
         // A known character (CharacterRegistry): signed in at once with its kept password, else askCharacterAt
-        void playCharacter(const std::string& addr, const std::string& account);
+        // serverPassword: just typed; empty, the kept one
+        void playCharacter(
+            const std::string& addr, const std::string& account, const std::string& serverPassword = "");
         std::string serverNameOf(const std::string& addr) const; // from the list, else as kept
         bool isAskingPassword() const { return mConnectDialog->isOpen() && mConnectDialog->getOptions().input; } // test hooks
         void clickJoin() { onJoinClicked(nullptr); } // same path as the Join button (test hooks)
@@ -214,7 +216,8 @@ namespace mwmp::gui
         // with newCharacter, Create only (no list of the known characters)
         void askCharacter(const std::string& addr, const std::string& password, const std::string& name = "",
             const std::string& message = "", bool newCharacter = false);
-        void connectNow(const std::string& addr, const std::string& password);
+        // Server password typed (empty: the kept one, else the configured one); playedAccount: without the Character window
+        void connectNow(const std::string& addr, const std::string& typedPassword, const std::string& playedAccount = "");
         void signInAgain(const std::string& addr, const std::string& reason); // wrong password: same connection
         void onConnected(const std::string& addr, const std::string& password);
         std::unique_ptr<gui::ServerDetailsWindow> mDetailsWindow;
@@ -234,7 +237,7 @@ namespace mwmp::gui
         void loadPreferences();
         void showError(const std::string& error);
         void reportError(const std::string& error, bool status = true); // status line and modal window; wrong password: asked again
-        void askPassword(const std::string& addr);
+        void askPassword(const std::string& addr, const std::string& account = ""); // then that known character, if any
         void connectWith(const std::string& addr, const std::string& password);
         bool needsPassword(const std::string& addr) const;
         void updateStatus();

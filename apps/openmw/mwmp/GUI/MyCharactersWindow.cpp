@@ -16,6 +16,7 @@
 #include "../GuiController.hpp"
 #include "../Main.hpp"
 #include "../MasterQuery.hpp"
+#include "../ServerPasswords.hpp"
 #include "Widgets.hpp"
 
 namespace mwmp::gui
@@ -40,6 +41,23 @@ namespace mwmp::gui
         {
             return character.server.empty() ? character.address : character.server;
         }
+
+        // the whole name (the column may cut it), level, class and place, then the passwords kept on this computer
+        std::string detailsOf(const KnownCharacter& character)
+        {
+            std::string text = shownName(character);
+            if (character.level > 0)
+                text += tr("MyCharactersLevel", { { "level", std::to_string(character.level) } });
+            if (!character.className.empty())
+                text += " " + character.className;
+            if (!character.cell.empty())
+                text += tr("MyCharactersCell", { { "cell", character.cell } });
+            if (!character.keptPassword.empty())
+                text += "\n" + tr("MyCharactersPasswordKept");
+            if (!ServerPasswords::find(character.address).empty())
+                text += "\n" + tr("MyCharactersServerPasswordKept");
+            return text;
+        }
     }
 
     MyCharactersWindow::MyCharactersWindow()
@@ -47,7 +65,7 @@ namespace mwmp::gui
     {
         getWidget(mList, "CharacterList");
         getWidget(mEmptyLabel, "EmptyLabel");
-        getWidget(mDetails, "Details");
+        getWidget(mStatusLabel, "StatusLabel");
         getWidget(mPlayButton, "PlayButton");
         getWidget(mForgetButton, "ForgetButton");
         getWidget(mNewButton, "NewButton");
@@ -73,9 +91,9 @@ namespace mwmp::gui
         alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING,
             { mPlayButton, mForgetButton, mNewButton, mServersButton });
         alignButtonsLeft(WINDOW_PADDING, client.height - WINDOW_PADDING, { mBackButton });
-        // the details, then the list, WIDGET_SPACING above the buttons (their height follows the font)
-        mDetails->setPosition(mDetails->getLeft(), mPlayButton->getTop() - WIDGET_SPACING - mDetails->getHeight());
-        mList->setSize(mList->getWidth(), mDetails->getTop() - WIDGET_SPACING - mList->getTop());
+        // the status, then the list, WIDGET_SPACING above the buttons (their height follows the font)
+        mStatusLabel->setPosition(mStatusLabel->getLeft(), mPlayButton->getTop() - WIDGET_SPACING - mStatusLabel->getHeight());
+        mList->setSize(mList->getWidth(), mStatusLabel->getTop() - WIDGET_SPACING - mList->getTop());
     }
 
     std::string MyCharactersWindow::keyOf(const KnownCharacter& character)
@@ -90,7 +108,7 @@ namespace mwmp::gui
         pingServers();
         if (!mCharacters.empty())
             mList->setSelectedKey(keyOf(mCharacters.front()));
-        updateDetails();
+        updateStatus();
         if (!isVisible())
             setVisible(true);
         center();
@@ -125,6 +143,7 @@ namespace mwmp::gui
             std::shared_ptr<CharacterServerPings> query = std::move(mPingQuery);
             mPings = query->results;
             populate();
+            updateStatus();
         }
     }
 
@@ -167,7 +186,7 @@ namespace mwmp::gui
             Tes3mpRowList::Row row;
             row.key = keyOf(character);
             Tes3mpRowList::Cell name{ shownName(character) };
-            name.toolTip = shownName(character); // whole, when the column cuts it
+            name.toolTip = detailsOf(character);
             row.cells.push_back(name);
             row.cells.push_back({ character.account });
             Tes3mpRowList::Cell server{ shownServer(character) };
@@ -201,30 +220,32 @@ namespace mwmp::gui
         return nullptr;
     }
 
-    void MyCharactersWindow::updateDetails()
+    // what the list holds, as in the server browser
+    void MyCharactersWindow::updateStatus()
     {
-        const KnownCharacter* character = selected();
-        mPlayButton->setEnabled(character != nullptr);
-        mForgetButton->setEnabled(character != nullptr);
-        if (character == nullptr)
+        const bool chosen = selected() != nullptr;
+        mPlayButton->setEnabled(chosen);
+        mForgetButton->setEnabled(chosen);
+        std::set<std::string> servers;
+        std::size_t online = 0;
+        for (const KnownCharacter& character : mCharacters)
+            if (servers.insert(character.address).second)
+            {
+                const auto found = mPings.find(character.address);
+                if (found != mPings.end() && found->second >= 0)
+                    ++online;
+            }
+        std::string status;
+        if (mCharacters.empty())
+            status = tr("MyCharactersStatusNone");
+        else
         {
-            mDetails->setCaption("");
-            return;
+            status = tr("MyCharactersStatusFound", { { "count", std::to_string(mCharacters.size()) },
+                { "servers", std::to_string(servers.size()) } });
+            status += mPingQuery ? tr("MyCharactersStatusAsking")
+                                 : tr("MyCharactersStatusOnline", { { "count", std::to_string(online) } });
         }
-        std::ostringstream text;
-        text << shownName(*character);
-        if (character->level > 0)
-            text << tr("MyCharactersLevel", { { "level", std::to_string(character->level) } });
-        if (!character->className.empty())
-            text << " " << character->className;
-        if (!character->cell.empty())
-            text << tr("MyCharactersCell", { { "cell", character->cell } });
-        text << "\n" << shownServer(*character);
-        if (!character->server.empty())
-            text << " (" << character->address << ")";
-        if (!character->keptPassword.empty())
-            text << tr("MyCharactersPasswordKept");
-        mDetails->setCaption(MyGUI::TextIterator::toTagsString(text.str()));
+        mStatusLabel->setCaption(MyGUI::TextIterator::toTagsString(status));
     }
 
     bool MyCharactersWindow::select(size_t index)
@@ -232,13 +253,13 @@ namespace mwmp::gui
         if (index >= mList->getRowCount())
             return false;
         mList->setSelectedKey(mList->getRow(index).key);
-        updateDetails();
+        updateStatus();
         return true;
     }
 
     void MyCharactersWindow::onSelectionChanged(Tes3mpRowList* /*sender*/, const std::string& /*key*/)
     {
-        updateDetails();
+        updateStatus();
     }
 
     void MyCharactersWindow::onRowActivated(Tes3mpRowList* /*sender*/, const std::string& /*key*/)
@@ -272,11 +293,12 @@ namespace mwmp::gui
         const KnownCharacter* character = selected();
         if (character == nullptr)
             return;
+        ServerPasswords::forget(character->address); // asked again by its server, also for its other characters
         CharacterRegistry::forget(character->address, character->account);
         populate();
         if (!mCharacters.empty() && selected() == nullptr)
             mList->setSelectedKey(keyOf(mCharacters.front()));
-        updateDetails();
+        updateStatus();
     }
 
     void MyCharactersWindow::onServersClicked(MyGUI::Widget* /*sender*/)
@@ -306,19 +328,17 @@ namespace mwmp::gui
         for (size_t r = 0; r < mList->getRowCount(); ++r)
             out << (r ? "|" : "") << (mList->isCellCut(r, 3) ? 1 : 0);
         out << "\" headers=\"" << mList->describeHeaders();
-        out << "\" selected=" << mList->getSelectedIndex() << " details=\"";
-        std::string details = mDetails->getOnlyText().asUTF8();
-        for (char& c : details)
-            if (c == '\n')
-                c = ' ';
-        out << details << "\" play=" << (mPlayButton->getEnabled() ? 1 : 0)
+        out << "\" selected=" << mList->getSelectedIndex() << " status=\"" << mStatusLabel->getOnlyText().asUTF8() << "\" play=" << (mPlayButton->getEnabled() ? 1 : 0)
             << " forget=" << (mForgetButton->getEnabled() ? 1 : 0) << " empty=" << (mEmptyLabel->getVisible() ? 1 : 0);
-        std::string tip = mList->getSelectedIndex() >= 0
-            ? mList->getRow(static_cast<size_t>(mList->getSelectedIndex())).cells[2].toolTip : std::string();
-        for (char& c : tip)
-            if (c == '\n')
-                c = '/';
-        out << " servertip=\"" << tip << "\"";
+        for (const auto& [label, column] : { std::pair{ "servertip", 2 }, std::pair{ "nametip", 0 } })
+        {
+            std::string tip = mList->getSelectedIndex() >= 0
+                ? mList->getRow(static_cast<size_t>(mList->getSelectedIndex())).cells[column].toolTip : std::string();
+            for (char& c : tip)
+                if (c == '\n')
+                    c = '/';
+            out << " " << label << "=\"" << tip << "\"";
+        }
         return out.str();
     }
 }

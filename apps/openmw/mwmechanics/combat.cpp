@@ -252,14 +252,7 @@ namespace MWMechanics
         if (mwmp::PlayerRegistry::isDedicatedPlayer(attacker) || mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
             return;
 
-        mwmp::Attack *localAttack = mwmp::CombatSync::getLocalAttack(attacker);
-
-        if (localAttack)
-        {
-            localAttack->type = mwmp::Attack::RANGED;
-            localAttack->isHit = true;
-            localAttack->success = true; // unless the hit roll below fails (0.8.1, lost in the merge)
-        }
+        mwmp::Attack *localAttack = mwmp::CombatSync::beginProjectileHit(attacker);
         /* End of tes3mp addition */
         bool validVictim = !victim.isEmpty() && victim.getClass().isActor();
 

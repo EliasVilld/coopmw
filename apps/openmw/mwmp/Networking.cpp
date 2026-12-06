@@ -46,6 +46,7 @@
 #include "Networking.hpp"
 #include "GUI/Localization.hpp"
 #include "Main.hpp"
+#include "ServerPasswords.hpp"
 #include "GameSettingsSync.hpp"
 #include "GuiController.hpp"
 #include "LuaHooks.hpp"
@@ -616,6 +617,7 @@ bool Networking::exchangeSignIn()
                 signInState = SignInState::Accepted;
                 // the main menu's Continue
                 mwmp::gui::MainMenuButtons::rememberCharacter(serverAddr.ToString(true, ':'), Main::get().getLocalSystem()->playerName);
+                ServerPasswords::accepted(serverAddr.ToString(true, ':'));
                 system->setSignInPassword(""); // the hash is not kept once signed in
                 peer->DeallocatePacket(packet);
                 return true;

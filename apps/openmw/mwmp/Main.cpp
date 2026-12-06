@@ -239,6 +239,11 @@ bool Main::connectTo(const std::string &host, unsigned short port, const std::st
     return connected;
 }
 
+bool Main::hasServerPassword()
+{
+    return serverPassword != TES3MP_DEFAULT_PASSW;
+}
+
 void Main::setSignIn(const std::string &name, uint8_t intent, const std::string &password)
 {
     assert(pMain);

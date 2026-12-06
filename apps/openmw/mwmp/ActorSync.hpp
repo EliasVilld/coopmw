@@ -13,6 +13,11 @@ namespace ESM
     struct Cell;
 }
 
+namespace MWRender
+{
+    class Animation;
+}
+
 namespace MWWorld
 {
     class CellStore;
@@ -45,6 +50,9 @@ namespace mwmp
         void recordKiller(const MWWorld::Ptr& victim, const MWWorld::Ptr& killer);
         // Sends the death of the local player or a local actor with the chosen animation
         void sendLocalDeath(const MWWorld::Ptr& ptr, int deathState);
+        // A player brought back to life has nothing in hand: draw state, attack in progress, weapon and shield shown.
+        // False for any other actor and outside a multiplayer game, left as they are
+        bool sheatheResurrected(const MWWorld::Ptr& ptr, MWRender::Animation& animation);
         // Action sound of the local player (pick up, harvest...) sent to the others
         void sendActionSound(const MWWorld::Ptr& actor, const ESM::RefId& soundId);
         // Death animation received for a remote player or actor (false if there is none)

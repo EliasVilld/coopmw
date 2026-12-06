@@ -976,12 +976,8 @@ void LocalPlayer::resurrect()
 
     // The player could have died from a hand-to-hand attack, so reset their fatigue
     // as well
-    if (creatureStats.mDynamic[2].mMod < 1)
-        creatureStats.mDynamic[2].mMod = 1;
-
-    creatureStats.mDynamic[2].mCurrent = creatureStats.mDynamic[2].mMod;
-    MWMechanics::DynamicStat<float> fatigue;
-    fatigue.readState(creatureStats.mDynamic[2]);
+    MWMechanics::DynamicStat<float> fatigue = ptrPlayer.getClass().getCreatureStats(ptrPlayer).getFatigue();
+    fatigue.setCurrent(fatigue.getModified());
     ptrPlayer.getClass().getCreatureStats(ptrPlayer).setFatigue(fatigue);
 
     // If this player had a weapon or spell readied when dying, they will still have it

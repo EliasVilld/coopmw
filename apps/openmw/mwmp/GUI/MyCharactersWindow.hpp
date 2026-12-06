@@ -54,7 +54,7 @@ namespace mwmp::gui
     private:
         Tes3mpRowList* mList;
         MyGUI::TextBox* mEmptyLabel;
-        MyGUI::EditBox* mDetails;
+        MyGUI::EditBox* mStatusLabel;
         MyGUI::Button* mPlayButton;
         MyGUI::Button* mForgetButton;
         MyGUI::Button* mNewButton;
@@ -68,7 +68,7 @@ namespace mwmp::gui
         const KnownCharacter* selected() const;
         void populate();
         void pingServers(); // each distinct server once, off the main thread
-        void updateDetails();
+        void updateStatus();
         void layoutButtons();
 
         void onSelectionChanged(Tes3mpRowList* sender, const std::string& key);

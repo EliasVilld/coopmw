@@ -1,4 +1,5 @@
 #include <components/esm3/loadlevlist.hpp>
+#include <components/esm3/loadweap.hpp>
 #include <components/misc/rng.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
@@ -7,7 +8,9 @@
 #include "../mwbase/world.hpp"
 #include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/drawstate.hpp"
 #include "../mwmechanics/levelledlist.hpp"
+#include "../mwrender/animation.hpp"
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
@@ -156,6 +159,21 @@ void mwmp::ActorSync::sendActionSound(const MWWorld::Ptr& actor, const ESM::RefI
     objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
     objectList->addObjectSound(actor, soundId.getRefIdString(), 1.0, 1.0);
     objectList->sendObjectSound();
+}
+
+bool mwmp::ActorSync::sheatheResurrected(const MWWorld::Ptr& ptr, MWRender::Animation& animation)
+{
+    if (!Main::isConnected() || (ptr != MWMechanics::getPlayer() && !PlayerRegistry::isDedicatedPlayer(ptr)))
+        return false;
+
+    MWMechanics::CreatureStats& stats = ptr.getClass().getCreatureStats(ptr);
+    stats.setDrawState(MWMechanics::DrawState::Nothing);
+    stats.setAttackingOrSpell(false);
+
+    // The character controller has forgotten the weapon it had drawn, so it will not play its sheathing
+    animation.showWeapons(false);
+    animation.showCarriedLeft(animation.updateCarriedLeftVisible(ESM::Weapon::None));
+    return true;
 }
 
 void mwmp::ActorSync::sendLocalDeath(const MWWorld::Ptr& ptr, int deathState)

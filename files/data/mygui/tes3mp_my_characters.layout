@@ -1,24 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
-    <!-- My characters (MyCharactersWindow): the characters signed in by this client, newest first, the selected one's
-         details, then Play, Forget, New character..., Servers... and Back. Same frame as the server browser; 8 px inside the client area and between widgets, the right-hand buttons placed by MyCharactersWindow. -->
+    <!-- My characters (MyCharactersWindow): the characters signed in by this client, newest first, the status
+         line (one line), then Play, Forget, New character..., Servers... and Back. Same frame as the server browser; 8 px inside the client area and between widgets, the right-hand buttons placed by MyCharactersWindow. -->
     <Widget type="Window" skin="MW_Window" position="0 0 760 460" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
         <Property key="Caption" value="#{TES3MP:MyCharactersTitle}"/>
 
-        <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 8 728 316" align="Stretch" name="CharacterList"/>
+        <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 8 728 340" align="Stretch" name="CharacterList"/>
         <Widget type="TextBox" skin="SandText" position="8 146 728 40" align="HCenter VCenter HStretch" name="EmptyLabel">
             <Property key="Caption" value="#{TES3MP:MyCharactersEmpty}"/>
             <Property key="TextAlign" value="Center"/>
             <Property key="NeedMouse" value="false"/>
         </Widget>
 
-        <!-- The selected character: level, class, place, kept password -->
-        <Widget type="EditBox" skin="SandText" position="8 332 728 48" align="Left Bottom HStretch" name="Details">
+        <!-- Characters found, servers online -->
+        <Widget type="EditBox" skin="SandText" position="8 356 728 24" align="Left Bottom HStretch" name="StatusLabel">
             <Property key="Static" value="true"/>
-            <Property key="MultiLine" value="true"/>
-            <Property key="WordWrap" value="true"/>
-            <Property key="TextAlign" value="Left Top"/>
+            <Property key="TextAlign" value="Left VCenter"/>
             <Property key="NeedKey" value="false"/>
         </Widget>
 

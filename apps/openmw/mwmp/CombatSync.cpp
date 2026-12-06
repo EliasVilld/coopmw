@@ -1,5 +1,7 @@
 #include <cctype>
 #include <cmath>
+#include <set>
+#include <vector>
 
 #include <components/esm3/loadcrea.hpp>
 #include <components/esm3/loadnpc.hpp>
@@ -16,6 +18,8 @@
 #include "../mwbase/soundmanager.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/aipackage.hpp"
+#include "../mwmechanics/aisequence.hpp"
 #include "../mwmechanics/combat.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/drawstate.hpp"
@@ -29,6 +33,7 @@
 #include "../mwworld/player.hpp"
 
 #include "ActorSync.hpp"
+#include "AiSync.hpp"
 #include "CellController.hpp"
 #include "CombatSync.hpp"
 #include "DedicatedActor.hpp"
@@ -157,11 +162,42 @@ bool mwmp::CombatSync::resolveBlock(const MWWorld::Ptr& attacker, bool rolledBlo
     return rolledBlock;
 }
 
+namespace
+{
+    // Several projectiles can be in the air at once: what one of them left in the attack (target, damage) is not for
+    // the next one. A hit that still waits for the next network update leaves first.
+    void forgetPreviousHit(const MWWorld::Ptr& attacker, mwmp::Attack& attack)
+    {
+        if (attack.shouldSend && attack.isHit)
+        {
+            if (attacker == MWMechanics::getPlayer())
+                mwmp::Main::get().getLocalPlayer()->updateAttackOrCast();
+            else
+                mwmp::CombatSync::sendLocalAttackNow(attacker, attack);
+        }
+        mwmp::CombatSync::resetAttack(&attack);
+    }
+}
+
+mwmp::Attack* mwmp::CombatSync::beginProjectileHit(const MWWorld::Ptr& attacker)
+{
+    Attack* localAttack = getLocalAttack(attacker);
+    if (localAttack != nullptr)
+    {
+        forgetPreviousHit(attacker, *localAttack);
+        localAttack->type = Attack::RANGED;
+        localAttack->isHit = true;
+        localAttack->success = true; // Unless the hit roll fails
+    }
+    return localAttack;
+}
+
 void mwmp::CombatSync::updateRangedAttack(const MWWorld::Ptr& actor, const MWWorld::Ptr& weapon, const MWWorld::Ptr& ammo,
     float& attackStrength, osg::Vec3f& launchPos, osg::Quat& orient)
 {
     if (mwmp::Attack* localAttack = getLocalAttack(actor))
     {
+        forgetPreviousHit(actor, *localAttack);
         // Several projectiles can be in the air at once, so the weapon and ammo travel with each shot
         localAttack->attackStrength = attackStrength;
         localAttack->rangedWeaponId = mwmp::netId(weapon.getCellRef().getRefId());
@@ -276,9 +312,11 @@ void mwmp::CombatSync::resetAttack(Attack* attack)
     attack->success = false;
     attack->knockdown = false;
     attack->block = false;
+    attack->damage = 0.f;
     attack->applyWeaponEnchantment = false;
     attack->applyAmmoEnchantment = false;
     attack->hitPosition.pos[0] = attack->hitPosition.pos[1] = attack->hitPosition.pos[2] = 0;
+    attack->target.isPlayer = false;
     attack->target.guid = RakNet::RakNetGUID();
     attack->target.refId.clear();
     attack->target.refNum = 0;
@@ -312,6 +350,76 @@ bool mwmp::CombatSync::isTeamMember(const MWWorld::Ptr& playerChecked, const MWW
     }
 
     return isTeamMember;
+}
+
+namespace
+{
+    bool isAnyPlayer(const MWWorld::Ptr& ptr)
+    {
+        return !ptr.isEmpty() && (ptr == MWMechanics::getPlayer() || mwmp::PlayerRegistry::isDedicatedPlayer(ptr));
+    }
+
+    bool areAllied(const MWWorld::Ptr& player, const MWWorld::Ptr& other)
+    {
+        return mwmp::CombatSync::isTeamMember(player, other) || mwmp::CombatSync::isTeamMember(other, player);
+    }
+
+    void makePeace(const MWWorld::Ptr& player, const MWWorld::Ptr& other)
+    {
+        std::set<MWWorld::Ptr> followers;
+        MWBase::Environment::get().getMechanicsManager()->getActorsFollowing(player, followers);
+        std::set<MWWorld::Ptr> others;
+        MWBase::Environment::get().getMechanicsManager()->getActorsFollowing(other, others);
+        others.insert(other);
+        const std::vector<MWWorld::Ptr> targets(others.begin(), others.end());
+
+        followers.insert(player);
+        for (const MWWorld::Ptr& actor : followers)
+        {
+            MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+            const bool wasInCombat = stats.getAiSequence().isInCombat();
+            stats.getAiSequence().stopCombat(targets);
+            // The copies do not always know whom the actor follows: the authority tells them that its fight is over
+            if (wasInCombat && !stats.getAiSequence().isInCombat()
+                && mwmp::Main::get().getCellController()->isLocalActor(actor))
+                mwmp::AiSync::sendStopCombat(actor, true);
+            const ESM::RefNum hit = stats.getHitAttemptActor();
+            for (const MWWorld::Ptr& target : targets)
+                if (hit.isSet() && target.getCellRef().getRefNum() == hit)
+                    stats.setHitAttemptActor({});
+        }
+    }
+}
+
+void mwmp::CombatSync::forgetHitsBetweenAllies()
+{
+    if (!mwmp::Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    std::vector<MWWorld::Ptr> players{ MWMechanics::getPlayer() };
+    for (const auto& [guid, dedicated] : PlayerRegistry::getPlayers())
+        if (dedicated != nullptr && !dedicated->getPtr().isEmpty() && dedicated->getPtr().isInCell())
+            players.push_back(dedicated->getPtr());
+
+    for (const MWWorld::Ptr& player : players)
+        for (const MWWorld::Ptr& other : players)
+            if (player != other && areAllied(player, other))
+                makePeace(player, other);
+}
+
+bool mwmp::CombatSync::isForgivenHit(const MWWorld::Ptr& actor, const MWWorld::Ptr& ally, const MWWorld::Ptr& target)
+{
+    if (!isAnyPlayer(ally) || !isAnyPlayer(target))
+        return false;
+    if (areAllied(ally, target))
+        return true;
+    for (const auto& package : actor.getClass().getCreatureStats(actor).getAiSequence())
+    {
+        if (!package->sideWithTarget())
+            continue;
+        const MWWorld::Ptr master = package->getTarget();
+        return isAnyPlayer(master) && (master == target || areAllied(master, target));
+    }
+    return false;
 }
 
 bool mwmp::CombatSync::isPvpBlocked(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim)

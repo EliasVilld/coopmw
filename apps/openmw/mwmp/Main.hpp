@@ -45,6 +45,7 @@ namespace mwmp
 
         // Deferred connect: called by in-game server browser after init()
         static bool connectTo(const std::string &host, unsigned short port, const std::string &password = ""); // typed in the browser, empty: the configured one
+        static bool hasServerPassword(); // one configured (command line or settings)
         // Character sign-in of the next connectTo (name, create or resume, password hashed at once)
         static void setSignIn(const std::string &name, uint8_t intent, const std::string &password);
         static void setSignInHash(const std::string &name, uint8_t intent, const std::string &hash);

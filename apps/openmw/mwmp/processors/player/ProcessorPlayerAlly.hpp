@@ -2,6 +2,7 @@
 #define OPENMW_PROCESSORPLAYERALLY_HPP
 
 #include "../PlayerProcessor.hpp"
+#include "apps/openmw/mwmp/CombatSync.hpp"
 #include "apps/openmw/mwmp/Main.hpp"
 #include "apps/openmw/mwmp/LocalPlayer.hpp"
 
@@ -54,6 +55,8 @@ namespace mwmp
                     }
                 }
             }
+
+            CombatSync::forgetHitsBetweenAllies();
         }
     };
 }

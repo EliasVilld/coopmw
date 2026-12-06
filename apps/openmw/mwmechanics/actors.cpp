@@ -687,7 +687,8 @@ namespace MWMechanics
                 continue;
 
             ESM::RefNum allyHitNum = ally.getClass().getCreatureStats(ally).getHitAttemptActor();
-            if (allyHitNum.isSet() && actor2.getCellRef().getRefNum() == allyHitNum)
+            if (allyHitNum.isSet() && actor2.getCellRef().getRefNum() == allyHitNum
+                && !mwmp::CombatSync::isForgivenHit(actor1, ally, actor2)) // tes3mp change (coop 0.52)
             {
                 mechanicsManager->startCombat(actor1, actor2, &cachedAllies.getActorsSidingWith(actor2));
                 // Also set the same hit attempt actor. Otherwise, if fighting the player, they may stop combat

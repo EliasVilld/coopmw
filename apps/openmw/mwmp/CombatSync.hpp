@@ -56,6 +56,9 @@ namespace mwmp
         // replaced by the received ones. ammo is empty for a thrown weapon
         void updateRangedAttack(const MWWorld::Ptr& actor, const MWWorld::Ptr& weapon, const MWWorld::Ptr& ammo,
             float& attackStrength, osg::Vec3f& launchPos, osg::Quat& orient);
+        // A projectile of attacker lands, on an actor or not: its attack, when simulated here, starts again as a ranged
+        // hit without the target and damage of the previous one. nullptr for an attacker that is not simulated here
+        mwmp::Attack* beginProjectileHit(const MWWorld::Ptr& attacker);
 
         // A hit on an actor simulated by another client (remote player, or NPC
         // or creature whose cell authority is elsewhere) is not handled by its local copy. If the attacker is local,
@@ -78,6 +81,13 @@ namespace mwmp
         //       team, because it should technically be possible to be allied to someone
         //       who isn't mutually allied to you
         bool isTeamMember(const MWWorld::Ptr& playerChecked, const MWWorld::Ptr& playerWithTeam);
+
+        // Forgets the hits exchanged by players who are now allied, and stops the fights of their followers (summons,
+        // companions) against the other one's side: only a hit received after the alliance can start a fight
+        void forgetHitsBetweenAllies();
+        // Whether the hit that ally (siding with actor) exchanged with target must not make actor attack target: both
+        // are players, and target is allied to ally, or is the player actor follows or one of that player's allies
+        bool isForgivenHit(const MWWorld::Ptr& actor, const MWWorld::Ptr& ally, const MWWorld::Ptr& target);
 
         // Attack or harmful spell of a player on another forbidden by the server's settings (PvP, PvP between
         // allies). Settings absent: allowed, as in TES3MP 0.8.1

@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include <components/misc/resourcehelpers.hpp>
 #include <boost/algorithm/clamp.hpp>
 #include <components/esm/attr.hpp>
@@ -604,9 +606,9 @@ void DedicatedPlayer::die()
 void DedicatedPlayer::resurrect()
 {
     creatureStats.mDead = false;
-    if (creatureStats.mDynamic[0].mMod < 1)
-        creatureStats.mDynamic[0].mMod = 1;
-    creatureStats.mDynamic[0].mCurrent = creatureStats.mDynamic[0].mMod;
+    drawState = static_cast<char>(MWMechanics::DrawState::Nothing);
+    // Full base health until their own client sends it, as CreatureStats::resurrect
+    creatureStats.mDynamic[0].mCurrent = std::max(1.f, creatureStats.mDynamic[0].mBase);
 
     MWBase::Environment::get().getMechanicsManager()->resurrect(getPtr());
 

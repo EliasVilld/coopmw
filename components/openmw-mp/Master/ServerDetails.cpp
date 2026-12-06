@@ -85,7 +85,7 @@ namespace mwmp
         std::string out;
         writeField(out, cutUtf8(version, VERSION_MAX));
         writeField(out, std::to_string(protocol < 0 ? 0 : protocol));
-        writeField(out, cutUtf8(name, NAME_MAX));
+        writeField(out, cutUtf8(name, SERVER_NAME_MAX));
         writeField(out, cutUtf8(description, DESCRIPTION_MAX));
         writeField(out, cutUtf8(gameMode, GAME_MODE_MAX));
         writeField(out, std::to_string(maxPlayers < 0 ? 0 : maxPlayers));
@@ -123,7 +123,7 @@ namespace mwmp
         unsigned long passwordedValue = 0;
         unsigned long playerCount = 0;
         if (!reader.field(details.version, VERSION_MAX) || !reader.number(protocolValue, 0xFFFF)
-            || !reader.field(details.name, NAME_MAX) || !reader.field(details.description, DESCRIPTION_MAX)
+            || !reader.field(details.name, SERVER_NAME_MAX) || !reader.field(details.description, DESCRIPTION_MAX)
             || !reader.field(details.gameMode, GAME_MODE_MAX) || !reader.number(maxPlayersValue, 0xFFFF)
             || !reader.number(passwordedValue, 1) || !reader.number(playerCount, PLAYERS_MAX))
             return false;

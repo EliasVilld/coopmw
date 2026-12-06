@@ -6,11 +6,11 @@
 #include "apps/openmw/mwgui/windowmanagerimp.hpp"
 
 #include "../PlayerProcessor.hpp"
-#include "../Main.hpp"
-#include "../Networking.hpp"
-#include "../GameSettingsSync.hpp"
-#include "../LuaHooks.hpp"
-#include "../ClientSettings.hpp"
+#include "../../Main.hpp"
+#include "../../Networking.hpp"
+#include "../../GameSettingsSync.hpp"
+#include "../../LuaHooks.hpp"
+#include "../../ClientSettings.hpp"
 
 namespace mwmp
 {

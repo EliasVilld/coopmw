@@ -18,7 +18,7 @@ namespace mwmp
 {
     struct ServerDetails
     {
-        static constexpr std::size_t NAME_MAX = 200;
+        static constexpr std::size_t SERVER_NAME_MAX = 200;
         static constexpr std::size_t DESCRIPTION_MAX = 4000;
         static constexpr std::size_t VERSION_MAX = 32;
         static constexpr std::size_t GAME_MODE_MAX = 200;

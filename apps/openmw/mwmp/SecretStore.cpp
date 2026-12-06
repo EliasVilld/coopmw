@@ -1,5 +1,7 @@
 #include "SecretStore.hpp"
 
+#include <cstdint> // Base64.h needs it
+
 #include <Base64.h>
 
 #ifdef _WIN32

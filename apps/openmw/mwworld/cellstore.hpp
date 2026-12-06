@@ -234,7 +234,9 @@ namespace MWWorld
         }
 
         /* Start of tes3mp addition */
-        void clearMovesToCells();
+        /// Back to the state of a cell never loaded (cell reset by the server), at the same address. The other players
+        /// stay. @return the previous references, deleted (count 0) but still allocated
+        std::shared_ptr<void> reset();
         Ptr searchExact(unsigned int refNum, unsigned int mpNum, ESM::RefId refId = ESM::RefId(), bool actorsOnly = false);
         std::vector<LiveCellRefBase*>& getMergedRefs();
         CellRefList<ESM::NPC>* getNpcs();

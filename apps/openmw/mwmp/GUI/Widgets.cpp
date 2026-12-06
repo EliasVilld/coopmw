@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <ctime>
 
 #include <MyGUI_Button.h>
@@ -167,10 +168,14 @@ namespace mwmp::gui
             mGlowColour = MyGUI::Colour::parse(value);
         else if (key == "GlowAlpha")
             mGlowAlpha = std::clamp(MyGUI::utility::parseValue<float>(value), 0.f, 1.f);
-        else if (key == "GlowRadius")
-            mGlowRadius = std::clamp(MyGUI::utility::parseValue<int>(value), 0, 4);
-        else if (key == "ShadowOffset")
-            mShadowOffset = std::clamp(MyGUI::utility::parseValue<int>(value), 0, 4);
+        else if (key == "GlowSize")
+            mGlowSize = std::clamp(MyGUI::utility::parseValue<float>(value), 0.f, 0.25f);
+        else if (key == "ShadowSize")
+            mShadowSize = std::clamp(MyGUI::utility::parseValue<float>(value), 0.f, 0.25f);
+        else if (key == "ShadowAlpha")
+            mShadowAlpha = std::clamp(MyGUI::utility::parseValue<float>(value), 0.f, 1.f);
+        else if (key == "ShadowBlur")
+            mShadowBlur = std::clamp(MyGUI::utility::parseValue<float>(value), 0.f, 0.25f);
         else if (key == "FontScale")
             mFontScale = std::clamp(MyGUI::utility::parseValue<float>(value), 0.5f, 4.f);
         else if (key == "LineSpacing")
@@ -191,14 +196,38 @@ namespace mwmp::gui
         if (mText != nullptr)
             MyGUI::Gui::getInstance().destroyWidget(mText);
 
-        // every point within the radius but the centre, then the shadow
-        std::vector<std::pair<MyGUI::IntPoint, bool>> offsets;
-        for (int dy = -mGlowRadius; dy <= mGlowRadius; ++dy)
-            for (int dx = -mGlowRadius; dx <= mGlowRadius; ++dx)
-                if ((dx != 0 || dy != 0) && dx * dx + dy * dy <= mGlowRadius * mGlowRadius + mGlowRadius)
-                    offsets.emplace_back(MyGUI::IntPoint(dx, dy), false);
-        if (mShadowOffset > 0)
-            offsets.emplace_back(MyGUI::IntPoint(mShadowOffset, mShadowOffset), true);
+        // the shadow first (a disc of copies fading outwards, so that where they all overlap the shadow has its alpha),
+        // then every point within the glow's radius but the centre
+        struct Copy
+        {
+            MyGUI::IntPoint offset;
+            MyGUI::Colour colour;
+            float alpha;
+        };
+        std::vector<Copy> copies;
+        const int shadow = mShadowSize > 0.f ? std::max(1, pixels(mShadowSize)) : 0;
+        if (shadow > 0)
+        {
+            const int blur = pixels(mShadowBlur);
+            std::vector<std::pair<MyGUI::IntPoint, float>> disc; // offset, weight (1 at the centre, less outwards)
+            float total = 0.f;
+            for (int dy = -blur; dy <= blur; ++dy)
+                for (int dx = -blur; dx <= blur; ++dx)
+                    if (dx * dx + dy * dy <= blur * blur + blur)
+                    {
+                        const float weight = 1.f - std::sqrt(static_cast<float>(dx * dx + dy * dy)) / (blur + 1);
+                        disc.emplace_back(MyGUI::IntPoint(shadow + dx, shadow + dy), weight);
+                        total += weight;
+                    }
+            const float clear = 1.f - std::min(mShadowAlpha, 0.99f);
+            for (const auto& [offset, weight] : disc)
+                copies.push_back({ offset, MyGUI::Colour::Black, 1.f - std::pow(clear, weight / total) });
+        }
+        const int radius = pixels(mGlowSize);
+        for (int dy = -radius; dy <= radius; ++dy)
+            for (int dx = -radius; dx <= radius; ++dx)
+                if ((dx != 0 || dy != 0) && dx * dx + dy * dy <= radius * radius + radius)
+                    copies.push_back({ MyGUI::IntPoint(dx, dy), mGlowColour, mGlowAlpha });
 
         auto makeText = [this](const MyGUI::IntPoint& offset) {
             MyGUI::TextBox* text = createWidget<MyGUI::TextBox>("SandText",
@@ -211,15 +240,24 @@ namespace mwmp::gui
             text->setCaption(mCaptionText);
             return text;
         };
-        for (const auto& [offset, shadow] : offsets)
+        for (const Copy& item : copies)
         {
-            MyGUI::TextBox* copy = makeText(offset);
-            copy->setTextColour(shadow ? MyGUI::Colour::Black : mGlowColour);
-            copy->setAlpha(shadow ? std::min(1.f, mGlowAlpha + 0.25f) : mGlowAlpha);
+            MyGUI::TextBox* copy = makeText(item.offset);
+            copy->setTextColour(item.colour);
+            copy->setAlpha(item.alpha);
             mGlow.push_back(copy);
         }
         mText = makeText(MyGUI::IntPoint());
         paint();
+    }
+
+    int Tes3mpGlowButton::pixels(float fraction) const
+    {
+        int height = mFontHeight;
+        if (height <= 0)
+            if (MyGUI::IFont* font = MyGUI::FontManager::getInstance().getByName(mFont))
+                height = font->getDefaultHeight();
+        return static_cast<int>(std::lround(fraction * static_cast<float>(height)));
     }
 
     void Tes3mpGlowButton::paint()
@@ -248,11 +286,10 @@ namespace mwmp::gui
 
     void Tes3mpGlowButton::setFontHeight(int value)
     {
+        if (value == mFontHeight)
+            return;
         mFontHeight = value;
-        for (MyGUI::TextBox* copy : mGlow)
-            copy->setFontHeight(value);
-        if (mText != nullptr)
-            mText->setFontHeight(value);
+        build(); // the glow and the shadow follow the font height
     }
 
     MyGUI::IntSize Tes3mpGlowButton::getTextSize() const
@@ -297,21 +334,11 @@ namespace mwmp::gui
         paint();
     }
 
-    namespace
-    {
-        // The button an active one handed the key focus to (a navigation key); MyGUI gives no previous focus to the
-        // one that receives it
-        MyGUI::Widget* sHandedTo = nullptr;
-    }
-
+    // Key focus shown as the mouse's, as the game's image buttons do
     void Tes3mpGlowButton::onKeySetFocus(MyGUI::Widget* old)
     {
         Base::onKeySetFocus(old);
-        // keyboard or controller choice shown as the mouse's: lit when an active such button handed it the focus (a
-        // navigation key); a focus given back after a click on a greyed entry or beside the buttons, or set when the
-        // menu opens, stays unlit until a navigation key moves it
-        mKeyLit = sHandedTo == this;
-        sHandedTo = nullptr;
+        mKeyLit = true;
         paint();
     }
 
@@ -319,7 +346,6 @@ namespace mwmp::gui
     {
         Base::onKeyLostFocus(next);
         mKeyLit = false;
-        sHandedTo = next != nullptr && next->isType<Tes3mpGlowButton>() && getInheritedEnabled() ? next : nullptr;
         paint();
     }
 
@@ -731,6 +757,9 @@ namespace mwmp::gui
                         setToolTip(icon, cell.toolTip);
                         forwardMouse(icon);
                     }
+                }
+                if (!cell.icon.empty() || mColumns[c].reserveIcon)
+                {
                     x += ICON_SIZE + COLUMN_GAP / 2;
                     width -= ICON_SIZE + COLUMN_GAP / 2;
                 }
@@ -799,6 +828,13 @@ namespace mwmp::gui
     bool Tes3mpRowList::isCellCut(size_t row, size_t column) const
     {
         return row < mRowWidgets.size() && column < mRowWidgets[row].cut.size() && mRowWidgets[row].cut[column];
+    }
+
+    int Tes3mpRowList::getCellTextLeft(size_t row, size_t column) const
+    {
+        if (row >= mRowWidgets.size() || column >= mRowWidgets[row].cells.size())
+            return -1;
+        return mRowWidgets[row].cells[column]->getLeft();
     }
 
     int Tes3mpRowList::getSelectedIndex() const

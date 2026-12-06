@@ -998,6 +998,8 @@ logicHandler.ResetCell = function(pid, cellDescription)
 
     tes3mp.SendMessage(pid, "Resetting cell " .. cellDescription .. "\n")
 
+    local unloadCellAtEnd = false
+
     -- If the desired cell is not loaded, load it temporarily
     if LoadedCells[cellDescription] == nil then
         logicHandler.LoadCell(cellDescription)

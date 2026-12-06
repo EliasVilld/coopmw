@@ -20,6 +20,7 @@
 #include "../MasterQuery.hpp"
 #include "PromptDialog.hpp"
 #include "RequiredModsDialog.hpp"
+#include "ServerRules.hpp"
 #include "Widgets.hpp"
 
 namespace mwmp::gui
@@ -59,6 +60,7 @@ namespace mwmp::gui
         getWidget(mPlayers, "Players");
         getWidget(mPassword, "Password");
         getWidget(mModded, "Modded");
+        getWidget(mModLabel, "ModLabel");
         getWidget(mModList, "ModList");
         getWidget(mPlayerList, "PlayerList");
         getWidget(mRuleList, "RuleList");
@@ -69,13 +71,17 @@ namespace mwmp::gui
         mCloseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &ServerDetailsWindow::onCloseClicked);
         const MyGUI::IntCoord client = mMainWidget->getClientCoord();
         alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, { mCloseButton });
-        // the status beside Close, the mods list WIDGET_SPACING above them (the button's height follows the font)
+        // the status beside Close (the button's height follows the font)
         mStatus->setCoord(mStatus->getLeft(), mCloseButton->getTop(), mStatus->getWidth(), mCloseButton->getHeight());
-        mModList->setSize(mModList->getWidth(), mCloseButton->getTop() - WIDGET_SPACING - mModList->getTop());
+        mSectionsTop = mPlayerLabel->getTop();
+        mLabelToList = mPlayerList->getTop() - mPlayerLabel->getTop();
+        mListHeight = mPlayerList->getHeight();
+        mListsToMods = mModLabel->getTop() - mPlayerList->getBottom();
         mModList->eventCellButton += MyGUI::newDelegate(this, &ServerDetailsWindow::onModLinkClicked);
         setModRows(*mModList, {}, false);
         mConfirm = std::make_unique<PromptDialog>();
         mConfirm->setFrameOwner([this](float dt) { onFrame(dt); });
+        mLinks = std::make_unique<LinkRows>(mMainWidget, *mConfirm);
         if (MyGUI::Window* window = mMainWidget->castType<MyGUI::Window>(false))
             window->eventWindowChangeCoord += MyGUI::newDelegate(this, &ServerDetailsWindow::onWindowResized);
         mDefaultSize = mMainWidget->getSize();
@@ -103,16 +109,33 @@ namespace mwmp::gui
         placeLists();
     }
 
+    bool ServerDetailsWindow::clickLink(std::size_t index)
+    {
+        return mLinks->click(index);
+    }
+
     void ServerDetailsWindow::placeLists()
     {
+        const int inner = mPlayerList->getParent()->getWidth() - 2 * WINDOW_PADDING;
+        // the links under the server's lines, the lists under them
+        int top = mLinks->place(WINDOW_PADDING, mSectionsTop, inner);
+        if (top != mSectionsTop)
+            top += WIDGET_SPACING;
         // the client area less the margins on each side and the gap between the lists
-        const int width = mPlayerList->getParent()->getWidth() - 2 * WINDOW_PADDING - WIDGET_SPACING;
+        const int width = inner - WIDGET_SPACING;
         const int players = width * 2 / 5;
-        mPlayerList->setCoord(WINDOW_PADDING, mPlayerList->getTop(), players, mPlayerList->getHeight());
-        mPlayerLabel->setCoord(WINDOW_PADDING, mPlayerLabel->getTop(), players, mPlayerLabel->getHeight());
+        const int listTop = top + mLabelToList;
+        mPlayerLabel->setCoord(WINDOW_PADDING, top, players, mPlayerLabel->getHeight());
+        mPlayerList->setCoord(WINDOW_PADDING, listTop, players, mListHeight);
         const int rulesLeft = WINDOW_PADDING + players + WIDGET_SPACING;
-        mRuleList->setCoord(rulesLeft, mRuleList->getTop(), width - players, mRuleList->getHeight());
-        mRuleLabel->setCoord(rulesLeft, mRuleLabel->getTop(), width - players, mRuleLabel->getHeight());
+        mRuleLabel->setCoord(rulesLeft, top, width - players, mRuleLabel->getHeight());
+        mRuleList->setCoord(rulesLeft, listTop, width - players, mListHeight);
+        // the mods down to WIDGET_SPACING above the bottom row
+        const int modsTop = mPlayerList->getBottom() + mListsToMods;
+        mModLabel->setCoord(WINDOW_PADDING, modsTop, inner, mModLabel->getHeight());
+        const int modListTop = modsTop + mLabelToList;
+        mModList->setCoord(WINDOW_PADDING, modListTop, inner,
+            std::max(0, mCloseButton->getTop() - WIDGET_SPACING - modListTop));
     }
 
     void ServerDetailsWindow::open(
@@ -166,8 +189,10 @@ namespace mwmp::gui
     void ServerDetailsWindow::show(const ServerDetails& details, int playerCount, bool modsKnown)
     {
         mName->setCaption(MyGUI::TextIterator::toTagsString(details.name));
+        // the description and the web addresses leave the rules
+        const SortedServerRules sorted = sortServerRules(details.rules);
         // text as written by the server (no MyGUI colour tags)
-        mDescription->setOnlyText(details.description);
+        mDescription->setOnlyText(details.description.empty() ? sorted.description : details.description);
         mDescription->setVScrollPosition(0);
         mAddress->setCaption(mAddr);
         std::string version = details.version.empty() ? tr("Unknown") : "TES3MP " + details.version;
@@ -181,14 +206,19 @@ namespace mwmp::gui
         for (const std::string& player : details.players)
             mPlayerList->addItem(MyGUI::TextIterator::toTagsString(player));
         mRuleList->removeAllItems();
-        for (const auto& rule : details.rules)
+        for (const auto& rule : sorted.rules)
             mRuleList->addItem(MyGUI::TextIterator::toTagsString(rule.first + ": " + rule.second));
-        mModded->setCaption(modsKnown ? moddedText(details.mods.size()) : tr("Unknown"));
-        mMods = modsKnown ? details.mods : std::vector<ServerDetails::Mod>();
+        mLinks->setLinks(sorted.links);
+        // a server without our required mods (TES3MP 0.8.1): its content files, from the server list
+        const bool contentFiles = !modsKnown && !details.mods.empty();
+        mModLabel->setCaption(MyGUI::TextIterator::toTagsString(tr(contentFiles ? "DetailsContentFiles" : "DetailsMods")));
+        mModded->setCaption(modsKnown || contentFiles ? moddedText(details.mods.size()) : tr("Unknown"));
+        mMods = modsKnown || contentFiles ? details.mods : std::vector<ServerDetails::Mod>();
         std::vector<ModRow> rows;
         for (const ServerDetails::Mod& mod : mMods)
             rows.push_back({ mod.name, mod.version, std::string(), mod.link });
         setModRows(*mModList, rows, false);
+        placeLists();
     }
 
     void ServerDetailsWindow::close()
@@ -281,6 +311,10 @@ namespace mwmp::gui
         const int both = mPlayerList->getWidth() + mRuleList->getWidth();
         out << " detailsratio=" << (both > 0 ? mPlayerList->getWidth() * 100 / both : 0) << " detailsfit="
             << (mRuleList->getRight() == mRuleList->getParent()->getWidth() - 8 ? 1 : 0);
+        // the mods' title, the links, the lists under the links and the mods list over the bottom row
+        out << " detailsmodlabel=\"" << mModLabel->getCaption().asUTF8() << "\" detailslinks=" << mLinks->describe()
+            << " detailslinksclear=" << (mLinks->bottom() <= mPlayerLabel->getTop() ? 1 : 0)
+            << " detailsmodsclear=" << (mModList->getBottom() <= mCloseButton->getTop() ? 1 : 0);
         return out.str();
     }
 }

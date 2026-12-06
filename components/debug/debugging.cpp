@@ -118,8 +118,8 @@ namespace Debug
                 std::string_view msg{ str, static_cast<size_t>(size) };
 
                 // Skip debug level marker
-                Level level = All;
-                if (Log::sWriteLevel)
+                Level level = mAtLineStart ? All : mLineLevel; // tes3mp change (coop 0.52): a line's next pieces keep its level
+                if (Log::sWriteLevel && mAtLineStart) // tes3mp change (coop 0.52): only a line's first piece has the marker
                 {
                     level = getLevelMarker(msg[0]);
                     msg = msg.substr(1);
@@ -152,13 +152,16 @@ namespace Debug
                     size_t lineSize = 1;
                     while (lineSize < msg.size() && msg[lineSize - 1] != '\n')
                         lineSize++;
-                    writeImpl(prefix, prefixSize, level);
+                    const std::size_t stampSize = mAtLineStart ? prefixSize : 0; // tes3mp change (coop 0.52): one time stamp per line
+                    writeImpl(prefix, stampSize, level);
                     writeImpl(msg.data(), lineSize, level);
                     if (logListener)
                         logListener(
-                            level, std::string_view(prefix, prefixSize), std::string_view(msg.data(), lineSize));
+                            level, std::string_view(prefix, stampSize), std::string_view(msg.data(), lineSize));
+                    mAtLineStart = msg[lineSize - 1] == '\n'; // tes3mp change (coop 0.52): a long line comes in pieces
                     msg = msg.substr(lineSize);
                 }
+                mLineLevel = level; // tes3mp change (coop 0.52)
 
                 return size;
             }
@@ -166,6 +169,11 @@ namespace Debug
             virtual ~DebugOutputBase() = default;
 
         protected:
+            // tes3mp change (coop 0.52): a message longer than the stream's buffer is written in several pieces; only
+            // the first one starts a line (its level marker, its time stamp)
+            bool mAtLineStart = true;
+            Level mLineLevel = All;
+
             static Level getLevelMarker(char marker)
             {
                 if (0 <= marker && static_cast<unsigned>(marker) < static_cast<unsigned>(All))

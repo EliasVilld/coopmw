@@ -24,6 +24,7 @@
 #include "PromptDialog.hpp"
 #include "RequiredModsDialog.hpp"
 #include "ServerDetailsWindow.hpp"
+#include "ServerRules.hpp"
 #include <components/openmw-mp/Master/MasterData.hpp>
 
 namespace mwmp::gui
@@ -104,6 +105,11 @@ namespace mwmp::gui
         void setShowIncompatible(bool show);
         void selectTab(Tab tab);
         bool selectServer(const std::string& addr);
+        // A server added to the list as the master server gives it, without asking anyone (test hooks)
+        void addTestServer(const ServerEntry& entry);
+        // Same path as the button of the card's link at this place; the question it asks (test hooks)
+        bool clickCardLink(size_t index);
+        gui::PromptDialog& getLinkDialog() { return *mLinkDialog; }
         // Sort by column; "default" = favourites, players, ping; kept in mwnet-browser.cfg
         bool setSort(const std::string& column, bool ascending);
         bool pingNow(); // ping refresh started at once (automation); false when none runs (no server, or a query)
@@ -202,6 +208,8 @@ namespace mwmp::gui
         std::string mError; // last refusal or failure, shown until the next refresh or connection
         // Small modal window over the browser: the server password (masked, OK / Cancel) or a connection error (OK)
         std::unique_ptr<gui::PromptDialog> mConnectDialog;
+        std::unique_ptr<gui::PromptDialog> mLinkDialog; // before a link of the card is opened
+        std::unique_ptr<gui::LinkRows> mCardLinks; // the server's rules giving a web address
         std::unique_ptr<gui::CharacterDialog> mCharacterDialog;
         // with newCharacter, Create only (no list of the known characters)
         void askCharacter(const std::string& addr, const std::string& password, const std::string& name = "",

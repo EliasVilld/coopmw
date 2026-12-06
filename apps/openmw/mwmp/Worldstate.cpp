@@ -489,25 +489,22 @@ void Worldstate::resetCells(std::vector<ESM::Cell>* cells)
     bool haveUnloadedActiveCells = false;
     ESM::Cell playerCell = world->getPlayerPtr().getCell()->getCell()->getEsm3();
     ESM::Position playerPos = world->getPlayerPtr().getRefData().getPosition();
-    std::vector<RakNet::RakNetGUID> playersInCell;
+    // Players moved out of the cells unloaded here, with the cell to bring them back to
+    std::vector<std::pair<DedicatedPlayer*, ESM::Cell>> heldPlayers;
 
-    for (auto cell : *cells)
+    for (const ESM::Cell& cell : *cells)
     {
         if (!haveUnloadedActiveCells)
         {
             if (world->isCellActive(cell))
             {
-                playersInCell = mwmp::PlayerRegistry::getPlayersInCell(cell);
-
-                // If there are any DedicatedPlayers in this cell, also move them to the temporary holding interior cell
-                if (!playersInCell.empty())
+                // If there are any DedicatedPlayers in this cell, also move them to a temporary holding cell
+                for (RakNet::RakNetGUID otherGuid : mwmp::PlayerRegistry::getPlayersInCell(cell))
                 {
-                    for (RakNet::RakNetGUID otherGuid : playersInCell)
-                    {
-                        DedicatedPlayer* dedicatedPlayer = mwmp::PlayerRegistry::getPlayer(otherGuid);
-                        dedicatedPlayer->cell = ESM::Cell{};
-                        dedicatedPlayer->setCell();
-                    }
+                    DedicatedPlayer* dedicatedPlayer = mwmp::PlayerRegistry::getPlayer(otherGuid);
+                    heldPlayers.emplace_back(dedicatedPlayer, dedicatedPlayer->cell);
+                    dedicatedPlayer->cell = ESM::Cell{};
+                    dedicatedPlayer->setCell();
                 }
 
                 // Change to temporary holding interior cell
@@ -521,13 +518,12 @@ void Worldstate::resetCells(std::vector<ESM::Cell>* cells)
         }
 
         world->clearCellStore(cell);
+    }
 
-        for (RakNet::RakNetGUID otherGuid : playersInCell)
-        {
-            DedicatedPlayer* dedicatedPlayer = mwmp::PlayerRegistry::getPlayer(otherGuid);
-            dedicatedPlayer->cell = cell;
-            dedicatedPlayer->setCell();
-        }
+    for (const auto& [dedicatedPlayer, cell] : heldPlayers)
+    {
+        dedicatedPlayer->cell = cell;
+        dedicatedPlayer->setCell();
     }
 
     // Move the player from their temporary holding cell to their previous cell

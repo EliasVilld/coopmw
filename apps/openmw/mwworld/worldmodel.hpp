@@ -1,8 +1,10 @@
 #ifndef GAME_MWWORLD_WORLDMODEL_H
 #define GAME_MWWORLD_WORLDMODEL_H
 
+#include <chrono>
 #include <list>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -117,6 +119,8 @@ namespace MWWorld
         mutable std::unordered_map<ESM::RefId, CellStore> mCells;
         mutable std::map<std::string, CellStore*, Misc::StringUtils::CiComp> mInteriors;
         mutable std::map<ESM::ExteriorCellLocation, CellStore*> mExteriors;
+        /* tes3mp addition: references of the cells reset lately, see clearCellStore */
+        std::vector<std::pair<std::chrono::steady_clock::time_point, std::shared_ptr<void>>> mRetiredContents;
         ESM::Cell mDraftCell;
         std::vector<std::pair<ESM::RefId, CellStore*>> mIdCache;
         std::size_t mIdCacheIndex = 0;

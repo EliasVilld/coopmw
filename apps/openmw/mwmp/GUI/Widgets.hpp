@@ -82,9 +82,12 @@ namespace mwmp::gui
 
     // Text button drawn as the game's menu images: the caption in a colour per state (normal, hover or key focus,
     // pressed) over a glow, dark copies of the caption around the letters. Its look is in its skin's properties:
-    // CaptionFont, ColourNormal, ColourOver, ColourPressed, ColourDisabled, GlowColour, GlowAlpha (of each copy), GlowRadius (pixels),
-    // ShadowOffset (a darker copy down and right, 0: none), FontScale (of the interface's font height) and
-    // LineSpacing (line height to font height, for the one who stacks such buttons).
+    // CaptionFont, ColourNormal, ColourOver, ColourPressed, ColourDisabled, GlowColour, GlowAlpha (of each copy),
+    // GlowSize (glow radius as a fraction of the font height), ShadowSize (drop shadow down and right, as a fraction of
+    // the font height, 0: none), ShadowAlpha (at its core), ShadowBlur (radius of its fading edge, as a fraction of the
+    // font height),
+    // FontScale (of the interface's font height) and LineSpacing (line height to font height, for the one who stacks
+    // such buttons). Sizes follow the font, so the look holds at any resolution.
     class Tes3mpGlowButton : public MyGUI::Button
     {
         MYGUI_RTTI_DERIVED(Tes3mpGlowButton)
@@ -98,8 +101,7 @@ namespace mwmp::gui
         float getLineSpacing() const { return mLineSpacing; }
         const std::string& getCaptionFont() const { return mFont; }
         void setCaptionFont(const std::string& font);
-        // Drawn in its hover colour: the mouse over it, or the key focus moved onto it from another such button (a
-        // focus given back after a click elsewhere is not shown)
+        // Drawn in its hover colour: the mouse over it, or the key focus
         bool isLit() const { return mHover || mKeyLit; }
 
     protected:
@@ -115,6 +117,7 @@ namespace mwmp::gui
 
     private:
         void build(); // the glow's copies, then the caption over them (drawn in creation order)
+        int pixels(float fraction) const; // a fraction of the font height, in pixels
         void paint();
 
         MyGUI::UString mCaptionText;
@@ -127,8 +130,10 @@ namespace mwmp::gui
         MyGUI::Colour mDisabled { MyGUI::Colour::White };
         MyGUI::Colour mGlowColour { MyGUI::Colour::Black };
         float mGlowAlpha { 0.5f };
-        int mGlowRadius { 1 };
-        int mShadowOffset { 0 };
+        float mGlowSize { 0.f };
+        float mShadowSize { 0.f };
+        float mShadowAlpha { 0.75f };
+        float mShadowBlur { 0.f };
         float mFontScale { 1.f };
         float mLineSpacing { 1.5f };
         int mFontHeight { 0 };
@@ -195,6 +200,7 @@ namespace mwmp::gui
             MyGUI::Align align = MyGUI::Align::Left;        // text of the header and the cells
             bool firstAscending = true;                     // direction of the first click on the header
             bool sortable = true;
+            bool reserveIcon = false; // a cell without icon keeps its room: texts aligned with or without one
         };
 
         struct Cell
@@ -259,6 +265,8 @@ namespace mwmp::gui
         int getRowsInset() const;
         // A cell shown cut with "..." (row as shown), for the test client
         bool isCellCut(size_t row, size_t column) const;
+        // Left of a cell's text in its row (row as shown, -1: none), for the test client
+        int getCellTextLeft(size_t row, size_t column) const;
 
         // Columns and rows laid out again when the width changes
         void setSize(const MyGUI::IntSize& size) override;

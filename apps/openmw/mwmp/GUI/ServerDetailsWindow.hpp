@@ -19,6 +19,7 @@
 
 namespace mwmp::gui
 {
+    class LinkRows;
     class PromptDialog;
     class Tes3mpRowList;
 
@@ -65,6 +66,8 @@ namespace mwmp::gui
         // The mods list (sort, headers, Link buttons) and the question asked by a Link button (test hooks)
         Tes3mpRowList& getModList() { return *mModList; }
         PromptDialog& getConfirmDialog() { return *mConfirm; }
+        // Same path as a click on the button of a link (test hook); false when there is no such link shown
+        bool clickLink(std::size_t index);
 
     private:
         MyGUI::TextBox* mName;
@@ -75,7 +78,9 @@ namespace mwmp::gui
         MyGUI::TextBox* mPlayers;
         MyGUI::TextBox* mPassword;
         MyGUI::TextBox* mModded;
+        MyGUI::TextBox* mModLabel;
         Tes3mpRowList* mModList;
+        std::unique_ptr<LinkRows> mLinks; // the rules giving a web address, above the players and rules lists
         std::unique_ptr<PromptDialog> mConfirm;
         std::vector<ServerDetails::Mod> mMods; // as given by the server, in the order of the list's keys
         MyGUI::ListBox* mPlayerList;
@@ -89,15 +94,23 @@ namespace mwmp::gui
         std::string mAddr;
         int mPlayerCount { 0 };
         MyGUI::IntSize mDefaultSize; // of the layout, cut to the screen at each opening
+        // vertical places of the layout: the lists' labels, label to list, lists' height, lists to mods label
+        int mSectionsTop { 0 };
+        int mLabelToList { 0 };
+        int mListHeight { 0 };
+        int mListsToMods { 0 };
         std::shared_ptr<ServerDetailsQuery> mQuery;
         std::function<void(float)> mFrameOwner;
 
-        // modsKnown: the server gave its required mods (the server list does not)
+        // modsKnown: the server gave its required mods (the server list does not: the content files of a TES3MP 0.8.1
+        // server stand for them)
         void show(const ServerDetails& details, int playerCount, bool modsKnown);
         void onModLinkClicked(Tes3mpRowList* sender, const std::string& rowKey, const std::string& columnKey);
         void onCloseClicked(MyGUI::Widget* sender);
         void onWindowResized(MyGUI::Window* sender);
-        void placeLists(); // players two fifths of the width, rules three fifths, at any window size
+        // links, then players two fifths of the width and rules three fifths, then the mods down to the bottom row, at
+        // any window size
+        void placeLists();
     };
 }
 

@@ -27,6 +27,9 @@
     \
     {"DoesFilePathExist",               ServerFunctions::DoesFilePathExist},\
     {"GetCaseInsensitiveFilename",      ServerFunctions::GetCaseInsensitiveFilename},\
+    {"GetFolderFileCount",              ServerFunctions::GetFolderFileCount},\
+    {"GetFolderFileName",               ServerFunctions::GetFolderFileName},\
+    {"RenameFilePath",                  ServerFunctions::RenameFilePath},\
     {"GetDataPath",                     ServerFunctions::GetDataPath},\
     {"GetMillisecondsSinceServerStart", ServerFunctions::GetMillisecondsSinceServerStart},\
     {"GetOperatingSystemType",          ServerFunctions::GetOperatingSystemType},\
@@ -198,6 +201,32 @@ public:
     * \return The filename that matches.
     */
     static const char *GetCaseInsensitiveFilename(const char *folderPath, const char *filename) noexcept;
+
+    /**
+    * \brief List the regular files of a folder, sorted by name, and keep the list for GetFolderFileName().
+    *
+    * Paths and names are UTF-8 on every platform.
+    *
+    * \return The number of files listed (0 if the folder does not exist).
+    */
+    static unsigned int GetFolderFileCount(const char *folderPath) noexcept;
+
+    /**
+    * \brief Get a filename from the list made by the last call of GetFolderFileCount().
+    *
+    * \param index The index of the file, from 0.
+    * \return The filename, or an empty string if the index is out of range.
+    */
+    static const char *GetFolderFileName(unsigned int index) noexcept;
+
+    /**
+    * \brief Rename or move a file. Paths are UTF-8 on every platform.
+    *
+    * A change of case only is allowed on case insensitive filesystems.
+    *
+    * \return Whether the file was renamed.
+    */
+    static bool RenameFilePath(const char *fromPath, const char *toPath) noexcept;
 
     /**
     * \brief Get the path of the server's data folder.
@@ -411,7 +440,7 @@ public:
     static void AddRequiredModHash(const char *checksumString) noexcept;
 
     /**
-     * riefSet the version shown to players for the last required mod added (any text, empty: none).
+     * \brief Set the version shown to players for the last required mod added (any text, empty: none).
      */
     static void SetRequiredModVersion(const char *version) noexcept;
 

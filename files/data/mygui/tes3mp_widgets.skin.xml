@@ -14,7 +14,8 @@
 
     <!-- Main menu button: Tes3mpGlowButton. Gold letters of the game's font over a dark brown glow, as the game's menu
          images; lighter on hover or key focus, darker when pressed. FontScale: of the interface's font height;
-         LineSpacing: line height to font height (the main menu stacks them). A mod changes the look here. -->
+         LineSpacing: line height to font height (the main menu stacks them). GlowSize and ShadowSize: fractions of the
+         font height; ShadowBlur: the shadow's fading edge, a fraction of the font height. A mod changes the look here. -->
     <Resource type="ResourceSkin" name="Tes3mp_MenuButton" size="16 16">
         <Property key="NeedKey" value="true"/>
         <Property key="CaptionFont" value="Default"/>
@@ -24,8 +25,10 @@
         <Property key="ColourDisabled" value="#7D735F"/>
         <Property key="GlowColour" value="#2D1808"/>
         <Property key="GlowAlpha" value="0.55"/>
-        <Property key="GlowRadius" value="1"/>
-        <Property key="ShadowOffset" value="1"/>
+        <Property key="GlowSize" value="0.06"/>
+        <Property key="ShadowSize" value="0.09"/>
+        <Property key="ShadowAlpha" value="0.85"/>
+        <Property key="ShadowBlur" value="0.08"/>
         <Property key="FontScale" value="1.5"/>
         <Property key="LineSpacing" value="1.5"/>
     </Resource>

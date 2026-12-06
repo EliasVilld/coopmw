@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <new>
 
 /*
     Start of tes3mp addition
@@ -13,6 +14,7 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/CellController.hpp"
+#include "../mwmp/PlayerRegistry.hpp"
 /* End of tes3mp addition */
 
 #include <components/debug/debuglog.hpp>
@@ -577,29 +579,80 @@ namespace MWWorld
     /*
         Start of tes3mp addition
 
-        Make it possible to clear the moves to other cells tracked for objects, allowing for
+        Make it possible to reset a cell to its original state, allowing for
         on-the-fly cell resets that don't cause crashes
     */
-    void CellStore::clearMovesToCells()
+    std::shared_ptr<void> CellStore::reset()
     {
         MWBase::World* world = MWBase::Environment::get().getWorld();
+        WorldModel* worldModel = MWBase::Environment::get().getWorldModel();
+        const auto isPlayer = [](const LiveCellRefBase& ref) {
+            return mwmp::PlayerRegistry::isDedicatedPlayerRecord(ref.mRef.getRefId());
+        };
 
-        for (auto &reference : mMovedHere)
+        // Visitors go back to their own cell, and this cell's own references that left it disappear from where they
+        // are (copies of the maps: both loops change them)
+        for (const auto& [ref, home] : MovedRefTracker(mMovedHere))
         {
-            MWWorld::CellStore *otherCell = reference.second;
-
-            otherCell->mMovedToAnotherCell.erase(reference.first);
+            if (!isPlayer(*ref))
+                world->moveObject(Ptr(ref, this), home, ref->mRef.getPosition().asVec3());
+        }
+        for (const auto& [ref, current] : MovedRefTracker(mMovedToAnotherCell))
+        {
+            if (isPlayer(*ref))
+                continue;
+            world->deleteObject(Ptr(ref, current));
+            current->mMovedHere.erase(ref);
+            current->requestMergedRefsUpdate();
+            mMovedToAnotherCell.erase(ref);
         }
 
-        for (auto &reference : mMovedToAnotherCell)
-        {
-            MWWorld::CellStore *otherCell = reference.second;
-            
-            otherCell->mMovedHere.erase(reference.first);
-        }
+        std::shared_ptr<CellStoreImp> retired = std::move(mCellStoreImp);
+        MovedRefTracker playersHere = std::move(mMovedHere);
+        MovedRefTracker playersElsewhere = std::move(mMovedToAnotherCell);
+        MWWorld::Cell description = mCellVariant;
+        const ESMStore& esmStore = mStore;
+        ESM::ReadersCache& readers = mReaders;
+        this->~CellStore();
+        CellStore* store = new (this) CellStore(std::move(description), esmStore, readers);
+        store->mMovedHere = std::move(playersHere);
+        store->mMovedToAnotherCell = std::move(playersElsewhere);
+        bool hasPlayers = !store->mMovedHere.empty() || !store->mMovedToAnotherCell.empty();
 
-        mMovedHere.clear();
-        mMovedToAnotherCell.clear();
+        Misc::tupleForEach(retired->mRefLists, [&](auto& refList) {
+            using List = std::decay_t<decltype(refList)>;
+            auto& newList = std::get<List>(store->mCellStoreImp->mRefLists).mList;
+            for (auto it = refList.mList.begin(); it != refList.mList.end();)
+            {
+                const auto current = it++;
+                if (isPlayer(*current))
+                {
+                    newList.splice(newList.end(), refList.mList, current);
+                    hasPlayers = true;
+                    continue;
+                }
+                using Record = std::remove_cvref_t<decltype(*current->mBase)>;
+                if constexpr (std::is_same_v<Record, ESM::Container> || std::is_same_v<Record, ESM::Creature>
+                    || std::is_same_v<Record, ESM::NPC>)
+                {
+                    if (current->mData.getCustomData() != nullptr)
+                    {
+                        const Ptr ptr(&*current, store);
+                        for (const Ptr& item : ptr.getClass().getContainerStore(ptr))
+                            worldModel->deregisterLiveCellRef(*item.getBase());
+                    }
+                }
+                worldModel->deregisterLiveCellRef(*current);
+                current->mData.setLuaScripts(nullptr);
+                // What still points to it (dialogue, container or trade window...) sees it as gone
+                current->mRef.setCount(0);
+            }
+        });
+
+        // A player can only be moved out of a loaded cell
+        if (hasPlayers)
+            store->load();
+        return retired;
     }
     /* End of tes3mp addition */
 

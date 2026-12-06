@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cassert>
-#include <new>
 #include <optional>
 #include <stdexcept>
 
@@ -166,6 +165,7 @@ void MWWorld::WorldModel::clear()
     mInteriors.clear();
     mExteriors.clear();
     mCells.clear();
+    mRetiredContents.clear(); // tes3mp addition
     std::fill(mIdCache.begin(), mIdCache.end(), std::make_pair(ESM::RefId(), (MWWorld::CellStore*)nullptr));
     mIdCacheIndex = 0;
 }
@@ -190,11 +190,12 @@ void MWWorld::WorldModel::clearCellStore(const ESM::Cell& cell)
     }
     // Reset in place: the CellStore keeps its address, so the pointers held elsewhere stay valid (Lua cell
     // objects, the player's Mark, mIdCache, mInteriors/mExteriors) while its content is dropped, as for a cell never
-    // loaded. The references of the old store deregister themselves from mPtrRegistry (~LiveCellRefBase).
-    // Its own cell description is reused (the one received with the reset only names the cell).
-    Cell cellDescription = *store->getCell();
-    store->~CellStore();
-    new (store) CellStore(std::move(cellDescription), mStore, mReaders);
+    // loaded. Its own cell description is reused (the one received with the reset only names the cell).
+    // The old references are freed later: an open window (dialogue, trade, console...) may still point to one of them,
+    // and closes itself once it sees that its reference is deleted.
+    const auto now = std::chrono::steady_clock::now();
+    std::erase_if(mRetiredContents, [&](const auto& v) { return now - v.first > std::chrono::minutes(10); });
+    mRetiredContents.emplace_back(now, store->reset());
 }
 /* End of tes3mp addition */
 

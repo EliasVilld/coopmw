@@ -135,7 +135,7 @@ else()
     add_openmw_dir (mwmp ClientExtensionNone)
 endif()
 
-add_openmw_dir (mwmp/GUI ChatWindow PromptDialog RequiredModsDialog CharacterDialog PlayerMarkerCollection ListDialog ServerDetailsWindow MainMenuButtons MyCharactersWindow
+add_openmw_dir (mwmp/GUI ChatWindow PromptDialog RequiredModsDialog CharacterDialog PlayerMarkerCollection ListDialog ServerDetailsWindow ServerRules MainMenuButtons MyCharactersWindow
     ServerBrowserWindow Widgets MultiplayerSettingsTab Localization
     )
 

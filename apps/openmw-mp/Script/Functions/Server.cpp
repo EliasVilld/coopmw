@@ -1,7 +1,9 @@
 #include "Server.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <sstream>
+#include <vector>
 
 #include <components/files/conversion.hpp>
 
@@ -16,6 +18,7 @@
 #include <Script/Script.hpp>
 
 static std::string tempFilename;
+static std::vector<std::string> folderFileNames;
 static std::chrono::high_resolution_clock::time_point startupTime = std::chrono::high_resolution_clock::now();
 
 void ServerFunctions::LogMessage(unsigned short level, const char *message) noexcept
@@ -157,6 +160,34 @@ const char *ServerFunctions::GetCaseInsensitiveFilename(const char *folderPath, 
         }
     }
     return "invalid";
+}
+
+unsigned int ServerFunctions::GetFolderFileCount(const char *folderPath) noexcept
+{
+    folderFileNames.clear();
+    std::error_code error;
+    const std::filesystem::path folder = Files::pathFromUnicodeString(folderPath);
+    for (std::filesystem::directory_iterator itr(folder, error), end; !error && itr != end; itr.increment(error))
+    {
+        std::error_code typeError;
+        if (itr->is_regular_file(typeError))
+            folderFileNames.push_back(Files::pathToUnicodeString(itr->path().filename()));
+    }
+    std::sort(folderFileNames.begin(), folderFileNames.end());
+    return static_cast<unsigned int>(folderFileNames.size());
+}
+
+const char *ServerFunctions::GetFolderFileName(unsigned int index) noexcept
+{
+    if (index >= folderFileNames.size()) return "";
+    return folderFileNames[index].c_str();
+}
+
+bool ServerFunctions::RenameFilePath(const char *fromPath, const char *toPath) noexcept
+{
+    std::error_code error;
+    std::filesystem::rename(Files::pathFromUnicodeString(fromPath), Files::pathFromUnicodeString(toPath), error);
+    return !error;
 }
 
 const char* ServerFunctions::GetDataPath() noexcept

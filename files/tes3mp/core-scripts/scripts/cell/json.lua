@@ -2,29 +2,26 @@ require("config")
 fileHelper = require("fileHelper")
 tableHelper = require("tableHelper")
 local BaseCell = require("cell.base")
+cellIndex = require("cell.index")
 
 local Cell = class("Cell", BaseCell)
 
 function Cell:__init(cellDescription)
     BaseCell.__init(self, cellDescription)
 
-    -- Ensure filename is valid
+    -- Name used in messages only
     self.entryName = fileHelper.fixFilename(cellDescription)
 
-    self.entryFile = tes3mp.GetCaseInsensitiveFilename(config.dataPath .. "/cell/", self.entryName .. ".json")
-
-    if self.entryFile == "invalid" then
-        self.hasEntry = false
-        self.entryFile = self.entryName .. ".json"
-    else
-        self.hasEntry = true
-    end
+    -- [coop] The file comes from the canonical key of the cell through the cell index (cell/index.lua)
+    self.cellKey = cellIndex.GetKey(cellDescription)
+    self.entryFile, self.hasEntry = cellIndex.GetFileName(self.cellKey)
 end
 
 function Cell:CreateEntry()
     self.hasEntry = jsonInterface.save("cell/" .. self.entryFile, self.data)
 
     if self.hasEntry then
+        cellIndex.Add(self.cellKey, self.entryFile)
         tes3mp.LogMessage(enumerations.log.INFO, "Successfully created JSON file for cell " .. self.entryName)
     else
         local message = "Failed to create JSON file for " .. self.entryName

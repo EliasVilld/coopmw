@@ -35,7 +35,7 @@ namespace mwmp::gui
     {
         // the problem (file names) takes the room left when shown, else the mod's name
         std::vector<Tes3mpRowList::Column> columns = { { "name", "ModsColumnName", problems ? 170 : 0 },
-            { "version", "ModsColumnVersion", 100 } };
+            { "version", "ModsColumnVersion", 140 } }; // room for a checksum ("CRC 7B6AF5B9")
         if (problems)
             columns.push_back({ "problem", "ModsColumnProblem", 0 });
         columns.push_back({ "link", "ModsColumnLink", 70, MyGUI::Align::Left, true, false });

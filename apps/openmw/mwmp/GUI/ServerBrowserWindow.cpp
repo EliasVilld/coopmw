@@ -184,7 +184,7 @@ static const std::vector<Tes3mpRowList::Column> COLUMNS = {
     { "favorite", "", 22, MyGUI::Align::Left, true, false },
     { "name", "BrowserColumnName", 0 },
     { "password", "", 22, MyGUI::Align::Left, true, false },
-    { "version", "BrowserColumnVersion", 72 },
+    { "version", "BrowserColumnVersion", 72, MyGUI::Align::Left, true, true, true }, // warning icon or its room
     { "players", "BrowserColumnPlayers", 70, MyGUI::Align::Left, false },
     { "ping", "BrowserColumnPing", 78 },
     { "mode", "BrowserColumnMode", 100 },
@@ -262,6 +262,10 @@ ServerBrowserWindow::ServerBrowserWindow()
     getWidget(mButtonFavorite,       "ButtonFavorite");
     getWidget(mButtonDetails,        "ButtonDetails");
     getWidget(mCardCharacters,       "CardCharacters");
+    // the card's links, before anything shows a server
+    mLinkDialog = std::make_unique<gui::PromptDialog>();
+    mLinkDialog->setFrameOwner([this](float dt) { onFrame(dt); });
+    mCardLinks = std::make_unique<gui::LinkRows>(mCard, *mLinkDialog);
     getWidget(mButtonDirectJoin,     "ButtonDirectJoin");
     getWidget(mButtonDirectFavorite, "ButtonDirectFavorite");
     getWidget(mFilterCheck,          "FilterCheck");
@@ -950,10 +954,9 @@ void ServerBrowserWindow::startQuery()
                     entry.queryData.SetPlayers(answer.players);
                 entry.description = answer.description;
             }
-            // else the description relayed by the master server
-            const auto rule = entry.queryData.rules.find("description");
-            if (entry.description.empty() && rule != entry.queryData.rules.end() && rule->second.type == 's')
-                entry.description = rule->second.str.substr(0, 400);
+            // else the description relayed by the master server (rule "description", whatever its case)
+            if (entry.description.empty())
+                entry.description = gui::ruleDescription(entry.queryData).substr(0, 400);
             entry.compatible = !entry.version.empty() && entry.version == own.version
                 && (entry.protocol < 0 || entry.protocol == static_cast<int>(own.protocol));
         }
@@ -1106,6 +1109,7 @@ void ServerBrowserWindow::updateDetails()
         mFavoriteCaptionRemove = false;
         mButtonFavorite->setEnabled(false);
         mButtonDetails->setEnabled(false);
+        mCardLinks->setLinks({});
         updateCardCharacters("");
         placeCardButtons();
         return;
@@ -1130,7 +1134,12 @@ void ServerBrowserWindow::updateDetails()
     // our servers (they answered the ping with their protocol) give their required mods with their details
     if (sd->protocol >= 0)
         askModCount(sd->addr);
-    mCardModded->setCaption(moddedCaption(sd->addr));
+    // a TES3MP 0.8.1 server: its content files, given by the master server
+    if (sd->protocol < 0 && !sd->queryData.plugins.empty())
+        mCardModded->setCaption(gui::moddedText(sd->queryData.plugins.size()));
+    else
+        mCardModded->setCaption(moddedCaption(sd->addr));
+    mCardLinks->setLinks(gui::sortServerRules(gui::masterRules(sd->queryData)).links);
 
     mButtonJoin->setEnabled(true);
     mFavoriteCaptionRemove = sd->favorite;
@@ -1178,14 +1187,35 @@ void ServerBrowserWindow::placeCardButtons()
 
     // the names under the server's lines; on a card too short for them (small screen), in Join's tool tip instead
     setTextToolTip(mButtonJoin, std::string());
-    if (mCardAccounts.empty())
-        return;
-    mCardCharacters->setCoord(WINDOW_PADDING, mCardModded->getBottom() + WIDGET_SPACING,
-        mCard->getWidth() - 2 * WINDOW_PADDING, mCardCharacters->getHeight());
-    const bool fits = mCardCharacters->getBottom() + WIDGET_SPACING <= mButtonJoin->getTop();
-    mCardCharacters->setVisible(fits);
-    if (!fits)
-        setTextToolTip(mButtonJoin, mCardCharacters->getCaption().asUTF8());
+    int top = mCardModded->getBottom() + WIDGET_SPACING;
+    if (!mCardAccounts.empty())
+    {
+        mCardCharacters->setCoord(WINDOW_PADDING, top, mCard->getWidth() - 2 * WINDOW_PADDING, mCardCharacters->getHeight());
+        const bool fits = mCardCharacters->getBottom() + WIDGET_SPACING <= mButtonJoin->getTop();
+        mCardCharacters->setVisible(fits);
+        if (!fits)
+            setTextToolTip(mButtonJoin, mCardCharacters->getCaption().asUTF8());
+        else
+            top = mCardCharacters->getBottom() + WIDGET_SPACING;
+    }
+    // the server's links under them, the rows that do not fit above the buttons left out
+    mCardLinks->place(WINDOW_PADDING, top, mCard->getWidth() - 2 * WINDOW_PADDING, mButtonJoin->getTop() - WIDGET_SPACING);
+}
+
+bool ServerBrowserWindow::clickCardLink(size_t index)
+{
+    return mCardLinks->click(index);
+}
+
+void ServerBrowserWindow::addTestServer(const ServerEntry& entry)
+{
+    mServers.erase(std::remove_if(mServers.begin(), mServers.end(), [&](const ServerEntry& e) { return e.addr == entry.addr; }),
+        mServers.end());
+    mServers.push_back(entry);
+    // as the query does with the master server's answer
+    if (mServers.back().description.empty())
+        mServers.back().description = gui::ruleDescription(entry.queryData).substr(0, 400);
+    populateList();
 }
 
 std::string ServerBrowserWindow::describeCardButtons() const
@@ -1213,6 +1243,11 @@ std::string ServerBrowserWindow::describeCardButtons() const
                    && mCardCharacters->getBottom() <= mButtonJoin->getTop()) ? 1 : 0)
             << " cardcharsat=" << mCardCharacters->getTop() << "-" << mCardCharacters->getBottom() << ",join:"
             << mButtonJoin->getTop();
+    // the server's links: inside the card, above the buttons
+    out << " cardlinks=" << mCardLinks->describe() << " cardlinksclear="
+        << (mCardLinks->bottom() + WIDGET_SPACING <= mButtonJoin->getTop() ? 1 : 0);
+    if (mLinkDialog->isOpen())
+        out << " cardlinkquestion=\"" << oneLine(mLinkDialog->getOptions().message) << "\"";
     return out.str();
 }
 
@@ -1236,17 +1271,11 @@ bool ServerBrowserWindow::clickDetails()
     known.maxPlayers = sd->queryData.GetMaxPlayers();
     known.passworded = sd->queryData.GetPassword() != 0;
     known.players = sd->queryData.players;
-    for (const auto& rule : sd->queryData.rules)
-    {
-        if (rule.first == "description")
-            continue;
-        std::ostringstream value;
-        if (rule.second.type == 's')
-            value << rule.second.str;
-        else
-            value << rule.second.val;
-        known.rules.emplace_back(rule.first, value.str());
-    }
+    // the description and the links leave the rules in the window
+    known.rules = gui::masterRules(sd->queryData);
+    // a TES3MP 0.8.1 server does not give its required mods: its content files, their versions taken from the rules
+    if (sd->protocol < 0)
+        known.mods = gui::contentFileMods(sd->queryData.plugins, known.rules);
     LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: details of %s", sd->addr.c_str());
     // our servers (they answered the ping with their protocol) are asked for their details
     mDetailsWindow->open(sd->addr, known, sd->queryData.GetPlayers(), sd->protocol >= 0);
@@ -1795,7 +1824,8 @@ std::string ServerBrowserWindow::describe() const
             if (!cell.icon.empty())
                 icons += (icons.empty() ? "" : ",") + iconName(cell.icon);
         out << " players=" << row.cells[COL_PLAYERS].text << " full=" << (row.cells[COL_PLAYERS].colour ? 1 : 0)
-            << " icons=" << (icons.empty() ? "-" : icons) << " description=\"" << oneLine(sd.description) << "\"";
+            << " icons=" << (icons.empty() ? "-" : icons) << " description=\"" << oneLine(sd.description) << "\""
+            << " versionat=" << mServerList->getCellTextLeft(r, COL_VERSION); // left of the version text in its row
     }
     return out.str();
 }

@@ -466,10 +466,26 @@ eventHandler.OnPlayerSignInRequest = function(pid)
 
     local candidate = Player(pid, name)
     local salt
+    local address
 
     if intent == signInIntent.create then
         if candidate:HasAccount() or characterNames.GetOwner(name) ~= nil then
             return refuseSignIn(pid, "A character named " .. name .. " already exists on this server.")
+        end
+        -- Accounts created per address, the creations being signed in from it included
+        address = tes3mp.GetIP(pid)
+        local pending = 0
+        for _, list in ipairs({ pendingSignIns, signedIn }) do
+            for otherPid, other in pairs(list) do
+                if otherPid ~= pid and other.intent == signInIntent.create and other.address == address then
+                    pending = pending + 1
+                end
+            end
+        end
+        local refusal = accountAddresses.GetRefusal(address, pending)
+        if refusal ~= nil then
+            tes3mp.LogMessage(enumerations.log.INFO, "- Creation of " .. name .. " from " .. address .. " over the limit")
+            return refuseSignIn(pid, refusal)
         end
         salt = tes3mp.GenerateRandomString(64)
     elseif intent == signInIntent.resume then
@@ -492,7 +508,7 @@ eventHandler.OnPlayerSignInRequest = function(pid)
         return refuseSignIn(pid, "Unknown sign-in request.")
     end
 
-    pendingSignIns[pid] = { name = name, intent = intent, salt = salt, attempts = 0,
+    pendingSignIns[pid] = { name = name, intent = intent, salt = salt, attempts = 0, address = address,
         storedHash = candidate.data.login.passwordHash }
     tes3mp.SendSignInChallenge(pid, salt, "")
 end
@@ -526,7 +542,8 @@ eventHandler.OnPlayerSignInProof = function(pid)
         signedIn[pid] = { name = pending.name, intent = pending.intent }
     else
         -- The salted hash to store: the password itself never reaches the server
-        signedIn[pid] = { name = pending.name, intent = pending.intent, salt = pending.salt, passwordHash = proof }
+        signedIn[pid] = { name = pending.name, intent = pending.intent, salt = pending.salt, passwordHash = proof,
+            address = pending.address }
     end
 
     pendingSignIns[pid] = nil
@@ -557,6 +574,7 @@ eventHandler.FinishSignIn = function(pid)
         Players[pid]:Message("You have successfully logged in.\n" .. config.chatWindowInstructions)
     else
         Players[pid]:RegisterSignedIn(signIn.passwordHash, signIn.salt)
+        accountAddresses.Record(Players[pid], signIn.address)
         -- The name chosen in the name dialog, sent with the base info before the world loaded: checked now
         local accountName = Players[pid].accountName
         local asked = tes3mp.GetName(pid)

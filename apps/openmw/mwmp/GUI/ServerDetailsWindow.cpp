@@ -1,10 +1,13 @@
 #include "ServerDetailsWindow.hpp"
 
+#include "Localization.hpp"
+
 #include <algorithm>
 #include <sstream>
 #include <thread>
 
 #include <MyGUI_LayerManager.h>
+#include <MyGUI_RenderManager.h>
 #include <MyGUI_TextIterator.h>
 #include <MyGUI_Window.h>
 
@@ -15,6 +18,8 @@
 
 #include "../ClientExtension.hpp"
 #include "../MasterQuery.hpp"
+#include "PromptDialog.hpp"
+#include "RequiredModsDialog.hpp"
 #include "Widgets.hpp"
 
 namespace mwmp::gui
@@ -53,6 +58,8 @@ namespace mwmp::gui
         getWidget(mMode, "Mode");
         getWidget(mPlayers, "Players");
         getWidget(mPassword, "Password");
+        getWidget(mModded, "Modded");
+        getWidget(mModList, "ModList");
         getWidget(mPlayerList, "PlayerList");
         getWidget(mRuleList, "RuleList");
         getWidget(mPlayerLabel, "PlayerLabel");
@@ -62,13 +69,27 @@ namespace mwmp::gui
         mCloseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &ServerDetailsWindow::onCloseClicked);
         const MyGUI::IntCoord client = mMainWidget->getClientCoord();
         alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, { mCloseButton });
-        // the status beside Close, the lists WIDGET_SPACING above them (the button's height follows the font)
+        // the status beside Close, the mods list WIDGET_SPACING above them (the button's height follows the font)
         mStatus->setCoord(mStatus->getLeft(), mCloseButton->getTop(), mStatus->getWidth(), mCloseButton->getHeight());
-        for (MyGUI::Widget* list : { static_cast<MyGUI::Widget*>(mPlayerList), static_cast<MyGUI::Widget*>(mRuleList) })
-            list->setSize(list->getWidth(), mCloseButton->getTop() - WIDGET_SPACING - list->getTop());
+        mModList->setSize(mModList->getWidth(), mCloseButton->getTop() - WIDGET_SPACING - mModList->getTop());
+        mModList->eventCellButton += MyGUI::newDelegate(this, &ServerDetailsWindow::onModLinkClicked);
+        setModRows(*mModList, {}, false);
+        mConfirm = std::make_unique<PromptDialog>();
+        mConfirm->setFrameOwner([this](float dt) { onFrame(dt); });
         if (MyGUI::Window* window = mMainWidget->castType<MyGUI::Window>(false))
             window->eventWindowChangeCoord += MyGUI::newDelegate(this, &ServerDetailsWindow::onWindowResized);
+        mDefaultSize = mMainWidget->getSize();
         placeLists();
+    }
+
+    ServerDetailsWindow::~ServerDetailsWindow() = default;
+
+    void ServerDetailsWindow::onModLinkClicked(
+        Tes3mpRowList* /*sender*/, const std::string& rowKey, const std::string& /*columnKey*/)
+    {
+        const size_t index = static_cast<size_t>(std::atoi(rowKey.c_str()));
+        if (index < mMods.size() && !mMods[index].link.empty())
+            confirmModLink(*mConfirm, mMods[index].link);
     }
 
     void ServerDetailsWindow::onWindowResized(MyGUI::Window* /*sender*/)
@@ -99,14 +120,14 @@ namespace mwmp::gui
     {
         mAddr = addr;
         mPlayerCount = playerCount;
-        show(known, playerCount);
+        show(known, playerCount, false);
 
         const std::size_t colon = addr.rfind(':');
         const int port = colon == std::string::npos ? 0 : std::atoi(addr.c_str() + colon + 1);
         if (answersPings && colon != std::string::npos && port > 0 && port <= 65535)
         {
             mState = State::Asking;
-            mStatus->setCaption("Asking the server...");
+            mStatus->setCaption(tr("DetailsAsking"));
             // the thread owns a share of the state, never the window
             std::shared_ptr<ServerDetailsQuery> query = std::make_shared<ServerDetailsQuery>();
             mQuery = query;
@@ -127,9 +148,14 @@ namespace mwmp::gui
         {
             mQuery.reset();
             mState = State::List;
-            mStatus->setCaption("Details given by the server list.");
+            mStatus->setCaption(tr("DetailsFromList"));
         }
 
+        // the layout's size, smaller on a screen that cannot hold it
+        const MyGUI::IntSize view = MyGUI::RenderManager::getInstance().getViewSize();
+        mMainWidget->setSize(std::min(mDefaultSize.width, view.width - 2 * WINDOW_PADDING),
+            std::min(mDefaultSize.height, view.height - 2 * WINDOW_PADDING));
+        placeLists();
         center();
         if (!isVisible())
             setVisible(true);
@@ -137,30 +163,37 @@ namespace mwmp::gui
         MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mCloseButton);
     }
 
-    void ServerDetailsWindow::show(const ServerDetails& details, int playerCount)
+    void ServerDetailsWindow::show(const ServerDetails& details, int playerCount, bool modsKnown)
     {
         mName->setCaption(MyGUI::TextIterator::toTagsString(details.name));
         // text as written by the server (no MyGUI colour tags)
         mDescription->setOnlyText(details.description);
         mDescription->setVScrollPosition(0);
         mAddress->setCaption(mAddr);
-        std::string version = details.version.empty() ? "unknown" : "TES3MP " + details.version;
+        std::string version = details.version.empty() ? tr("Unknown") : "TES3MP " + details.version;
         if (details.protocol >= 0 && !details.version.empty())
-            version += ", protocol " + std::to_string(details.protocol);
+            version += tr("VersionProtocol", { { "protocol", std::to_string(details.protocol) } });
         mVersion->setCaption(version);
         mMode->setCaption(MyGUI::TextIterator::toTagsString(details.gameMode));
         mPlayers->setCaption(std::to_string(playerCount) + " / " + std::to_string(details.maxPlayers));
-        mPassword->setCaption(details.version.empty() ? "unknown" : (details.passworded ? "yes" : "no"));
+        mPassword->setCaption(details.version.empty() ? tr("Unknown") : (details.passworded ? tr("Yes") : tr("No")));
         mPlayerList->removeAllItems();
         for (const std::string& player : details.players)
             mPlayerList->addItem(MyGUI::TextIterator::toTagsString(player));
         mRuleList->removeAllItems();
         for (const auto& rule : details.rules)
             mRuleList->addItem(MyGUI::TextIterator::toTagsString(rule.first + ": " + rule.second));
+        mModded->setCaption(modsKnown ? moddedText(details.mods.size()) : tr("Unknown"));
+        mMods = modsKnown ? details.mods : std::vector<ServerDetails::Mod>();
+        std::vector<ModRow> rows;
+        for (const ServerDetails::Mod& mod : mMods)
+            rows.push_back({ mod.name, mod.version, std::string(), mod.link });
+        setModRows(*mModList, rows, false);
     }
 
     void ServerDetailsWindow::close()
     {
+        mConfirm->close();
         mState = State::Closed;
         mQuery.reset(); // a query still running ends alone, its answer dropped
         if (isVisible())
@@ -169,6 +202,7 @@ namespace mwmp::gui
 
     bool ServerDetailsWindow::exit()
     {
+        mConfirm->close();
         mState = State::Closed;
         mQuery.reset();
         return true; // hidden by the window manager
@@ -193,15 +227,16 @@ namespace mwmp::gui
                     details = query->details;
                 }
                 mState = State::Answered;
-                show(details, static_cast<int>(details.players.size()));
-                mStatus->setCaption("Details given by the server.");
-                LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server details: %s answered, %u player(s), %u rule(s)",
-                    mAddr.c_str(), (unsigned)details.players.size(), (unsigned)details.rules.size());
+                show(details, static_cast<int>(details.players.size()), true);
+                mStatus->setCaption(tr("DetailsFromServer"));
+                LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(),
+                    "Server details: %s answered, %u player(s), %u rule(s), %u mod(s)", mAddr.c_str(),
+                    (unsigned)details.players.size(), (unsigned)details.rules.size(), (unsigned)details.mods.size());
             }
             else
             {
                 mState = State::List;
-                mStatus->setCaption("The server did not answer: details given by the server list.");
+                mStatus->setCaption(tr("DetailsSilent"));
                 LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server details: no answer from %s", mAddr.c_str());
             }
         }
@@ -224,7 +259,20 @@ namespace mwmp::gui
         out << "\" detailsrules=\"";
         for (size_t i = 0; i < mRuleList->getItemCount(); ++i)
             out << (i ? ";" : "") << MyGUI::TextIterator::getOnlyText(mRuleList->getItemNameAt(i)).asUTF8();
-        out << "\" detailsstatus=\"" << mStatus->getCaption().asUTF8() << "\"";
+        out << "\" detailsmodded=\"" << mModded->getCaption().asUTF8() << "\" detailsmods=\"";
+        // mods as shown (sorted): name/version/link, and the headers
+        for (size_t i = 0; i < mModList->getRowCount(); ++i)
+        {
+            const Tes3mpRowList::Row& row = mModList->getRow(i);
+            const size_t index = static_cast<size_t>(std::atoi(row.key.c_str()));
+            out << (i ? ";" : "") << (row.cells.empty() ? "" : row.cells[0].text) << "/"
+                << (row.cells.size() > 1 ? row.cells[1].text : "") << "/"
+                << (index < mMods.size() && !mMods[index].link.empty() ? mMods[index].link : "-");
+        }
+        out << "\" detailsmodheaders=\"" << mModList->describeHeaders() << "\"";
+        if (mConfirm->isOpen())
+            out << " detailsquestion=\"" << oneLine(mConfirm->getOptions().message) << "\"";
+        out << " detailsstatus=\"" << mStatus->getCaption().asUTF8() << "\"";
         // window size and the two lists (left+width x height)
         out << " detailssize=" << mMainWidget->getWidth() << "x" << mMainWidget->getHeight() << " detailslists="
             << mPlayerList->getLeft() << "+" << mPlayerList->getWidth() << "x" << mPlayerList->getHeight() << ","

@@ -1,5 +1,7 @@
 #include "RequiredMods.hpp"
 
+#include <cstdio>
+
 #include <algorithm>
 
 #include <components/misc/strings/algorithm.hpp>
@@ -60,5 +62,22 @@ namespace mwmp
                 text += modName + ": different version of " + problem.file;
         }
         return text;
+    }
+
+    std::string requiredModVersion(const RequiredMod& mod)
+    {
+        if (!mod.version.empty())
+            return mod.version;
+        std::size_t hashes = 0;
+        uint32_t first = 0;
+        for (const RequiredModFile& file : mod.files)
+            for (uint32_t hash : file.hashes)
+                if (hashes++ == 0)
+                    first = hash;
+        if (hashes == 0)
+            return std::string();
+        char text[16];
+        std::snprintf(text, sizeof(text), "%08X", first);
+        return "CRC32 " + std::string(text) + (hashes > 1 ? " +" + std::to_string(hashes - 1) : std::string());
     }
 }

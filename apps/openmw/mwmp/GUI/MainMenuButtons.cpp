@@ -1,5 +1,7 @@
 #include "MainMenuButtons.hpp"
 
+#include "Localization.hpp"
+
 #include <algorithm>
 #include <map>
 #include <set>
@@ -48,20 +50,20 @@ namespace mwmp::gui
         std::vector<std::string> sShown;
         MainMenuButtons::Click sClick;
 
-        // Caption: the game setting of the installed game when it has one, else English
+        // Caption: the game setting of the installed game when it has one, else our l10n key
         std::string caption(const std::string& id)
         {
             static const std::map<std::string, std::pair<const char*, const char*>> CAPTIONS = {
-                { "return", { "sReturnToGame", "Return" } },
-                { "continue", { "", "Continue" } },
-                { "newgame", { "sNewGame", "New Game" } },
-                { "multiplayer", { "", "Multiplayer" } },
-                { "backtomenu", { "", "Back to menu" } },
-                { "savegame", { "sSaveGame", "Save Game" } },
-                { "loadgame", { "sLoadGame", "Load Game" } },
-                { "options", { "", "Options" } }, // the game setting reads "Menu Options" in some languages
-                { "credits", { "sCredits", "Credits" } },
-                { "exitgame", { "sExitGame", "Exit" } },
+                { "return", { "sReturnToGame", "MenuReturn" } },
+                { "continue", { "", "MenuContinue" } },
+                { "newgame", { "sNewGame", "MenuNewGame" } },
+                { "multiplayer", { "", "MenuMultiplayer" } },
+                { "backtomenu", { "", "MenuBackToMenu" } },
+                { "savegame", { "sSaveGame", "MenuSaveGame" } },
+                { "loadgame", { "sLoadGame", "MenuLoadGame" } },
+                { "options", { "", "MenuOptions" } }, // the game setting reads "Menu Options" in some languages
+                { "credits", { "sCredits", "MenuCredits" } },
+                { "exitgame", { "sExitGame", "MenuExit" } },
             };
             const auto it = CAPTIONS.find(id);
             if (it == CAPTIONS.end())
@@ -75,7 +77,7 @@ namespace mwmp::gui
                     && !setting->mValue.getString().empty())
                     return setting->mValue.getString();
             }
-            return it->second.second;
+            return tr(it->second.second);
         }
 
         // The menu's list with our entries
@@ -301,7 +303,7 @@ namespace mwmp::gui
         {
             // asked first, as Exit in a game
             MWGui::ConfirmationDialog* dialog = MWBase::Environment::get().getWindowManager()->getConfirmationDialog();
-            dialog->askForConfirmation("Leave the server and go back to the main menu?");
+            dialog->askForConfirmation(tr("MenuBackToMenuConfirm"));
             dialog->eventOkClicked.clear();
             dialog->eventOkClicked += MyGUI::newDelegate(&onBackToMenuConfirmed);
             dialog->eventCancelClicked.clear();

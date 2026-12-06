@@ -1,13 +1,17 @@
 #include "ServerBrowserWindow.hpp"
 
+#include "Localization.hpp"
+
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 #include <ctime>
 #include <fstream>
 #include <mutex>
 #include <numeric>
 #include <set>
 #include <sstream>
+#include <thread>
 
 #include <MyGUI_Gui.h>
 #include <MyGUI_InputManager.h>
@@ -178,19 +182,19 @@ static const char* tabName(ServerBrowserWindow::Tab tab)
 // narrowed to their longest text, the rest for the name
 static const std::vector<Tes3mpRowList::Column> COLUMNS = {
     { "favorite", "", 22, MyGUI::Align::Left, true, false },
-    { "name", "Name", 0 },
+    { "name", "BrowserColumnName", 0 },
     { "password", "", 22, MyGUI::Align::Left, true, false },
-    { "version", "Version", 72 },
-    { "players", "Players", 70, MyGUI::Align::Left, false },
-    { "ping", "Ping", 78 },
-    { "mode", "Mode", 100 },
+    { "version", "BrowserColumnVersion", 72 },
+    { "players", "BrowserColumnPlayers", 70, MyGUI::Align::Left, false },
+    { "ping", "BrowserColumnPing", 78 },
+    { "mode", "BrowserColumnMode", 100 },
 };
 enum ColumnIndex { COL_FAVORITE, COL_NAME, COL_PASSWORD, COL_VERSION, COL_PLAYERS, COL_PING, COL_MODE };
 
 // Columns of the recent servers of Direct connect, newest first (not sortable)
 static const std::vector<Tes3mpRowList::Column> RECENT_COLUMNS = {
-    { "address", "Address", 300, MyGUI::Align::Left, true, false },
-    { "name", "Name", 0, MyGUI::Align::Left, true, false },
+    { "address", "BrowserColumnAddress", 300, MyGUI::Align::Left, true, false },
+    { "name", "BrowserColumnName", 0, MyGUI::Align::Left, true, false },
 };
 static const size_t MAX_RECENT = 5;
 
@@ -231,6 +235,7 @@ ServerBrowserWindow::ServerBrowserWindow()
     getWidget(mCardPing,             "CardPing");
     getWidget(mCardMode,             "CardMode");
     getWidget(mCardPassword,         "CardPassword");
+    getWidget(mCardModded,           "CardModded");
     getWidget(mCardDescription,      "CardDescription");
     getWidget(mEmptyLabel,           "EmptyLabel");
     mCardPlayersColour = mCardPlayers->getTextColour();
@@ -256,6 +261,7 @@ ServerBrowserWindow::ServerBrowserWindow()
     getWidget(mButtonCancel,         "ButtonCancel");
     getWidget(mButtonFavorite,       "ButtonFavorite");
     getWidget(mButtonDetails,        "ButtonDetails");
+    getWidget(mCardCharacters,       "CardCharacters");
     getWidget(mButtonDirectJoin,     "ButtonDirectJoin");
     getWidget(mButtonDirectFavorite, "ButtonDirectFavorite");
     getWidget(mFilterCheck,          "FilterCheck");
@@ -277,6 +283,7 @@ ServerBrowserWindow::ServerBrowserWindow()
     }
 
     mTabs->eventTabChangeSelect += MyGUI::newDelegate(this, &ServerBrowserWindow::onTabChanged);
+    mServerList->setDefaultSort("name", true); // alphabetical at first
     mServerList->setColumns(COLUMNS);
     mServerList->eventSelectionChanged += MyGUI::newDelegate(this, &ServerBrowserWindow::onSelectionChanged);
     mServerList->eventRowActivated += MyGUI::newDelegate(this, &ServerBrowserWindow::onRowActivated);
@@ -365,6 +372,7 @@ ServerBrowserWindow::~ServerBrowserWindow()
 void ServerBrowserWindow::onOpen()
 {
     WindowModal::onOpen();
+    updateDetails(); // the characters known here may have changed meanwhile (signed in, forgotten)
     // arrows and Enter act on the server list
     MyGUI::InputManager::getInstance().setKeyFocusWidget(mServerList);
     // an error read while the browser was hidden (created, or back from a refusal) is shown over it now
@@ -445,41 +453,42 @@ struct ConnectionErrorKind
 {
     int code;
     const char* match;
-    const char* title; // short, in the window title after the code
+    const char* title; // l10n key of a short title, in the window title after the code
 };
 static const ConnectionErrorKind CONNECTION_ERRORS[] = {
-    { 101, "Connection failed", "Server unreachable" },
-    { 101, "No answer from the server", "Server unreachable" },
-    { 101, "Connection attempt failed", "Server unreachable" },
-    { 102, "The server is full", "Server full" },
-    { 103, "Version mismatch", "Version mismatch" },
-    { 103, "Network protocol mismatch", "Version mismatch" },
-    { 104, "not a MWNet-Coop server", "Not a MWNet-Coop server" },
-    { 105, VersionCheck::REFUSAL_WRONG_PASSWORD, "Wrong password" },
-    { 106, "connected too recently", "Reconnecting too fast" },
-    { 107, "banned from this server", "Banned" },
-    { 108, "Plugin not found", "Data files mismatch" },
-    { 108, "client-only mods", "Client-only mods refused" },
-    { 111, Networking::REQUIRED_MODS_REFUSAL, "Required mods missing" },
-    { 109, "Disconnected during connection attempt", "Connection refused" },
-    { 109, "The server refused the connection", "Connection refused" },
+    { 101, "Connection failed", "ErrorUnreachable" },
+    { 101, "No answer from the server", "ErrorUnreachable" },
+    { 101, "Connection attempt failed", "ErrorUnreachable" },
+    { 102, "The server is full", "ErrorServerFull" },
+    { 103, "Version mismatch", "ErrorVersionMismatch" },
+    { 103, "Network protocol mismatch", "ErrorVersionMismatch" },
+    { 104, "not a MWNet-Coop server", "ErrorNotCoopServer" },
+    { 105, VersionCheck::REFUSAL_WRONG_PASSWORD, "ErrorWrongPassword" },
+    { 106, "connected too recently", "ErrorTooFast" },
+    { 107, "banned from this server", "ErrorBanned" },
+    { 108, "Plugin not found", "ErrorDataFiles" },
+    { 108, "client-only mods", "ErrorClientOnlyMods" },
+    { 111, Networking::REQUIRED_MODS_REFUSAL, "ErrorRequiredMods" },
+    { 109, "Disconnected during connection attempt", "ErrorRefused" },
+    { 109, "The server refused the connection", "ErrorRefused" },
     // the character refused by the server scripts, before the world
-    { 110, "No character named", "Character refused" },
-    { 110, "already exists on this server", "Character refused" },
-    { 110, "is already in the game", "Character refused" },
-    { 110, "is already signing in", "Character refused" },
-    { 110, "is not allowed on this server", "Character refused" },
-    { 110, "Character names have", "Character refused" },
-    { 110, "cannot be loaded", "Character refused" },
-    { 110, "does not match the one signed in", "Character refused" },
-    { 110, "Wrong password", "Character refused" },
-    { 110, "The password could not be read", "Character refused" },
-    { 110, "cannot sign in a character", "Character refused" },
+    { 110, "No character named", "ErrorCharacterRefused" },
+    { 110, "already exists on this server", "ErrorCharacterRefused" },
+    { 110, "is already in the game", "ErrorCharacterRefused" },
+    { 110, "is already signing in", "ErrorCharacterRefused" },
+    { 110, "is not allowed on this server", "ErrorCharacterRefused" },
+    { 110, "Character names have", "ErrorCharacterRefused" },
+    { 110, "cannot be loaded", "ErrorCharacterRefused" },
+    { 110, "does not match the one signed in", "ErrorCharacterRefused" },
+    { 110, "Wrong password", "ErrorCharacterRefused" },
+    { 110, "The password could not be read", "ErrorCharacterRefused" },
+    { 110, "cannot sign in a character", "ErrorCharacterRefused" },
+    { 110, Networking::ACCOUNT_LIMIT_REFUSAL, "ErrorCharacterRefused" },
 };
 
 static const ConnectionErrorKind& connectionErrorKind(const std::string& error)
 {
-    static const ConnectionErrorKind OTHER { 100, "", "Connection error" };
+    static const ConnectionErrorKind OTHER { 100, "", "ErrorOther" };
     for (const ConnectionErrorKind& kind : CONNECTION_ERRORS)
         if (error.find(kind.match) != std::string::npos)
             return kind;
@@ -510,12 +519,43 @@ static std::string readableError(std::string text)
     return out;
 }
 
+// A connection error in the player's language: the errors made by the client are translated here (their English
+// text stays the one logged and read by connectionErrorKind); a server's own reason is shown as it wrote it
+static std::string shownError(const std::string& error)
+{
+    auto startsWith = [&error](const char* head) { return error.rfind(head, 0) == 0; };
+    if (startsWith(Networking::REQUIRED_MODS_REFUSAL))
+    {
+        const Networking* networking = Main::get().getNetworking();
+        const std::string text = networking == nullptr ? std::string()
+            : gui::describeRequiredModsRefusal(networking->getRequiredMods(), networking->getRequiredModProblems());
+        return text.empty() ? tr("RequiredModsRefusal") + error.substr(std::strlen(Networking::REQUIRED_MODS_REFUSAL))
+                            : text;
+    }
+    const size_t clientOnly = std::strlen(Networking::CLIENT_ONLY_MODS_REFUSAL);
+    if (startsWith(Networking::CLIENT_ONLY_MODS_REFUSAL) && error.size() >= clientOnly + 2)
+        return tr("ClientOnlyModsRefusal", { { "mods", error.substr(clientOnly, error.size() - clientOnly - 2) } });
+    if (startsWith(Networking::ACCOUNT_LIMIT_REFUSAL))
+    {
+        const size_t head = std::strlen(Networking::ACCOUNT_LIMIT_REFUSAL);
+        const size_t end = error.find(')', head);
+        return tr("ErrorAccountLimit", { { "limit", error.substr(head, end == std::string::npos ? end : end - head) } });
+    }
+    if (error == Networking::NO_SIGN_IN_ANSWER)
+        return tr("ErrorNoSignInAnswer");
+    if (error == Networking::DISCONNECTED_WHILE_CONNECTING)
+        return tr("ErrorDisconnectedWhileConnecting");
+    if (error == Networking::SERVER_REFUSED)
+        return tr("ErrorServerRefusedConnection");
+    return error;
+}
+
 // the error in full in a modal window, its summary in the status line; a wrong password is asked again
 void ServerBrowserWindow::reportError(const std::string& error, bool status)
 {
     const std::string code = connectionErrorCode(error);
     if (status)
-        showError(code + " : " + error); // the code first
+        showError(code + " : " + shownError(error)); // the code first
     const bool wrongPassword = error == VersionCheck::REFUSAL_WRONG_PASSWORD;
     if (wrongPassword && !sLastJoinAddr.empty())
         sPasswordRefused.insert(sLastJoinAddr);
@@ -525,12 +565,12 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
         return;
     }
     mConnectErrorCode = code;
-    if (showRequiredMods(code + " : " + connectionErrorKind(error).title))
+    if (showRequiredMods(code + " : " + tr(connectionErrorKind(error).title)))
         return;
     const std::string retryAddr = wrongPassword ? sLastJoinAddr : std::string();
     gui::PromptDialog::Options options;
-    options.title = code + " : " + connectionErrorKind(error).title; // the code is in the title
-    options.message = readableError(error);
+    options.title = code + " : " + tr(connectionErrorKind(error).title); // the code is in the title
+    options.message = readableError(shownError(error));
     mConnectErrorCode = code;
     mConnectDialog->open(options, nullptr,
         [this, retryAddr]()
@@ -553,18 +593,77 @@ bool ServerBrowserWindow::showRequiredMods(const std::string& title)
     for (const RequiredModProblem& problem : problems)
     {
         gui::RequiredModsDialog::Row row;
-        row.text = describeRequiredModProblems(mods, { problem });
+        row.problem = gui::describeModProblem(problem);
         if (problem.mod < mods.size())
+        {
+            row.name = mods[problem.mod].name;
+            row.version = requiredModVersion(mods[problem.mod]);
             row.link = mods[problem.mod].link;
+        }
         rows.push_back(row);
     }
     mConnectDialog->close();
-    mRequiredModsDialog->open(title,
-        "This server requires mods that your game does not load. Install them, add their files to your content "
-        "list, then join again.",
+    mRequiredModsDialog->open(title, tr("RequiredModsMessage"),
         std::move(rows), nullptr);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: required mods shown (%d)", (int)problems.size());
     return true;
+}
+
+void ServerBrowserWindow::askModCount(const std::string& addr)
+{
+    if (mModCounts.count(addr) || mModQueries.count(addr))
+        return;
+    const std::size_t colon = addr.rfind(':');
+    const int port = colon == std::string::npos ? 0 : std::atoi(addr.c_str() + colon + 1);
+    if (colon == std::string::npos || port <= 0 || port > 65535)
+        return;
+    // the thread owns a share of the state, never the window
+    std::shared_ptr<ServerDetailsQuery> query = std::make_shared<ServerDetailsQuery>();
+    mModQueries[addr] = query;
+    const std::string host = addr.substr(0, colon);
+    std::thread([query, host, port]() {
+        ServerDetails details;
+        const bool answered = MasterQuery::queryDetails(host, static_cast<unsigned short>(port), details);
+        {
+            std::lock_guard<std::mutex> lock(query->mutex);
+            query->details = std::move(details);
+        }
+        query->answered = answered;
+        query->done = true;
+    }).detach();
+}
+
+void ServerBrowserWindow::pollModQueries()
+{
+    bool changed = false;
+    for (auto it = mModQueries.begin(); it != mModQueries.end();)
+    {
+        if (!it->second->done)
+        {
+            ++it;
+            continue;
+        }
+        int count = -1;
+        if (it->second->answered)
+        {
+            std::lock_guard<std::mutex> lock(it->second->mutex);
+            count = static_cast<int>(it->second->details.mods.size());
+        }
+        mModCounts[it->first] = count;
+        LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: %s required mods: %d", it->first.c_str(), count);
+        changed = changed || it->first == mSelectedAddr;
+        it = mModQueries.erase(it);
+    }
+    if (changed)
+        mCardModded->setCaption(moddedCaption(mSelectedAddr));
+}
+
+std::string ServerBrowserWindow::moddedCaption(const std::string& addr) const
+{
+    const auto found = mModCounts.find(addr);
+    if (found == mModCounts.end())
+        return mModQueries.count(addr) ? "..." : tr("Unknown");
+    return found->second < 0 ? tr("Unknown") : gui::moddedText(static_cast<std::size_t>(found->second));
 }
 
 bool ServerBrowserWindow::needsPassword(const std::string& addr) const
@@ -587,8 +686,8 @@ void ServerBrowserWindow::askPassword(const std::string& addr)
             name = sd.queryData.GetName();
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: password asked for %s", addr.c_str());
     gui::PromptDialog::Options options;
-    options.title = "Password needed";
-    options.message = (name.empty() ? std::string() : name + "\n") + "This server asks for a password."; // no address: sensitive
+    options.title = tr("PasswordNeededTitle");
+    options.message = (name.empty() ? std::string() : name + "\n") + tr("PasswordNeededMessage"); // no address: sensitive
     options.input = true;
     options.masked = true;
     options.cancel = true;
@@ -627,9 +726,9 @@ void ServerBrowserWindow::updateStatus()
     }
     mStatusLabel->setTextColour(fontColour("normal"));
     if (mTab == Tab::Direct)
-        setStatus("Type the address of a server and its port: Test shows it, Join plays on it.");
+        setStatus(tr("BrowserStatusDirect"));
     else if (mQueryRunning) // the wait is shown, a dot more every 0.4 s
-        setStatus("Refreshing" + std::string(mRefreshDots, '.'));
+        setStatus(tr("BrowserRefreshing") + std::string(mRefreshDots, '.'));
     else
     {
         size_t total = 0;
@@ -637,20 +736,20 @@ void ServerBrowserWindow::updateStatus()
             if (mTab == Tab::Internet || sd.favorite)
                 ++total;
         const size_t shown = mListed.size();
-        std::string status = std::to_string(shown) + " server(s) shown";
+        std::string status = tr("BrowserStatusShown", { { "count", std::to_string(shown) } });
         if (shown < total)
-            status += ", " + std::to_string(total - shown) + " incompatible hidden";
+            status += tr("BrowserStatusIncompatibleHidden", { { "count", std::to_string(total - shown) } });
         if (mTab == Tab::Favorites && total == 0)
-            status = "No favourite yet: select a server, then Add to favourites";
+            status = tr("BrowserStatusNoFavourite");
         else if (mTab == Tab::Internet && mServers.empty())
-            status = "No server answered. Check your connection, then Refresh";
+            status = tr("BrowserStatusNoServer");
         if (mTab == Tab::Internet && !mMasterConfigured)
-            status += ". No master server set";
+            status += tr("BrowserStatusNoMaster");
         else if (mTab == Tab::Internet && !mMasterAnswered)
-            status += ". The master server does not answer";
+            status += tr("BrowserStatusMasterSilent");
         status += ".";
         if (!mUpdatedAt.empty())
-            status += " Updated at " + mUpdatedAt + ".";
+            status += tr("BrowserStatusUpdatedAt", { { "time", mUpdatedAt } });
         setStatus(status);
     }
 }
@@ -665,17 +764,14 @@ std::string ServerBrowserWindow::emptyText() const
         if (mTab == Tab::Internet || sd.favorite)
             ++total;
     if (mTab == Tab::Favorites && total == 0)
-        return "No favourite yet.\nSelect a server in the Internet tab, then Add to favourites.";
+        return tr("BrowserEmptyNoFavourite");
     if (total == 0 && !mMasterConfigured)
-        return "No master server is set, and no server of this computer was found.\n"
-               "Set one in Settings, Multiplayer tab, or join a server by its address in Direct connect.";
+        return tr("BrowserEmptyNoMaster");
     if (total == 0 && !mMasterAnswered)
-        return "The master server does not answer, and no server of this computer was found.\n"
-               "Check your connection, then Refresh, or join a server by its address in Direct connect.";
+        return tr("BrowserEmptyMasterSilent");
     if (total == 0)
-        return "No server answered.\nRefresh to try again, or join a server by its address in Direct connect.";
-    return "No compatible server: " + std::to_string(total) + " incompatible hidden.\n"
-           "Tick Show incompatible servers to see them.";
+        return tr("BrowserEmptyNoServer");
+    return tr("BrowserEmptyAllIncompatible", { { "count", std::to_string(total) } });
 }
 
 void ServerBrowserWindow::updateRefreshing(float dt)
@@ -729,6 +825,7 @@ void ServerBrowserWindow::refresh()
         return;
     }
     mServers.clear();
+    mModCounts.clear(); // asked again when a server is selected
     populateList();
     startQuery();
     mRefreshAnim = 0.f;
@@ -816,7 +913,7 @@ void ServerBrowserWindow::startQuery()
             ServerEntry entry;
             entry.addr = addr;
             entry.addrRak.FromString(addr.c_str(), ':');
-            entry.queryData.SetName(answered ? ("Port " + addr.substr(addr.rfind(':') + 1) + " of this computer").c_str()
+            entry.queryData.SetName(answered ? tr("BrowserLocalServerName", { { "port", addr.substr(addr.rfind(':') + 1) } }).c_str()
                                              : addr.c_str());
             entry.offline = !answered;
             entry.queryData.SetGameMode(answered ? "local" : "");
@@ -890,15 +987,15 @@ const ServerEntry* ServerBrowserWindow::selectedEntry() const
 std::string ServerBrowserWindow::compatibilityText(const ServerEntry& sd) const
 {
     if (sd.offline)
-        return "Offline: the server does not answer.";
+        return tr("BrowserCompatOffline");
     if (sd.version.empty())
-        return "No answer: version unknown.";
+        return tr("BrowserCompatUnknown");
     if (sd.compatible)
-        return "Compatible with your client.";
+        return tr("BrowserCompatYes");
     const VersionCheck::Info own = VersionCheck::own();
     if (sd.version == own.version)
-        return "Incompatible: protocol " + std::to_string(sd.protocol) + ", you use " + std::to_string(own.protocol) + ".";
-    return "Incompatible: you run TES3MP " + own.version + "."; // short, one line of the card
+        return tr("BrowserCompatProtocol", { { "protocol", std::to_string(sd.protocol) }, { "own", std::to_string(own.protocol) } });
+    return tr("BrowserCompatVersion", { { "version", own.version } }); // short, one line of the card
 }
 
 void ServerBrowserWindow::populateList()
@@ -956,14 +1053,14 @@ void ServerBrowserWindow::populateList()
         if (sd.favorite)
         {
             row.cells[COL_FAVORITE].icon = ICON_FAVORITE;
-            row.cells[COL_FAVORITE].toolTip = "In your favourites";
+            row.cells[COL_FAVORITE].toolTip = tr("BrowserInFavourites");
         }
         row.cells[COL_NAME].text = name;
         row.cells[COL_NAME].toolTip = sd.description;
         if (!sd.version.empty() && sd.queryData.GetPassword())
         {
             row.cells[COL_PASSWORD].icon = ICON_PASSWORD;
-            row.cells[COL_PASSWORD].toolTip = "A password is needed to join";
+            row.cells[COL_PASSWORD].toolTip = tr("BrowserPasswordTip");
         }
         row.cells[COL_VERSION].text = shownVersion(sd);
         row.cells[COL_VERSION].unknown = sd.version.empty();
@@ -977,7 +1074,7 @@ void ServerBrowserWindow::populateList()
         if (isFull(sd))
         {
             row.cells[COL_PLAYERS].colour = COLOUR_INCOMPATIBLE;
-            row.cells[COL_PLAYERS].toolTip = "The server is full";
+            row.cells[COL_PLAYERS].toolTip = tr("BrowserFullTip");
         }
         row.cells[COL_PING] = pingCell(sd.ping, sd.offline);
         row.cells[COL_MODE].text = sd.queryData.GetGameMode();
@@ -1001,40 +1098,64 @@ void ServerBrowserWindow::updateDetails()
     const ServerEntry* sd = selectedEntry();
     if (sd == nullptr)
     {
-        setCardLine(mCardName, "No server selected");
-        for (MyGUI::TextBox* box : { mCardAddress, mCardVersion, mCardCompat, mCardPlayers, mCardPing, mCardMode, mCardPassword })
+        setCardLine(mCardName, tr("BrowserNoServerSelected"));
+        for (MyGUI::TextBox* box : { mCardAddress, mCardVersion, mCardCompat, mCardPlayers, mCardPing, mCardMode, mCardPassword, mCardModded })
             box->setCaption("");
         mCardDescription->setOnlyText("");
         mButtonJoin->setEnabled(false);
         mFavoriteCaptionRemove = false;
         mButtonFavorite->setEnabled(false);
         mButtonDetails->setEnabled(false);
+        updateCardCharacters("");
         placeCardButtons();
         return;
     }
 
     setCardLine(mCardName, sd->queryData.GetName());
-    setCardLine(mCardAddress, sd->addr + (isLocalAddress(sd->addr) ? "  (this computer)" : ""));
-    std::string version = sd->version.empty() ? "unknown" : "TES3MP " + sd->version;
+    setCardLine(mCardAddress, sd->addr + (isLocalAddress(sd->addr) ? tr("ThisComputer") : ""));
+    std::string version = sd->version.empty() ? tr("Unknown") : "TES3MP " + sd->version;
     if (sd->protocol >= 0)
-        version += ", protocol " + std::to_string(sd->protocol);
+        version += tr("VersionProtocol", { { "protocol", std::to_string(sd->protocol) } });
     setCardLine(mCardVersion, version);
     setCardLine(mCardCompat, compatibilityText(*sd));
     mCardCompat->setTextColour(sd->version.empty() ? COLOUR_UNKNOWN : (sd->compatible ? COLOUR_COMPATIBLE : COLOUR_INCOMPATIBLE));
     mCardPlayers->setCaption(std::to_string(sd->queryData.GetPlayers()) + " / " + std::to_string(sd->queryData.GetMaxPlayers())
-        + (isFull(*sd) ? "  (full)" : ""));
+        + (isFull(*sd) ? tr("FullSuffix") : ""));
     mCardPlayers->setTextColour(isFull(*sd) ? COLOUR_INCOMPATIBLE : mCardPlayersColour);
     // description given by the server, as text (no MyGUI colour tags)
     mCardDescription->setOnlyText(sd->description);
-    mCardPing->setCaption(sd->ping >= 0 ? std::to_string(sd->ping) + " ms" : (sd->offline ? "offline" : "---"));
+    mCardPing->setCaption(sd->ping >= 0 ? std::to_string(sd->ping) + " ms" : (sd->offline ? tr("Offline") : "---"));
     setCardLine(mCardMode, sd->queryData.GetGameMode());
-    mCardPassword->setCaption(sd->version.empty() ? "unknown" : (sd->queryData.GetPassword() ? "yes" : "no"));
+    mCardPassword->setCaption(sd->version.empty() ? tr("Unknown") : (sd->queryData.GetPassword() ? tr("Yes") : tr("No")));
+    // our servers (they answered the ping with their protocol) give their required mods with their details
+    if (sd->protocol >= 0)
+        askModCount(sd->addr);
+    mCardModded->setCaption(moddedCaption(sd->addr));
 
     mButtonJoin->setEnabled(true);
     mFavoriteCaptionRemove = sd->favorite;
     mButtonFavorite->setEnabled(true);
     mButtonDetails->setEnabled(true);
+    updateCardCharacters(sd->addr);
     placeCardButtons();
+}
+
+void ServerBrowserWindow::updateCardCharacters(const std::string& addr)
+{
+    // the player's characters on this server, newest first: three names, then how many more; Join lists them all
+    mCardAccounts.clear();
+    if (!addr.empty())
+        for (const KnownCharacter& known : CharacterRegistry::list())
+            if (known.address == addr && !known.account.empty())
+                mCardAccounts.push_back(known.account);
+    std::string names;
+    for (size_t i = 0; i < mCardAccounts.size() && i < 3; ++i)
+        names += (i ? ", " : "") + mCardAccounts[i];
+    if (mCardAccounts.size() > 3)
+        names += tr("BrowserCardMore", { { "count", std::to_string(mCardAccounts.size() - 3) } });
+    const bool known = !mCardAccounts.empty();
+    mCardCharacters->setCaption(known ? MyGUI::TextIterator::toTagsString(tr("BrowserCardCharacters", { { "names", names } })) : "");
+    mCardCharacters->setVisible(known);
 }
 
 MyGUI::IntPoint ServerBrowserWindow::filterCheckPoint(bool onBox) const
@@ -1050,20 +1171,32 @@ void ServerBrowserWindow::placeCardButtons()
     // all three resting on the card's bottom margin, as the window's own buttons
     const int bottom = mCard->getHeight() - WINDOW_PADDING;
     alignButtonsRight(mCard->getWidth() - WINDOW_PADDING, bottom, { mButtonJoin, mButtonDetails });
-    mButtonFavorite->setCaption(mFavoriteCaptionRemove ? "Remove from favourites" : "Add to favourites");
+    mButtonFavorite->setCaption(mFavoriteCaptionRemove ? tr("BrowserRemoveFromFavourites") : tr("AddToFavourites"));
     if (mButtonFavorite->getRight() + WIDGET_SPACING > mButtonDetails->getLeft())
-        mButtonFavorite->setCaption(mFavoriteCaptionRemove ? "Unfavourite" : "Favourite");
+        mButtonFavorite->setCaption(mFavoriteCaptionRemove ? tr("BrowserUnfavouriteShort") : tr("BrowserFavouriteShort"));
     alignButtonsLeft(WINDOW_PADDING, bottom, { mButtonFavorite });
+
+    // the names under the server's lines; on a card too short for them (small screen), in Join's tool tip instead
+    setTextToolTip(mButtonJoin, std::string());
+    if (mCardAccounts.empty())
+        return;
+    mCardCharacters->setCoord(WINDOW_PADDING, mCardModded->getBottom() + WIDGET_SPACING,
+        mCard->getWidth() - 2 * WINDOW_PADDING, mCardCharacters->getHeight());
+    const bool fits = mCardCharacters->getBottom() + WIDGET_SPACING <= mButtonJoin->getTop();
+    mCardCharacters->setVisible(fits);
+    if (!fits)
+        setTextToolTip(mButtonJoin, mCardCharacters->getCaption().asUTF8());
 }
 
 std::string ServerBrowserWindow::describeCardButtons() const
 {
     // left-right of each button of the card, and the pairs drawn over one another
-    const MyGUI::Widget* buttons[] = { mButtonFavorite, mButtonDetails, mButtonJoin };
+    const MyGUI::Widget* buttons[] = { mButtonFavorite, mButtonDetails, mButtonJoin, mCardCharacters };
+    const size_t count = sizeof(buttons) / sizeof(buttons[0]);
     int overlap = 0;
-    for (size_t i = 0; i < 3; ++i)
-        for (size_t j = i + 1; j < 3; ++j)
-            if (buttons[i]->getLeft() < buttons[j]->getRight() && buttons[j]->getLeft() < buttons[i]->getRight()
+    for (size_t i = 0; i < count; ++i)
+        for (size_t j = i + 1; j < count; ++j)
+            if (buttons[i]->getVisible() && buttons[j]->getVisible() && buttons[i]->getLeft() < buttons[j]->getRight() && buttons[j]->getLeft() < buttons[i]->getRight()
                 && buttons[i]->getTop() < buttons[j]->getBottom() && buttons[j]->getTop() < buttons[i]->getBottom())
                 ++overlap;
     std::ostringstream out;
@@ -1071,6 +1204,15 @@ std::string ServerBrowserWindow::describeCardButtons() const
         << mButtonDetails->getLeft() << "-" << mButtonDetails->getRight() << ",join:" << mButtonJoin->getLeft() << "-"
         << mButtonJoin->getRight() << ",card:" << mCard->getWidth() << " cardoverlap=" << overlap << " favcaption=\""
         << mButtonFavorite->getCaption().asUTF8() << "\"";
+    // the characters line: names, inside the card, under the server's lines and above the buttons
+    out << " chars=" << mCardAccounts.size() << " joinshown=" << (mButtonJoin->getVisible() ? 1 : 0);
+    if (!mCardAccounts.empty())
+        out << " cardchars=\"" << mCardCharacters->getCaption().asUTF8() << "\" cardcharsshown="
+            << (mCardCharacters->getVisible() ? 1 : 0) << " cardcharsclear="
+            << (!mCardCharacters->getVisible() || (mCardCharacters->getTop() >= mCardModded->getBottom()
+                   && mCardCharacters->getBottom() <= mButtonJoin->getTop()) ? 1 : 0)
+            << " cardcharsat=" << mCardCharacters->getTop() << "-" << mCardCharacters->getBottom() << ",join:"
+            << mButtonJoin->getTop();
     return out.str();
 }
 
@@ -1273,7 +1415,7 @@ void ServerBrowserWindow::onDirectEditChanged(MyGUI::EditBox* /*sender*/)
     mButtonDirectTest->setEnabled(!addr.empty());
     mButtonDirectJoin->setEnabled(!addr.empty());
     mButtonDirectFavorite->setEnabled(!addr.empty() && !isFavorite(addr));
-    mButtonDirectFavorite->setCaption(!addr.empty() && isFavorite(addr) ? "In your favourites" : "Add to favourites");
+    mButtonDirectFavorite->setCaption(!addr.empty() && isFavorite(addr) ? tr("BrowserInFavourites") : tr("AddToFavourites"));
     if (mTestState != TestState::Running && !mTestAddr.empty() && addr != mTestAddr)
     {
         mTestState = TestState::Idle;
@@ -1292,7 +1434,7 @@ bool ServerBrowserWindow::clickDirectTest()
     const std::string addr = directAddress();
     if (addr.empty())
     {
-        showError("Type the address of a server (a name or an IP) and its port (1 to 65535).");
+        showError(tr("BrowserBadAddress"));
         return false;
     }
     if (mDirectTest && mDirectTest->running)
@@ -1331,7 +1473,7 @@ void ServerBrowserWindow::clickDirectJoin()
 {
     const std::string addr = directAddress();
     if (addr.empty())
-        showError("Type the address of a server (a name or an IP) and its port (1 to 65535).");
+        showError(tr("BrowserBadAddress"));
     else
         doConnect(addr);
 }
@@ -1341,7 +1483,7 @@ bool ServerBrowserWindow::clickDirectFavorite()
     const std::string addr = directAddress();
     if (addr.empty())
     {
-        showError("Type the address of a server (a name or an IP) and its port (1 to 65535).");
+        showError(tr("BrowserBadAddress"));
         return false;
     }
     const bool added = addFavorite(addr);
@@ -1415,32 +1557,32 @@ void ServerBrowserWindow::updateDirectTest()
     switch (mTestState)
     {
         case TestState::Idle:
-            setCardLine(mTestTitle, "Not tested: Test asks the server for its name, version and players.");
+            setCardLine(mTestTitle, tr("BrowserTestIdle"));
             return;
         case TestState::Running:
-            setCardLine(mTestTitle, "Testing " + mTestAddr + "...");
+            setCardLine(mTestTitle, tr("BrowserTestRunning", { { "address", mTestAddr } }));
             return;
         case TestState::Silent:
-            setCardLine(mTestTitle, "No answer from " + mTestAddr);
-            setCardLine(mTestCompat, "Offline, or not a MWNet-Coop server. Check the address and the port.");
+            setCardLine(mTestTitle, tr("BrowserTestSilent", { { "address", mTestAddr } }));
+            setCardLine(mTestCompat, tr("BrowserTestSilentHint"));
             mTestCompat->setTextColour(COLOUR_INCOMPATIBLE);
             return;
         case TestState::Answered:
             break;
     }
     std::string name = sd.queryData.GetName();
-    setCardLine(mTestTitle, (name.empty() ? std::string("(unnamed)") : name) + "  (" + mTestAddr + ")");
-    std::string version = sd.version.empty() ? "unknown" : "TES3MP " + sd.version;
+    setCardLine(mTestTitle, (name.empty() ? tr("Unnamed") : name) + "  (" + mTestAddr + ")");
+    std::string version = sd.version.empty() ? tr("Unknown") : "TES3MP " + sd.version;
     if (sd.protocol >= 0)
-        version += ", protocol " + std::to_string(sd.protocol);
+        version += tr("VersionProtocol", { { "protocol", std::to_string(sd.protocol) } });
     setCardLine(mTestVersion, version);
     setCardLine(mTestCompat, compatibilityText(sd));
     mTestCompat->setTextColour(sd.version.empty() ? COLOUR_UNKNOWN : (sd.compatible ? COLOUR_COMPATIBLE : COLOUR_INCOMPATIBLE));
     mTestPlayers->setCaption(sd.queryData.GetMaxPlayers() > 0 || sd.queryData.GetPlayers() > 0
-        ? std::to_string(sd.queryData.GetPlayers()) + " / " + std::to_string(sd.queryData.GetMaxPlayers()) + (isFull(sd) ? "  (full)" : "")
-        : "unknown");
+        ? std::to_string(sd.queryData.GetPlayers()) + " / " + std::to_string(sd.queryData.GetMaxPlayers()) + (isFull(sd) ? tr("FullSuffix") : "")
+        : tr("Unknown"));
     mTestPlayers->setTextColour(isFull(sd) ? COLOUR_INCOMPATIBLE : mCardPlayersColour);
-    mTestPassword->setCaption(sd.queryData.GetPassword() ? "yes" : "no");
+    mTestPassword->setCaption(sd.queryData.GetPassword() ? tr("Yes") : tr("No"));
     mTestPing->setCaption(sd.ping >= 0 ? std::to_string(sd.ping) + " ms" : "---");
 }
 
@@ -1525,7 +1667,7 @@ bool ServerBrowserWindow::addFavorite(const std::string& addr)
     unsigned short port;
     if (!splitAddress(addr, host, port))
     {
-        showError("Not a server address (host:port): " + addr);
+        showError(tr("BrowserNotAddress", { { "address", addr } }));
         return false;
     }
     if (!isFavorite(addr))
@@ -1554,9 +1696,7 @@ bool ServerBrowserWindow::removeFavorite(const std::string& addr)
 
 std::string ServerBrowserWindow::sortText() const
 {
-    // the sort is the list's
-    if (mServerList->getSortKey().empty())
-        return "default";
+    // the sort is the list's (never unsorted)
     return mServerList->getSortKey() + (mServerList->getSortAscending() ? ":asc" : ":desc");
 }
 
@@ -1565,7 +1705,7 @@ bool ServerBrowserWindow::setSort(const std::string& column, bool ascending)
     const bool known = std::any_of(COLUMNS.begin(), COLUMNS.end(), [&](const Tes3mpRowList::Column& c) { return c.key == column; });
     if (!known && column != "default")
         return false;
-    mServerList->setSort(known ? column : std::string(), ascending);
+    mServerList->setSort(known ? column : std::string(), ascending); // "default": the list's default sort
     updateSelection();
     return true;
 }
@@ -1614,7 +1754,7 @@ std::string ServerBrowserWindow::describe() const
     out << " status=\"" << mStatusText << "\"";
     // wait shown during a query, Refresh greyed, lit rows, window size fitted to the screen
     const MyGUI::IntSize size = mMainWidget->getSize();
-    out << " refreshing=" << (mStatusText.rfind("Refreshing", 0) == 0 ? 1 : 0)
+    out << " refreshing=" << (mStatusText.rfind(tr("BrowserRefreshing"), 0) == 0 ? 1 : 0)
         << " refreshbutton=" << (mButtonRefresh->getEnabled() ? 1 : 0) << " stripes=" << mServerList->getStripeCount()
         << " size=" << size.width << "x" << size.height << " listwidth=" << mServerList->getWidth()
         << " cardleft=" << mCard->getLeft() << " " << describeCardButtons()
@@ -1626,7 +1766,8 @@ std::string ServerBrowserWindow::describe() const
     // selection and card (address, version, compatibility as shown)
     out << " selected=\"" << mSelectedAddr << "\" card=\"" << mCardName->getCaption().asUTF8() << "|"
         << mCardAddress->getCaption().asUTF8() << "|" << mCardVersion->getCaption().asUTF8() << "|"
-        << mCardCompat->getCaption().asUTF8() << "\" join=" << (mButtonJoin->getEnabled() ? 1 : 0);
+        << mCardCompat->getCaption().asUTF8() << "\" join=" << (mButtonJoin->getEnabled() ? 1 : 0)
+        << " cardmodded=\"" << mCardModded->getCaption().asUTF8() << "\"";
     // description in the card, empty list explained, master server answer
     out << " carddescription=\"" << oneLine(mCardDescription->getOnlyText().asUTF8()) << "\" empty=\""
         << oneLine(mEmptyLabel->getVisible() ? mEmptyLabel->getCaption().asUTF8() : "") << "\" master="
@@ -1667,7 +1808,7 @@ void ServerBrowserWindow::doConnect(const std::string& addr)
     {
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR,
             "ServerBrowserWindow::doConnect: invalid address '%s'", addr.c_str());
-        showError("Not a server address (host:port): " + addr);
+        showError(tr("BrowserNotAddress", { { "address", addr } }));
         return;
     }
 
@@ -1688,10 +1829,10 @@ void ServerBrowserWindow::askCharacterAt(const std::string& addr, const std::str
 {
     if (!message.empty())
     {
-        mError = oneLine(connectionErrorCode(message) + " : " + message);
+        mError = oneLine(connectionErrorCode(message) + " : " + shownError(message));
         updateStatus();
         // refused for its mods: the character is not the matter, the mods and their links are shown instead
-        if (showRequiredMods(connectionErrorCode(message) + " : " + connectionErrorKind(message).title))
+        if (showRequiredMods(connectionErrorCode(message) + " : " + tr(connectionErrorKind(message).title)))
             return;
     }
     askCharacter(addr, "", name, message);
@@ -1729,22 +1870,60 @@ std::string ServerBrowserWindow::serverNameOf(const std::string& addr) const
 
 // the character of the player on this server, before the connection; the password is hashed at once by LocalSystem
 void ServerBrowserWindow::askCharacter(const std::string& addr, const std::string& password, const std::string& name,
-    const std::string& message)
+    const std::string& message, bool newCharacter)
 {
     mConnectDialog->close();
     mDetailsWindow->close();
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: character asked for %s", addr.c_str());
-    mCharacterDialog->open("Character", message.empty() ? "Your character on this server." : message, name, false,
-        gui::CharacterDialog::Choice::Resume,
-        [this, addr, password](gui::CharacterDialog::Choice choice, const std::string& name, const std::string& characterPassword)
+    gui::CharacterDialog::Chosen chosen = [this, addr, password](gui::CharacterDialog::Choice choice,
+                                               const std::string& name, const std::string& characterPassword)
+    {
+        if (mCharacterDialog->usedKeptPassword())
         {
-            CharacterRegistry::setPending(addr, serverNameOf(addr), mCharacterDialog->getRemember());
-            Main::setSignIn(name,
-                choice == gui::CharacterDialog::Choice::Create ? BaseSystem::IntentCreate : BaseSystem::IntentResume,
-                characterPassword);
+            // a character of the list with its kept password: signed in at once, kept again once accepted
+            KnownCharacter character;
+            const std::string hash = CharacterRegistry::find(addr, name, character)
+                ? CharacterRegistry::keptPasswordHash(character) : std::string();
+            if (hash.empty())
+            {
+                askCharacterAt(addr, name, "");
+                return;
+            }
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s on %s signed in with its kept password",
+                name.c_str(), addr.c_str());
+            CharacterRegistry::setPending(addr, serverNameOf(addr), true);
+            Main::setSignInHash(name, BaseSystem::IntentResume, hash);
             connectNow(addr, password);
-        },
-        [addr]() { LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: character cancelled for %s", addr.c_str()); });
+            return;
+        }
+        CharacterRegistry::setPending(addr, serverNameOf(addr), mCharacterDialog->getRemember());
+        Main::setSignIn(name,
+            choice == gui::CharacterDialog::Choice::Create ? BaseSystem::IntentCreate : BaseSystem::IntentResume,
+            characterPassword);
+        connectNow(addr, password);
+    };
+    gui::CharacterDialog::Cancelled cancelled
+        = [addr]() { LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: character cancelled for %s", addr.c_str()); };
+
+    // the characters this computer knows on this server, newest first: chosen in a list, unless a name is given
+    std::vector<gui::CharacterDialog::Known> known;
+    if (name.empty() && !newCharacter)
+        for (const KnownCharacter& character : CharacterRegistry::list())
+            if (character.address == addr && !character.account.empty())
+                known.push_back({ character.account, !CharacterRegistry::keptPasswordHash(character).empty() });
+    if (!known.empty())
+    {
+        // Other character... (a character made on another computer): a setting for now, to compare with the list
+        // alone
+        const bool otherButton = ClientSettings::getString("General", "characterOtherButton", "true") != "false";
+        mCharacterDialog->openList(tr("CharacterTitle"), message.empty() ? tr("CharacterListMessage") : message,
+            known, otherButton, std::move(chosen), std::move(cancelled));
+        return;
+    }
+    mCharacterDialog->open(tr("CharacterTitle"),
+        message.empty() ? tr(newCharacter ? "CharacterNewMessage" : "CharacterMessage") : message, name, false,
+        newCharacter ? gui::CharacterDialog::Choice::Create : gui::CharacterDialog::Choice::Resume, std::move(chosen),
+        std::move(cancelled), newCharacter);
 }
 
 // the server asks the password again (wrong password): its reason in a window, then the password alone, sent on
@@ -1761,7 +1940,7 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
     mError.clear();
     updateStatus();
     gui::PromptDialog::Options options;
-    options.title = connectionErrorCode(reason) + " : Sign-in refused";
+    options.title = connectionErrorCode(reason) + " : " + tr("ErrorSignInRefused");
     options.message = readableError(reason);
     mConnectErrorCode = connectionErrorCode(reason);
     mConnectDialog->open(options, nullptr,
@@ -1769,7 +1948,7 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
         {
             if (!isVisible() || !Main::isSignInRetry())
                 return;
-            mCharacterDialog->open("Character", reason + " Type the password again.", name, true, choice,
+            mCharacterDialog->open(tr("CharacterTitle"), reason + tr("CharacterTypePasswordAgain"), name, true, choice,
                 [this, addr](gui::CharacterDialog::Choice, const std::string&, const std::string& characterPassword)
                 {
                     CharacterRegistry::setPending(addr, serverNameOf(addr), mCharacterDialog->getRemember());
@@ -1781,7 +1960,7 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
                     {
                         std::string error = Main::get().getNetworking()->getLastError();
                         Main::get().getNetworking()->setLastError("");
-                        reportError(error.empty() ? "Connection failed. Check the address and try again." : error);
+                        reportError(error.empty() ? "Connection failed. Check the address and try again." : error); // English: read for its code
                     }
                 },
                 []()
@@ -1888,6 +2067,7 @@ void ServerBrowserWindow::onFrame(float dt)
         updateStatus(); // cut again at the new width
     }
     updateRefreshing(dt);
+    pollModQueries();
 
     if (mQueryDone)
     {

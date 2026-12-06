@@ -21,7 +21,7 @@
             </Widget>
 
             <Widget type="AutoSizedButton" skin="MW_Button" name="OkButton">
-                <Property key="Caption" value="OK"/>
+                <Property key="Caption" value="#{TES3MP:OK}"/>
             </Widget>
         </Widget>
 

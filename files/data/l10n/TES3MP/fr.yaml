@@ -1,0 +1,237 @@
+# French texts of the multiplayer interfaces: same keys and order as en.yaml; a key missing here is shown in
+# English.
+#
+# Writing a translation (any language):
+# - Encoding: UTF-8, letters written as they are (accents, other alphabets). The game's fonts only draw the characters of the game's
+#   encoding (setting "encoding": win1252 Western, win1250 Central European, win1251 Cyrillic): a character outside it
+#   is not shown, so prefer the plain apostrophe ' and quotes " to typographic ones when unsure.
+# - YAML: every value in double quotes. Inside them: \" for a quote, \\ for a backslash, \n for a new line. Spaces at
+#   the start or the end are kept (tab captions use them as margins).
+# - ICU MessageFormat (every value goes through it): {name} is an argument, keep its name as in en.yaml (its place in
+#   the sentence is free). A literal brace is written '{' or '}'. An apostrophe is literal, except right before a
+#   brace or another apostrophe: write '' there (French "d''{name}", never "d'{name}"). Arguments are given as text:
+#   no plural or number forms ({count, plural, ...}); write "server(s)" as en.yaml does.
+# - MyGUI: # starts a colour code (#FF0000) in a caption; write ## for a literal #.
+# - Typography: a normal space where the language wants a narrow no-break one (French " :", " ?").
+# - Keep texts about as long as the English ones: buttons and columns have fixed widths; check the windows at
+#   960x540 and 1920x1080 after a change.
+
+# Common
+
+Address: "Adresse"
+AddToFavourites: "Ajouter aux favoris"
+Back: "Retour"
+Cancel: "Annuler"
+Close: "Fermer"
+Details: "Détails"
+FullSuffix: "  (complet)"
+Join: "Rejoindre"
+Modded: "Moddé"
+Mode: "Mode"
+No: "Non"
+OK: "OK"
+Offline: "hors ligne"
+Password: "Protégé"
+PasswordLabel: "Mot de passe :"
+Ping: "Ping"
+Players: "Joueurs"
+Port: "Port"
+ThisComputer: "  (ce PC)"
+Unknown: "Inconnue"
+Unnamed: "(sans nom)"
+Version: "Version"
+VersionProtocol: ", protocole {protocol}"
+Yes: "Oui"
+
+PingBad: "Mauvais"
+PingFair: "Moyen"
+PingGood: "Bon"
+PingOfflineTip: "Hors ligne : le serveur ne répond pas"
+PingSilentTip: "Pas de réponse"
+PingTip: "Ping {ping} ms : {state}"
+
+# Main and pause menus
+
+MenuBackToMenu: "Retour au menu"
+MenuBackToMenuConfirm: "Quitter le serveur et revenir au menu principal ?"
+MenuContinue: "Continuer"
+MenuCredits: "Crédits"
+MenuExit: "Quitter"
+MenuLoadGame: "Charger"
+MenuMultiplayer: "Multijoueur"
+MenuNewGame: "Nouvelle partie"
+MenuOptions: "Options"
+MenuReturn: "Retour"
+MenuSaveGame: "Sauvegarder"
+
+# Server browser
+
+BrowserBadAddress: "Saisissez l'adresse d'un serveur (un nom ou une IP) et son port (1 à 65535)."
+BrowserCardCharacters: "Vos personnages ici : {names}"
+BrowserCardMore: ", +{count}"
+BrowserColumnAddress: "Adresse"
+BrowserColumnMode: "Mode"
+BrowserColumnName: "Nom"
+BrowserColumnPing: "Ping"
+BrowserColumnPlayers: "Joueurs"
+BrowserColumnVersion: "Version"
+BrowserCompatOffline: "Hors ligne : le serveur ne répond pas."
+BrowserCompatProtocol: "Incompatible : protocole {protocol}, le vôtre est {own}."
+BrowserCompatUnknown: "Pas de réponse : version inconnue."
+BrowserCompatVersion: "Incompatible : vous avez TES3MP {version}."
+BrowserCompatYes: "Compatible avec votre client."
+BrowserDirectTitle: "Rejoindre un serveur par son adresse"
+BrowserEmptyAllIncompatible: "Aucun serveur compatible : {count} incompatible(s) masqué(s).\nCochez Afficher les serveurs incompatibles pour les voir."
+BrowserEmptyMasterSilent: "Le serveur maître ne répond pas, et aucun serveur n'a été trouvé sur cet ordinateur.\nVérifiez votre connexion, puis Actualiser, ou rejoignez un serveur par son adresse dans Connexion directe."
+BrowserEmptyNoFavourite: "Aucun favori pour l'instant.\nChoisissez un serveur dans l'onglet Internet, puis Ajouter aux favoris."
+BrowserEmptyNoMaster: "Aucun serveur maître n'est réglé, et aucun serveur n'a été trouvé sur cet ordinateur.\nRéglez-en un dans Options, onglet Multijoueur, ou rejoignez un serveur par son adresse dans Connexion directe."
+BrowserEmptyNoServer: "Aucun serveur n'a répondu.\nActualisez pour réessayer, ou rejoignez un serveur par son adresse dans Connexion directe."
+BrowserFavouriteShort: "Favori"
+BrowserFullTip: "Le serveur est complet"
+BrowserInFavourites: "Dans vos favoris"
+BrowserLocalServerName: "Port {port} de cet ordinateur"
+BrowserNoRecentServer: "Aucun serveur rejoint pour l'instant."
+BrowserNoServerSelected: "Aucun serveur choisi"
+BrowserNotAddress: "Pas une adresse de serveur (hôte:port) : {address}"
+BrowserPasswordTip: "Un mot de passe est demandé pour rejoindre"
+BrowserRecentHint: "Rejoints récemment : un clic remplit les champs, un double clic rejoint"
+BrowserRefresh: "Actualiser"
+BrowserRefreshing: "Actualisation"
+BrowserRemoveFromFavourites: "Retirer des favoris"
+BrowserShowIncompatible: "Afficher les serveurs incompatibles"
+BrowserStatusDirect: "Saisissez l'adresse d'un serveur et son port : Tester l'affiche, Rejoindre y joue."
+BrowserStatusIncompatibleHidden: ", {count} incompatible(s) masqué(s)"
+BrowserStatusMasterSilent: ". Le serveur maître ne répond pas"
+BrowserStatusNoFavourite: "Aucun favori : choisissez un serveur, puis Ajouter aux favoris"
+BrowserStatusNoMaster: ". Aucun serveur maître réglé"
+BrowserStatusNoServer: "Aucun serveur n'a répondu. Vérifiez votre connexion, puis Actualiser"
+BrowserStatusShown: "{count} serveur(s) affiché(s)"
+BrowserStatusUpdatedAt: " Mis à jour à {time}."
+BrowserTabDirect: " Connexion directe "
+BrowserTabFavourites: " Favoris "
+BrowserTabInternet: " Internet "
+BrowserTest: "Tester"
+BrowserTestIdle: "Pas testé : Tester demande au serveur son nom, sa version et ses joueurs."
+BrowserTestRunning: "Test de {address}..."
+BrowserTestSilent: "Pas de réponse de {address}"
+BrowserTestSilentHint: "Hors ligne, ou pas un serveur MWNet-Coop. Vérifiez l'adresse et le port."
+BrowserTitle: "Liste des serveurs"
+BrowserUnfavouriteShort: "Retirer"
+
+PasswordNeededMessage: "Ce serveur demande un mot de passe."
+PasswordNeededTitle: "Mot de passe demandé"
+
+# Connection errors
+
+ClientOnlyModsLeave: "Quitter le serveur"
+ClientOnlyModsMessage: "Connexion refusée par le serveur\n\nCe serveur n'autorise pas les mods Lua propres au client (.omwscripts).\n\nMods en cause :{mods}\n\nRetirez-les de votre configuration (lignes content=) pour rejoindre ce serveur."
+ClientOnlyModsRefusal: "Connexion refusée : ce serveur n'autorise pas les mods propres au client ({mods})."
+ErrorAccountLimit: "Trop de personnages ont été créés depuis votre adresse sur ce serveur ({limit} au plus). Reprenez un de vos personnages, ou demandez à l'administrateur du serveur."
+ErrorBanned: "Banni"
+ErrorCharacterRefused: "Personnage refusé"
+ErrorClientOnlyMods: "Mods du client refusés"
+ErrorDataFiles: "Fichiers de données différents"
+ErrorDisconnectedWhileConnecting: "Déconnecté pendant la tentative de connexion."
+ErrorNoSignInAnswer: "Pas de réponse du serveur à la connexion du personnage."
+ErrorNotCoopServer: "Pas un serveur MWNet-Coop"
+ErrorOther: "Erreur de connexion"
+ErrorRefused: "Connexion refusée"
+ErrorRequiredMods: "Mods requis manquants"
+ErrorServerFull: "Serveur complet"
+ErrorServerRefusedConnection: "Le serveur a refusé la connexion."
+ErrorSignInRefused: "Identification refusée"
+ErrorTooFast: "Reconnexion trop rapide"
+ErrorUnreachable: "Serveur injoignable"
+ErrorVersionMismatch: "Versions différentes"
+ErrorWrongPassword: "Mot de passe erroné"
+
+# Server details
+
+DetailsAsking: "Interrogation du serveur..."
+DetailsFromList: "Détails donnés par la liste des serveurs."
+DetailsFromServer: "Détails donnés par le serveur."
+DetailsMods: "Mods requis"
+DetailsPlayersOnline: "Joueurs en ligne"
+DetailsRules: "Règles"
+DetailsSilent: "Le serveur n'a pas répondu : détails donnés par la liste des serveurs."
+DetailsTitle: "Détails du serveur"
+
+# Character
+
+CharacterCreate: "Créer"
+CharacterListMessage: "Choisissez votre personnage sur ce serveur."
+CharacterMessage: "Votre personnage sur ce serveur."
+CharacterName: "Nom :"
+CharacterNew: "Nouveau personnage"
+CharacterNewMessage: "Un nouveau personnage sur ce serveur : son nom et un mot de passe."
+CharacterOther: "Autre personnage..."
+CharacterOtherMessage: "Un personnage créé sur un autre ordinateur : son nom et son mot de passe."
+CharacterPlay: "Jouer"
+CharacterRemember: "Retenir mon mot de passe"
+CharacterRememberTip: "Gardé sur cet ordinateur, lisible seulement par votre compte Windows."
+CharacterResume: "Reprendre"
+CharacterTitle: "Personnage"
+CharacterTypePasswordAgain: " Saisissez de nouveau le mot de passe."
+
+# My characters
+
+MyCharactersCell: ", à {cell}"
+MyCharactersColumnAccount: "Compte"
+MyCharactersColumnName: "Nom"
+MyCharactersColumnPing: "Ping"
+MyCharactersColumnServer: "Serveur"
+MyCharactersColumnTime: "Dernière partie"
+MyCharactersEmpty: "Aucun personnage : choisissez un serveur pour en créer un."
+MyCharactersForget: "Oublier"
+MyCharactersLevel: ", niveau {level}"
+MyCharactersNew: "Nouveau personnage..."
+MyCharactersPasswordKept: ". Mot de passe gardé sur cet ordinateur."
+MyCharactersPlay: "Jouer"
+MyCharactersServers: "Serveurs..."
+MyCharactersTitle: "Mes personnages"
+
+# Required mods
+
+ModdedNo: "Non"
+ModdedYes: "Oui ({count})"
+ModsColumnLink: "Lien"
+ModsColumnName: "Mod"
+ModsColumnProblem: "Problème"
+ModsColumnVersion: "Version"
+ModsLinkButton: "Lien"
+ModVersionAny: "toute"
+RequiredModDifferentVersion: "autre version de {file}"
+RequiredModMissing: "{file} absent"
+RequiredModsMessage: "Ce serveur demande des mods que votre jeu ne charge pas. Installez-les, ajoutez leurs fichiers à votre liste de contenu, puis rejoignez de nouveau."
+RequiredModsOpenLink: "Ouvrir le lien"
+RequiredModsOpenLinkMessage: "Ouvrir cette adresse dans votre navigateur ?\n\n{link}"
+RequiredModsRefusal: "Mods requis manquants"
+RequiredModsRefusalList: "Mods requis manquants :"
+
+# Chat
+
+ChatHidden: "Chat masqué"
+ChatTitle: "Chat"
+ChatVisible: "Chat visible"
+ChatWhenNeeded: "Chat affiché au besoin"
+
+# Settings window, Multiplayer tab
+
+SettingsChatKeys: "Touches de la discussion"
+SettingsKeyChatMode: "Afficher ou masquer"
+SettingsKeyChatModeTip: "Nom de la touche, par exemple F2"
+SettingsKeySay: "Écrire un message"
+SettingsKeySayTip: "Nom de la touche, par exemple Y, T ou F3"
+SettingsMaster: "Serveur maître (adresse et port)"
+SettingsMasterEmpty: "Adresse vide : pas de serveur maître interrogé."
+SettingsMasterPortTip: "Port du serveur maître"
+SettingsMasterTip: "Serveur qui liste les serveurs Internet dans la liste des serveurs. Vide : pas de serveur maître interrogé."
+SettingsSavedIn: "Enregistré dans {path}"
+SettingsTab: " Multijoueur "
+SettingsVerbose: "Journal détaillé (traces de diagnostic)"
+SettingsVerboseTip: "Écrit les traces de diagnostic du multijoueur dans le journal (destinées au diagnostic)."
+
+# Messages en jeu
+
+CustomItemNotSynchronized: "Impossible de poser en multijoueur un objet personnalisé non synchronisé."
+CustomObjectNotSynchronized: "Cet objet personnalisé n'a pas d'identifiant donné par le serveur : il ne peut pas être synchronisé en multijoueur."

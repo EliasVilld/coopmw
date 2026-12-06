@@ -4,6 +4,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <vector>
 #include <mutex>
 #include <string>
 
@@ -18,6 +19,9 @@
 
 namespace mwmp::gui
 {
+    class PromptDialog;
+    class Tes3mpRowList;
+
     // state shared with the detached query thread, which may finish after the window is destroyed
     struct ServerDetailsQuery
     {
@@ -41,6 +45,7 @@ namespace mwmp::gui
         };
 
         ServerDetailsWindow();
+        ~ServerDetailsWindow() override;
 
         // known: the values of the server list (players count when the list has no names)
         void open(const std::string& addr, const ServerDetails& known, int playerCount, bool answersPings);
@@ -57,6 +62,9 @@ namespace mwmp::gui
         std::string describe() const;
         // Resized as by its frame (test hooks)
         void setTestSize(const MyGUI::IntSize& size);
+        // The mods list (sort, headers, Link buttons) and the question asked by a Link button (test hooks)
+        Tes3mpRowList& getModList() { return *mModList; }
+        PromptDialog& getConfirmDialog() { return *mConfirm; }
 
     private:
         MyGUI::TextBox* mName;
@@ -66,6 +74,10 @@ namespace mwmp::gui
         MyGUI::TextBox* mMode;
         MyGUI::TextBox* mPlayers;
         MyGUI::TextBox* mPassword;
+        MyGUI::TextBox* mModded;
+        Tes3mpRowList* mModList;
+        std::unique_ptr<PromptDialog> mConfirm;
+        std::vector<ServerDetails::Mod> mMods; // as given by the server, in the order of the list's keys
         MyGUI::ListBox* mPlayerList;
         MyGUI::ListBox* mRuleList;
         MyGUI::TextBox* mPlayerLabel;
@@ -76,10 +88,13 @@ namespace mwmp::gui
         State mState { State::Closed };
         std::string mAddr;
         int mPlayerCount { 0 };
+        MyGUI::IntSize mDefaultSize; // of the layout, cut to the screen at each opening
         std::shared_ptr<ServerDetailsQuery> mQuery;
         std::function<void(float)> mFrameOwner;
 
-        void show(const ServerDetails& details, int playerCount);
+        // modsKnown: the server gave its required mods (the server list does not)
+        void show(const ServerDetails& details, int playerCount, bool modsKnown);
+        void onModLinkClicked(Tes3mpRowList* sender, const std::string& rowKey, const std::string& columnKey);
         void onCloseClicked(MyGUI::Widget* sender);
         void onWindowResized(MyGUI::Window* sender);
         void placeLists(); // players two fifths of the width, rules three fifths, at any window size

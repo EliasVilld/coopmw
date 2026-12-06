@@ -173,8 +173,10 @@ namespace mwmp::gui
     };
 
     // Rows of cells under sort headers (a header per sortable column). The owner gives the columns, then the rows in
-    // its default order; the list sorts them by the chosen column (stable: ties keep the default order) and shows
-    // the sort. Rows are known by a key, kept selected across setRows and sorts.
+    // its own order; the list sorts them by the chosen column (stable: ties keep the owner's order). A list with a
+    // sortable column is always sorted, and its sort always shows on its header (arrow and colour) as after a click:
+    // the owner's default sort (setDefaultSort), else the first sortable column in its first direction. Rows are
+    // known by a key, kept selected across setRows and sorts.
     // Mouse: a click selects, a double click activates, the wheel scrolls. Keyboard (when the list has the key
     // focus): Up, Down, Home, End, Page Up, Page Down select, Enter activates; other keys go to eventUnhandledKey.
     // Layout property: RowHeight (default 20).
@@ -202,6 +204,7 @@ namespace mwmp::gui
             std::optional<MyGUI::Colour> colour; // own colour, kept when the row is selected
             std::string icon;                    // texture path, shown 16x16 before the text; empty: none
             std::string toolTip;
+            std::string button;                  // caption of a button filling the cell instead of the text
         };
 
         struct Row
@@ -219,10 +222,14 @@ namespace mwmp::gui
         EventHandle_ListKey eventRowActivated;     // Enter, double click
         EventHandle_ListSort eventSortChanged;     // by a header click: column key, ascending
         EventHandle_ListKeyCode eventUnhandledKey;
+        using EventHandle_ListCellButton = MyGUI::delegates::MultiDelegate<Tes3mpRowList*, const std::string&, const std::string&>;
+        EventHandle_ListCellButton eventCellButton; // a cell's button: row key, column key (the row selected first)
 
         void setColumns(const std::vector<Column>& columns);
         const std::vector<Column>& getColumns() const { return mColumns; }
-        // Sort by a column key ("": default order), without event
+        // Sort shown when nothing else is chosen; set before or after setColumns
+        void setDefaultSort(const std::string& columnKey, bool ascending);
+        // Sort by a column key, without event ("" or a column that cannot sort: the default sort)
         void setSort(const std::string& columnKey, bool ascending);
         const std::string& getSortKey() const { return mSortKey; }
         bool getSortAscending() const { return mSortAscending; }
@@ -240,6 +247,8 @@ namespace mwmp::gui
         // Same paths as the keyboard and a header click (test client)
         void injectKey(MyGUI::KeyCode key);
         bool clickHeader(const std::string& columnKey);
+        // Same path as a click on a cell's button; false when the row has no button in that column
+        bool clickCellButton(const std::string& rowKey, const std::string& columnKey);
         // Headers as shown ("Name|Version|Ping ^|..."), for the test client
         std::string describeHeaders() const;
         // Rows shown with the lit background (every other row), for the test client
@@ -279,6 +288,9 @@ namespace mwmp::gui
         std::vector<RowWidgets> mRowWidgets;
         std::string mSortKey;
         bool mSortAscending { true };
+        std::string mDefaultSortKey;
+        bool mDefaultSortAscending { true };
+        bool isSortable(const std::string& columnKey) const;
         std::string mSelectedKey;
         int mHoverIndex { -1 };
         int mRowHeight { 20 };
@@ -298,6 +310,7 @@ namespace mwmp::gui
 
         void onHeaderSortRequested(Tes3mpSortHeader* header, bool ascending);
         void onRowClick(MyGUI::Widget* sender);
+        void onCellButtonClick(MyGUI::Widget* sender);
         void onRowDoubleClick(MyGUI::Widget* sender);
         void onRowWheel(MyGUI::Widget* sender, int rel);
         void onRowKey(MyGUI::Widget* sender, MyGUI::KeyCode key, MyGUI::Char character);

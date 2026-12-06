@@ -1,5 +1,7 @@
 #include "ChatWindow.hpp"
 
+#include "Localization.hpp"
+
 #include <MyGUI_EditBox.h>
 #include <MyGUI_LayerManager.h>
 #include <SDL_keyboard.h>
@@ -32,7 +34,7 @@ namespace mwmp::gui
         mCommandLine->eventKeyButtonPressed +=
                 newDelegate(this, &ChatWindow::keyPress);
 
-        setTitle("Chat");
+        setTitle(tr("ChatTitle"));
 
         mHistory->setOverflowToTheLeft(true);
         mHistory->setEditWordWrap(true);
@@ -175,9 +177,9 @@ namespace mwmp::gui
         windowState++;
         if (windowState == 3) windowState = 0;
 
-        std::string chatMode = windowState == CHAT_DISABLED ? "Chat hidden" :
-                               windowState == CHAT_ENABLED ? "Chat visible" :
-                               "Chat appearing when needed";
+        std::string chatMode = windowState == CHAT_DISABLED ? tr("ChatHidden") :
+                               windowState == CHAT_ENABLED ? tr("ChatVisible") :
+                               tr("ChatWhenNeeded");
 
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Switch chat mode to %s", chatMode.c_str());
         MWBase::Environment::get().getWindowManager()->messageBox(chatMode);

@@ -11,6 +11,7 @@
 #include "PlayerRegistry.hpp"
 #include "CellController.hpp"
 #include "RecordStore.hpp"
+#include "GUI/Localization.hpp"
 
 #include <components/translation/translation.hpp>
 #include <components/misc/resourcehelpers.hpp>
@@ -1349,7 +1350,7 @@ void ObjectList::addObjectPlace(const MWWorld::Ptr& ptr, bool droppedByPlayer)
 {
     if (netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
     {
-        MWBase::Environment::get().getWindowManager()->messageBox("You cannot place unsynchronized custom items in multiplayer.");
+        MWBase::Environment::get().getWindowManager()->messageBox(gui::tr("CustomItemNotSynchronized"));
         return;
     }
 
@@ -1380,8 +1381,7 @@ void ObjectList::addObjectSpawn(const MWWorld::Ptr& ptr)
 {
     if (netId(ptr.getCellRef().getRefId()).find("$dynamic") != std::string::npos)
     {
-        MWBase::Environment::get().getWindowManager()->messageBox("You're trying to spawn a custom object lacking a server-given refId, "
-            "and those cannot be synchronized in multiplayer.");
+        MWBase::Environment::get().getWindowManager()->messageBox(gui::tr("CustomObjectNotSynchronized"));
         return;
     }
 

@@ -18,17 +18,17 @@
             </Widget>
         </Widget>
 
-        <Widget type="TextBox" skin="SandText" position="8 76 96 28" align="Left Top" name="InputLabel">
-            <Property key="Caption" value="Password:"/>
+        <Widget type="TextBox" skin="SandText" position="8 76 124 28" align="Left Top" name="InputLabel">
+            <Property key="Caption" value="#{TES3MP:PasswordLabel}"/>
             <Property key="TextAlign" value="Left VCenter"/>
         </Widget>
-        <Widget type="EditBox" skin="MW_TextEdit" position="112 76 324 28" align="Left Top HStretch" name="InputEdit"/>
+        <Widget type="EditBox" skin="MW_TextEdit" position="140 76 296 28" align="Left Top HStretch" name="InputEdit"/>
 
         <Widget type="AutoSizedButton" skin="MW_Button" position="300 112 60 28" align="Left Top" name="CancelButton">
-            <Property key="Caption" value="Cancel"/>
+            <Property key="Caption" value="#{TES3MP:Cancel}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="370 112 60 28" align="Left Top" name="OkButton">
-            <Property key="Caption" value="Ok"/>
+            <Property key="Caption" value="#{TES3MP:OK}"/>
         </Widget>
     </Widget>
 </MyGUI>

@@ -6,19 +6,19 @@
          and the panels follow by their alignments. -->
     <!-- MW_Window as the Options window, title bar and menu transparency (BlackBG) -->
     <Widget type="Window" skin="MW_Window" position="0 0 1097 682" layer="Modal" name="_Main">
-        <Property key="Caption" value="Server Browser"/>
+        <Property key="Caption" value="#{TES3MP:BrowserTitle}"/>
         <Property key="MinSize" value="640 400"/>
 
         <Widget type="TabControl" skin="TabControl" position="8 8 1065 562" align="Stretch" name="Tabs">
             <Property key="ButtonAutoWidth" value="true"/>
             <Widget type="TabItem">
-                <Property key="Caption" value=" Internet "/>
+                <Property key="Caption" value="#{TES3MP:BrowserTabInternet}"/>
             </Widget>
             <Widget type="TabItem">
-                <Property key="Caption" value=" Favourites "/>
+                <Property key="Caption" value="#{TES3MP:BrowserTabFavourites}"/>
             </Widget>
             <Widget type="TabItem">
-                <Property key="Caption" value=" Direct connect "/>
+                <Property key="Caption" value="#{TES3MP:BrowserTabDirect}"/>
             </Widget>
         </Widget>
 
@@ -38,7 +38,7 @@
         <!-- Server card -->
         <Widget type="Widget" skin="MW_Box" position="703 50 362 512" align="Right VStretch" name="Card">
             <Widget type="TextBox" skin="SandBrightText" position="8 6 346 20" align="Left Top" name="CardName">
-                <Property key="Caption" value="No server selected"/>
+                <Property key="Caption" value="#{TES3MP:BrowserNoServerSelected}"/>
             </Widget>
             <!-- Description given by the server (rule "description", in its answer to pings): under the name, smaller
                  and dimmer (colour and size set by ServerBrowserWindow), wrapped -->
@@ -50,11 +50,11 @@
                 <Property key="NeedKey" value="false"/>
             </Widget>
             <Widget type="TextBox" skin="SandText" position="8 98 86 18" align="Left Top">
-                <Property key="Caption" value="Address"/>
+                <Property key="Caption" value="#{TES3MP:Address}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 98 258 18" align="Left Top" name="CardAddress"/>
             <Widget type="TextBox" skin="SandText" position="8 120 86 18" align="Left Top">
-                <Property key="Caption" value="Version"/>
+                <Property key="Caption" value="#{TES3MP:Version}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 120 258 18" align="Left Top" name="CardVersion"/>
             <Widget type="TextBox" skin="SandText" position="8 150 346 18" align="Left Top" name="CardCompat">
@@ -62,34 +62,42 @@
                 <Property key="WordWrap" value="true"/>
             </Widget>
             <Widget type="TextBox" skin="SandText" position="8 172 86 18" align="Left Top">
-                <Property key="Caption" value="Players"/>
+                <Property key="Caption" value="#{TES3MP:Players}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 172 258 18" align="Left Top" name="CardPlayers"/>
             <Widget type="TextBox" skin="SandText" position="8 194 86 18" align="Left Top">
-                <Property key="Caption" value="Ping"/>
+                <Property key="Caption" value="#{TES3MP:Ping}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 194 258 18" align="Left Top" name="CardPing"/>
             <Widget type="TextBox" skin="SandText" position="8 216 86 18" align="Left Top">
-                <Property key="Caption" value="Mode"/>
+                <Property key="Caption" value="#{TES3MP:Mode}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 216 258 18" align="Left Top" name="CardMode"/>
             <Widget type="TextBox" skin="SandText" position="8 238 86 18" align="Left Top">
-                <Property key="Caption" value="Password"/>
+                <Property key="Caption" value="#{TES3MP:Password}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 238 258 18" align="Left Top" name="CardPassword"/>
+            <!-- Required mods of the server, asked with its details: "Yes (<count>)" or "No" -->
+            <Widget type="TextBox" skin="SandText" position="8 260 86 18" align="Left Top">
+                <Property key="Caption" value="#{TES3MP:Modded}"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 260 258 18" align="Left Top" name="CardModded"/>
+            <!-- The player's characters known on this server (CharacterRegistry), above the bottom row; shown only
+                 when there is one, placed by ServerBrowserWindow; Join lists them all in the Character window -->
+            <Widget type="TextBox" skin="SandText" position="8 410 346 18" align="Left Bottom" name="CardCharacters"/>
             <!-- Players online, whole description and rules: Details window (ServerDetailsWindow), placed by
                  ServerBrowserWindow after the favourite button -->
             <Widget type="AutoSizedButton" skin="MW_Button" position="8 478 120 28" align="Left Bottom" name="ButtonFavorite">
                 <Property key="ExpandDirection" value="Right"/>
-                <Property key="Caption" value="Add to favourites"/>
+                <Property key="Caption" value="#{TES3MP:AddToFavourites}"/>
             </Widget>
             <Widget type="AutoSizedButton" skin="MW_Button" position="136 478 70 28" align="Left Bottom" name="ButtonDetails">
                 <Property key="ExpandDirection" value="Right"/>
-                <Property key="Caption" value="Details"/>
+                <Property key="Caption" value="#{TES3MP:Details}"/>
             </Widget>
             <Widget type="AutoSizedButton" skin="MW_Button" position="294 478 60 28" align="Right Bottom" name="ButtonJoin">
                 <Property key="ExpandDirection" value="Left"/>
-                <Property key="Caption" value="Join"/>
+                <Property key="Caption" value="#{TES3MP:Join}"/>
             </Widget>
         </Widget>
 
@@ -99,23 +107,23 @@
         <Widget type="Widget" skin="" position="16 50 1049 512" align="Stretch" name="DirectPanel">
             <Widget type="Widget" skin="MW_Box" position="0 0 1049 116" align="Left Top HStretch">
                 <Widget type="TextBox" skin="SandBrightText" position="8 6 1033 20" align="Left Top HStretch">
-                    <Property key="Caption" value="Join a server by its address"/>
+                    <Property key="Caption" value="#{TES3MP:BrowserDirectTitle}"/>
                 </Widget>
                 <Widget type="TextBox" skin="SandText" position="8 38 70 18" align="Left Top">
-                    <Property key="Caption" value="Address"/>
+                    <Property key="Caption" value="#{TES3MP:Address}"/>
                 </Widget>
                 <Widget type="EditBox" skin="MW_TextEdit" position="80 34 460 28" align="Left Top" name="EditHost"/>
                 <Widget type="TextBox" skin="SandText" position="556 38 40 18" align="Left Top">
-                    <Property key="Caption" value="Port"/>
+                    <Property key="Caption" value="#{TES3MP:Port}"/>
                 </Widget>
                 <Widget type="EditBox" skin="MW_TextEdit" position="600 34 90 28" align="Left Top" name="EditPort"/>
                 <Widget type="AutoSizedButton" skin="MW_Button" position="8 76 60 28" align="Left Top" name="ButtonDirectTest">
                     <Property key="ExpandDirection" value="Right"/>
-                    <Property key="Caption" value="Test"/>
+                    <Property key="Caption" value="#{TES3MP:BrowserTest}"/>
                 </Widget>
                 <Widget type="AutoSizedButton" skin="MW_Button" position="76 76 60 28" align="Left Top" name="ButtonDirectJoin">
                     <Property key="ExpandDirection" value="Right"/>
-                    <Property key="Caption" value="Join"/>
+                    <Property key="Caption" value="#{TES3MP:Join}"/>
                 </Widget>
             </Widget>
 
@@ -123,40 +131,40 @@
             <Widget type="Widget" skin="MW_Box" position="0 124 1049 186" align="Left Top HStretch">
                 <Widget type="TextBox" skin="SandBrightText" position="8 6 1033 20" align="Left Top HStretch" name="TestTitle"/>
                 <Widget type="TextBox" skin="SandText" position="8 34 86 18" align="Left Top">
-                    <Property key="Caption" value="Version"/>
+                    <Property key="Caption" value="#{TES3MP:Version}"/>
                 </Widget>
                 <Widget type="TextBox" skin="SandBrightText" position="96 34 945 18" align="Left Top HStretch" name="TestVersion"/>
                 <Widget type="TextBox" skin="SandText" position="8 56 1033 18" align="Left Top HStretch" name="TestCompat"/>
                 <Widget type="TextBox" skin="SandText" position="8 78 86 18" align="Left Top">
-                    <Property key="Caption" value="Players"/>
+                    <Property key="Caption" value="#{TES3MP:Players}"/>
                 </Widget>
                 <Widget type="TextBox" skin="SandBrightText" position="96 78 945 18" align="Left Top HStretch" name="TestPlayers"/>
                 <Widget type="TextBox" skin="SandText" position="8 100 86 18" align="Left Top">
-                    <Property key="Caption" value="Password"/>
+                    <Property key="Caption" value="#{TES3MP:Password}"/>
                 </Widget>
                 <Widget type="TextBox" skin="SandBrightText" position="96 100 945 18" align="Left Top HStretch" name="TestPassword"/>
                 <Widget type="TextBox" skin="SandText" position="8 122 86 18" align="Left Top">
-                    <Property key="Caption" value="Ping"/>
+                    <Property key="Caption" value="#{TES3MP:Ping}"/>
                 </Widget>
                 <Widget type="TextBox" skin="SandBrightText" position="96 122 945 18" align="Left Top HStretch" name="TestPing"/>
                 <Widget type="AutoSizedButton" skin="MW_Button" position="8 150 70 28" align="Left Top" name="ButtonTestDetails">
                     <Property key="ExpandDirection" value="Right"/>
-                    <Property key="Caption" value="Details"/>
+                    <Property key="Caption" value="#{TES3MP:Details}"/>
                 </Widget>
                 <!-- beside Details, placed by ServerBrowserWindow (its width follows its caption) -->
                 <Widget type="AutoSizedButton" skin="MW_Button" position="86 150 120 28" align="Left Top" name="ButtonDirectFavorite">
                     <Property key="ExpandDirection" value="Right"/>
-                    <Property key="Caption" value="Add to favourites"/>
+                    <Property key="Caption" value="#{TES3MP:AddToFavourites}"/>
                 </Widget>
             </Widget>
 
             <!-- Last servers joined, newest first -->
             <Widget type="TextBox" skin="SandText" position="4 320 1041 18" align="Left Top HStretch">
-                <Property key="Caption" value="Recently joined: click to fill the fields, double click to join"/>
+                <Property key="Caption" value="#{TES3MP:BrowserRecentHint}"/>
             </Widget>
             <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 342 1049 168" align="Stretch" name="RecentList"/>
             <Widget type="TextBox" skin="SandText" position="0 400 1049 40" align="HCenter VCenter HStretch" name="RecentEmpty">
-                <Property key="Caption" value="No server joined yet."/>
+                <Property key="Caption" value="#{TES3MP:BrowserNoRecentServer}"/>
                 <Property key="TextAlign" value="Center"/>
                 <Property key="NeedMouse" value="false"/>
             </Widget>
@@ -171,16 +179,16 @@
         </Widget>
 
         <!-- Incompatible filter (Tes3mpCheckBox), Refresh, Back -->
-        <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="8 613 280 22" align="Left Bottom" name="FilterCheck">
-            <Property key="Caption" value="Show incompatible servers"/>
+        <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="8 613 400 22" align="Left Bottom" name="FilterCheck">
+            <Property key="Caption" value="#{TES3MP:BrowserShowIncompatible}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="985 610 80 28" align="Right Bottom" name="ButtonRefresh">
             <Property key="ExpandDirection" value="Left"/>
-            <Property key="Caption" value="Refresh"/>
+            <Property key="Caption" value="#{TES3MP:BrowserRefresh}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="905 610 70 28" align="Right Bottom" name="ButtonCancel">
             <Property key="ExpandDirection" value="Left"/>
-            <Property key="Caption" value="Back"/>
+            <Property key="Caption" value="#{TES3MP:Back}"/>
         </Widget>
 
     </Widget>

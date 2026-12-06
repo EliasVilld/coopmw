@@ -1,5 +1,7 @@
 #include "MultiplayerSettingsTab.hpp"
 
+#include "Localization.hpp"
+
 #include <sstream>
 
 #include <MyGUI_EditBox.h>
@@ -154,40 +156,40 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     if (tabs == nullptr || sTab.item != nullptr)
         return;
     sTab.tabs = tabs;
-    sTab.item = tabs->addItem(" Multiplayer ");
+    sTab.item = tabs->addItem(tr("SettingsTab"));
     MyGUI::Widget* page = sTab.item;
     const MyGUI::Align hstretch = MyGUI::Align::HStretch | MyGUI::Align::Top;
 
     int y = 4;
-    addText(page, "NormalText", 4, y, sWidth, "Master server (address and port)");
+    addText(page, "NormalText", 4, y, sWidth, tr("SettingsMaster"));
     y += 22;
     sTab.master = addEdit(page, 4, y, sWidth - 88, ClientSettings::masterAddress(),
-        "Server that lists the Internet servers in the server browser. Empty: no master server query.", hstretch);
+        tr("SettingsMasterTip"), hstretch);
     sTab.port = addEdit(page, sWidth - 78, y, 78, std::to_string(ClientSettings::masterPort()),
-        "Port of the master server", MyGUI::Align::Right | MyGUI::Align::Top);
+        tr("SettingsMasterPortTip"), MyGUI::Align::Right | MyGUI::Align::Top);
     y += sLine + 4;
-    addText(page, "SandText", 4, y, sWidth, "Empty address: no master server query.", hstretch);
+    addText(page, "SandText", 4, y, sWidth, tr("SettingsMasterEmpty"), hstretch);
     y += 30;
 
     sTab.verbose = page->createWidget<Tes3mpCheckBox>(
         "Tes3mp_CheckBox", MyGUI::IntCoord(4, y, sWidth, 22), MyGUI::Align::Left | MyGUI::Align::Top);
-    sTab.verbose->setCaption("Verbose log (diagnostic traces)");
+    sTab.verbose->setCaption(tr("SettingsVerbose"));
     sTab.verbose->setChecked(ClientSettings::verbose());
-    setTextToolTip(sTab.verbose, "Writes the diagnostic traces of multiplayer to the log. Off: a sober log.");
+    setTextToolTip(sTab.verbose, tr("SettingsVerboseTip"));
     y += 34;
 
-    addText(page, "NormalText", 4, y, sWidth, "Chat keys");
+    addText(page, "NormalText", 4, y, sWidth, tr("SettingsChatKeys"));
     y += 22;
-    addText(page, "SandText", 4, y + 3, 200, "Type a message");
+    addText(page, "SandText", 4, y + 3, 200, tr("SettingsKeySay"));
     sTab.keySay = addEdit(page, 210, y, 120, ClientSettings::getString("Chat", "keySay", "Y"),
-        "Key name, for example Y, T or F3");
+        tr("SettingsKeySayTip"));
     y += sLine + 4;
-    addText(page, "SandText", 4, y + 3, 200, "Show or hide the chat");
+    addText(page, "SandText", 4, y + 3, 200, tr("SettingsKeyChatMode"));
     sTab.keyChatMode = addEdit(page, 210, y, 120, ClientSettings::getString("Chat", "keyChatMode", "F2"),
-        "Key name, for example F2");
+        tr("SettingsKeyChatModeTip"));
     y += sLine + 12;
 
-    addText(page, "SandText", 4, y, sWidth, "Saved in " + ClientSettings::filePath().string(), hstretch);
+    addText(page, "SandText", 4, y, sWidth, tr("SettingsSavedIn", { { "path", ClientSettings::filePath().string() } }), hstretch);
 
     listen(sTab.master);
     listen(sTab.port);

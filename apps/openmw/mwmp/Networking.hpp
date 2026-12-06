@@ -70,6 +70,15 @@ namespace mwmp
         void clearRequiredModProblems() { requiredModProblems.clear(); }
         // Code and first words of a refusal for missing required mods (CONNECTION_ERRORS)
         static constexpr const char* REQUIRED_MODS_REFUSAL = "Required mods missing";
+        // Errors made by the client, in English (logs, error codes); translated where they are shown
+        static constexpr const char* CLIENT_ONLY_MODS_REFUSAL = "Connection refused: this server does not allow client-only mods (";
+        static constexpr const char* NO_SIGN_IN_ANSWER = "No answer from the server to the sign-in.";
+        static constexpr const char* DISCONNECTED_WHILE_CONNECTING = "Disconnected during connection attempt.";
+        static constexpr const char* SERVER_REFUSED = "The server refused the connection.";
+        // First words of the server's refusal of a new character over its limit of accounts per address, the limit
+        // and ")." following (server scripts); translated where it is shown
+        static constexpr const char* ACCOUNT_LIMIT_REFUSAL
+            = "Too many characters created from your address on this server (at most ";
 
         // Character sign-in before the world loads (intent other than legacy), on the connection just opened.
         // Retry: the server asks the password again (getLastError() tells why), the connection stays open

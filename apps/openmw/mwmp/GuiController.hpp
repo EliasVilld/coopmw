@@ -63,8 +63,10 @@ namespace mwmp
         void closeServerBrowser(bool destroyNow = false); // browser removed (at once with destroyNow)
         /// Connects from the shown server browser, as its Connect button does (automation); false if not shown
         bool connectFromBrowser(const std::string& addr);
-        /// Server named at start: the browser, on the Character window of that server (name, refusal if any)
-        void openCharacterWindow(const std::string& addr, const std::string& name, const std::string& message);
+        /// Server named at start: the browser, on the Character window of that server (name, refusal if any);
+        /// with newCharacter, the window to create one (New character... of My characters)
+        void openCharacterWindow(const std::string& addr, const std::string& name, const std::string& message,
+            bool newCharacter = false);
         /// A known character signed in again (Continue, My characters): at once with its kept password, else
         /// through its Character window
         void playCharacter(const std::string& addr, const std::string& account);

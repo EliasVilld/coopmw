@@ -889,6 +889,8 @@ void Networking::answerDetailsRequest(RakNet::Packet *packet)
         if (player.second != nullptr && !player.second->npc.mName.empty())
             details.players.push_back(player.second->npc.mName);
     details.rules = rules;
+    for (const RequiredMod &mod : requiredMods)
+        details.mods.push_back({ mod.name, requiredModVersion(mod), mod.link });
 
     const std::string answer = ServerDetails::page(details.write(), page);
     if (answer.empty())

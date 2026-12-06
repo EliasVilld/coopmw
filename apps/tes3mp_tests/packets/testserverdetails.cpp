@@ -21,6 +21,7 @@ namespace
         details.passworded = true;
         details.players = { "Robot", "Second player" };
         details.rules = { { "difficulty", "0" }, { "pvp", "off" } };
+        details.mods = { { "Tamriel Data", "9.0", "https://example.invalid/td" }, { "Example Lua", "", "" } };
         return details;
     }
 
@@ -62,6 +63,7 @@ namespace
         EXPECT_TRUE(read.passworded);
         EXPECT_EQ(read.players, details.players);
         EXPECT_EQ(read.rules, details.rules);
+        EXPECT_EQ(read.mods, details.mods);
     }
 
     TEST(TES3MPServerDetailsTest, everyPageStaysUnderTheOfflineDataLimit)
@@ -71,6 +73,9 @@ namespace
         details.players.assign(ServerDetails::PLAYERS_MAX + 10, std::string(ServerDetails::PLAYER_NAME_MAX + 5, 'p'));
         details.rules.assign(ServerDetails::RULES_MAX + 3,
             { std::string(ServerDetails::RULE_KEY_MAX + 1, 'k'), std::string(ServerDetails::RULE_VALUE_MAX + 1, 'v') });
+        details.mods.assign(ServerDetails::MODS_MAX + 2,
+            { std::string(ServerDetails::MOD_NAME_MAX + 1, 'n'), std::string(ServerDetails::MOD_VERSION_MAX + 1, 'v'),
+                std::string(ServerDetails::MOD_LINK_MAX + 1, 'l') });
         const std::string data = details.write();
         ASSERT_LE(data.size(), static_cast<std::size_t>(ServerDetails::PAGES_MAX) * ServerDetails::CHUNK_MAX);
         for (unsigned i = 0; i < ServerDetails::pageCount(data); ++i)
@@ -82,6 +87,8 @@ namespace
         EXPECT_EQ(read.description.size(), ServerDetails::DESCRIPTION_MAX);
         EXPECT_EQ(read.players.size(), ServerDetails::PLAYERS_MAX);
         EXPECT_EQ(read.rules.size(), ServerDetails::RULES_MAX);
+        EXPECT_EQ(read.mods.size(), ServerDetails::MODS_MAX);
+        EXPECT_EQ(read.mods[0].link.size(), ServerDetails::MOD_LINK_MAX);
     }
 
     TEST(TES3MPServerDetailsTest, utf8IsCutOnACharacterBoundary)
@@ -104,7 +111,7 @@ namespace
         EXPECT_FALSE(read.read("33:" + std::string(33, 'v'))); // version too long
         EXPECT_FALSE(read.read(std::string(ServerDetails::PAGES_MAX * ServerDetails::CHUNK_MAX + 1, '1')));
         EXPECT_EQ(read.name, "kept");
-        EXPECT_TRUE(read.read("5:0.9.0" "2:14" "0:" "0:" "0:" "1:8" "1:0" "1:0" "1:0"));
+        EXPECT_TRUE(read.read("5:0.9.0" "2:14" "0:" "0:" "0:" "1:8" "1:0" "1:0" "1:0" "1:0"));
         EXPECT_EQ(read.name, "");
     }
 
@@ -116,7 +123,7 @@ namespace
         std::string chunk;
         EXPECT_FALSE(ServerDetails::readPage("TES3MP|0.9.0|14", generation, page, pages, chunk));
         EXPECT_FALSE(ServerDetails::readPage("TES3MP_DETAILS|1|2|2|x", generation, page, pages, chunk)); // page >= pages
-        EXPECT_FALSE(ServerDetails::readPage("TES3MP_DETAILS|1|0|97|x", generation, page, pages, chunk)); // too many
+        EXPECT_FALSE(ServerDetails::readPage("TES3MP_DETAILS|1|0|129|x", generation, page, pages, chunk)); // too many
         EXPECT_FALSE(ServerDetails::readPage("TES3MP_DETAILS|1|0|2|short", generation, page, pages, chunk)); // not full
         EXPECT_FALSE(ServerDetails::readPage("TES3MP_DETAILS|99999999999|0|1|x", generation, page, pages, chunk));
         EXPECT_FALSE(ServerDetails::readPage("TES3MP_DETAILS|1|0|1|" + std::string(301, 'x'), generation, page, pages, chunk));
@@ -128,7 +135,7 @@ namespace
 
         EXPECT_TRUE(ServerDetails::readRequest(ServerDetails::request(3), page));
         EXPECT_EQ(page, 3u);
-        EXPECT_FALSE(ServerDetails::readRequest("TES3MP_DETAILS?|96", page));
+        EXPECT_FALSE(ServerDetails::readRequest("TES3MP_DETAILS?|128", page));
         EXPECT_FALSE(ServerDetails::readRequest("TES3MP_DETAILS?|", page));
         EXPECT_FALSE(ServerDetails::readRequest("TES3MP_DETAILS?|1x", page));
         EXPECT_FALSE(ServerDetails::readRequest("TES3MP|1", page));

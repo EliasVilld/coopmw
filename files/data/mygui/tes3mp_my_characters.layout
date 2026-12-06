@@ -4,11 +4,11 @@
          details, then Play, Forget, New character..., Servers... and Back. Same frame as the server browser; 8 px inside the client area and between widgets, the right-hand buttons placed by MyCharactersWindow. -->
     <Widget type="Window" skin="MW_Window" position="0 0 760 460" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
-        <Property key="Caption" value="My Characters"/>
+        <Property key="Caption" value="#{TES3MP:MyCharactersTitle}"/>
 
         <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 8 728 316" align="Stretch" name="CharacterList"/>
         <Widget type="TextBox" skin="SandText" position="8 146 728 40" align="HCenter VCenter HStretch" name="EmptyLabel">
-            <Property key="Caption" value="No character yet: choose a server to create one."/>
+            <Property key="Caption" value="#{TES3MP:MyCharactersEmpty}"/>
             <Property key="TextAlign" value="Center"/>
             <Property key="NeedMouse" value="false"/>
         </Widget>
@@ -23,23 +23,23 @@
         </Widget>
 
         <Widget type="AutoSizedButton" skin="MW_Button" position="8 388 70 28" align="Left Bottom" name="BackButton">
-            <Property key="Caption" value="Back"/>
+            <Property key="Caption" value="#{TES3MP:Back}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="436 388 100 28" align="Right Bottom" name="ServersButton">
             <Property key="ExpandDirection" value="Left"/>
-            <Property key="Caption" value="Servers..."/>
+            <Property key="Caption" value="#{TES3MP:MyCharactersServers}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="544 388 130 28" align="Right Bottom" name="NewButton">
             <Property key="ExpandDirection" value="Left"/>
-            <Property key="Caption" value="New character..."/>
+            <Property key="Caption" value="#{TES3MP:MyCharactersNew}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="580 388 80 28" align="Right Bottom" name="ForgetButton">
             <Property key="ExpandDirection" value="Left"/>
-            <Property key="Caption" value="Forget"/>
+            <Property key="Caption" value="#{TES3MP:MyCharactersForget}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="666 388 70 28" align="Right Bottom" name="PlayButton">
             <Property key="ExpandDirection" value="Left"/>
-            <Property key="Caption" value="Play"/>
+            <Property key="Caption" value="#{TES3MP:MyCharactersPlay}"/>
         </Widget>
     </Widget>
     <CodeGeneratorSettings/>

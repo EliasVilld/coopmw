@@ -8,24 +8,45 @@
 
 #include <MyGUI_Button.h>
 #include <MyGUI_EditBox.h>
-#include <MyGUI_ListBox.h>
+
+#include <components/openmw-mp/RequiredMods.hpp>
 
 #include "apps/openmw/mwgui/windowbase.hpp"
 
 namespace mwmp::gui
 {
     class PromptDialog;
+    class Tes3mpRowList;
 
-    // Refusal by a server whose required mods the player lacks: one row per missing file or different version,
-    // with the mod's link. "Open link" asks first (the address is shown), then opens the web browser.
+    // A mod of a server as the lists show it
+    struct ModRow
+    {
+        std::string name;
+        std::string version; // empty: any version
+        std::string problem; // what the player lacks (refusal window only)
+        std::string link;    // empty: the server gave none
+    };
+
+    // Mods in a list sorted by its headers (by name at first): Mod, Version, [Problem], and a "Link" button on each
+    // row with a link
+    void setModRows(Tes3mpRowList& list, const std::vector<ModRow>& rows, bool problems);
+    // "Yes (<count>)" or "No", for the line "Modded" of a server
+    std::string moddedText(std::size_t count);
+    // A problem in the player's language: "<file> missing" or "different version of <file>"
+    std::string describeModProblem(const RequiredModProblem& problem);
+    // The required-mods refusal in the player's language, its lines from the problems (empty: none known)
+    std::string describeRequiredModsRefusal(const RequiredModList& mods, const std::vector<RequiredModProblem>& problems);
+    // The address comes from the server: shown and confirmed before the web browser opens it
+    void confirmModLink(PromptDialog& confirm, const std::string& link);
+    // Replacement of the web browser (test client)
+    void setModLinkOpener(std::function<void(const std::string&)> opener);
+
+    // Refusal by a server whose required mods the player lacks: one row per missing file or different version, with
+    // the mod's version and a "Link" button (asks first, the address shown, then opens the web browser)
     class RequiredModsDialog : public MWGui::WindowModal
     {
     public:
-        struct Row
-        {
-            std::string text; // "<mod>: <file> missing" or "<mod>: different version of <file>"
-            std::string link; // empty: the server gave none
-        };
+        using Row = ModRow;
 
         RequiredModsDialog();
         ~RequiredModsDialog() override;
@@ -40,24 +61,21 @@ namespace mwmp::gui
         void onFrame(float duration) override;
         void setFrameOwner(std::function<void(float)> owner) { mFrameOwner = std::move(owner); }
 
-        // Test hooks: rows shown, same path as selecting a row and clicking "Open link" (false: no such row or no
-        // link), the confirmation window, and a replacement of the web browser
+        // Test hooks: rows in the given order, the list as shown (sort, headers), same path as the "Link" button of
+        // a row in the given order (false: no such row or no link), the confirmation window, the web browser
         const std::vector<Row>& getRows() const { return mRows; }
+        Tes3mpRowList& getList() { return *mList; }
         bool clickOpenLink(size_t row);
         PromptDialog& getConfirmDialog() { return *mConfirm; }
-        static void setLinkOpener(std::function<void(const std::string&)> opener);
+        static void setLinkOpener(std::function<void(const std::string&)> opener) { setModLinkOpener(std::move(opener)); }
 
     private:
-        void updateButtons();
-        void onOpenLinkClicked(MyGUI::Widget* sender);
         void onCloseClicked(MyGUI::Widget* sender);
-        void onRowSelected(MyGUI::ListBox* sender, size_t index);
-        void confirmLink(const std::string& link);
+        void onLinkClicked(Tes3mpRowList* sender, const std::string& rowKey, const std::string& columnKey);
         void finish();
 
         MyGUI::EditBox* mMessage;
-        MyGUI::ListBox* mList;
-        MyGUI::Button* mOpenLinkButton;
+        Tes3mpRowList* mList;
         MyGUI::Button* mCloseButton;
         std::unique_ptr<PromptDialog> mConfirm;
 

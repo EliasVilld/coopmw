@@ -295,7 +295,7 @@ void ServerFunctions::AddRequiredMod(const char *name, const char *link) noexcep
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Too many required mods, %s ignored", name);
         return;
     }
-    mods.push_back({ name, link, {} });
+    mods.push_back({ name, link, {}, {} });
 }
 
 void ServerFunctions::AddRequiredModFile(const char *fileName) noexcept
@@ -307,6 +307,14 @@ void ServerFunctions::AddRequiredModFile(const char *fileName) noexcept
         return;
     }
     mods.back().files.push_back({ fileName, {} });
+}
+
+void ServerFunctions::SetRequiredModVersion(const char *version) noexcept
+{
+    auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
+    if (mods.empty())
+        return;
+    mods.back().version = std::string(version).substr(0, mwmp::RequiredModLimits::maxVersionLength);
 }
 
 void ServerFunctions::AddRequiredModHash(const char *checksumString) noexcept

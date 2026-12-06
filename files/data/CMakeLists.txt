@@ -100,6 +100,10 @@ set(BUILTIN_DATA_FILES
     l10n/OMWEngine/fr.yaml
     l10n/OMWEngine/pl.yaml
 
+    # tes3mp addition (coop 0.52): texts of the multiplayer interfaces
+    l10n/TES3MP/en.yaml
+    l10n/TES3MP/fr.yaml
+
     # L10n for music system
     l10n/OMWMusic/de.yaml
     l10n/OMWMusic/en.yaml

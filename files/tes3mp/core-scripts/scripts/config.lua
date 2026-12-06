@@ -12,6 +12,10 @@ config.loginTime = 60
 -- How many clients are allowed to connect from the same IP address
 config.maxClientsPerIP = 3
 
+-- How many accounts may be created from the same IP address (one account has one character), 0 for no limit.
+-- Players of one household or behind one VPN share an address.
+config.maxAccountsPerAddress = 0
+
 -- The difficulty level used by default
 -- Note: In OpenMW, the difficulty slider goes between -100 and 100, with 0 as the default,
 --       though you can use any integer value here

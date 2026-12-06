@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-// Details of a server (players online, whole description, rules) asked by the server browser without a
+// Details of a server (players online, whole description, rules, required mods) asked by the server browser without a
 // connection. The offline messages of RakNet stay under 400 bytes, so the details are cut into pages:
 //   request: "TES3MP_DETAILS?|<page>"
 //   answer:  "TES3MP_DETAILS|<generation>|<page>|<pages>|<chunk>"
@@ -26,10 +26,26 @@ namespace mwmp
         static constexpr std::size_t PLAYERS_MAX = 128;
         static constexpr std::size_t RULE_KEY_MAX = 64;
         static constexpr std::size_t RULE_VALUE_MAX = 256;
-        static constexpr std::size_t RULES_MAX = 32; // all maximums together stay under PAGES_MAX * CHUNK_MAX
+        static constexpr std::size_t RULES_MAX = 32;
+        static constexpr std::size_t MOD_NAME_MAX = 64;
+        static constexpr std::size_t MOD_VERSION_MAX = 32;
+        static constexpr std::size_t MOD_LINK_MAX = 256;
+        static constexpr std::size_t MODS_MAX = 32; // all maximums together stay under PAGES_MAX * CHUNK_MAX
 
         static constexpr std::size_t CHUNK_MAX = 300;
-        static constexpr unsigned PAGES_MAX = 96;
+        static constexpr unsigned PAGES_MAX = 128;
+
+        // A mod every player must load (empty version: any)
+        struct Mod
+        {
+            std::string name;
+            std::string version;
+            std::string link;
+            bool operator==(const Mod& other) const
+            {
+                return name == other.name && version == other.version && link == other.link;
+            }
+        };
 
         std::string version;
         int protocol = -1;
@@ -40,6 +56,7 @@ namespace mwmp
         bool passworded = false;
         std::vector<std::string> players;
         std::vector<std::pair<std::string, std::string>> rules;
+        std::vector<Mod> mods; // the required mods
 
         // whole details (fields cut to their maximum, on a UTF-8 character boundary)
         std::string write() const;

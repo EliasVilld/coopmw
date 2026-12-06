@@ -85,6 +85,8 @@ namespace mwmp::gui
         gui::CharacterDialog& getCharacterDialog() { return *mCharacterDialog; } // test hooks
         // Character window of a server named at start (--connect): the name given, the reason of a refusal
         void askCharacterAt(const std::string& addr, const std::string& name, const std::string& message);
+        // Character window to create one on that server (New character... of My characters)
+        void newCharacterAt(const std::string& addr) { askCharacter(addr, "", "", "", true); }
         // A known character (CharacterRegistry): signed in at once with its kept password, else askCharacterAt
         void playCharacter(const std::string& addr, const std::string& account);
         std::string serverNameOf(const std::string& addr) const; // from the list, else as kept
@@ -140,6 +142,7 @@ namespace mwmp::gui
         MyGUI::TextBox*      mCardPing;
         MyGUI::TextBox*      mCardMode;
         MyGUI::TextBox*      mCardPassword;
+        MyGUI::TextBox*      mCardModded;
         MyGUI::EditBox*      mCardDescription;
         MyGUI::TextBox*      mEmptyLabel;
         MyGUI::Colour        mCardPlayersColour; // as in the layout, red when the server is full
@@ -160,6 +163,9 @@ namespace mwmp::gui
         MyGUI::Button*       mButtonCancel;
         MyGUI::Button*       mButtonFavorite;
         MyGUI::Button*       mButtonDetails;
+        // the player's characters known on the selected server (CharacterRegistry), newest first
+        MyGUI::TextBox*      mCardCharacters;
+        std::vector<std::string> mCardAccounts;
         bool                 mFavoriteCaptionRemove{ false }; // the card's favourite button removes
         MyGUI::Button*       mButtonDirectJoin;
         MyGUI::Button*       mButtonDirectFavorite;
@@ -197,8 +203,9 @@ namespace mwmp::gui
         // Small modal window over the browser: the server password (masked, OK / Cancel) or a connection error (OK)
         std::unique_ptr<gui::PromptDialog> mConnectDialog;
         std::unique_ptr<gui::CharacterDialog> mCharacterDialog;
+        // with newCharacter, Create only (no list of the known characters)
         void askCharacter(const std::string& addr, const std::string& password, const std::string& name = "",
-            const std::string& message = "");
+            const std::string& message = "", bool newCharacter = false);
         void connectNow(const std::string& addr, const std::string& password);
         void signInAgain(const std::string& addr, const std::string& reason); // wrong password: same connection
         void onConnected(const std::string& addr, const std::string& password);
@@ -240,6 +247,14 @@ namespace mwmp::gui
         void onUnhandledKey(Tes3mpRowList* sender, MyGUI::KeyCode key);
         void onFavoriteClicked(MyGUI::Widget* sender);
         void onDetailsClicked(MyGUI::Widget* sender);
+        void updateCardCharacters(const std::string& addr); // the names, from CharacterRegistry
+        // "Modded" of the card: the number of required mods, asked to the selected server with its details (no
+        // connection), kept per address until the next refresh; -1: no answer
+        std::map<std::string, int> mModCounts;
+        std::map<std::string, std::shared_ptr<ServerDetailsQuery>> mModQueries;
+        void askModCount(const std::string& addr);
+        void pollModQueries();
+        std::string moddedCaption(const std::string& addr) const;
         void onDirectJoinClicked(MyGUI::Widget* sender);
         void onDirectFavoriteClicked(MyGUI::Widget* sender);
         void onDirectTestClicked(MyGUI::Widget* sender);

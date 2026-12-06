@@ -16,14 +16,19 @@ namespace mwmp
         std::vector<uint32_t> hashes;
     };
 
-    // A mod every player of the server must load: a readable name, the link shown to a player who lacks it, and
-    // its content files
+    // A mod every player of the server must load: a readable name, the link shown to a player who lacks it, the
+    // version declared by the host (may be empty) and its content files
     struct RequiredMod
     {
         std::string name;
         std::string link;
         std::vector<RequiredModFile> files;
+        std::string version;
     };
+
+    // Version shown to players: the declared one, else the first CRC32 asked ("CRC32 1A2B3C4D", "+n" more files or
+    // hashes), else empty (any version)
+    std::string requiredModVersion(const RequiredMod& mod);
 
     using RequiredModList = std::vector<RequiredMod>;
 
@@ -61,6 +66,7 @@ namespace mwmp
         constexpr uint32_t maxHashesPerFile = 50;
         constexpr uint32_t maxNameLength = 256;
         constexpr uint32_t maxLinkLength = 512;
+        constexpr uint32_t maxVersionLength = 64;
         constexpr uint32_t maxLoadedFiles = 1000;
     }
 }

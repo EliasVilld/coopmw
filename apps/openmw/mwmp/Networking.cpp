@@ -44,6 +44,7 @@
 #include <components/version/version.hpp>
 
 #include "Networking.hpp"
+#include "GUI/Localization.hpp"
 #include "Main.hpp"
 #include "GameSettingsSync.hpp"
 #include "GuiController.hpp"
@@ -331,7 +332,7 @@ void Networking::update()
             case VersionCheck::ID_MWNET_REFUSED: // why the server closes our connection
             {
                 std::string reason;
-                lastError = VersionCheck::readRefusal(*packet, reason) ? reason : "The server refused the connection.";
+                lastError = VersionCheck::readRefusal(*packet, reason) ? reason : SERVER_REFUSED;
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
                 break;
             }
@@ -558,7 +559,7 @@ bool Networking::exchangeSignIn()
     {
         if (std::chrono::steady_clock::now() > deadline)
         {
-            lastError = "No answer from the server to the sign-in.";
+            lastError = NO_SIGN_IN_ANSWER;
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
             signInState = SignInState::Failed;
             disconnect();
@@ -574,7 +575,7 @@ bool Networking::exchangeSignIn()
         if (id == ID_DISCONNECTION_NOTIFICATION || id == ID_CONNECTION_LOST)
         {
             if (lastError.empty())
-                lastError = "Disconnected during connection attempt.";
+                lastError = DISCONNECTED_WHILE_CONNECTING;
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Server closed connection during sign-in.");
             connected = false;
             signInState = SignInState::Failed;
@@ -582,7 +583,7 @@ bool Networking::exchangeSignIn()
         else if (id == VersionCheck::ID_MWNET_REFUSED)
         {
             std::string reason;
-            lastError = VersionCheck::readRefusal(*packet, reason) ? reason : "The server refused the connection.";
+            lastError = VersionCheck::readRefusal(*packet, reason) ? reason : SERVER_REFUSED;
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Sign-in refused: %s", lastError.c_str());
             signInState = SignInState::Failed;
             peer->DeallocatePacket(packet);
@@ -929,14 +930,12 @@ void Networking::applyClientOnlyModsPolicy(bool allowed)
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Client-only mods refused by the server (%d in use)",
         (int)clientOnlyMods.size());
 
-    std::string message = "Connection refused by the server\n\n"
-                          "This server does not allow purely client-side Lua mods (.omwscripts).\n\n"
-                          "Conflicting mods:";
+    std::string mods;
     for (const std::string& mod : clientOnlyMods)
-        message += "\n- " + mod;
-    message += "\n\nRemove them from your configuration (content= lines) to join this server.";
+        mods += "\n- " + mod;
+    const std::string message = gui::tr("ClientOnlyModsMessage", { { "mods", mods } });
 
-    MWBase::Environment::get().getWindowManager()->interactiveMessageBox(message, { "Leave the server" });
+    MWBase::Environment::get().getWindowManager()->interactiveMessageBox(message, { gui::tr("ClientOnlyModsLeave") });
     clientOnlyModsRefusalShown = true;
 }
 
@@ -951,7 +950,7 @@ void Networking::updateClientOnlyModsRefusal()
     std::string mods;
     for (const std::string& mod : clientOnlyMods)
         mods += (mods.empty() ? "" : ", ") + mod;
-    lastError = "Connection refused: this server does not allow client-only mods (" + mods + ").";
+    lastError = CLIENT_ONLY_MODS_REFUSAL + mods + ").";
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s", lastError.c_str());
     disconnect();
     Main::get().getGuiController()->requestShowBrowser();

@@ -1,5 +1,7 @@
 #include "MyCharactersWindow.hpp"
 
+#include "Localization.hpp"
+
 #include <cstdlib>
 #include <ctime>
 #include <set>
@@ -22,11 +24,11 @@ namespace mwmp::gui
     {
         const std::vector<Tes3mpRowList::Column> COLUMNS = {
             // the server's name takes the room left: its default name fits whole in the 760 px window
-            { "name", "Character", 92 },
-            { "account", "Account", 80 },
-            { "server", "Server", 0 },
-            { "ping", "Ping", 68 },
-            { "time", "Last played", 136, MyGUI::Align::Left, false },
+            { "name", "MyCharactersColumnName", 92 },
+            { "account", "MyCharactersColumnAccount", 80 },
+            { "server", "MyCharactersColumnServer", 0 },
+            { "ping", "MyCharactersColumnPing", 68 },
+            { "time", "MyCharactersColumnTime", 136, MyGUI::Align::Left, false },
         };
 
         std::string dateOf(int64_t time)
@@ -68,8 +70,8 @@ namespace mwmp::gui
         getWidget(mServersButton, "ServersButton");
         getWidget(mBackButton, "BackButton");
 
+        mList->setDefaultSort("time", false); // the last played first
         mList->setColumns(COLUMNS);
-        mList->setSort("time", false); // the last played first, shown on its header
         mList->eventSelectionChanged += MyGUI::newDelegate(this, &MyCharactersWindow::onSelectionChanged);
         mList->eventRowActivated += MyGUI::newDelegate(this, &MyCharactersWindow::onRowActivated);
         mPlayButton->eventMouseButtonClick += MyGUI::newDelegate(this, &MyCharactersWindow::onPlayClicked);
@@ -228,16 +230,16 @@ namespace mwmp::gui
         std::ostringstream text;
         text << shownName(*character);
         if (character->level > 0)
-            text << ", level " << character->level;
+            text << tr("MyCharactersLevel", { { "level", std::to_string(character->level) } });
         if (!character->className.empty())
             text << " " << character->className;
         if (!character->cell.empty())
-            text << ", in " << character->cell;
+            text << tr("MyCharactersCell", { { "cell", character->cell } });
         text << "\n" << shownServer(*character);
         if (!character->server.empty())
             text << " (" << character->address << ")";
         if (!character->keptPassword.empty())
-            text << ". Password kept on this computer.";
+            text << tr("MyCharactersPasswordKept");
         mDetails->setCaption(MyGUI::TextIterator::toTagsString(text.str()));
     }
 
@@ -278,7 +280,7 @@ namespace mwmp::gui
         if (address.empty())
             Main::get().getGuiController()->showServerBrowser();
         else
-            Main::get().getGuiController()->openCharacterWindow(address, "", "");
+            Main::get().getGuiController()->openCharacterWindow(address, "", "", true);
     }
 
     void MyCharactersWindow::onForgetClicked(MyGUI::Widget* /*sender*/)

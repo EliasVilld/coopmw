@@ -127,7 +127,8 @@ void mwmp::PacketPreInit::readWriteRequiredMods(bool send)
     for (RequiredMod &mod : mods)
     {
         if (!RW(mod.name, send, false, RequiredModLimits::maxNameLength)
-            || !RW(mod.link, send, false, RequiredModLimits::maxLinkLength))
+            || !RW(mod.link, send, false, RequiredModLimits::maxLinkLength)
+            || !RW(mod.version, send, false, RequiredModLimits::maxVersionLength))
             return;
         uint32_t fileCount = static_cast<uint32_t>(mod.files.size());
         if (!RW(fileCount, send))

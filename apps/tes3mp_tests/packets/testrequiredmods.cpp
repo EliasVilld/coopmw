@@ -72,6 +72,25 @@ namespace
         EXPECT_EQ(received.requiredMods[0].link, "https://example.invalid/td");
         ASSERT_EQ(received.requiredMods[0].files.size(), 2u);
         EXPECT_EQ(received.requiredMods[0].files[1].hashes, (std::vector<uint32_t>{ 0x1234u, 0x5678u }));
+        EXPECT_TRUE(received.requiredMods[0].version.empty());
+
+        sent.requiredMods[0].version = "21.10";
+        PreInitData again;
+        ASSERT_TRUE(readPreInit(writePreInit(sent), again));
+        EXPECT_EQ(again.requiredMods[0].version, "21.10");
+    }
+
+    TEST(TES3MPRequiredModsTest, shownVersionIsDeclaredElseTheFirstHash)
+    {
+        RequiredModList required = tamrielData();
+        EXPECT_EQ(mwmp::requiredModVersion(required[0]), "CRC32 00001234 +1");
+        required[0].files[1].hashes.resize(1);
+        EXPECT_EQ(mwmp::requiredModVersion(required[0]), "CRC32 00001234");
+        required[0].version = "21.10";
+        EXPECT_EQ(mwmp::requiredModVersion(required[0]), "21.10");
+        required[0].version.clear();
+        required[0].files[1].hashes.clear();
+        EXPECT_EQ(mwmp::requiredModVersion(required[0]), "");
     }
 
     TEST(TES3MPRequiredModsTest, truncatedListsAreInvalid)

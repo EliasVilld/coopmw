@@ -1,8 +1,11 @@
 #include "Widgets.hpp"
 
+#include "Localization.hpp"
+
 #include <algorithm>
 #include <cctype>
 
+#include <MyGUI_Button.h>
 #include <MyGUI_FactoryManager.h>
 #include <MyGUI_FontManager.h>
 #include <MyGUI_Gui.h>
@@ -10,6 +13,7 @@
 #include <MyGUI_InputManager.h>
 #include <MyGUI_LanguageManager.h>
 #include <MyGUI_StringUtility.h>
+#include <MyGUI_TextIterator.h>
 
 namespace mwmp::gui
 {
@@ -50,6 +54,7 @@ namespace mwmp::gui
         const int ROW_PADDING = 4; // row height = font height + this, at least the layout's
         const int ROW_MARGIN = 4; // before the first column
         const char* ROW_INDEX = "Tes3mpRow";
+        const char* CELL_COLUMN = "Tes3mpColumn";
     }
 
     bool setFittedCaption(MyGUI::TextBox* box, const std::string& text, int width)
@@ -506,7 +511,7 @@ namespace mwmp::gui
             {
                 header = mHeaderBar->createWidget<Tes3mpSortHeader>("Tes3mp_SortHeader", MyGUI::IntCoord(),
                     MyGUI::Align::Left | MyGUI::Align::Top);
-                header->setCaption(column.caption);
+                header->setCaption(column.caption.empty() ? std::string() : tr(column.caption)); // an l10n key
                 header->setTextAlign(column.align | MyGUI::Align::Bottom);
                 header->setSortKey(column.key);
                 header->setFirstAscending(column.firstAscending);
@@ -519,15 +524,75 @@ namespace mwmp::gui
         setSort(mSortKey, mSortAscending);
     }
 
+    bool Tes3mpRowList::isSortable(const std::string& columnKey) const
+    {
+        return std::any_of(mColumns.begin(), mColumns.end(),
+            [&](const Column& column) { return column.sortable && column.key == columnKey; });
+    }
+
+    void Tes3mpRowList::setDefaultSort(const std::string& columnKey, bool ascending)
+    {
+        mDefaultSortKey = columnKey;
+        mDefaultSortAscending = ascending;
+        if (!mColumns.empty() && !isSortable(mSortKey))
+            setSort(columnKey, ascending);
+    }
+
     void Tes3mpRowList::setSort(const std::string& columnKey, bool ascending)
     {
-        mSortKey = columnKey;
+        std::string key = columnKey;
+        if (!isSortable(key))
+        {
+            // never unsorted: the owner's default, else the first sortable column
+            key = mDefaultSortKey;
+            ascending = mDefaultSortAscending;
+            if (!isSortable(key))
+            {
+                key.clear();
+                for (const Column& column : mColumns)
+                    if (column.sortable)
+                    {
+                        key = column.key;
+                        ascending = column.firstAscending;
+                        break;
+                    }
+            }
+        }
+        mSortKey = key;
         mSortAscending = ascending;
         for (Tes3mpSortHeader* header : mHeaders)
             if (header != nullptr)
-                header->setSortState(header->getSortKey() == columnKey ? (ascending ? 1 : -1) : 0);
+                header->setSortState(header->getSortKey() == key ? (ascending ? 1 : -1) : 0);
         sortRows();
         buildRows();
+    }
+
+    void Tes3mpRowList::onCellButtonClick(MyGUI::Widget* sender)
+    {
+        const int index = rowIndexOf(sender);
+        if (index < 0 || index >= static_cast<int>(mRows.size()))
+            return;
+        const std::string rowKey = mRows[index].key;
+        const std::string columnKey(sender->getUserString(CELL_COLUMN));
+        selectIndex(index, true);
+        eventCellButton(this, rowKey, columnKey);
+    }
+
+    bool Tes3mpRowList::clickCellButton(const std::string& rowKey, const std::string& columnKey)
+    {
+        for (size_t r = 0; r < mRows.size(); ++r)
+        {
+            if (mRows[r].key != rowKey)
+                continue;
+            for (size_t c = 0; c < mColumns.size() && c < mRows[r].cells.size(); ++c)
+                if (mColumns[c].key == columnKey && !mRows[r].cells[c].button.empty())
+                {
+                    selectIndex(static_cast<int>(r), true);
+                    eventCellButton(this, rowKey, columnKey);
+                    return true;
+                }
+        }
+        return false;
     }
 
     bool Tes3mpRowList::clickHeader(const std::string& columnKey)
@@ -664,6 +729,20 @@ namespace mwmp::gui
                     setToolTip(text, tip);
                     forwardMouse(text);
                 }
+                if (!cell.button.empty())
+                {
+                    text->setCaption("");
+                    text->setNeedMouseFocus(false);
+                    MyGUI::Button* button = widgets.widget->createWidget<MyGUI::Button>("MW_Button",
+                        MyGUI::IntCoord(x, 0, std::max(0, width), mRowHeight), MyGUI::Align::Left | MyGUI::Align::Top);
+                    button->setCaption(MyGUI::TextIterator::toTagsString(cell.button));
+                    button->setUserString(ROW_INDEX, std::to_string(r));
+                    button->setUserString(CELL_COLUMN, mColumns[c].key);
+                    button->eventMouseButtonClick += MyGUI::newDelegate(this, &Tes3mpRowList::onCellButtonClick);
+                    button->eventMouseWheel += MyGUI::newDelegate(this, &Tes3mpRowList::onRowWheel);
+                    if (!cell.toolTip.empty())
+                        setToolTip(button, cell.toolTip);
+                }
                 widgets.cells.push_back(text);
                 widgets.cut.push_back(cut);
             }
@@ -684,17 +763,17 @@ namespace mwmp::gui
         static const int PING_GOOD = 100; // ms, under: good
         static const int PING_FAIR = 250; // ms, under: fair, else bad
         Tes3mpRowList::Cell cell;
-        cell.text = ping >= 0 ? std::to_string(ping) + " ms" : (offline ? "offline" : "---");
+        cell.text = ping >= 0 ? std::to_string(ping) + " ms" : (offline ? tr("Offline") : "---");
         cell.sortNumber = ping;
         cell.unknown = ping < 0;
         if (ping >= 0)
         {
             const std::string state = ping < PING_GOOD ? "good" : (ping < PING_FAIR ? "fair" : "bad");
             cell.icon = "textures/tes3mp/ping_" + state + ".png";
-            cell.toolTip = "Ping " + std::to_string(ping) + " ms: " + state;
+            cell.toolTip = tr("PingTip", { { "ping", std::to_string(ping) }, { "state", tr(ping < PING_GOOD ? "PingGood" : (ping < PING_FAIR ? "PingFair" : "PingBad")) } });
         }
         else
-            cell.toolTip = offline ? "Offline: the server does not answer" : "No answer";
+            cell.toolTip = offline ? tr("PingOfflineTip") : tr("PingSilentTip");
         if (offline)
             cell.colour = MyGUI::Colour(0.90f, 0.30f, 0.25f); // the red of an incompatible server
         return cell;

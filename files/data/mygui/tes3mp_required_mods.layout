@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
-    <!-- Refusal for missing required mods (RequiredModsDialog): the reason, one row per missing file or different
-         version, "Open link" (asks first, then the web browser) and Close. -->
-    <Widget type="Window" skin="MW_Window" position="0 0 560 330" layer="Modal" align="Center" name="_Main">
+    <!-- Refusal for missing required mods (RequiredModsDialog): the reason, then one row per missing file or different
+         version under sortable headers (mod, version, problem) with a "Link" button (asks first, then the web
+         browser), and Close. -->
+    <Widget type="Window" skin="MW_Window" position="0 0 700 360" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
 
-        <Widget type="Widget" skin="MW_Box" position="8 8 528 64" align="Left Top HStretch" name="MessageBox">
-            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 516 56" align="Stretch" name="Message">
+        <Widget type="Widget" skin="MW_Box" position="8 8 668 64" align="Left Top HStretch" name="MessageBox">
+            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 656 56" align="Stretch" name="Message">
                 <Property key="FontName" value="Default"/>
                 <Property key="TextAlign" value="Left Top"/>
                 <Property key="Static" value="true"/>
@@ -16,13 +17,12 @@
             </Widget>
         </Widget>
 
-        <Widget type="ListBox" skin="MW_List" position="8 80 528 170" align="Stretch" name="ModList"/>
-
-        <Widget type="AutoSizedButton" skin="MW_Button" position="368 258 90 28" align="Right Bottom" name="OpenLinkButton">
-            <Property key="Caption" value="Open link"/>
+        <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 80 668 200" align="Stretch" name="ModList">
+            <Property key="RowHeight" value="24"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="466 258 70 28" align="Right Bottom" name="CloseButton">
-            <Property key="Caption" value="Close"/>
+
+        <Widget type="AutoSizedButton" skin="MW_Button" position="606 288 70 28" align="Right Bottom" name="CloseButton">
+            <Property key="Caption" value="#{TES3MP:Close}"/>
         </Widget>
     </Widget>
 </MyGUI>

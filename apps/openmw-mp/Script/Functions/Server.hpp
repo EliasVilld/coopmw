@@ -50,7 +50,7 @@
     {"SetRuleString",                   ServerFunctions::SetRuleString},\
     {"SetRuleValue",                    ServerFunctions::SetRuleValue},\
     \
-    {"AddDataFileRequirement",          ServerFunctions::AddDataFileRequirement},    {"ClearRequiredMods",               ServerFunctions::ClearRequiredMods},    {"AddRequiredMod",                  ServerFunctions::AddRequiredMod},    {"AddRequiredModFile",              ServerFunctions::AddRequiredModFile},    {"AddRequiredModHash",              ServerFunctions::AddRequiredModHash},\
+    {"AddDataFileRequirement",          ServerFunctions::AddDataFileRequirement},    {"ClearRequiredMods",               ServerFunctions::ClearRequiredMods},    {"AddRequiredMod",                  ServerFunctions::AddRequiredMod},    {"AddRequiredModFile",              ServerFunctions::AddRequiredModFile},    {"AddRequiredModHash",              ServerFunctions::AddRequiredModHash},    {"SetRequiredModVersion",           ServerFunctions::SetRequiredModVersion},\
     {"GetSeenContentFileCrc",           ServerFunctions::GetSeenContentFileCrc},\
     \
     {"DoesFileExist",                   ServerFunctions::DoesFileExist},\
@@ -409,6 +409,11 @@ public:
      * \briefAdd an accepted CRC32 (decimal string) to the last file added; without one, any version is accepted.
      */
     static void AddRequiredModHash(const char *checksumString) noexcept;
+
+    /**
+     * riefSet the version shown to players for the last required mod added (any text, empty: none).
+     */
+    static void SetRequiredModVersion(const char *version) noexcept;
 
     /**
      * \brief The CRC32 (decimal string) of a Lua content file as the last client that loads it sent it, or an

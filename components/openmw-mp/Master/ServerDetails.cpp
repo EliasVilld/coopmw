@@ -101,6 +101,14 @@ namespace mwmp
             writeField(out, cutUtf8(rules[i].first, RULE_KEY_MAX));
             writeField(out, cutUtf8(rules[i].second, RULE_VALUE_MAX));
         }
+        const std::size_t modCount = std::min(mods.size(), MODS_MAX);
+        writeField(out, std::to_string(modCount));
+        for (std::size_t i = 0; i < modCount; ++i)
+        {
+            writeField(out, cutUtf8(mods[i].name, MOD_NAME_MAX));
+            writeField(out, cutUtf8(mods[i].version, MOD_VERSION_MAX));
+            writeField(out, cutUtf8(mods[i].link, MOD_LINK_MAX));
+        }
         return out;
     }
 
@@ -135,6 +143,17 @@ namespace mwmp
             if (!reader.field(rule.first, RULE_KEY_MAX) || !reader.field(rule.second, RULE_VALUE_MAX))
                 return false;
             details.rules.push_back(rule);
+        }
+        unsigned long modCount = 0;
+        if (!reader.number(modCount, MODS_MAX))
+            return false;
+        for (unsigned long i = 0; i < modCount; ++i)
+        {
+            Mod mod;
+            if (!reader.field(mod.name, MOD_NAME_MAX) || !reader.field(mod.version, MOD_VERSION_MAX)
+                || !reader.field(mod.link, MOD_LINK_MAX))
+                return false;
+            details.mods.push_back(mod);
         }
         if (!reader.atEnd())
             return false;

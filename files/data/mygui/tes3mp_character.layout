@@ -1,45 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
     <!-- Character of the player on the server being joined (CharacterDialog): name and password (kept on this
-         computer if asked), then Resume or Create new. Same frame as the other windows of the server browser
+         computer if asked), then Resume or Create new; or, when this computer knows characters on the server, their
+         list (CharacterList) with Play, New character and Other character... Same frame as the other windows of the server browser
          (MW_Window); 8 px inside the client area and between widgets, as the game's own windows. The buttons are
          placed by CharacterDialog (auto-sized widths). -->
     <Widget type="Window" skin="MW_Window" position="0 0 460 230" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
-        <Property key="Caption" value="Character"/>
+        <Property key="Caption" value="#{TES3MP:CharacterTitle}"/>
 
-        <Widget type="TextBox" skin="SandText" position="8 8 428 40" align="Left Top HStretch" name="Message">
+        <Widget type="EditBox" skin="SandText" position="8 8 428 40" align="Left Top HStretch" name="Message">
+            <Property key="Static" value="true"/>
             <Property key="TextAlign" value="Left Top"/>
             <Property key="WordWrap" value="true"/>
             <Property key="MultiLine" value="true"/>
+            <Property key="NeedKey" value="false"/>
         </Widget>
 
-        <Widget type="TextBox" skin="SandText" position="8 56 96 28" align="Left Top" name="NameLabel">
-            <Property key="Caption" value="Name:"/>
+        <Widget type="ListBox" skin="MW_List" position="8 56 428 120" align="Left Top" name="CharacterList">
+            <Property key="Visible" value="false"/>
+        </Widget>
+
+        <Widget type="TextBox" skin="SandText" position="8 56 124 28" align="Left Top" name="NameLabel">
+            <Property key="Caption" value="#{TES3MP:CharacterName}"/>
             <Property key="TextAlign" value="Left VCenter"/>
         </Widget>
-        <Widget type="EditBox" skin="MW_TextEdit" position="112 56 324 28" align="Left Top HStretch" name="NameEdit">
+        <Widget type="EditBox" skin="MW_TextEdit" position="140 56 296 28" align="Left Top HStretch" name="NameEdit">
             <Property key="MaxTextLength" value="31"/>
         </Widget>
 
-        <Widget type="TextBox" skin="SandText" position="8 92 96 28" align="Left Top" name="PasswordLabel">
-            <Property key="Caption" value="Password:"/>
+        <Widget type="TextBox" skin="SandText" position="8 92 124 28" align="Left Top" name="PasswordLabel">
+            <Property key="Caption" value="#{TES3MP:PasswordLabel}"/>
             <Property key="TextAlign" value="Left VCenter"/>
         </Widget>
-        <Widget type="EditBox" skin="MW_TextEdit" position="112 92 324 28" align="Left Top HStretch" name="PasswordEdit"/>
+        <Widget type="EditBox" skin="MW_TextEdit" position="140 92 296 28" align="Left Top HStretch" name="PasswordEdit"/>
 
         <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="112 128 324 22" align="Left Top HStretch" name="RememberCheck">
-            <Property key="Caption" value="Remember my password"/>
+            <Property key="Caption" value="#{TES3MP:CharacterRemember}"/>
         </Widget>
 
         <Widget type="AutoSizedButton" skin="MW_Button" position="8 158 70 28" align="Left Bottom" name="CancelButton">
-            <Property key="Caption" value="Cancel"/>
+            <Property key="Caption" value="#{TES3MP:Cancel}"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="100 158 110 28" align="Right Bottom" name="OtherButton">
+            <Property key="Caption" value="#{TES3MP:CharacterOther}"/>
+            <Property key="Visible" value="false"/>
+        </Widget>
+        <Widget type="AutoSizedButton" skin="MW_Button" position="100 158 110 28" align="Right Bottom" name="NewButton">
+            <Property key="Caption" value="#{TES3MP:CharacterNew}"/>
+            <Property key="Visible" value="false"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="210 158 110 28" align="Right Bottom" name="CreateButton">
-            <Property key="Caption" value="Create new"/>
+            <Property key="Caption" value="#{TES3MP:CharacterCreate}"/>
         </Widget>
         <Widget type="AutoSizedButton" skin="MW_Button" position="328 158 108 28" align="Right Bottom" name="ResumeButton">
-            <Property key="Caption" value="Resume"/>
+            <Property key="Caption" value="#{TES3MP:CharacterResume}"/>
         </Widget>
     </Widget>
 </MyGUI>

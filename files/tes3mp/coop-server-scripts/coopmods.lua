@@ -4,6 +4,7 @@
 -- loaded before), or the admin command:
 --   /requiredmod list
 --   /requiredmod add <name> <link> <file> [file...]   (a name with spaces: quoted, "Tamriel Data")
+--   /requiredmod version <name> <version>              (shown to players; without it, the first hash or "any")
 --   /requiredmod hash <file> <crc32|seen>              (hex 0x... or decimal; seen: the version of the last player who
 --                                                       connected with this file; several hashes: several commands)
 --   /requiredmod remove <name>
@@ -17,6 +18,7 @@ local function push()
     tes3mp.ClearRequiredMods()
     for _, mod in ipairs(mods) do
         tes3mp.AddRequiredMod(mod.name, mod.link or "")
+        if mod.version then tes3mp.SetRequiredModVersion(mod.version) end
         for _, file in ipairs(mod.files) do
             tes3mp.AddRequiredModFile(file)
             for _, hash in ipairs((mod.hashes or {})[file] or {}) do
@@ -37,7 +39,8 @@ local function describe()
             for _, hash in ipairs(hashes or {}) do table.insert(shown, string.format("%08X", hash)) end
             table.insert(files, file .. (#shown > 0 and " [" .. table.concat(shown, ",") .. "]" or ""))
         end
-        table.insert(lines, mod.name .. " (" .. table.concat(files, ", ") .. ") " .. (mod.link or ""))
+        table.insert(lines, mod.name .. (mod.version and " " .. mod.version or "") .. " (" ..
+            table.concat(files, ", ") .. ") " .. (mod.link or ""))
     end
     return "Required mods: " .. table.concat(lines, "; ")
 end
@@ -75,7 +78,8 @@ end
 customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
     for _, mod in ipairs((CoopSettings or {}).requiredMods or {}) do
         if type(mod.name) == "string" and type(mod.files) == "table" and #mod.files > 0 then
-            table.insert(mods, { name = mod.name, link = mod.link, files = mod.files, hashes = mod.hashes or {} })
+            table.insert(mods, { name = mod.name, link = mod.link, version = mod.version, files = mod.files,
+                hashes = mod.hashes or {} })
         end
     end
     push()
@@ -107,6 +111,15 @@ customCommandHooks.registerCommand("requiredmod", function(pid, cmd)
         end
         mod.hashes[file] = mod.hashes[file] or {}
         table.insert(mod.hashes[file], hash)
+    elseif action == "version" and #args == 3 then
+        local found = false
+        for _, mod in ipairs(mods) do
+            if mod.name == args[2] then mod.version = args[3]; found = true end
+        end
+        if not found then
+            tes3mp.SendMessage(pid, color.Red .. "Unknown mod.\n", false)
+            return
+        end
     elseif action == "remove" and #args == 2 then
         for i = #mods, 1, -1 do
             if mods[i].name == args[2] then table.remove(mods, i) end
@@ -114,7 +127,7 @@ customCommandHooks.registerCommand("requiredmod", function(pid, cmd)
     elseif action == "clear" then
         mods = {}
     elseif action ~= "list" then
-        tes3mp.SendMessage(pid, "/requiredmod list | add <name> <link> <file...> | hash <file> <crc32> | " ..
+        tes3mp.SendMessage(pid, "/requiredmod list | add <name> <link> <file...> | version <name> <version> | hash <file> <crc32> | " ..
             "remove <name> | clear\n", false)
         return
     end

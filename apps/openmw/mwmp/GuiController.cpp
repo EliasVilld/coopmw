@@ -61,12 +61,7 @@ void mwmp::GuiController::cleanUp()
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
-    if (mServerBrowser != nullptr)
-    {
-        MWBase::Environment::get().getWindowManager()->removeDialog(
-            std::unique_ptr<MWGui::Layout>(mServerBrowser));
-        mServerBrowser = nullptr;
-    }
+    closeServerBrowser(true); // its open dialogs need the window manager, which is destroyed next
     closeMyCharacters();
 }
 
@@ -182,7 +177,7 @@ void mwmp::GuiController::closeServerBrowser(bool destroyNow)
         return;
     if (destroyNow)
     {
-        // Automated tests: destroyed at once (removeDialog waits for a frame in game, never comes in the main menu)
+        // Destroyed at once (removeDialog waits for a frame in game): exit of the game, automated tests
         mServerBrowser->setVisible(false);
         delete mServerBrowser;
     }

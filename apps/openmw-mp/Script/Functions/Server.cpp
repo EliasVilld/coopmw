@@ -1,6 +1,9 @@
 #include "Server.hpp"
 
+#include <filesystem>
 #include <sstream>
+
+#include <components/files/conversion.hpp>
 
 #include <components/misc/stringops.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
@@ -130,22 +133,26 @@ void ServerFunctions::UnbanAddress(const char *ipAddress) noexcept
     mwmp::Networking::getPtr()->unbanAddress(ipAddress);
 }
 
+// Paths from scripts are UTF-8: convert them, so that non-ASCII names (localised cell names) are found on Windows,
+// where the narrow path strings use the system code page instead
 bool ServerFunctions::DoesFilePathExist(const char *filePath) noexcept
 {
-    return boost::filesystem::exists(filePath);
+    std::error_code error;
+    return std::filesystem::exists(Files::pathFromUnicodeString(filePath), error);
 }
 
 const char *ServerFunctions::GetCaseInsensitiveFilename(const char *folderPath, const char *filename) noexcept
 {
-    if (!boost::filesystem::exists(folderPath)) return "invalid";
+    std::error_code error;
+    const std::filesystem::path folder = Files::pathFromUnicodeString(folderPath);
+    if (!std::filesystem::exists(folder, error)) return "invalid";
 
-    boost::filesystem::directory_iterator end_itr; // default construction yields past-the-end
-
-    for (boost::filesystem::directory_iterator itr(folderPath); itr != end_itr; ++itr)
+    for (std::filesystem::directory_iterator itr(folder, error), end; !error && itr != end; itr.increment(error))
     {
-        if (Misc::StringUtils::ciEqual(itr->path().filename().string(), filename))
+        const std::string entryName = Files::pathToUnicodeString(itr->path().filename());
+        if (Misc::StringUtils::ciEqual(entryName, filename))
         {
-            tempFilename = itr->path().filename().string();
+            tempFilename = entryName;
             return tempFilename.c_str();
         }
     }

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <ctime>
 
 #include <MyGUI_Button.h>
 #include <MyGUI_FactoryManager.h>
@@ -92,6 +93,22 @@ namespace mwmp::gui
             return;
         }
         setToolTip(widget, text);
+    }
+
+    std::string localDateTime(long long time)
+    {
+        if (time <= 0)
+            return std::string();
+        const std::time_t value = static_cast<std::time_t>(time);
+        std::tm local{};
+#ifdef _WIN32
+        localtime_s(&local, &value);
+#else
+        localtime_r(&value, &local);
+#endif
+        char text[32];
+        std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M", &local);
+        return text;
     }
 
     int defaultFontHeight()

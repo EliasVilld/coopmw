@@ -17,7 +17,8 @@ namespace mwmp::gui
     {
         // shown in the password box for a kept password: never the password itself (only its hash is kept)
         constexpr std::string_view sKeptMask = "********";
-        constexpr size_t sListRows = 5; // rows shown before the list scrolls
+        constexpr int sListClientWidth = 560; // the window over the list: room for its columns
+        constexpr const char* sKeptIcon = "textures/tes3mp/lock.png";
     }
 
     CharacterDialog::CharacterDialog()
@@ -47,8 +48,16 @@ namespace mwmp::gui
         mNameEdit->eventEditSelectAccept += MyGUI::newDelegate(this, &CharacterDialog::onEditAccepted);
         mPasswordEdit->eventEditSelectAccept += MyGUI::newDelegate(this, &CharacterDialog::onEditAccepted);
         mPasswordEdit->eventEditTextChange += MyGUI::newDelegate(this, &CharacterDialog::onPasswordChanged);
-        mList->eventListChangePosition += MyGUI::newDelegate(this, &CharacterDialog::onListSelected);
-        mList->eventListSelectAccept += MyGUI::newDelegate(this, &CharacterDialog::onListAccepted);
+        mList->setDefaultSort("time", false); // the last played first
+        mList->setColumns({
+            // the character's name takes the room left
+            { "name", "MyCharactersColumnName", 0 },
+            { "level", "CharacterColumnLevel", 76, MyGUI::Align::Right, false },
+            { "class", "CharacterColumnClass", 120 },
+            { "time", "MyCharactersColumnTime", 160, MyGUI::Align::Left, false },
+        });
+        mList->eventSelectionChanged += MyGUI::newDelegate(this, &CharacterDialog::onListSelected);
+        mList->eventRowActivated += MyGUI::newDelegate(this, &CharacterDialog::onListAccepted);
         mBaseClientWidth = mMainWidget->getClientCoord().width;
         mListMode = false;
         layout();
@@ -80,7 +89,7 @@ namespace mwmp::gui
     }
 
     void CharacterDialog::openList(const std::string& title, const std::string& message, const std::vector<Known>& known,
-        bool otherButton, Chosen chosen, Cancelled cancelled)
+        Chosen chosen, Cancelled cancelled)
     {
         if (known.empty())
         {
@@ -94,13 +103,43 @@ namespace mwmp::gui
         mKnown = known;
         mFromList = false;
         mListMessage = message;
-        mOtherButton->setUserString("Offered", otherButton ? "1" : "0");
 
         setTitle(title);
-        mList->removeAllItems();
+        // as My characters shows them: one row per character, keyed by its account
+        std::vector<Tes3mpRowList::Row> rows;
         for (const Known& character : mKnown)
-            mList->addItem(MyGUI::TextIterator::toTagsString(character.account));
-        mList->setIndexSelected(0); // the newest
+        {
+            Tes3mpRowList::Row row;
+            row.key = character.account;
+            const std::string shown = character.name.empty() || character.name == character.account
+                ? character.account
+                : character.name + " (" + character.account + ")";
+            Tes3mpRowList::Cell name{ shown };
+            name.toolTip = character.cell.empty() ? shown : shown + "\n" + character.cell;
+            if (character.kept)
+            {
+                // its kept password: an icon before the name, as the favourite star of the server browser
+                name.icon = sKeptIcon;
+                name.toolTip += "\n" + tr("CharacterPasswordKept");
+            }
+            row.cells.push_back(name);
+            Tes3mpRowList::Cell level{ character.level > 0 ? std::to_string(character.level) : std::string() };
+            if (character.level > 0)
+                level.sortNumber = character.level;
+            else
+                level.unknown = true;
+            row.cells.push_back(level);
+            Tes3mpRowList::Cell className{ character.className };
+            className.toolTip = character.className;
+            className.unknown = character.className.empty();
+            row.cells.push_back(className);
+            Tes3mpRowList::Cell time{ localDateTime(character.time) };
+            time.sortNumber = static_cast<double>(character.time);
+            row.cells.push_back(time);
+            rows.push_back(std::move(row));
+        }
+        mList->setRows(std::move(rows));
+        mList->setSelectedKey(mList->getRow(0).key); // the first shown: the last played
         showList();
 
         if (!isVisible())
@@ -131,37 +170,64 @@ namespace mwmp::gui
         mResumeButton->setCaption(tr("CharacterPlay"));
         mResumeButton->setVisible(true);
         mCreateButton->setVisible(false);
-        choose(mList->getIndexSelected()); // the one chosen before New character or Other character...
+        choose(mList->getSelectedKey()); // the one chosen before New character or Other character...
         layout();
     }
 
-    void CharacterDialog::choose(size_t index)
+    const CharacterDialog::Known* CharacterDialog::chosen() const
     {
-        if (index >= mKnown.size())
-            index = 0;
-        mList->setIndexSelected(index);
-        mList->beginToItemAt(index);
+        for (const Known& character : mKnown)
+            if (character.account == mList->getSelectedKey())
+                return &character;
+        return nullptr;
+    }
+
+    void CharacterDialog::choose(const std::string& account)
+    {
+        mList->setSelectedKey(account);
+        if (chosen() == nullptr && mList->getRowCount() > 0)
+            mList->setSelectedKey(mList->getRow(0).key);
         // its kept password stands in the box (masked); typing replaces it
-        mPrefilled = mKnown[index].kept;
+        const Known* character = chosen();
+        mPrefilled = character != nullptr && character->kept;
         mPasswordEdit->setCaption(mPrefilled ? std::string(sKeptMask) : std::string());
         mRememberCheck->setChecked(mPrefilled);
     }
 
     void CharacterDialog::layout()
     {
-        // rows from the top, 8 px apart: message, then the list or the name, the password, the remember box
-        const int width = mBaseClientWidth - 2 * WINDOW_PADDING;
+        // the buttons: Cancel on the left, the choices on the right; the window widens when they need more room, and
+        // for the columns of the list
+        mNewButton->setVisible(mListMode);
+        mOtherButton->setVisible(mListMode);
+        std::vector<MyGUI::Widget*> right;
+        for (MyGUI::Widget* button : { static_cast<MyGUI::Widget*>(mOtherButton), static_cast<MyGUI::Widget*>(mNewButton),
+                 static_cast<MyGUI::Widget*>(mCreateButton), static_cast<MyGUI::Widget*>(mResumeButton) })
+            if (button->getVisible())
+                right.push_back(button);
+        int needed = 2 * WINDOW_PADDING + mCancelButton->getWidth();
+        for (MyGUI::Widget* button : right)
+            needed += WIDGET_SPACING + button->getWidth();
+        const MyGUI::IntCoord client = mMainWidget->getClientCoord();
+        const int frameWidth = mMainWidget->getWidth() - client.width;
+        const int frameHeight = mMainWidget->getHeight() - client.height;
+        const int clientWidth = std::max({ needed, mBaseClientWidth, mListMode ? sListClientWidth : 0 });
+        const int width = clientWidth - 2 * WINDOW_PADDING;
+        mMainWidget->setSize(clientWidth + frameWidth, mMainWidget->getHeight()); // the boxes stretch with it
+
+        // rows from the top, 8 px apart: the message (wrapped again at this width, as tall as its lines), then the
+        // list or the name, the password, the remember box
+        const MyGUI::UString message = mMessage->getCaption();
+        mMessage->setCaption("");
+        mMessage->setCaption(message);
+        mMessage->setSize(mMessage->getWidth(), std::max(mMessage->getTextSize().height, defaultFontHeight()) + 4);
         int y = mMessage->getBottom() + WIDGET_SPACING;
         mList->setVisible(mListMode);
         mNameLabel->setVisible(!mListMode);
         mNameEdit->setVisible(!mListMode);
         if (mListMode)
         {
-            // as tall as its names, up to sListRows of them
-            const int border = mList->getHeight() - mList->getClientCoord().height;
-            const int count = static_cast<int>(std::max<size_t>(1, mKnown.size()));
-            const int line = (mList->getOptimalHeight() - border) / count;
-            mList->setCoord(WINDOW_PADDING, y, width, border + line * std::min(count, static_cast<int>(sListRows)));
+            mList->setCoord(WINDOW_PADDING, y, width, mList->getHeight()); // its height: the layout's (rows scroll)
             y = mList->getBottom() + WIDGET_SPACING;
         }
         else
@@ -176,32 +242,10 @@ namespace mwmp::gui
         mRememberCheck->setPosition(mRememberCheck->getLeft(), y);
         const int rowsBottom = mRememberCheck->getVisible() ? mRememberCheck->getBottom() : mPasswordEdit->getBottom();
 
-        // the buttons: Cancel on the left, the choices on the right; the window widens when they need more room
-        const bool offerOther = mOtherButton->getUserString("Offered") == "1";
-        mNewButton->setVisible(mListMode);
-        mOtherButton->setVisible(mListMode && offerOther);
-        std::vector<MyGUI::Widget*> right;
-        for (MyGUI::Widget* button : { static_cast<MyGUI::Widget*>(mOtherButton), static_cast<MyGUI::Widget*>(mNewButton),
-                 static_cast<MyGUI::Widget*>(mCreateButton), static_cast<MyGUI::Widget*>(mResumeButton) })
-            if (button->getVisible())
-                right.push_back(button);
-        int needed = 2 * WINDOW_PADDING + mCancelButton->getWidth();
-        for (MyGUI::Widget* button : right)
-            needed += WIDGET_SPACING + button->getWidth();
-        const MyGUI::IntCoord client = mMainWidget->getClientCoord();
-        const int frameWidth = mMainWidget->getWidth() - client.width;
-        const int frameHeight = mMainWidget->getHeight() - client.height;
-        const int clientWidth = std::max(needed, mBaseClientWidth);
         const int clientHeight = rowsBottom + WIDGET_SPACING + mResumeButton->getHeight() + WINDOW_PADDING;
         mMainWidget->setSize(clientWidth + frameWidth, clientHeight + frameHeight);
-        if (mListMode)
-            mList->setSize(clientWidth - 2 * WINDOW_PADDING, mList->getHeight()); // as wide as the password box ends
         alignButtonsRight(clientWidth - WINDOW_PADDING, clientHeight - WINDOW_PADDING, right);
         alignButtonsLeft(WINDOW_PADDING, clientHeight - WINDOW_PADDING, { mCancelButton });
-        // the message wrapped again at the new width
-        const MyGUI::UString message = mMessage->getCaption();
-        mMessage->setCaption("");
-        mMessage->setCaption(message);
         center();
     }
 
@@ -216,24 +260,43 @@ namespace mwmp::gui
     {
         if (!mListMode)
             return "list=none" + std::string(mFromList ? " fromlist=1" : "");
+        // the rows as shown (sorted), their cells and those cut with "..."
         std::string accounts;
-        for (const Known& character : mKnown)
-            accounts += (accounts.empty() ? "" : ",") + character.account;
-        const size_t index = mList->getIndexSelected();
-        return "list=\"" + accounts + "\" selected=\"" + (index < mKnown.size() ? mKnown[index].account : std::string())
-            + "\" kept=" + (mPrefilled ? "1" : "0") + " buttons=" + (mResumeButton->getVisible() ? "play" : "")
-            + (mNewButton->getVisible() ? "+new" : "") + (mOtherButton->getVisible() ? "+other" : "");
+        std::string rows;
+        std::string cut;
+        for (size_t r = 0; r < mList->getRowCount(); ++r)
+        {
+            const Tes3mpRowList::Row& row = mList->getRow(r);
+            accounts += (r ? "," : "") + row.key;
+            rows += r ? "|" : "";
+            for (size_t c = 0; c < row.cells.size(); ++c)
+            {
+                rows += (c ? "/" : "") + row.cells[c].text;
+                if (mList->isCellCut(r, c))
+                    cut += (cut.empty() ? "" : ",") + std::to_string(r) + ":" + std::to_string(c);
+            }
+            rows += row.cells.empty() || row.cells[0].icon.empty() ? "/" : "/Kept"; // the kept password's icon
+        }
+        return "list=\"" + accounts + "\" selected=\"" + mList->getSelectedKey() + "\" kept=" + (mPrefilled ? "1" : "0")
+            + " buttons=" + (mResumeButton->getVisible() ? "play" : "") + (mNewButton->getVisible() ? "+new" : "")
+            + (mOtherButton->getVisible() ? "+other" : "") + " headers=\"" + mList->describeHeaders() + "\" rows=\""
+            + rows + "\" cut=\"" + cut + "\"";
     }
 
     bool CharacterDialog::select(const std::string& account)
     {
-        for (size_t i = 0; mListMode && i < mKnown.size(); ++i)
-            if (mKnown[i].account == account)
+        for (const Known& character : mKnown)
+            if (mListMode && character.account == account)
             {
-                choose(i);
+                choose(account);
                 return true;
             }
         return false;
+    }
+
+    bool CharacterDialog::sortBy(const std::string& column)
+    {
+        return mListMode && mList->clickHeader(column);
     }
 
     bool CharacterDialog::pressNew()
@@ -266,8 +329,8 @@ namespace mwmp::gui
     {
         if (mListMode)
         {
-            const size_t index = mList->getIndexSelected();
-            return index < mKnown.size() ? mKnown[index].account : std::string();
+            const Known* character = chosen();
+            return character != nullptr ? character->account : std::string();
         }
         return mNameEdit->getOnlyText().asUTF8();
     }
@@ -393,18 +456,15 @@ namespace mwmp::gui
         mPasswordEdit->setTextCursor(mPasswordEdit->getTextLength());
     }
 
-    void CharacterDialog::onListSelected(MyGUI::ListBox* /*sender*/, size_t index)
+    void CharacterDialog::onListSelected(Tes3mpRowList* /*sender*/, const std::string& key)
     {
-        if (index != MyGUI::ITEM_NONE)
-            choose(index);
+        choose(key);
         focus();
     }
 
-    void CharacterDialog::onListAccepted(MyGUI::ListBox* /*sender*/, size_t index)
+    void CharacterDialog::onListAccepted(Tes3mpRowList* /*sender*/, const std::string& key)
     {
-        if (index == MyGUI::ITEM_NONE)
-            return;
-        choose(index);
+        choose(key);
         finish(true, Choice::Resume);
     }
 

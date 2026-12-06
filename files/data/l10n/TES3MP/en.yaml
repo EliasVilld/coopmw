@@ -159,14 +159,17 @@ DetailsTitle: "Server details"
 
 # Character (sign in or create on a server)
 
+CharacterColumnClass: "Class"
+CharacterColumnLevel: "Level"
 CharacterCreate: "Create new"
-CharacterListMessage: "Choose your character on this server."
+CharacterListMessage: "Your characters played on this server from this computer. Another one of yours on this server: Other character..."
 CharacterMessage: "Your character on this server."
 CharacterName: "Name:"
 CharacterNew: "New character"
 CharacterNewMessage: "A new character on this server: its name and a password."
 CharacterOther: "Other character..."
 CharacterOtherMessage: "A character made on another computer: its name and its password."
+CharacterPasswordKept: "Password kept on this computer."
 CharacterPlay: "Play"
 CharacterRemember: "Remember my password"
 CharacterRememberTip: "Kept on this computer, readable only by your Windows account."

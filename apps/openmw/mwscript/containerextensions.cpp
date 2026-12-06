@@ -135,7 +135,8 @@ namespace MWScript
                 // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
                 // object, rejected by the server as failing its integrity check.
                 // tes3mp change (coop 0.52): from the console, on a container other than the player, the local addition
-                // or removal is left to the server's echo (as in 0.8.1); otherwise it was applied twice
+                // or removal is left to the server's echo (as in 0.8.1); otherwise it was applied twice. Same for a
+                // container of a cell that is not active: the server sends the change when the cell is loaded
                 bool waitForServer = false;
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
                     ptr != MWMechanics::getPlayer() &&
@@ -153,7 +154,7 @@ namespace MWScript
                     objectList->addContainerItem(baseObject, item.getRefIdString(), count, 0);
                     objectList->addBaseObject(baseObject);
                     objectList->sendContainer();
-                    waitForServer = packetOrigin == mwmp::CLIENT_CONSOLE;
+                    waitForServer = packetOrigin == mwmp::CLIENT_CONSOLE || !MWBase::Environment::get().getWorld()->isCellActive(objectList->cell);
                 }
                 /* End of tes3mp addition */
 
@@ -339,7 +340,8 @@ namespace MWScript
                 // ID_PLAYER_INVENTORY). Sending it produced an ID_CONTAINER with an empty
                 // object, rejected by the server as failing its integrity check.
                 // tes3mp change (coop 0.52): from the console, on a container other than the player, the local addition
-                // or removal is left to the server's echo (as in 0.8.1); otherwise it was applied twice
+                // or removal is left to the server's echo (as in 0.8.1); otherwise it was applied twice. Same for a
+                // container of a cell that is not active: the server sends the change when the cell is loaded
                 bool waitForServer = false;
                 if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
                     ptr != MWMechanics::getPlayer() &&
@@ -358,7 +360,7 @@ namespace MWScript
                     objectList->addContainerItem(baseObject, item.getRefIdString(), 0, count);
                     objectList->addBaseObject(baseObject);
                     objectList->sendContainer();
-                    waitForServer = packetOrigin == mwmp::CLIENT_CONSOLE;
+                    waitForServer = packetOrigin == mwmp::CLIENT_CONSOLE || !MWBase::Environment::get().getWorld()->isCellActive(objectList->cell);
                 }
                 /* End of tes3mp addition */
 

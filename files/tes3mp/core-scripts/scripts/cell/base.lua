@@ -83,6 +83,9 @@ function BaseCell:EnsurePacketTables()
             self.data.packets[packetType] = {}
         end
     end
+
+    -- [coop] Container changes kept until the contents of the container are known
+    if self.data.packets.pendingContainer == nil then self.data.packets.pendingContainer = {} end
 end
 
 -- Iterate through saved packets and ensure the object uniqueIndexes they refer to
@@ -205,6 +208,11 @@ function BaseCell:AddVisitor(pid)
         end
 
         self:LoadMomentaryCellData(pid)
+
+        -- [coop] Changes to containers whose contents are not known yet, before the request for them
+        if not self:HasFullContainerData() then
+            self:LoadPendingContainerChanges(pid)
+        end
 
         if not self:HasFullContainerData() and not self.isRequestingContainerData then
             tes3mp.LogAppend(enumerations.log.INFO, "- Requesting containers")
@@ -672,9 +680,21 @@ function BaseCell:SaveContainers(pid)
 
         tes3mp.LogAppend(enumerations.log.INFO, "- " .. uniqueIndex .. ", refId: " .. refId)
 
+        -- [coop] A change to a container whose full contents were never received (its cell never loaded since
+        -- the last reset) is kept apart and sent as such when the cell is loaded, before the request for the
+        -- full contents; stored as the inventory, it would replace the original contents of the container
+        if self:SavePendingContainerChange(objectIndex, uniqueIndex, refId, action, subAction) then
+            goto nextContainer
+        end
+
         self:InitializeObjectData(uniqueIndex, refId)
 
         tableHelper.insertValueIfMissing(self.data.packets.container, uniqueIndex)
+
+        -- [coop] Full contents received: changes kept apart are included in them
+        if action == enumerations.container.SET then
+            self:ClearPendingContainerChanges(uniqueIndex)
+        end
 
         local inventory = self.data.objectData[uniqueIndex].inventory
 
@@ -772,6 +792,8 @@ function BaseCell:SaveContainers(pid)
 
         tableHelper.cleanNils(inventory)
         self.data.objectData[uniqueIndex].inventory = inventory
+
+        ::nextContainer::
     end
 
     -- Is this a player replying to our request for container contents?
@@ -804,6 +826,94 @@ function BaseCell:SaveContainers(pid)
 
         tes3mp.LogAppend(enumerations.log.INFO, "- " .. self.description ..
             " is now recorded as having full container data")
+    end
+end
+
+-- [coop] Keeps an ADD or REMOVE of a container whose full contents the server does not have yet (cell
+-- without full container data, no inventory stored for it). Returns true if the change was kept apart.
+function BaseCell:SavePendingContainerChange(objectIndex, uniqueIndex, refId, action, subAction)
+
+    if self:HasFullContainerData() or subAction == enumerations.containerSub.REPLY_TO_REQUEST or
+        (action ~= enumerations.container.ADD and action ~= enumerations.container.REMOVE) then
+        return false
+    end
+
+    local objectData = self.data.objectData[uniqueIndex]
+
+    if objectData ~= nil and objectData.inventory ~= nil then
+        return false
+    end
+
+    self:InitializeObjectData(uniqueIndex, refId)
+    objectData = self.data.objectData[uniqueIndex]
+    objectData.pendingContainerChanges = objectData.pendingContainerChanges or {}
+
+    for itemIndex = 0, tes3mp.GetContainerChangesSize(objectIndex) - 1 do
+        table.insert(objectData.pendingContainerChanges, {
+            action = action,
+            refId = tes3mp.GetContainerItemRefId(objectIndex, itemIndex),
+            count = tes3mp.GetContainerItemCount(objectIndex, itemIndex),
+            charge = tes3mp.GetContainerItemCharge(objectIndex, itemIndex),
+            enchantmentCharge = tes3mp.GetContainerItemEnchantmentCharge(objectIndex, itemIndex),
+            soul = tes3mp.GetContainerItemSoul(objectIndex, itemIndex),
+            actionCount = tes3mp.GetContainerItemActionCount(objectIndex, itemIndex)
+        })
+    end
+
+    self:EnsurePacketTables()
+    tableHelper.insertValueIfMissing(self.data.packets.pendingContainer, uniqueIndex)
+
+    tes3mp.LogAppend(enumerations.log.INFO, "- " .. uniqueIndex .. " kept as a pending change (" ..
+        #objectData.pendingContainerChanges .. " in all), contents of the container not known yet")
+    return true
+end
+
+function BaseCell:ClearPendingContainerChanges(uniqueIndex)
+
+    local objectData = self.data.objectData[uniqueIndex]
+
+    if objectData ~= nil and objectData.pendingContainerChanges ~= nil then
+        objectData.pendingContainerChanges = nil
+        tableHelper.removeValue(self.data.packets.pendingContainer or {}, uniqueIndex)
+        tes3mp.LogAppend(enumerations.log.INFO, "- " .. uniqueIndex .. ": pending changes now in its contents")
+    end
+end
+
+-- [coop] Sends the changes kept apart to a player loading the cell, each as received (ADD or REMOVE), so that
+-- they apply on top of the original contents of the container
+function BaseCell:LoadPendingContainerChanges(pid)
+
+    for _, uniqueIndex in pairs(self.data.packets.pendingContainer or {}) do
+
+        local objectData = self.data.objectData[uniqueIndex]
+
+        if objectData ~= nil and objectData.pendingContainerChanges ~= nil then
+
+            local splitIndex = uniqueIndex:split("-")
+
+            for _, change in ipairs(objectData.pendingContainerChanges) do
+                tes3mp.ClearObjectList()
+                tes3mp.SetObjectListPid(pid)
+                tes3mp.SetObjectListCell(self.description)
+                tes3mp.SetObjectListAction(change.action)
+                tes3mp.SetObjectListContainerSubAction(enumerations.containerSub.NONE)
+                tes3mp.SetObjectRefNum(splitIndex[1])
+                tes3mp.SetObjectMpNum(splitIndex[2])
+                tes3mp.SetObjectRefId(objectData.refId)
+                tes3mp.SetContainerItemRefId(change.refId)
+                tes3mp.SetContainerItemCount(change.count)
+                tes3mp.SetContainerItemCharge(change.charge)
+                tes3mp.SetContainerItemEnchantmentCharge(change.enchantmentCharge)
+                tes3mp.SetContainerItemSoul(change.soul)
+                tes3mp.AddContainerItem()
+                tes3mp.AddObject()
+                tes3mp.SetContainerItemActionCountByIndex(0, 0, change.actionCount)
+                tes3mp.SendContainer()
+            end
+
+            tes3mp.LogAppend(enumerations.log.INFO, "- Sent " .. #objectData.pendingContainerChanges ..
+                " pending change(s) of " .. uniqueIndex)
+        end
     end
 end
 

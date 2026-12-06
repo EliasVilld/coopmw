@@ -29,6 +29,7 @@
 */
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
+#include "../mwmp/LocalPlayer.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/GuiController.hpp"
 #include "../mwmp/GUI/Widgets.hpp"
 /* End of tes3mp addition */
@@ -1680,6 +1681,7 @@ namespace MWGui
         mSelectedSpell = spellId;
         mSelectedEnchantItem = MWWorld::Ptr();
         mHud->setSelectedSpell(spellId, successChancePercent);
+        mwmp::LocalPlayer::onSelectedSpellChanged(spellId); // tes3mp addition (coop 0.52): any local selection reaches the server
 
         const ESM::Spell* spell = mStore->get<ESM::Spell>().find(spellId);
 
@@ -1694,6 +1696,7 @@ namespace MWGui
 
         int chargePercent = static_cast<int>(item.getCellRef().getNormalizedEnchantmentCharge(*ench) * 100);
         mHud->setSelectedEnchantItem(item, chargePercent);
+        mwmp::LocalPlayer::onSelectedSpellChanged(ESM::RefId()); // tes3mp addition (coop 0.52): no spell selected any more
         mSpellWindow->setTitle(item.getClass().getName(item));
     }
 
@@ -1724,6 +1727,7 @@ namespace MWGui
         mSelectedSpell = ESM::RefId();
         mSelectedEnchantItem = MWWorld::Ptr();
         mHud->unsetSelectedSpell();
+        mwmp::LocalPlayer::onSelectedSpellChanged(ESM::RefId()); // tes3mp addition (coop 0.52): the deselection reaches the server
 
         MWWorld::Player* player = &MWBase::Environment::get().getWorld()->getPlayer();
         if (player->getDrawState() == MWMechanics::DrawState::Spell)

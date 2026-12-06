@@ -1910,14 +1910,12 @@ void ServerBrowserWindow::askCharacter(const std::string& addr, const std::strin
     if (name.empty() && !newCharacter)
         for (const KnownCharacter& character : CharacterRegistry::list())
             if (character.address == addr && !character.account.empty())
-                known.push_back({ character.account, !CharacterRegistry::keptPasswordHash(character).empty() });
+                known.push_back({ character.account, !CharacterRegistry::keptPasswordHash(character).empty(),
+                    character.name, character.level, character.className, character.cell, character.time });
     if (!known.empty())
     {
-        // Other character... (a character made on another computer): a setting for now, to compare with the list
-        // alone
-        const bool otherButton = ClientSettings::getString("General", "characterOtherButton", "true") != "false";
         mCharacterDialog->openList(tr("CharacterTitle"), message.empty() ? tr("CharacterListMessage") : message,
-            known, otherButton, std::move(chosen), std::move(cancelled));
+            known, std::move(chosen), std::move(cancelled));
         return;
     }
     mCharacterDialog->open(tr("CharacterTitle"),

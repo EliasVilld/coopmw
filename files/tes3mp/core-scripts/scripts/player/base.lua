@@ -354,7 +354,8 @@ function BasePlayer:EndCharGen()
     if config.useInstancedSpawn == true and config.instancedSpawn ~= nil then
         spawnUsed = tableHelper.shallowCopy(config.instancedSpawn)
         local originalCellDescription = spawnUsed.cellDescription
-        spawnUsed.cellDescription = originalCellDescription .. " - Instance for " .. self.name
+        -- Same cell record as the one sent on connect, which is keyed on the account
+        spawnUsed.cellDescription = originalCellDescription .. " - Instance for " .. self.accountName
     elseif config.noninstancedSpawn ~= nil then
         spawnUsed = config.noninstancedSpawn
     end

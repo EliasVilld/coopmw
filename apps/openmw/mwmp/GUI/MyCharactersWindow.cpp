@@ -31,22 +31,6 @@ namespace mwmp::gui
             { "time", "MyCharactersColumnTime", 136, MyGUI::Align::Left, false },
         };
 
-        std::string dateOf(int64_t time)
-        {
-            if (time <= 0)
-                return std::string();
-            const std::time_t value = static_cast<std::time_t>(time);
-            std::tm local{};
-#ifdef _WIN32
-            localtime_s(&local, &value);
-#else
-            localtime_r(&value, &local);
-#endif
-            char text[32];
-            std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M", &local);
-            return text;
-        }
-
         std::string shownName(const KnownCharacter& character)
         {
             return character.name.empty() ? character.account : character.name;
@@ -195,7 +179,7 @@ namespace mwmp::gui
             const int ms = found == mPings.end() ? -1 : found->second;
             Tes3mpRowList::Cell ping = pingCell(ms, found != mPings.end() && ms < 0);
             row.cells.push_back(ping);
-            Tes3mpRowList::Cell time{ dateOf(character.time) };
+            Tes3mpRowList::Cell time{ localDateTime(character.time) };
             time.sortNumber = static_cast<double>(character.time);
             row.cells.push_back(time);
             rows.push_back(std::move(row));

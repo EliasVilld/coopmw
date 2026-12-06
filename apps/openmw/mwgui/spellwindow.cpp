@@ -236,14 +236,6 @@ namespace MWGui
             spellId, int(MWMechanics::getSpellSuccessChance(spellId, player)));
 
         updateSpells();
-
-        /*
-            Start of tes3mp addition
-
-            Send a PlayerMiscellaneous packet with the player's new selected spell
-        */
-        mwmp::Main::get().getLocalPlayer()->sendSelectedSpell(spellId.getRefIdString());
-        /* End of tes3mp addition */
     }
 
     void SpellWindow::onDeleteSpellAccept()

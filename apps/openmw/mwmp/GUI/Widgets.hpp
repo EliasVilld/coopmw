@@ -38,6 +38,8 @@ namespace mwmp::gui
     void setTextToolTip(MyGUI::Widget* widget, const std::string& text);
     // Height of a line of text in the default font of the game (font size setting)
     int defaultFontHeight();
+    // Local date and time "YYYY-MM-DD HH:MM" of a time in seconds since the epoch (0 or less: empty)
+    std::string localDateTime(long long time);
 
     // Spacing of our windows, as the game's own layouts: the margin inside a window's client area and the gap between
     // two widgets (Padding and Spacing 8 of their boxes), the gap between two buttons of a row (4, the default

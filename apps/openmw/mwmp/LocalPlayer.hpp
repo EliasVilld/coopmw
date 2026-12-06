@@ -110,6 +110,9 @@ namespace mwmp
         void sendWerewolfState(bool isWerewolf);
         void sendMarkLocation(const ESM::Cell& newMarkCell, const ESM::Position& newMarkPosition);
         void sendSelectedSpell(const std::string& newSelectedSpellId);
+        // Any local selection of a spell (spell window, quick key, Lua, script), or its loss (an empty id: spell
+        // cleared, enchanted item chosen instead): sent once, when it differs from the spell the server last knew
+        static void onSelectedSpellChanged(const ESM::RefId& spellId);
         void sendItemUse(const MWWorld::Ptr& itemPtr, bool usingItemMagic = false, char currentDrawState = 0);
         void sendCellStates();
 

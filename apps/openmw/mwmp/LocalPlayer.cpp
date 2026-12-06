@@ -2077,6 +2077,19 @@ void LocalPlayer::sendSelectedSpell(const std::string& newSelectedSpellId)
     getNetworking()->getPlayerPacket(ID_PLAYER_MISCELLANEOUS)->Send();
 }
 
+void LocalPlayer::onSelectedSpellChanged(const ESM::RefId& spellId)
+{
+    if (!Main::isConnected())
+        return;
+    LocalPlayer* localPlayer = Main::get().getLocalPlayer();
+    if (localPlayer == nullptr || !localPlayer->isLoggedIn())
+        return;
+    const std::string& id = spellId.getRefIdString();
+    if (id == localPlayer->selectedSpellId) // the server's own echo, or a refresh of the success chance
+        return;
+    localPlayer->sendSelectedSpell(id);
+}
+
 void LocalPlayer::sendItemUse(const MWWorld::Ptr& itemPtr, bool itemMagicState, char currentDrawState)
 {
     usedItem.refId = netId(itemPtr.getCellRef().getRefId());

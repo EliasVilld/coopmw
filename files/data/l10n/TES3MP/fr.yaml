@@ -158,14 +158,17 @@ DetailsTitle: "Détails du serveur"
 
 # Character
 
+CharacterColumnClass: "Classe"
+CharacterColumnLevel: "Niveau"
 CharacterCreate: "Créer"
-CharacterListMessage: "Choisissez votre personnage sur ce serveur."
+CharacterListMessage: "Vos personnages joués sur ce serveur depuis cet ordinateur. Un autre des vôtres sur ce serveur : Autre personnage..."
 CharacterMessage: "Votre personnage sur ce serveur."
 CharacterName: "Nom :"
 CharacterNew: "Nouveau personnage"
 CharacterNewMessage: "Un nouveau personnage sur ce serveur : son nom et un mot de passe."
 CharacterOther: "Autre personnage..."
 CharacterOtherMessage: "Un personnage créé sur un autre ordinateur : son nom et son mot de passe."
+CharacterPasswordKept: "Mot de passe gardé sur cet ordinateur."
 CharacterPlay: "Jouer"
 CharacterRemember: "Retenir mon mot de passe"
 CharacterRememberTip: "Gardé sur cet ordinateur, lisible seulement par votre compte Windows."

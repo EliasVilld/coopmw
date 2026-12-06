@@ -333,7 +333,10 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
                                     MWWorld::InventoryStore& invStore = ptrFound.getClass().getInventoryStore(ptrFound);
 
                                     if (invStore.isEquipped(itemPtr))
-                                        invStore.unequipItemQuantity(itemPtr, containerItem.count);
+                                        // The count to remove is actionCount (count is 0 in a removal), at most the
+                                        // equipped count: OpenMW refuses to unequip nothing or more than equipped
+                                        invStore.unequipItemQuantity(itemPtr,
+                                            std::min(containerItem.actionCount, itemPtr.getCellRef().getCount()));
                                 }
 
                                 bool isDragResolved = false;

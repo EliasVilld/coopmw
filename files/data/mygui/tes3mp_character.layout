@@ -2,7 +2,7 @@
 <MyGUI type="Layout" version="3.2.0">
     <!-- Character of the player on the server being joined (CharacterDialog): name and password (kept on this
          computer if asked), then Resume or Create new; or, when this computer knows characters on the server, their
-         list (CharacterList) with Play, New character and Other character... Same frame as the other windows of the server browser
+         list in columns (CharacterList), with Play, New character and Other character... Same frame as the other windows of the server browser
          (MW_Window); 8 px inside the client area and between widgets, as the game's own windows. The buttons are
          placed by CharacterDialog (auto-sized widths). -->
     <Widget type="Window" skin="MW_Window" position="0 0 460 230" layer="Modal" align="Center" name="_Main">
@@ -17,7 +17,8 @@
             <Property key="NeedKey" value="false"/>
         </Widget>
 
-        <Widget type="ListBox" skin="MW_List" position="8 56 428 120" align="Left Top" name="CharacterList">
+        <!-- sortable columns as My characters; five rows shown, more scroll (placed by CharacterDialog) -->
+        <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 56 428 132" align="Left Top" name="CharacterList">
             <Property key="Visible" value="false"/>
         </Widget>
 

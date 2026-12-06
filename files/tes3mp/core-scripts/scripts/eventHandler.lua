@@ -638,7 +638,8 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
         if config.useInstancedSpawn == true and config.instancedSpawn ~= nil then
             spawnUsed = tableHelper.shallowCopy(config.instancedSpawn)
             local originalCellDescription = spawnUsed.cellDescription
-            spawnUsed.cellDescription = originalCellDescription .. " - Instance for " .. playerName
+            -- Keyed on the account, which is known now and never changes (the character may be renamed during chargen)
+            spawnUsed.cellDescription = originalCellDescription .. " - Instance for " .. accountName
 
             tes3mp.ClearRecords()
             tes3mp.SetRecordType(enumerations.recordType["CELL"])

@@ -539,14 +539,6 @@ namespace MWGui
             MWBase::Environment::get().getWindowManager()->setSelectedSpell(
                 spellId, int(MWMechanics::getSpellSuccessChance(spellId, player)));
             MWBase::Environment::get().getWorld()->getPlayer().setDrawState(MWMechanics::DrawState::Spell);
-
-                /*
-                Start of tes3mp addition
-
-                Send a PlayerMiscellaneous packet with the player's new selected spell
-            */
-            mwmp::Main::get().getLocalPlayer()->sendSelectedSpell(spellId.getRefIdString());
-            /* End of tes3mp addition */
         }
         else if (key->type == ESM::QuickKeys::Type::HandToHand)
         {

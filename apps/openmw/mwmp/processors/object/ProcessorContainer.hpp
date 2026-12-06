@@ -25,6 +25,15 @@ namespace mwmp
             unsigned char action = objectList.action;
             unsigned char containerSubAction = objectList.containerSubAction;
 
+            // A change to a container of a cell that is not active is left to the server, which sends it when the
+            // cell is loaded: applied to a cell kept in memory, it would be counted twice then
+            if ((action == mwmp::BaseObjectList::ADD || action == mwmp::BaseObjectList::REMOVE) &&
+                !MWBase::Environment::get().getWorld()->isCellActive(objectList.cell))
+            {
+                LOG_APPEND(TimedLog::LOG_VERBOSE, "- Ignored: cell %s is not active", objectList.cell.getDescription().c_str());
+                return;
+            }
+
             if (action == mwmp::BaseObjectList::SET)
                 debugMessage += "SET";
             else if (action == mwmp::BaseObjectList::ADD)

@@ -237,7 +237,8 @@ namespace mwmp::gui
         void loadPreferences();
         void showError(const std::string& error);
         void reportError(const std::string& error, bool status = true); // status line and modal window; wrong password: asked again
-        void askPassword(const std::string& addr, const std::string& account = ""); // then that known character, if any
+        // Then that known character, if any; remember: the check box to keep the password starts checked
+        void askPassword(const std::string& addr, const std::string& account = "", bool remember = false);
         void connectWith(const std::string& addr, const std::string& password);
         bool needsPassword(const std::string& addr) const;
         void updateStatus();

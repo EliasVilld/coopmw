@@ -68,6 +68,7 @@
 */
 #include "../mwmp/CastSync.hpp"
 #include "../mwmp/ClientExtension.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/SkillGain.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 
 namespace
@@ -402,6 +403,7 @@ namespace MWWorld
                 esmStore.get<ESM::Weapon>().find(state.mIdMagic[1])->mModel.getNormalized());
         }
         state.mProjectileId = mPhysics->addProjectile(caster, pos, model, true);
+        mwmp::SkillGain::onBoltLaunched(caster, spellId, state.mProjectileId); // tes3mp addition (coop 0.52)
         state.mToDelete = false;
         mMagicBolts.push_back(std::move(state));
     }
@@ -651,6 +653,7 @@ namespace MWWorld
                 hitNormal.normalize();
             }
             mwmp::ClientExtension::logShotHit("bolt", caster, target, hitPos); // tes3mp addition (coop 0.52)
+            mwmp::SkillGain::onBoltHit(magicBoltState.mProjectileId, target, hitPos); // tes3mp addition (coop 0.52)
             MWBase::Environment::get().getLuaManager()->magicProjectileHit(
                 magicBoltState.mSpellId, caster, magicBoltState.mItem, target, hitPos, hitNormal);
 
@@ -685,6 +688,7 @@ namespace MWWorld
 
     void ProjectileManager::cleanupMagicBolt(ProjectileManager::MagicBoltState& state)
     {
+        mwmp::SkillGain::onBoltRemoved(state.mProjectileId); // tes3mp addition (coop 0.52)
         mParent->removeChild(state.mNode);
         mPhysics->removeProjectile(state.mProjectileId);
         state.mToDelete = true;

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
-    <!-- Generic modal window (PromptDialog): title, message, optional input row, OK and optional Cancel. Used by the
+    <!-- Generic modal window (PromptDialog): title, message, optional input row and check box, OK and optional Cancel. Used by the
          server browser for the server password (masked, OK / Cancel) and connection errors (OK). PromptDialog sets
          the texts and the height. -->
     <!-- Title bar and menu transparency as the Options window (MW_Window) -->
@@ -23,6 +23,11 @@
             <Property key="TextAlign" value="Left VCenter"/>
         </Widget>
         <Widget type="EditBox" skin="MW_TextEdit" position="140 76 296 28" align="Left Top HStretch" name="InputEdit"/>
+
+        <!-- as the check box of the Character window (tes3mp_character.layout) -->
+        <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="112 112 324 22" align="Left Top HStretch" name="CheckBox">
+            <Property key="Visible" value="false"/>
+        </Widget>
 
         <Widget type="AutoSizedButton" skin="MW_Button" position="300 112 60 28" align="Left Top" name="CancelButton">
             <Property key="Caption" value="#{TES3MP:Cancel}"/>

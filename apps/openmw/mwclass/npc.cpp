@@ -37,6 +37,7 @@
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/ActorSync.hpp"
 #include "../mwmp/CombatSync.hpp"
+#include "../mwmp/SkillGain.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include "../mwbase/dialoguemanager.hpp"
 #include "../mwbase/environment.hpp"
@@ -724,13 +725,14 @@ namespace MWClass
             ESM::RefId weapskill = ESM::Skill::HandToHand;
             if (!weapon.isEmpty())
                 weapskill = weapon.getClass().getEquipmentSkill(weapon);
-            skillUsageSucceeded(ptr, weapskill, ESM::Skill::Weapon_SuccessfulHit);
+            if (mwmp::SkillGain::isGainedOnHit(ptr, victim)) // tes3mp change (coop 0.52)
+                skillUsageSucceeded(ptr, weapskill, ESM::Skill::Weapon_SuccessfulHit);
 
             const MWMechanics::AiSequence& seq = victim.getClass().getCreatureStats(victim).getAiSequence();
 
             bool unaware
                 = !seq.isInCombat() && !MWBase::Environment::get().getMechanicsManager()->awarenessCheck(ptr, victim);
-            if (unaware)
+            if (unaware && !mwmp::CombatSync::isPvpBlocked(ptr, victim)) // tes3mp change (coop 0.52)
             {
                 damage *= store.find("fCombatCriticalStrikeMult")->mValue.getFloat();
                 MWBase::Environment::get().getWindowManager()->messageBox("#{sTargetCriticalStrike}");

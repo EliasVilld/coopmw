@@ -122,6 +122,7 @@ BrowserUnfavouriteShort: "Unfavourite"
 
 PasswordNeededMessage: "This server asks for a password."
 PasswordNeededTitle: "Password needed"
+PasswordRemember: "Remember the password"
 
 # Connection errors: the title after the code (MWN-1xx); the message below it is the server's or the network's
 

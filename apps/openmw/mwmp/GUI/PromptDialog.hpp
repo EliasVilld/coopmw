@@ -13,11 +13,13 @@
 
 namespace mwmp::gui
 {
+    class Tes3mpCheckBox;
+
     // Generic modal window of the multiplayer GUI: a title, a message, an optional text field (masked or not),
     // OK and an optional Cancel. Enter in the field or OK accepts, Escape cancels (or is ignored).
     //
     // A layout names its widgets: "Message" and "OkButton" are required; "MessageBox" (frame sized to the
-    // message, see arrange()), "InputLabel", "InputEdit", "CancelButton" and "Note" are optional.
+    // message, see arrange()), "InputLabel", "InputEdit", "CheckBox", "CancelButton" and "Note" are optional.
     class PromptDialog : public MWGui::WindowModal
     {
     public:
@@ -28,6 +30,9 @@ namespace mwmp::gui
             bool messageTags = false; // keep the MyGUI colour codes of the message (server texts), else shown as typed
             bool input = false; // text field shown
             bool masked = false; // text field shows stars
+            std::string check; // caption of the check box; empty: hidden
+            std::string checkTip; // its tool tip
+            bool checked = false; // its state when the window opens
             bool cancel = false; // Cancel button shown
             bool escape = true; // Escape cancels; false: ignored (the server waits for an answer)
             bool allowEmpty = true; // false: OK with an empty field keeps the window open
@@ -50,6 +55,9 @@ namespace mwmp::gui
 
         std::string getInput() const { return inputText(); }
         void setInput(const std::string& text);
+        // The check box, as left by the player (also once closed); false when hidden
+        bool getChecked() const;
+        void setChecked(bool checked); // same path as a click
         std::string focusedPart() const; // "input", "ok" or "other" (test hooks)
 
         // Same paths as the widgets
@@ -77,6 +85,7 @@ namespace mwmp::gui
         MyGUI::TextBox* mMessage;
         MyGUI::TextBox* mInputLabel; // optional
         MyGUI::EditBox* mInputEdit; // optional
+        Tes3mpCheckBox* mCheckBox; // optional
         MyGUI::Button* mOkButton;
         MyGUI::Button* mCancelButton; // optional
         MyGUI::TextBox* mNote; // optional

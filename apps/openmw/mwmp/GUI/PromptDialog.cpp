@@ -23,6 +23,8 @@ namespace mwmp::gui
         mInputLabel = widget != nullptr ? widget->castType<MyGUI::TextBox>() : nullptr;
         widget = findOptional("InputEdit");
         mInputEdit = widget != nullptr ? widget->castType<MyGUI::EditBox>() : nullptr;
+        widget = findOptional("CheckBox");
+        mCheckBox = widget != nullptr ? widget->castType<Tes3mpCheckBox>() : nullptr;
         widget = findOptional("CancelButton");
         mCancelButton = widget != nullptr ? widget->castType<MyGUI::Button>() : nullptr;
         widget = findOptional("Note");
@@ -60,6 +62,13 @@ namespace mwmp::gui
             mInputEdit->setEditPassword(options.masked);
             mInputEdit->setCaption("");
         }
+        if (mCheckBox != nullptr)
+        {
+            mCheckBox->setVisible(!options.check.empty());
+            mCheckBox->setCaption(options.check);
+            mCheckBox->setChecked(options.checked);
+            setTextToolTip(mCheckBox, options.checkTip);
+        }
         if (mCancelButton != nullptr)
             mCancelButton->setVisible(options.cancel);
         if (mNote != nullptr)
@@ -91,6 +100,11 @@ namespace mwmp::gui
                 mInputLabel->setPosition(mInputLabel->getLeft(), y);
             mInputEdit->setPosition(mInputEdit->getLeft(), y);
             y += mInputEdit->getHeight() + WIDGET_SPACING;
+        }
+        if (mCheckBox != nullptr && !mOptions.check.empty())
+        {
+            mCheckBox->setPosition(mCheckBox->getLeft(), y);
+            y = mCheckBox->getBottom() + WIDGET_SPACING;
         }
         // Buttons centred, as the game's confirmation windows: OK, then Cancel
         const int buttons = mOkButton->getWidth() + (cancel ? BUTTON_SPACING + mCancelButton->getWidth() : 0);
@@ -138,6 +152,17 @@ namespace mwmp::gui
     {
         if (mInputEdit != nullptr)
             mInputEdit->setCaption(MyGUI::TextIterator::toTagsString(text));
+    }
+
+    bool PromptDialog::getChecked() const
+    {
+        return mCheckBox != nullptr && !mOptions.check.empty() && mCheckBox->getChecked();
+    }
+
+    void PromptDialog::setChecked(bool checked)
+    {
+        if (mCheckBox != nullptr && !mOptions.check.empty() && mCheckBox->getChecked() != checked)
+            mCheckBox->toggle();
     }
 
     std::string PromptDialog::focusedPart() const

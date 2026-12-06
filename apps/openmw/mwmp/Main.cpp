@@ -51,6 +51,7 @@
 #include "AiSync.hpp"
 #include "WorldSync.hpp"
 #include "RecordStore.hpp"
+#include "SkillGain.hpp"
 #include "ClientExtension.hpp"
 #include "ClientSettings.hpp"
 #include "DispositionSync.hpp"
@@ -386,6 +387,7 @@ void Main::frame(float dt)
     // Skip all world-dependent calls when not in-game (e.g. after cleanup() on disconnect)
     if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_NoGame)
     {
+        SkillGain::clear();
         openStartupCharacterWindow();
         ClientExtension::update(dt); // the client extension is also updated in the server browser
         return;
@@ -425,6 +427,7 @@ void Main::frame(float dt)
     get().getGuiController()->update(dt);
     get().getNetworking()->updateClientOnlyModsRefusal();
     WorldSync::updateScriptedTransforms(dt);
+    SkillGain::update();
     LuaHooks::update(); // objects made by Lua without an echo
 
     ClientExtension::update(dt); // tes3mp addition (coop 0.52): optional client extension, no-op by default

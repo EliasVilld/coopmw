@@ -26,6 +26,7 @@
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/ActorSync.hpp"
 #include "../mwmp/CombatSync.hpp"
+#include "../mwmp/SkillGain.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -308,7 +309,7 @@ namespace MWMechanics
                 resistNormalWeapon(victim, attacker, projectile, damage);
             applyWerewolfDamageMult(victim, projectile, damage);
 
-            if (attacker == getPlayer())
+            if (attacker == getPlayer() && mwmp::SkillGain::isGainedOnHit(attacker, victim)) // tes3mp change (coop 0.52)
                 attacker.getClass().skillUsageSucceeded(attacker, weaponSkill, ESM::Skill::Weapon_SuccessfulHit);
 
             const MWMechanics::AiSequence& sequence = victim.getClass().getCreatureStats(victim).getAiSequence();
@@ -319,7 +320,7 @@ namespace MWMechanics
             {
                 static const float fCombatKODamageMult = gmst.find("fCombatKODamageMult")->mValue.getFloat();
                 damage *= fCombatKODamageMult;
-                if (!knockedDown)
+                if (!knockedDown && !mwmp::CombatSync::isPvpBlocked(attacker, victim)) // tes3mp change (coop 0.52)
                     MWBase::Environment::get().getSoundManager()->playSound3D(
                         victim, ESM::RefId::stringRefId("critical damage"), 1.0f, 1.0f);
             }

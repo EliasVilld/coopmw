@@ -24,6 +24,7 @@
 #include "../mwmp/ActorSync.hpp"
 #include "../mwmp/CastSync.hpp"
 #include "../mwmp/CrimeSync.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/SkillGain.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/SpellPrediction.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
@@ -337,7 +338,7 @@ namespace MWMechanics
 
         if (type == ESM::Enchantment::WhenUsed)
         {
-            if (mCaster == getPlayer())
+            if (mCaster == getPlayer() && mwmp::SkillGain::isGainedAtCast(mTarget, mHitPosition, mId, enchantment->mEffects, ESM::Skill::Enchant, ESM::Skill::Enchant_UseMagicItem)) // tes3mp change (coop 0.52)
                 mCaster.getClass().skillUsageSucceeded(mCaster, ESM::Skill::Enchant, ESM::Skill::Enchant_UseMagicItem);
         }
         else if (type == ESM::Enchantment::CastOnce)
@@ -347,7 +348,7 @@ namespace MWMechanics
         }
         else if (type == ESM::Enchantment::WhenStrikes)
         {
-            if (mCaster == getPlayer())
+            if (mCaster == getPlayer() && mwmp::SkillGain::isGainedOnHit(mCaster, mTarget)) // tes3mp change (coop 0.52)
                 mCaster.getClass().skillUsageSucceeded(mCaster, ESM::Skill::Enchant, ESM::Skill::Enchant_CastOnStrike);
         }
 
@@ -474,7 +475,8 @@ namespace MWMechanics
         }
         else if (mScriptedSpell) mwmp::CastSync::prepareScriptedCastRelease(mCaster, mTarget); // tes3mp addition (coop 0.52)
 
-        if (!mScriptedSpell && mCaster == getPlayer() && spellIncreasesSkill(spell))
+        if (!mScriptedSpell && mCaster == getPlayer() && spellIncreasesSkill(spell)
+            && mwmp::SkillGain::isGainedAtCast(mTarget, mHitPosition, mId, spell->mEffects, school, ESM::Skill::Spellcast_Success)) // tes3mp change (coop 0.52)
             mCaster.getClass().skillUsageSucceeded(mCaster, school, ESM::Skill::Spellcast_Success);
 
         // A non-actor doesn't play its spell cast effects from a character controller, so play them here

@@ -48,6 +48,8 @@ static std::string sLastJoinAddr;
 static std::string sLastPlayedAccount;
 // servers that refused a wrong password, asked first while the list is empty (browser recreated) or unlisted
 static std::set<std::string> sPasswordRefused;
+// server whose password is to be kept (check box of the password window), still checked when asked again
+static std::string sRememberPasswordAddr;
 
 static std::string oneLine(std::string text)
 {
@@ -567,6 +569,8 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
     if (wrongPassword && !sLastJoinAddr.empty())
     {
         sPasswordRefused.insert(sLastJoinAddr);
+        if (ServerPasswords::isKept(sLastJoinAddr))
+            sRememberPasswordAddr = sLastJoinAddr;
         ServerPasswords::forget(sLastJoinAddr); // changed on the server
     }
     if (!isVisible())
@@ -587,7 +591,7 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
         [this, retryAddr, retryAccount]()
         {
             if (!retryAddr.empty() && isVisible())
-                askPassword(retryAddr, retryAccount);
+                askPassword(retryAddr, retryAccount, sRememberPasswordAddr == retryAddr);
         });
 }
 
@@ -689,7 +693,7 @@ bool ServerBrowserWindow::needsPassword(const std::string& addr) const
 }
 
 // as TES3MP 0.8.1, a server with a lock asks its password before the connection (masked, OK / Cancel)
-void ServerBrowserWindow::askPassword(const std::string& addr, const std::string& account)
+void ServerBrowserWindow::askPassword(const std::string& addr, const std::string& account, bool remember)
 {
     std::string name;
     for (const ServerEntry& sd : mServers)
@@ -701,11 +705,18 @@ void ServerBrowserWindow::askPassword(const std::string& addr, const std::string
     options.message = (name.empty() ? std::string() : name + "\n") + tr("PasswordNeededMessage"); // no address: sensitive
     options.input = true;
     options.masked = true;
+    if (ServerPasswords::canKeep())
+    {
+        options.check = tr("PasswordRemember");
+        options.checkTip = tr("CharacterRememberTip");
+        options.checked = remember;
+    }
     options.cancel = true;
     mConnectErrorCode.clear();
     mConnectDialog->open(options,
         [this, addr, account](const std::string& password)
         {
+            sRememberPasswordAddr = mConnectDialog->getChecked() ? addr : std::string();
             if (account.empty())
                 connectWith(addr, password);
             else
@@ -1779,7 +1790,8 @@ std::string ServerBrowserWindow::describeConnectDialog() const
     out << "dialog=" << (options.input ? "password" : "error") << " dialogtitle=\"" << options.title
         << "\" dialogtext=\"" << message << "\" masked=" << (options.masked ? 1 : 0)
         << " typed=" << dialog.getInput().size() << " focus=" << (focus == "input" ? "password" : focus)
-        << " dialogcode=" << (mConnectErrorCode.empty() ? "-" : mConnectErrorCode);
+        << " dialogcode=" << (mConnectErrorCode.empty() ? "-" : mConnectErrorCode)
+        << " remember=" << (options.check.empty() ? "none" : dialog.getChecked() ? "1" : "0");
     return out.str();
 }
 
@@ -2041,10 +2053,11 @@ void ServerBrowserWindow::connectNow(
     mDetailsWindow->close();
     sLastJoinAddr = addr;
     sLastPlayedAccount = playedAccount;
-    ServerPasswords::setPending(addr, typedPassword); // kept once accepted
+    ServerPasswords::setPending(addr, typedPassword, sRememberPasswordAddr == addr); // once accepted
     const std::string password = typedPassword.empty() ? ServerPasswords::find(addr) : typedPassword;
     if (typedPassword.empty() && !password.empty())
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s joined with its kept server password", addr.c_str());
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s joined with its %s server password", addr.c_str(),
+            ServerPasswords::isKept(addr) ? "kept" : "last typed");
     if (Main::connectTo(host, port, password))
         onConnected(addr, password);
     else if (Main::isSignInRetry())

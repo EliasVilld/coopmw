@@ -51,15 +51,14 @@ defaultCommands.inviteAlly = function(pid, cmd)
         local targetPid = tonumber(cmd[2])
         local senderMessage
         
-        if Players[pid].allyInvitesSent == nil then Players[pid].allyInvitesSent = {} end
         if Players[targetPid].allyInvitesReceived == nil then Players[targetPid].allyInvitesReceived = {} end
 
         if tableHelper.containsValue(Players[pid].data.alliedPlayers, Players[targetPid].accountName) then
             senderMessage = "You already have " .. logicHandler.GetChatName(targetPid) .. " as your ally\n"
-        elseif tableHelper.containsValue(Players[pid].allyInvitesSent, Players[targetPid].accountName) then
+        -- Read on the invited player's side, as /join does: an invitation lost when they reconnect can be sent again
+        elseif tableHelper.containsValue(Players[targetPid].allyInvitesReceived, Players[pid].accountName) then
             senderMessage = "You have already invited " .. logicHandler.GetChatName(targetPid) .. " to be your ally.\n"
         else
-            table.insert(Players[pid].allyInvitesSent, Players[targetPid].accountName)
             table.insert(Players[targetPid].allyInvitesReceived, Players[pid].accountName)
 
             senderMessage = "You have invited " .. logicHandler.GetChatName(targetPid) .. " to be your ally.\n"

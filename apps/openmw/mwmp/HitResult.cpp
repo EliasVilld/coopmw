@@ -30,6 +30,7 @@
 #include "../mwworld/scene.hpp"
 
 #include "CellController.hpp"
+#include "CombatSync.hpp"
 #include "CoopChannel.hpp"
 #include "DedicatedPlayer.hpp"
 #include "LuaCoop.hpp"
@@ -278,6 +279,11 @@ void mwmp::HitResult::predict(const MWWorld::Ptr& attacker, const MWWorld::Ptr& 
 {
     if (attacker != MWMechanics::getPlayer() || !successful || damage <= 0.f || !isHealth)
         return;
+    if (CombatSync::isPvpBlocked(attacker, victim))
+    {
+        LOG_APPEND(TimedLog::LOG_INFO, "- [HITRESULT] not predicted (PvP not allowed)");
+        return;
+    }
     if (!blockImpossible(attacker, victim, sourceType))
     {
         LOG_APPEND(TimedLog::LOG_INFO, "- [HITRESULT] not predicted (block possible)");

@@ -54,7 +54,7 @@ namespace mwmp::gui
                 text += tr("MyCharactersCell", { { "cell", character.cell } });
             if (!character.keptPassword.empty())
                 text += "\n" + tr("MyCharactersPasswordKept");
-            if (!ServerPasswords::find(character.address).empty())
+            if (ServerPasswords::isKept(character.address))
                 text += "\n" + tr("MyCharactersServerPasswordKept");
             return text;
         }

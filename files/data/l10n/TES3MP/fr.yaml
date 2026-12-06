@@ -121,6 +121,7 @@ BrowserUnfavouriteShort: "Retirer"
 
 PasswordNeededMessage: "Ce serveur demande un mot de passe."
 PasswordNeededTitle: "Mot de passe demandé"
+PasswordRemember: "Retenir le mot de passe"
 
 # Connection errors
 

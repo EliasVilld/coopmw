@@ -27,6 +27,8 @@ namespace mwmp
 
         std::string sPendingAddress;
         std::string sPendingPassword;
+        bool sPendingKeep = false;
+        std::vector<KeptPassword> sUnwritten; // accepted but not to be kept, value as typed: until the client closes
 
         std::string entropyOf(const std::string& address)
         {
@@ -36,6 +38,13 @@ namespace mwmp
         bool isServer(const KeptPassword& kept, const std::string& address)
         {
             return kept.address == address || kept.resolved == address;
+        }
+
+        bool eraseServer(std::vector<KeptPassword>& passwords, const std::string& address, const std::string& resolved)
+        {
+            return std::erase_if(passwords, [&](const KeptPassword& kept) {
+                return isServer(kept, address) || isServer(kept, resolved);
+            }) != 0;
         }
 
         std::vector<KeptPassword> load()
@@ -99,19 +108,29 @@ namespace mwmp
         return ClientSettings::folder() / FILE_NAME;
     }
 
-    void ServerPasswords::setPending(const std::string& address, const std::string& password)
+    void ServerPasswords::setPending(const std::string& address, const std::string& password, bool keep)
     {
         sPendingAddress = address;
         sPendingPassword = password;
+        sPendingKeep = keep && canKeep();
     }
 
     void ServerPasswords::accepted(const std::string& resolvedAddress)
     {
         const std::string address = sPendingAddress;
         const std::string password = sPendingPassword;
-        setPending("", "");
-        if (password.empty() || address.empty() || !SecretStore::available())
+        const bool keep = sPendingKeep;
+        setPending("", "", false);
+        if (password.empty() || address.empty())
             return;
+        eraseServer(sUnwritten, address, resolvedAddress);
+        if (!keep)
+        {
+            forget(address);
+            forget(resolvedAddress);
+            sUnwritten.push_back({ address, resolvedAddress, password });
+            return;
+        }
         if (address.find('|') != std::string::npos)
             return;
         const std::string value = oneLine(SecretStore::protect(password, entropyOf(address)));
@@ -121,18 +140,30 @@ namespace mwmp
             return;
         }
         std::vector<KeptPassword> passwords = load();
-        passwords.erase(std::remove_if(passwords.begin(), passwords.end(),
-                            [&](const KeptPassword& kept) {
-                                return isServer(kept, address) || isServer(kept, resolvedAddress);
-                            }),
-            passwords.end());
+        eraseServer(passwords, address, resolvedAddress);
         passwords.push_back({ address, resolvedAddress, value });
         if (save(passwords))
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server passwords: the one of %s kept", address.c_str());
     }
 
+    bool ServerPasswords::canKeep()
+    {
+        return SecretStore::available();
+    }
+
+    bool ServerPasswords::isKept(const std::string& address)
+    {
+        for (const KeptPassword& kept : load())
+            if (isServer(kept, address))
+                return !SecretStore::unprotect(kept.value, entropyOf(kept.address)).empty();
+        return false;
+    }
+
     std::string ServerPasswords::find(const std::string& address)
     {
+        for (const KeptPassword& unwritten : sUnwritten)
+            if (isServer(unwritten, address))
+                return unwritten.value;
         for (const KeptPassword& kept : load())
             if (isServer(kept, address))
                 return SecretStore::unprotect(kept.value, entropyOf(kept.address));
@@ -141,19 +172,20 @@ namespace mwmp
 
     bool ServerPasswords::forget(const std::string& address)
     {
+        const bool unwritten = eraseServer(sUnwritten, address, address);
         std::vector<KeptPassword> passwords = load();
-        const auto end = std::remove_if(passwords.begin(), passwords.end(),
-            [&](const KeptPassword& kept) { return isServer(kept, address); });
-        if (end == passwords.end())
+        const bool written = eraseServer(passwords, address, address);
+        if (!unwritten && !written)
             return false;
-        passwords.erase(end, passwords.end());
-        save(passwords);
+        if (written)
+            save(passwords);
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server passwords: the one of %s forgotten", address.c_str());
         return true;
     }
 
     void ServerPasswords::forgetAll()
     {
+        sUnwritten.clear();
         std::error_code error;
         std::filesystem::remove(path(), error);
     }
@@ -164,7 +196,8 @@ namespace mwmp
         std::ostringstream out;
         out << "serverpasswords=" << passwords.size();
         for (const KeptPassword& kept : passwords)
-            out << " [" << kept.address << " " << (find(kept.address).empty() ? "unreadable" : "kept") << "]";
+            out << " [" << kept.address << " " << (isKept(kept.address) ? "kept" : "unreadable") << "]";
+        out << " unwritten=" << sUnwritten.size();
         return out.str();
     }
 }

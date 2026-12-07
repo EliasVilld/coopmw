@@ -320,6 +320,12 @@ void Cell::readEquipment(ActorList& actorList)
         uninitializeDedicatedActors(actorList);
 }
 
+void Cell::retryEquipment()
+{
+    for (const auto& [mapIndex, actor] : dedicatedActors)
+        actor->retryEquipment();
+}
+
 void Cell::readSpeech(ActorList& actorList)
 {
     initializeDedicatedActors(actorList);

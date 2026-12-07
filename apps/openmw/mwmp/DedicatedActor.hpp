@@ -22,6 +22,8 @@ namespace mwmp
         void setAnimFlags();
         void setStatsDynamic();
         void setEquipment();
+        // Completes the equipment when some of it had a record not received yet
+        void retryEquipment();
         void setAi();
         void playAnimation();
         void playSound();
@@ -50,6 +52,7 @@ namespace mwmp
         MWWorld::Ptr ptr;
 
         bool hasReceivedInitialEquipment;
+        bool hasUnknownEquipment = false; // the record of an equipped item has not been received yet
         bool hasChangedCell;
 
         // State of the received melee press (see receiveAttackPress)

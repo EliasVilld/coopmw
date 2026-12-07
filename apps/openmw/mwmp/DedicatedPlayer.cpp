@@ -357,6 +357,7 @@ void DedicatedPlayer::setEquipment()
     if (!ptr.getClass().hasInventoryStore(ptr)) return;
 
     bool equippedSomething = false;
+    hasUnknownEquipment = false;
 
     MWWorld::InventoryStore& invStore = ptr.getClass().getInventoryStore(ptr);
     for (int slot = 0; slot < MWWorld::InventoryStore::Slots; ++slot)
@@ -399,6 +400,14 @@ void DedicatedPlayer::setEquipment()
         if (packetRefId.empty() || equal)
             continue;
 
+        // The records made by the server may come after the equipment: the other slots must not wait for them
+        if (MWBase::Environment::get().getESMStore()->find(ESM::RefId::stringRefId(packetRefId)) == 0)
+        {
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "- Unknown equipment %s of %s", packetRefId.c_str(), npc.mName.c_str());
+            hasUnknownEquipment = true;
+            continue;
+        }
+
         const int count = equipmentItems[slot].count;
         ptr.getClass().getContainerStore(ptr).add(ESM::RefId::stringRefId(packetRefId), count);
         // Equip items silently if this is the first time equipment is being set for this character
@@ -409,6 +418,15 @@ void DedicatedPlayer::setEquipment()
     // Only track the initial equipment as received if at least one item has been equipped
     if (equippedSomething)
         hasReceivedInitialEquipment = true;
+}
+
+void DedicatedPlayer::retryEquipment()
+{
+    if (!hasUnknownEquipment)
+        return;
+
+    hasReceivedInitialEquipment = false; // silently
+    setEquipment();
 }
 
 void DedicatedPlayer::setShapeshift()

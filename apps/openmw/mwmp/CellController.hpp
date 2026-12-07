@@ -18,6 +18,7 @@ namespace mwmp
 
         void updateLocal(bool forceUpdate);
         void updateDedicated(float dt);
+        void retryEquipment();
         // Re-apply the movement received from the authority after the AI ran on the copies
         void applyDedicatedMovement();
 

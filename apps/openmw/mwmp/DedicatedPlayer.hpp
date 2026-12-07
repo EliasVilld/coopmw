@@ -38,6 +38,8 @@ namespace mwmp
         void setAttributes();
         void setSkills();
         void setEquipment();
+        // Completes the equipment when some of it had a record not received yet
+        void retryEquipment();
         void setShapeshift();
         void setCell();
 
@@ -85,6 +87,7 @@ namespace mwmp
         ESM::RefId customClassId; // local record of this player's custom class, made once and then overridden
 
         bool hasReceivedInitialEquipment;
+        bool hasUnknownEquipment = false; // the record of an equipped item has not been received yet
         bool hasFinishedInitialTeleportation;
         // Active spells received before the first placement in a cell, applied once placed (a player who signs in
         // before the world loads has them sent before their first cell)

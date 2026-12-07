@@ -352,6 +352,9 @@ void Worldstate::addRecords()
             RecordStore::overrideRecord(record);
         }
     }
+
+    PlayerRegistry::retryEquipment();
+    Main::get().getCellController()->retryEquipment();
 }
 
 bool Worldstate::containsExploredMapTile(int cellX, int cellY)

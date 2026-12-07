@@ -25,6 +25,7 @@ namespace mwmp
         void readStatsDynamic(ActorList& actorList);
         void readDeath(ActorList& actorList);
         void readEquipment(ActorList& actorList);
+        void retryEquipment();
         void readSpeech(ActorList& actorList);
         void readSpellsActive(ActorList& actorList);
         void readAi(ActorList& actorList);

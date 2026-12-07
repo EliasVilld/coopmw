@@ -85,6 +85,12 @@ void CellController::updateDedicated(float dt)
         cell.second->updateDedicated(dt);
 }
 
+void CellController::retryEquipment()
+{
+    for (const auto& cell : cellsInitialized)
+        cell.second->retryEquipment();
+}
+
 void CellController::applyDedicatedMovement()
 {
     for (const auto &cell : cellsInitialized)

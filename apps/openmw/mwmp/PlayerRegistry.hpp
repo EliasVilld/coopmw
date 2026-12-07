@@ -46,6 +46,8 @@ namespace mwmp
 
         static void enableMarkers(const ESM::Cell& cell);
 
+        static void retryEquipment();
+
         static void clearHitAttemptActor(ESM::RefNum actor);
 
         // Read only, for the probe of the test client

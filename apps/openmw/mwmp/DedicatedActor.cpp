@@ -26,6 +26,7 @@
 #include "../mwworld/action.hpp"
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
+#include "../mwworld/esmstore.hpp"
 #include "../mwworld/inventorystore.hpp"
 #include "../mwworld/worldimp.hpp"
 
@@ -252,6 +253,8 @@ void DedicatedActor::setEquipment()
     if (!ptr.getClass().hasInventoryStore(ptr))
         return;
 
+    hasUnknownEquipment = false;
+
     MWWorld::InventoryStore& invStore = ptr.getClass().getInventoryStore(ptr);
 
     for (int slot = 0; slot < MWWorld::InventoryStore::Slots; ++slot)
@@ -281,6 +284,14 @@ void DedicatedActor::setEquipment()
         if (packetRefId.empty() || equal)
             continue;
 
+        // The records made by the server may come after the equipment: the other slots must not wait for them
+        if (MWBase::Environment::get().getESMStore()->find(ESM::RefId::stringRefId(packetRefId)) == 0)
+        {
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "- Unknown equipment %s of %s", packetRefId.c_str(), refId.c_str());
+            hasUnknownEquipment = true;
+            continue;
+        }
+
         if (!hasItem(packetRefId, packetCharge))
         {
             ptr.getClass().getContainerStore(ptr).add(ESM::RefId::stringRefId(packetRefId), count);
@@ -291,6 +302,15 @@ void DedicatedActor::setEquipment()
     }
 
     hasReceivedInitialEquipment = true;
+}
+
+void DedicatedActor::retryEquipment()
+{
+    if (!hasUnknownEquipment)
+        return;
+
+    hasReceivedInitialEquipment = false; // silently
+    setEquipment();
 }
 
 void DedicatedActor::setAi()

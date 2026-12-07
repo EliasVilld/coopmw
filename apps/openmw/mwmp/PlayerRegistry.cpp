@@ -153,6 +153,15 @@ bool PlayerRegistry::isDedicatedPlayerObject(const MWWorld::Ptr& ptr)
     return isDedicatedPlayerRecord(ptr.getCellRef().getRefId());
 }
 
+void PlayerRegistry::retryEquipment()
+{
+    for (const auto& [guid, player] : playerList)
+    {
+        if (player != nullptr)
+            player->retryEquipment();
+    }
+}
+
 void PlayerRegistry::enableMarkers(const ESM::Cell& cell)
 {
     for (auto &playerEntry : playerList)

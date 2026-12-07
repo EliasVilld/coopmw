@@ -1424,7 +1424,9 @@ void ServerBrowserWindow::selectTab(Tab tab)
     mDirectPanel->setVisible(direct);
     mFilterCheck->setVisible(!direct); // a filter of the server lists, none in Direct connect
     populateList();
-    MyGUI::InputManager::getInstance().setKeyFocusWidget(direct ? static_cast<MyGUI::Widget*>(mEditHost) : mServerList);
+    // hidden (being built), it would be saved as the focus to give back to the menu under the browser
+    if (isVisible())
+        MyGUI::InputManager::getInstance().setKeyFocusWidget(direct ? static_cast<MyGUI::Widget*>(mEditHost) : mServerList);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: tab %s", tabName(tab));
 }
 

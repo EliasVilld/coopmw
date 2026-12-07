@@ -138,7 +138,8 @@ customEventHooks.registerHandler("OnPlayerJournal", function(eventStatus, pid, p
     end
 end)
 
-customEventHooks.registerHandler("OnPlayerFinishLogin", function(eventStatus, pid)
+-- Both at the end of character generation and at a later login
+customEventHooks.registerHandler("OnPlayerAuthentified", function(eventStatus, pid)
     if config.shareJournal == true then
         contentFixer.AdjustSharedCorprusState(pid)
     end

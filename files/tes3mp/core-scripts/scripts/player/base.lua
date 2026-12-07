@@ -399,7 +399,24 @@ function BasePlayer:EndCharGen()
         WorldInstance:LoadTopics(self.pid)
     end
 
+    -- A new character joins the world where it stands, with the same shared state as a returning one: without it, its
+    -- first reputation gain would replace the reputation of every player
+    if config.shareBounty == true then
+        WorldInstance:LoadBounty(self.pid)
+    end
+
+    if config.shareReputation == true then
+        WorldInstance:LoadReputation(self.pid)
+    end
+
     WorldInstance:LoadKills(self.pid)
+
+    if config.shareMapExploration == true then
+        WorldInstance:LoadMap(self.pid)
+    end
+
+    WorldInstance:LoadClientScriptVariables(self.pid)
+    WorldInstance:LoadDestinationOverrides(self.pid)
 
     if spawnUsed ~= nil and spawnUsed.cellDescription ~= nil then
         tes3mp.SetCell(self.pid, spawnUsed.cellDescription)

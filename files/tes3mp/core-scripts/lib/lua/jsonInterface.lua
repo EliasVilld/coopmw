@@ -16,6 +16,10 @@ local jsonInterface = {}
 
 jsonInterface.libraryMissingMessage = "No input/output library selected for JSON interface!"
 
+-- Whether a file is written beside the previous one, then replaces it at once: it is never left truncated, even if the
+-- server is killed. Far slower, so only for when the server stops.
+jsonInterface.replacesFiles = false
+
 function jsonInterface.setLibrary(ioLibrary)
     jsonInterface.ioLibrary = ioLibrary
 end
@@ -89,12 +93,41 @@ function jsonInterface.writeToFile(fileName, content)
         error("No content to write to " .. fileName .. ", which is left as it was")
     end
 
-    local home = config.dataPath .. "/"
-    local file = jsonInterface.ioLibrary.open(home .. fileName, 'w+b')
+    local path = config.dataPath .. "/" .. fileName
+
+    local temporaryPath = path .. ".tmp"
+    local temporaryFile = jsonInterface.replacesFiles and jsonInterface.ioLibrary.open(temporaryPath, 'w+b')
+
+    if temporaryFile then
+        temporaryFile:write(content)
+        temporaryFile:close()
+
+        -- Checked by its size, as io2 doesn't tell whether it could write (and crashes when it reads an empty file)
+        local size
+        temporaryFile = jsonInterface.ioLibrary.open(temporaryPath, 'rb')
+
+        if temporaryFile ~= nil then
+            size = temporaryFile.size and temporaryFile:size() or temporaryFile:seek("end")
+            temporaryFile:close()
+        end
+
+        if size ~= #content then
+            tes3mp.LogMessage(enumerations.log.ERROR, "Could not write " .. fileName .. ", which is left as it was (is the " ..
+                "disk full?)")
+            return false
+        end
+
+        if tes3mp.RenameFilePath(temporaryPath, path) then return true end
+
+        tes3mp.LogMessage(enumerations.log.WARN, "Could not replace " .. fileName .. ", which is written directly")
+    end
+
+    local file = jsonInterface.ioLibrary.open(path, 'w+b')
 
     if file ~= nil then
         file:write(content)
         file:close()
+        if temporaryFile then os.remove(temporaryPath) end
         return true
     else
         return false

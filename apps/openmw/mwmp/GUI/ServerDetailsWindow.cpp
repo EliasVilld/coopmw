@@ -196,7 +196,7 @@ namespace mwmp::gui
         mDescription->setOnlyText(details.description.empty() ? sorted.description : details.description);
         mDescription->setVScrollPosition(0);
         mAddress->setCaption(mAddr);
-        std::string version = details.version.empty() ? tr("Unknown") : "TES3MP " + details.version;
+        std::string version = details.version.empty() ? tr("Unknown") : details.version;
         if (details.protocol >= 0 && !details.version.empty())
             version += tr("VersionProtocol", { { "protocol", std::to_string(details.protocol) } });
         mVersion->setCaption(version);

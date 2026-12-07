@@ -90,7 +90,7 @@ namespace mwmp
             = "Version mismatch: the server refused the version of your client (";
         // The client's version and "." following
         static constexpr const char* NOT_COOP_SERVER_REFUSAL
-            = "Connection refused: this server is not a MWNet-Coop server (TES3MP 0.8.1 or another build). Your client runs ";
+            = "Connection refused: this server is not a CoopMW server (TES3MP 0.8.1 or another build). Your client runs ";
         // First words of the server's refusal of a new character over its limit of accounts per address, the limit
         // and ")." following (server scripts); translated where it is shown
         static constexpr const char* ACCOUNT_LIMIT_REFUSAL

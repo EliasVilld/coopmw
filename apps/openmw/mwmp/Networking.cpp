@@ -656,7 +656,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         {
             std::string errmsg = "Plugin not found: \"" + *it + "\" (extension: \"" + filename.extension().string() + "\")";
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", errmsg.c_str());
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "tes3mp - Plugin not found", errmsg.c_str(), 0);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, COOPMW_NAME " - Plugin not found", errmsg.c_str(), 0);
             throw std::runtime_error(errmsg);
         }
     }

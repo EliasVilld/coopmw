@@ -102,7 +102,7 @@ namespace mwmp
 
         inline std::string describe(const Info &info)
         {
-            return "TES3MP " + info.version + " (protocol " + std::to_string(info.protocol) + ", build " + info.build + ")";
+            return COOPMW_NAME " " + info.version + " (protocol " + std::to_string(info.protocol) + ", build " + info.build + ")";
         }
     }
 }

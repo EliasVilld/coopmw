@@ -440,7 +440,7 @@ void ServerBrowserWindow::savePreferences() const
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Server browser: cannot write %s", path.string().c_str());
         return;
     }
-    file << "# MWNet-Coop server browser: favourite and recent servers, sort and filter\n";
+    file << "# CoopMW server browser: favourite and recent servers, sort and filter\n";
     file << "showIncompatible=" << (mShowIncompatible ? 1 : 0) << "\n";
     file << "sort=" << sortText() << "\n";
     for (const std::string& addr : mFavorites)
@@ -472,7 +472,7 @@ static const ConnectionErrorKind CONNECTION_ERRORS[] = {
     { 102, "The server is full", "ErrorServerFull" },
     { 103, "Version mismatch", "ErrorVersionMismatch" },
     { 103, "Network protocol mismatch", "ErrorVersionMismatch" },
-    { 104, "not a MWNet-Coop server", "ErrorNotCoopServer" },
+    { 104, "not a CoopMW server", "ErrorNotCoopServer" },
     { 105, VersionCheck::REFUSAL_WRONG_PASSWORD, "ErrorWrongPassword" },
     { 106, "connected too recently", "ErrorTooFast" },
     { 107, "banned from this server", "ErrorBanned" },
@@ -569,7 +569,7 @@ static std::string describeDataFiles(const DataFilesRefusal& refusal)
 }
 
 // After an error: the version announced by the server, and "."
-static const char* const SERVER_ANNOUNCES = " The server announces TES3MP ";
+static const char* const SERVER_ANNOUNCES = " The server announces version ";
 
 // Errors of the client without arguments, and their l10n keys
 static const std::pair<const char*, const char*> FIXED_ERRORS[] = {
@@ -1239,7 +1239,7 @@ void ServerBrowserWindow::updateDetails()
 
     setCardLine(mCardName, sd->queryData.GetName());
     setCardLine(mCardAddress, sd->addr + (isLocalAddress(sd->addr) ? tr("ThisComputer") : ""));
-    std::string version = sd->version.empty() ? tr("Unknown") : "TES3MP " + sd->version;
+    std::string version = sd->version.empty() ? tr("Unknown") : sd->version;
     if (sd->protocol >= 0)
         version += tr("VersionProtocol", { { "protocol", std::to_string(sd->protocol) } });
     setCardLine(mCardVersion, version);
@@ -1729,7 +1729,7 @@ void ServerBrowserWindow::updateDirectTest()
     }
     std::string name = sd.queryData.GetName();
     setCardLine(mTestTitle, (name.empty() ? tr("Unnamed") : name) + "  (" + mTestAddr + ")");
-    std::string version = sd.version.empty() ? tr("Unknown") : "TES3MP " + sd.version;
+    std::string version = sd.version.empty() ? tr("Unknown") : sd.version;
     if (sd.protocol >= 0)
         version += tr("VersionProtocol", { { "protocol", std::to_string(sd.protocol) } });
     setCardLine(mTestVersion, version);

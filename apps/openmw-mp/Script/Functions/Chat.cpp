@@ -13,7 +13,9 @@ void ChatFunctions::SendMessage(unsigned short pid, const char *message, bool se
 
     player->chatMessage = message;
 
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "System: %s", message);
+    // A message to one player may be private
+    if (sendToOtherPlayers)
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "System: %s", message);
 
     mwmp::PlayerPacket *packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_CHAT_MESSAGE);
     packet->setPlayer(player);

@@ -1073,7 +1073,13 @@ end
 eventHandler.OnPlayerSendMessage = function(pid, message)
 
     if Players[pid] ~= nil and Players[pid]:IsLoggedIn() then
-        tes3mp.LogMessage(enumerations.log.INFO, logicHandler.GetChatName(pid) .. ": " .. message)
+        -- What is said in private isn't written in the log
+        local privateCommand = string.match(message, "^/(%a+)%s")
+        local loggedMessage = message
+        if privateCommand == "msg" or privateCommand == "message" then
+            loggedMessage = "/" .. privateCommand .. " (private)"
+        end
+        tes3mp.LogMessage(enumerations.log.INFO, logicHandler.GetChatName(pid) .. ": " .. loggedMessage)
 
         local eventStatus = customEventHooks.triggerValidators("OnPlayerSendMessage", {pid, message})
             

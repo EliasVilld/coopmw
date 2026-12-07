@@ -29,7 +29,7 @@ What works today
   [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
 * **Made for friends.** The server does little against cheating: play with people you trust.
 * **A friendlier way in.** Server browser with favourites, details and a direct connect tab, your characters listed per
-  server, a remembered password if you want one, and menus in English and French.
+  server, a remembered password if you want one, and menus in eight [languages](#languages).
 
 What doesn't work yet
 ---------------------
@@ -38,6 +38,7 @@ What doesn't work yet
 * **Resting doesn't skip time by default.** The clock is shared, so waiting and sleeping heal you but don't move it
   forward. The host can turn on `restTogether`: time then passes when every player rests or waits.
 * **One language per server.** Your Morrowind has to be in the same language as the server's; you are told if it isn't.
+  See [Languages](#languages).
 * **Single-player.** Starting a new single-player game with this client crashes. Use OpenMW for that.
 
 Where it's going
@@ -107,6 +108,21 @@ Tried online so far:
 TES3MP server scripts are for the host only: most of those we tried work, at least in part.
 
 Details, server scripts and what's left to do: [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
+
+Languages
+---------
+
+**Our menus and messages** are in English, French, German, Italian, Polish, Russian, Spanish and Swedish. Pick yours in the
+game's options, under Language, then restart the game.
+
+* German, Italian, Polish, Russian, Spanish and Swedish haven't been checked by a native speaker yet. If something reads
+  badly, please tell us or fix it in [files/data/l10n/TES3MP](files/data/l10n/TES3MP).
+* OpenMW's own settings aren't translated into Italian and Spanish: they stay in English.
+* The launcher follows the language of your system: French, Polish, Russian, Swedish or Bulgarian, English otherwise.
+* Messages written by the server's scripts, in the chat for instance, are mostly in English.
+
+**Morrowind itself** stays in the language of your copy: changing the menus doesn't change it. Everyone on a server needs
+Morrowind in the same language as the server's. We test with the French version; we haven't tried them all.
 
 Controls
 --------

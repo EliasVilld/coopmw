@@ -448,10 +448,10 @@ logicHandler.CreateObjects = function(cellDescription, objectsToCreate, packetTy
     for _, object in pairs(objectsToCreate) do
 
         local refId = object.refId
-        local count = object.count
-        local charge = object.charge
-        local enchantmentCharge = object.enchantmentCharge
-        local soul = object.soul
+        local count = object.count or 1
+        local charge = object.charge or -1
+        local enchantmentCharge = object.enchantmentCharge or -1
+        local soul = object.soul or ""
         local location = object.location
 
         local mpNum = WorldInstance:GetCurrentMpNum() + 1

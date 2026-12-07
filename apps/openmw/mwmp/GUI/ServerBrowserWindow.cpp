@@ -546,6 +546,9 @@ static std::string describeDataFiles(const DataFilesRefusal& refusal)
 {
     constexpr size_t MAX_SHOWN = 10;
     std::string text = tr("DataFilesRefusal");
+    bool modChoice = false; // a file the player can tick or untick, not another version of it
+    for (const DataFileProblem& problem : refusal.problems)
+        modChoice = modChoice || problem.kind != DataFileProblem::Kind::Different;
     for (size_t i = 0; i < refusal.problems.size() && i < MAX_SHOWN; ++i)
     {
         const DataFileProblem& problem = refusal.problems[i];
@@ -560,6 +563,8 @@ static std::string describeDataFiles(const DataFilesRefusal& refusal)
     }
     if (refusal.problems.size() > MAX_SHOWN)
         text += "\n" + tr("DataFilesMore", { { "count", std::to_string(refusal.problems.size() - MAX_SHOWN) } });
+    if (modChoice)
+        text += "\n\n" + tr("DataFilesHint");
     return text;
 }
 

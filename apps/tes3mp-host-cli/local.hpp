@@ -3,6 +3,7 @@
 
 #include <components/openmw-mp/Control/Backup.hpp>
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 
@@ -20,6 +21,10 @@ namespace host
     // Both throw if the server is running
     std::string backUpStopped(const std::filesystem::path& home, mwmp::control::BackupKind kind);
     std::string restoreStopped(const std::filesystem::path& home, const std::string& backup);
+
+    bool printLog(const std::filesystem::path& folder, std::size_t lines);
+    // Never deletes the last log, nor a file with another name
+    std::size_t purgeLogs(const std::filesystem::path& folder, std::size_t days);
 }
 
 #endif

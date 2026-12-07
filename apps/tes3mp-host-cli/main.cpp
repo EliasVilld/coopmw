@@ -71,6 +71,8 @@ namespace
         { "backup", { "kept" }, 0, "back up the world, and delete the oldest backups beyond this number (10 by default)" },
         { "backups", {}, 0, "list the backups" },
         { "restore", { "backup" }, 1, "put a backup in place of the world, itself backed up first (the server stopped)" },
+        { "logs", { "lines" }, 0, "print the last lines of the log of the server (40 by default)" },
+        { "purgelogs", { "days" }, 0, "delete the logs of the server older than this (30 days by default)" },
         { "players", {}, 0, "list the players in the game" },
         { "accounts", {}, 0, "list the accounts of the server" },
         { "say", { "text" }, 1, "send a message to the players" },
@@ -305,6 +307,14 @@ namespace
     // The commands that don't need the server to run
     std::optional<int> runLocal(const control::Request& request, const Files::ConfigurationManager& configuration)
     {
+        if (request.command == "logs")
+            return host::printLog(configuration.getLogPath(), getNumber(request, "lines", 40)) ? Success : Failure;
+        if (request.command == "purgelogs")
+        {
+            std::cout << "Logs deleted: " << host::purgeLogs(configuration.getLogPath(), getNumber(request, "days", 30))
+                      << ".\n";
+            return Success;
+        }
         if (request.command == "backup")
             return backUp(host::findHome(configuration),
                 control::readAccess(control::getAccessFile(configuration.getUserConfigPath())),

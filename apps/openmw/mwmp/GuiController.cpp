@@ -364,17 +364,19 @@ void mwmp::GuiController::processCustomMessageBoxInput(int pressedButton)
 
 void mwmp::GuiController::WM_UpdateVisible(MWGui::GuiMode mode)
 {
+    // Called at each change of mode: one already shown would be added again to the modal windows, and left there
+    // once deleted
     switch((int)mode)
     {
         case GM_TES3MP_InputBox:
         {
-            if (mInputBox != 0)
+            if (mInputBox != 0 && !mInputBox->isVisible())
                 mInputBox->setVisible(true);
             break;
         }
         case GM_TES3MP_ListBox:
         {
-            if (mListBox != 0)
+            if (mListBox != 0 && !mListBox->isVisible())
                 mListBox->setVisible(true);
             break;
         }

@@ -104,6 +104,7 @@ set(BUILTIN_DATA_FILES
     l10n/TES3MP/en.yaml
     l10n/TES3MP/fr.yaml
     l10n/TES3MP/de.yaml
+    l10n/TES3MP/es.yaml
 
     # L10n for music system
     l10n/OMWMusic/de.yaml

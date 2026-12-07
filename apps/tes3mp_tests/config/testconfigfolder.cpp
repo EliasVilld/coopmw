@@ -141,6 +141,28 @@ namespace
         EXPECT_FALSE(std::filesystem::exists(mOwn));
     }
 
+    TEST_F(SeedConfigFolderTest, copiedConfigDoesNotLeadBackToOpenMW)
+    {
+        write(mOpenMW / "openmw.cfg",
+            "# kept\nconfig=profile\n user-data = \"saves\"\nresources=res\nreplace=config\ncontent=Marker.esp\n"
+            "fallback=Weather_A,1=2\n#config=comment\n");
+        mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW);
+        EXPECT_EQ(read(mOwn / "openmw.cfg"),
+            "# kept\ncontent=Marker.esp\nfallback=Weather_A,1=2\n#config=comment\n");
+    }
+
+    TEST_F(SeedConfigFolderTest, copiedModFoldersAreFullPaths)
+    {
+        const std::string mods = (mOpenMW / "mods").make_preferred().string();
+        const std::string local = (mOpenMW / "local").make_preferred().string();
+        write(mOpenMW / "openmw.cfg",
+            "data-local=?userdata?local\r\ndata=mods\r\ndata=\"" + mods + "\"\r\ndata=\"a && b\"\r\n");
+        mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW);
+        const std::string both = (mOpenMW / "a && b").make_preferred().string();
+        EXPECT_EQ(read(mOwn / "openmw.cfg"),
+            "data=\"" + mods + "\"\ndata=\"" + mods + "\"\ndata=\"" + both + "\"\ndata=\"" + local + "\"\n");
+    }
+
     TEST_F(SeedConfigFolderTest, openMWFilesAreUnchanged)
     {
         mwmp::seedConfigFolder(mOwn, mOwn, mOpenMW);

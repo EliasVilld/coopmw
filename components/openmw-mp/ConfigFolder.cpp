@@ -2,9 +2,14 @@
 
 #include <array>
 #include <cstdlib>
+#include <fstream>
+#include <iomanip>
+#include <iterator>
+#include <sstream>
 #include <system_error>
 
 #include <components/debug/debuglog.hpp>
+#include <components/files/conversion.hpp>
 #include <components/files/fixedpath.hpp>
 
 namespace
@@ -26,6 +31,73 @@ namespace
 #endif
         return text;
     }
+
+    std::string trimmed(const std::string& text)
+    {
+        const size_t first = text.find_first_not_of(" \t\r");
+        if (first == std::string::npos)
+            return {};
+        return text.substr(first, text.find_last_not_of(" \t\r") - first + 1);
+    }
+
+    // A path of an openmw.cfg as a full path, read and written as ConfigurationManager does
+    std::string fullPath(const std::string& value, const std::filesystem::path& folder)
+    {
+        std::string text = value;
+        if (!value.empty() && value.front() == '"')
+            std::istringstream(value) >> std::quoted(text, '"', '&');
+
+        std::filesystem::path path;
+        for (const std::string_view token : { "?userconfig?", "?userdata?" })
+            if (text.starts_with(token))
+                path = folder / Files::pathFromUnicodeString(std::string_view(text).substr(token.size()));
+        if (path.empty())
+        {
+            path = Files::pathFromUnicodeString(std::string_view(text));
+            if (text.starts_with('?') || path.is_absolute())
+                return value;
+            path = folder / path;
+        }
+        std::ostringstream stream;
+        stream << std::quoted(Files::pathToUnicodeString(path.lexically_normal().make_preferred()), '"', '&');
+        return stream.str();
+    }
+
+    bool copyConfigFile(
+        const std::filesystem::path& source, const std::filesystem::path& target, const std::filesystem::path& folder)
+    {
+        std::ifstream in(source, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::ofstream out(target, std::ios::binary);
+        out << mwmp::ownConfigText(text, folder);
+        return out.good();
+    }
+}
+
+std::string mwmp::ownConfigText(const std::string& text, const std::filesystem::path& openmwDefault)
+{
+    std::istringstream in(text);
+    std::string kept;
+    std::string localData; // data-local comes after every data folder
+    for (std::string line; std::getline(in, line);)
+    {
+        const size_t equal = line.find('=');
+        const std::string key = trimmed(line.substr(0, equal));
+        if (equal == std::string::npos || key.starts_with('#'))
+        {
+            kept += line + "\n";
+            continue;
+        }
+        if (key == "config" || key == "user-data" || key == "resources" || key == "replace")
+            continue;
+        if (key == "data")
+            kept += "data=" + fullPath(trimmed(line.substr(equal + 1)), openmwDefault) + "\n";
+        else if (key == "data-local")
+            localData = "data=" + fullPath(trimmed(line.substr(equal + 1)), openmwDefault) + "\n";
+        else
+            kept += line + "\n";
+    }
+    return kept + localData;
 }
 
 bool mwmp::isSameFolder(const std::filesystem::path& a, const std::filesystem::path& b)
@@ -74,7 +146,9 @@ std::vector<std::filesystem::path> mwmp::seedConfigFolder(const std::filesystem:
         const std::filesystem::path target = ownDefault / name;
         if (!std::filesystem::is_regular_file(source, error) || std::filesystem::exists(target, error))
             continue;
-        if (std::filesystem::copy_file(source, target, error) && !error)
+        const bool done = source.filename() == "openmw.cfg" ? copyConfigFile(source, target, openmwDefault)
+                                                            : std::filesystem::copy_file(source, target, error) && !error;
+        if (done)
             copied.push_back(target);
     }
     return copied;

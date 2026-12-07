@@ -1376,30 +1376,36 @@ function BasePlayer:SaveSpellbook(playerPacket)
     end
 end
 
+-- Subtract the time spent connected from the remaining time of the active spells, at the disconnection
 function BasePlayer:UpdateActiveSpellTimes()
+
+    if self.data.spellsActive == nil then return end
+
+    local currentTime = os.time()
 
     for spellId, spellInstances in pairs(self.data.spellsActive) do
         for spellInstanceIndex, spellInstanceValues in pairs(spellInstances) do
-            local hadRemainingEffect = false
+            local timeElapsed = currentTime - (spellInstanceValues.startTime or currentTime)
+            local remainingEffects = {}
 
-            for effectIndex, effectTable in pairs(spellInstanceValues.effects) do
+            for _, effectTable in pairs(spellInstanceValues.effects) do
+                -- A permanent effect (negative duration) has no remaining time
+                if effectTable.duration ~= nil and effectTable.duration >= 0 then
+                    effectTable.timeLeft = effectTable.timeLeft - timeElapsed
+                end
 
-                local timeSinceCast = os.time() - spellInstanceValues.startTime
-
-                if timeSinceCast <= 0 then
-                    self.data.spellsActive[spellId][spellInstanceIndex].effects[effectIndex] = nil
-                else
-                    hadRemainingEffect = true
-
-                    -- Subtract the time elapsed since casting the spell from the
-                    -- effect's remaining time
-                    effectTable.timeLeft = effectTable.timeLeft - timeSinceCast
+                if effectTable.duration == nil or effectTable.duration < 0 or effectTable.timeLeft > 0 then
+                    table.insert(remainingEffects, effectTable)
                 end
             end
 
-            if hadRemainingEffect == false then
-                self.data.spellsActive[spellId][spellInstanceIndex] = nil
-            end        
+            -- Counted once
+            spellInstanceValues.startTime = currentTime
+            spellInstanceValues.effects = remainingEffects
+
+            if next(remainingEffects) == nil then
+                spellInstances[spellInstanceIndex] = nil
+            end
         end
 
         if tableHelper.getCount(self.data.spellsActive[spellId]) == 0 then
@@ -1413,6 +1419,13 @@ end
 function BasePlayer:LoadSpellsActive()
 
     if self.data.spellsActive == nil then self.data.spellsActive = {} end
+
+    -- The remaining time only goes down while the player is connected
+    for _, spellInstances in pairs(self.data.spellsActive) do
+        for _, spellInstanceValues in pairs(spellInstances) do
+            spellInstanceValues.startTime = os.time()
+        end
+    end
 
     if tableHelper.getCount(self.data.spellsActive) > 0 then
         packetBuilder.AddPlayerSpellsActive(self.pid, self.data.spellsActive, enumerations.spellbook.SET)

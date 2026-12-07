@@ -321,6 +321,8 @@ int main(int argc, char *argv[])
 
     LOG_QUIT();
 
+    // The players are told that the connection ends, instead of waiting for an answer
+    peer->Shutdown(1000);
     if (!variables["no-logs"].as<bool>())
     {
         // Restore cout and cerr

@@ -25,6 +25,8 @@ namespace mwmp
 
         bool containsExploredMapTile(int cellX, int cellY);
         void markExploredMapTile(int cellX, int cellY);
+        // Those of the previous server: another one doesn't have their images
+        void forgetExploredMapTiles();
 
         void setClientGlobals();
         void setKills();

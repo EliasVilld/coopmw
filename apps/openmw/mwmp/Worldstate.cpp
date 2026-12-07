@@ -376,6 +376,12 @@ void Worldstate::markExploredMapTile(int cellX, int cellY)
     exploredMapTiles.push_back(exploredTile);
 }
 
+void Worldstate::forgetExploredMapTiles()
+{
+    exploredMapTiles.clear();
+    mapTileCells.clear();
+}
+
 void Worldstate::setClientGlobals()
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Received ID_CLIENT_SCRIPT_GLOBAL with the following global values:");

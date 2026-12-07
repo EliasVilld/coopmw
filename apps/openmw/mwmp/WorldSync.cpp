@@ -223,4 +223,5 @@ void mwmp::WorldSync::reset()
     sPendingTransforms.clear();
     sRegionWeather.clear();
     sFollowedCell = ESM::RefId();
+    mwmp::Main::get().getNetworking()->getWorldstate()->forgetExploredMapTiles();
 }

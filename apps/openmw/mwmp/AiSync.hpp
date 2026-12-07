@@ -1,6 +1,8 @@
 #ifndef OPENMW_MWMP_AISYNC_HPP
 #define OPENMW_MWMP_AISYNC_HPP
 
+#include <osg/Vec3f>
+
 #include "../mwworld/ptr.hpp"
 
 namespace mwmp
@@ -15,6 +17,11 @@ namespace mwmp
         // True when this client runs the AI of the actor: offline, or an actor we have authority over. The global
         // AI flag stays off online, which must not turn off collision avoidance for our own actors.
         bool isAIRunHere(const MWWorld::Ptr& ptr);
+
+        // Squared distance from the actor to the player who brings it to life: the local player (playerPos) or, for an
+        // actor run here, the closest player. Otherwise an actor far from its authority stands still, even next to
+        // another player
+        float getProcessingDistance2(const MWWorld::Ptr& actor, const osg::Vec3f& playerPos);
 
         // "tai" and debug.toggleAI would turn the AI of every copied actor back on, against
         // the cell authority. True (logged) when the toggle is refused because we are online.

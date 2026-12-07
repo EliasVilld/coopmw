@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <chrono>
 #include <map>
 #include <vector>
 
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
+#include <components/settings/values.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -17,10 +19,12 @@
 #include "ActorSync.hpp"
 #include "AiSync.hpp"
 #include "CellController.hpp"
+#include "DedicatedPlayer.hpp"
 #include "LocalActor.hpp"
 #include "LocalPlayer.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
+#include "PlayerRegistry.hpp"
 
 using namespace mwmp;
 
@@ -40,6 +44,26 @@ bool mwmp::AiSync::isAIRunHere(const MWWorld::Ptr& ptr)
     if (!mwmp::Main::isConnected())
         return true;
     return mwmp::Main::get().getCellController()->isLocalActor(ptr);
+}
+
+float mwmp::AiSync::getProcessingDistance2(const MWWorld::Ptr& actor, const osg::Vec3f& playerPos)
+{
+    const osg::Vec3f actorPos = actor.getRefData().getPosition().asVec3();
+    float distance2 = (playerPos - actorPos).length2();
+    const float range = static_cast<float>(Settings::game().mActorsProcessingRange);
+    // The other players only matter for the few actors out of range of the local one
+    if (distance2 <= range * range || !mwmp::Main::isConnected() || !actor.isInCell() || !isAIRunHere(actor))
+        return distance2;
+    const ESM::Cell& cell = actor.getCell()->getCell()->getEsm3();
+    for (const auto& [guid, player] : PlayerRegistry::getPlayers())
+    {
+        if (player == nullptr || player->getPtr().isEmpty())
+            continue;
+        const bool sameSpace = cell.isExterior() && player->cell.isExterior();
+        if (sameSpace || Main::get().getCellController()->isSameCell(cell, player->cell))
+            distance2 = std::min(distance2, (player->position.asVec3() - actorPos).length2());
+    }
+    return distance2;
 }
 
 bool mwmp::AiSync::isAIToggleBlocked()

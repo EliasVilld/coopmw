@@ -1645,7 +1645,7 @@ namespace MWMechanics
                 MWBase::LuaManager::ActorControls* luaControls
                     = MWBase::Environment::get().getLuaManager()->getActorControls(actor.getPtr());
 
-                const float distSqr = (playerPos - actor.getPtr().getRefData().getPosition().asVec3()).length2();
+                const float distSqr = mwmp::AiSync::getProcessingDistance2(actor.getPtr(), playerPos); // tes3mp change (coop 0.52)
                 // AI processing is only done within given distance to the player.
                 const bool inProcessingRange = distSqr <= actorsProcessingRange * actorsProcessingRange;
 
@@ -1778,7 +1778,7 @@ namespace MWMechanics
             {
                 if (actor.isInvalid())
                     continue;
-                const float dist = (playerPos - actor.getPtr().getRefData().getPosition().asVec3()).length();
+                const float dist = std::sqrt(mwmp::AiSync::getProcessingDistance2(actor.getPtr(), playerPos)); // tes3mp change (coop 0.52)
                 const bool isPlayer = actor.getPtr() == player;
                 CreatureStats& stats = actor.getPtr().getClass().getCreatureStats(actor.getPtr());
                 // Actors with active AI should be able to move.

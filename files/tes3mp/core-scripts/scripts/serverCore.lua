@@ -32,6 +32,7 @@ worldStartup = require("worldStartup")
 
 -- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file
 local foldedScripts = {
+    ["custom/timerewind"] = true,
     ["custom/timesync"] = true
 }
 
@@ -157,7 +158,8 @@ do
             if previousHourFloor == nil then
                 previousHourFloor = hourFloor
 
-            elseif hourFloor > previousHourFloor then
+            -- Also when the clock has gone back (/sethour)
+            elseif hourFloor ~= previousHourFloor then
 
                 if hourFloor >= 24 then
 

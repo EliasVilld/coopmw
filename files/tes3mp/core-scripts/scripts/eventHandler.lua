@@ -613,7 +613,7 @@ eventHandler.FinishSignIn = function(pid)
     tes3mp.LogMessage(enumerations.log.INFO, "Signed in: " ..
         characterNames.Describe(Players[pid].name, Players[pid].accountName) .. " (" .. pid .. ")")
 
-    if WorldInstance:HasRunStartupScripts() == false then
+    if WorldInstance:HasRunStartupScripts() == false and not worldStartup.IsPending() then
         Players[pid]:Message(config.startupScriptsInstructions)
     end
     return "done"

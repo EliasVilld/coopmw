@@ -39,6 +39,7 @@
 #include "CharacterRegistry.hpp"
 #include "LuaHooks.hpp"
 #include "LuaState.hpp"
+#include "WorldStartup.hpp"
 #include "LuaCoop.hpp"
 #include "Networking.hpp"
 #include "LocalSystem.hpp"
@@ -347,6 +348,7 @@ void Main::resetCoopState()
     DispositionSync::reset();
     LuaHooks::reset();
     LuaState::reset(); // Lua mod state of the previous server forgotten
+    WorldStartup::reset();
     LuaCoop::reset();
     // Pending scripted transforms would be sent for the object with the same RefNum in the next world
     WorldSync::reset();

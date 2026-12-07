@@ -36,6 +36,7 @@ logicHandler.InitializeWorld = function()
 
     -- Otherwise, create a data file for it
     else
+        worldStartup.OnWorldCreated()
         WorldInstance:CreateEntry()
     end
 end

@@ -64,8 +64,13 @@ config.chatWindowInstructions = color.White .. "Use " .. color.Yellow .. "Y" .. 
 config.startupScriptsInstructions = color.Red .. "Warning: " .. color.White .. " For some actors and objects to have their correct" ..
     " initial states, an admin needs to run the " .. color.Yellow .. "/runstartup" .. color.White .. " command.\n"
 
--- Which ingame startup scripts should be run via the /runstartup command
--- Note: These affect the world and must not be run for every player who joins.
+-- Whether the startup scripts are run by themselves, once, in a world that is created from now on
+-- (if false, an admin has to use /runstartup)
+config.runStartupScriptsInNewWorlds = true
+
+-- Which ingame startup scripts should be run in a new world and via the /runstartup command
+-- Note: These affect the world and must not be run for every player who joins. The startup scripts declared by the data
+--       files themselves (mods included) don't need to be listed: a new world runs them all.
 config.worldStartupScripts = {"Startup", "BMStartUpScript"}
 
 -- Which ingame startup scripts should be run on every player who joins

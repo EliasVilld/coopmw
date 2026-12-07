@@ -55,6 +55,7 @@
 #include "mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
 #include "mwmp/GuiController.hpp"
 #include "mwmp/LocalPlayer.hpp"
+#include "mwmp/WorldStartup.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include <components/misc/frameratelimiter.hpp>
 
@@ -312,6 +313,7 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
 
                         // global scripts
                         mScriptManager->getGlobalScripts().run();
+                        mwmp::WorldStartup::onGlobalScriptsRun(); // tes3mp addition (coop 0.52)
                     }
 
                     mWorld->getWorldScene().markCellAsUnchanged();

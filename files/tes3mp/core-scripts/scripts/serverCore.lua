@@ -28,6 +28,7 @@ animHelper = require("animHelper")
 speechHelper = require("speechHelper")
 menuHelper = require("menuHelper")
 require("defaultCommands")
+worldStartup = require("worldStartup")
 require("customScripts")
 
 Database = nil

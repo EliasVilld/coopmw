@@ -230,6 +230,24 @@ namespace MWScript
         }
     }
 
+    /* Start of tes3mp addition (coop 0.52) */
+    void GlobalScripts::restartStartup(const std::vector<ESM::RefId>& others)
+    {
+        for (const ESM::StartScript& script : mStore.get<ESM::StartScript>())
+            mScripts.erase(script.mId);
+        addStartup();
+
+        for (const ESM::RefId& name : others)
+        {
+            // Scripts of an expansion that is not loaded are passed over
+            if (mStore.get<ESM::Script>().search(name) == nullptr)
+                continue;
+            mScripts.erase(name);
+            addScript(name);
+        }
+    }
+    /* End of tes3mp addition (coop 0.52) */
+
     size_t GlobalScripts::countSavedGameRecords() const
     {
         return mScripts.size();

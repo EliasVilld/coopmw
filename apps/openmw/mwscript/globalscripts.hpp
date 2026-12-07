@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector> // tes3mp addition (coop 0.52)
 
 #include <components/esm/refid.hpp>
 #include <components/misc/algorithm.hpp>
@@ -74,6 +75,9 @@ namespace MWScript
 
         void addStartup();
         ///< Add startup script
+
+        // tes3mp addition (coop 0.52): the startup scripts and \a others again from their beginning, as in a new game
+        void restartStartup(const std::vector<ESM::RefId>& others);
 
         size_t countSavedGameRecords() const;
 

@@ -431,6 +431,7 @@ defaultCommands.runStartup = function(pid, cmd)
         "reset the cells on this server.\n")
 
     WorldInstance.coreVariables.hasRunStartupScripts = true
+    worldStartup.Stop()
 end
 
 customCommandHooks.registerCommand("runstartup", defaultCommands.runStartup)

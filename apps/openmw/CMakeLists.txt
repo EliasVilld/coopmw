@@ -123,7 +123,7 @@ add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer Pla
     ActorSync AiSync CombatSync CastSync ItemSync WorldSync GameSettingsSync NetId CharacterRegistry SecretStore
     ServerPasswords DataFilesCheck
     )
-add_openmw_dir (mwmp ContainerSync)
+add_openmw_dir (mwmp ContainerSync WorldStartup)
 
 # tes3mp addition (coop 0.52): optional client extension. Empty: the no-op ClientExtensionNone.cpp is built; otherwise
 # the .cpp/.hpp files of this directory replace it (they implement mwmp::ClientExtension).

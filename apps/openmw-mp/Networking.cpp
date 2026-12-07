@@ -21,6 +21,7 @@
 #include <csignal>
 #include <unordered_set>
 
+#include "ControlChannel.hpp"
 #include "Networking.hpp"
 
 #include <random>
@@ -674,6 +675,11 @@ void signalHandler(int signum)
     }
 }
 
+void Networking::setControlChannel(ControlChannel *channel)
+{
+    controlChannel = channel;
+}
+
 #ifdef _WIN32
 // Called in a thread of its own
 static BOOL WINAPI consoleHandler(DWORD event)
@@ -788,6 +794,8 @@ int Networking::mainLoop()
             }
         }
         TimerAPI::Tick();
+        if (controlChannel)
+            controlChannel->poll();
         updatePingResponse(); // tes3mp change (coop 0.52): players, maximum and password as they are now
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }

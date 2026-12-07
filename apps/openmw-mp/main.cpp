@@ -1,4 +1,5 @@
 #include <iostream>
+#include <memory>
 
 #include <boost/filesystem/fstream.hpp>
 #include <boost/iostreams/concepts.hpp>
@@ -21,6 +22,7 @@
 #include <RakPeer.h>
 #include <RakPeerInterface.h>
 
+#include "ControlChannel.hpp"
 #include "Player.hpp"
 #include "Networking.hpp"
 #include "MasterClient.hpp"
@@ -262,6 +264,8 @@ int main(int argc, char *argv[])
         }
 
         peer->SetMaximumIncomingConnections((unsigned short) (players));
+        // Before networking: it lasts until the scripts have saved everything
+        std::unique_ptr<ControlChannel> controlChannel;
         Networking networking(peer);
         networking.setServerPassword(password);
         // Our version, the server's values and its name in the answer to unconnected
@@ -303,6 +307,9 @@ int main(int argc, char *argv[])
 
         networking.postInit();
 
+        controlChannel = ControlChannel::open(cfgMgr.getUserConfigPath(), (unsigned short) port);
+        networking.setControlChannel(controlChannel.get());
+
         code = networking.mainLoop();
 
         networking.getMasterClient()->Stop();
@@ -314,6 +321,8 @@ int main(int argc, char *argv[])
         throw; //fall through
     }
 
+    // The players are told that the connection ends, instead of waiting for an answer
+    peer->Shutdown(1000);
     RakNet::RakPeerInterface::DestroyInstance(peer);
 
     if (code == 0)
@@ -321,8 +330,6 @@ int main(int argc, char *argv[])
 
     LOG_QUIT();
 
-    // The players are told that the connection ends, instead of waiting for an answer
-    peer->Shutdown(1000);
     if (!variables["no-logs"].as<bool>())
     {
         // Restore cout and cerr

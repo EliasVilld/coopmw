@@ -44,6 +44,7 @@ set(NativeScript_Headers
 # local files
 set(SERVER
     main.cpp
+    ControlChannel.cpp
     Player.cpp
     Networking.cpp
     MasterClient.cpp
@@ -70,6 +71,7 @@ set(SERVER
 )
 
 set(SERVER_HEADER
+        ControlChannel.hpp
         Script/Types.hpp Script/Script.hpp Script/SystemInterface.hpp
         Script/ScriptFunction.hpp Script/ScriptErrors.hpp Script/Platform.hpp Script/Language.hpp
         Script/ScriptFunctions.hpp Script/API/TimerAPI.hpp Script/API/PublicFnAPI.hpp

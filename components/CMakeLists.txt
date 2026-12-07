@@ -453,6 +453,10 @@ add_component_dir (openmw-mp/Base
         BaseActor BaseObject BasePacketProcessor BasePlayer BaseStructs BaseSystem BaseWorldstate
         )
 
+add_component_dir (openmw-mp/Control
+        ControlProtocol ControlServer
+        )
+
 add_component_dir (openmw-mp/Controllers
         SystemPacketController PlayerPacketController ActorPacketController ObjectPacketController WorldstatePacketController
         )

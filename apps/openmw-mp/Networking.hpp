@@ -13,6 +13,8 @@
 class MasterClient;
 namespace  mwmp
 {
+    class ControlChannel;
+
     class Networking
     {
     public:
@@ -46,6 +48,8 @@ namespace  mwmp
         unsigned short getPort() const;
 
         int mainLoop();
+        // Polled by mainLoop, may be null
+        void setControlChannel(ControlChannel *channel);
 
         void stopServer(int code);
 
@@ -112,6 +116,7 @@ namespace  mwmp
         RakNet::BitStream bsOut;
         TPlayers *players;
         MasterClient *mclient;
+        ControlChannel *controlChannel = nullptr;
 
         BaseSystem baseSystem;
         BaseActorList baseActorList;

@@ -12,6 +12,7 @@
 
 #include <components/debug/debuglog.hpp>
 #include <components/misc/strings/conversion.hpp>
+#include <components/openmw-mp/Version.hpp> // tes3mp addition (coop 0.52)
 
 #include "windowscrashcatcher.hpp"
 #include "windowscrashdumppathhelpers.hpp"
@@ -218,9 +219,9 @@ namespace Crash
             {
                 handleCrash(true);
                 TerminateProcess(mAppProcessHandle, 0xDEAD);
-                std::string message = "OpenMW has frozen.\nCrash dump saved to '"
+                std::string message = COOPMW_NAME " has frozen.\nCrash dump saved to '"
                     + Misc::StringUtils::u8StringToString(getFreezeDumpPath(*mShm).u8string())
-                    + "'.\nPlease report this to https://gitlab.com/OpenMW/openmw/issues !";
+                    + "'.\nPlease report this to the " COOPMW_NAME " project!";
                 SDL_ShowSimpleMessageBox(0, "Fatal Error", message.c_str(), nullptr);
             }
         }
@@ -329,9 +330,9 @@ namespace Crash
     {
         std::thread messageBoxThread([&]() {
             SDL_MessageBoxButtonData button = { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Abort" };
-            SDL_MessageBoxData messageBoxData = { SDL_MESSAGEBOX_ERROR, nullptr, "OpenMW has frozen",
-                "OpenMW has frozen. This should never happen. Press Abort to terminate it and generate a crash dump to "
-                "help diagnose the problem.\nOpenMW may unfreeze if you wait, and this message box will disappear "
+            SDL_MessageBoxData messageBoxData = { SDL_MESSAGEBOX_ERROR, nullptr, COOPMW_NAME " has frozen",
+                COOPMW_NAME " has frozen. This should never happen. Press Abort to terminate it and generate a crash dump to "
+                "help diagnose the problem.\n" COOPMW_NAME " may unfreeze if you wait, and this message box will disappear "
                 "after it becomes responsive.",
                 1, &button, nullptr };
 

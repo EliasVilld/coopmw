@@ -22,6 +22,7 @@
 
 #include <components/debug/debuglog.hpp>
 #include <components/files/conversion.hpp>
+#include <components/openmw-mp/Version.hpp> // tes3mp addition (coop 0.52)
 
 #include <SDL_messagebox.h>
 
@@ -432,8 +433,8 @@ static void crash_catcher(int signum, siginfo_t* siginfo, void* /*context*/)
     // even faulty applications shouldn't be able to freeze the X server.
     usleep(100000);
 
-    const std::string message = "OpenMW has encountered a fatal error.\nCrash log saved to '" + std::string(logfile)
-        + "'.\n Please report this to https://gitlab.com/OpenMW/openmw/issues !";
+    const std::string message = COOPMW_NAME " has encountered a fatal error.\nCrash log saved to '" + std::string(logfile)
+        + "'.\nPlease report this to the " COOPMW_NAME " project!";
     SDL_ShowSimpleMessageBox(0, "Fatal Error", message.c_str(), nullptr);
 
     exit(0);

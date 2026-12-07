@@ -3,9 +3,9 @@
 # MessageFormat syntax: {name}. Back, OK, Cancel and Close are ours too, not the game settings.
 #
 # Writing a translation (any language):
-# - Encoding: UTF-8, letters written as they are (accents, other alphabets). The game's fonts only draw the characters of the game's
-#   encoding (setting "encoding": win1252 Western, win1250 Central European, win1251 Cyrillic): a character outside it
-#   is not shown, so prefer the plain apostrophe ' and quotes " to typographic ones when unsure.
+# - Encoding: UTF-8, letters written as they are (accents, other alphabets). The default font
+#   (files/data/fonts/MysticCards.omwfont) draws the Latin and Cyrillic letters, but neither « » nor „, shown as _: write
+#   the plain apostrophe ' and quotes ". A player who uses the fonts of Morrowind only has the letters of its encoding.
 # - YAML: every value in double quotes. Inside them: \" for a quote, \\ for a backslash, \n for a new line. Spaces at
 #   the start or the end are kept (tab captions use them as margins).
 # - ICU MessageFormat (every value goes through it): {name} is an argument, keep its name as in en.yaml (its place in

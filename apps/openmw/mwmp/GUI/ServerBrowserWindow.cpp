@@ -587,10 +587,34 @@ static const std::pair<const char*, const char*> FIXED_ERRORS[] = {
     { "Connection failed. The server may be offline or a firewall is blocking the connection.", "ErrorConnectionFailed" },
     { "Network protocol mismatch! Make sure your client is on the same version as the server.", "ErrorNetworkProtocol" },
     { "You have been banned from this server.", "ErrorYouAreBanned" },
+    // the server's own scripts
+    { "Wrong password.", "CharacterErrorPassword" },
+    { "Wrong password, too many attempts.", "CharacterErrorAttempts" },
+    { "The password could not be read. Type it again.", "CharacterErrorUnread" },
+    { "Character names have 1 to 31 characters.", "CharacterErrorNameLength" },
+    { "Character names have 1 to 35 characters.", "CharacterErrorNameLength" },
+};
+
+// The refusals of a character written by the server's own scripts; what stands between the two texts is its name
+struct CharacterRefusal
+{
+    const char* head;
+    const char* tail;
+    const char* key;
+};
+static const CharacterRefusal CHARACTER_REFUSALS[] = {
+    { "No character named ", " on this server.", "CharacterErrorNotFound" },
+    { "A character named ", " already exists on this server.", "CharacterErrorExists" },
+    { "The name ", " is not allowed on this server.", "CharacterErrorNameRefused" },
+    { "The character ", " cannot be loaded.", "CharacterErrorNotLoaded" },
+    { "The character ", " cannot be loaded. Try again.", "CharacterErrorNotLoaded" },
+    { "", " is already in the game.", "CharacterErrorInGame" },
+    { "", " is already signing in.", "CharacterErrorSigningIn" },
+    { "", " is banned from this server.", "CharacterErrorBanned" },
 };
 
 // A connection error in the player's language: the errors made by the client are translated here (their English
-// text stays the one logged and read by connectionErrorKind); a server's own reason is shown as it wrote it
+// text stays the one logged and read by connectionErrorKind); a reason the client does not know is shown as the server wrote it
 static std::string shownError(const std::string& error)
 {
     auto startsWith = [&error](const char* head) { return error.rfind(head, 0) == 0; };
@@ -651,6 +675,14 @@ static std::string shownError(const std::string& error)
     for (const auto& [text, key] : FIXED_ERRORS)
         if (fixed == text)
             return tr(key);
+    for (const CharacterRefusal& refusal : CHARACTER_REFUSALS)
+    {
+        const size_t head = std::strlen(refusal.head);
+        const size_t tail = std::strlen(refusal.tail);
+        if (fixed.size() > head + tail && startsWith(refusal.head)
+            && fixed.compare(fixed.size() - tail, tail, refusal.tail) == 0)
+            return tr(refusal.key, { { "name", fixed.substr(head, fixed.size() - head - tail) } });
+    }
     return error;
 }
 
@@ -2120,7 +2152,7 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
         {
             if (!isVisible() || !Main::isSignInRetry())
                 return;
-            mCharacterDialog->open(tr("CharacterTitle"), reason + tr("CharacterTypePasswordAgain"), name, true, choice,
+            mCharacterDialog->open(tr("CharacterTitle"), shownError(reason) + tr("CharacterTypePasswordAgain"), name, true, choice,
                 [this, addr](gui::CharacterDialog::Choice, const std::string&, const std::string& characterPassword)
                 {
                     CharacterRegistry::setPending(addr, serverNameOf(addr), mCharacterDialog->getRemember());

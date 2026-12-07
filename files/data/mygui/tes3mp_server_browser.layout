@@ -118,7 +118,7 @@
                     <Property key="Caption" value="#{TES3MP:Address}"/>
                 </Widget>
                 <Widget type="EditBox" skin="MW_TextEdit" position="80 34 460 28" align="Left Top" name="EditHost"/>
-                <Widget type="TextBox" skin="SandText" position="556 38 40 18" align="Left Top">
+                <Widget type="TextBox" skin="SandText" position="548 38 50 18" align="Left Top">
                     <Property key="Caption" value="#{TES3MP:Port}"/>
                 </Widget>
                 <Widget type="EditBox" skin="MW_TextEdit" position="600 34 90 28" align="Left Top" name="EditPort"/>

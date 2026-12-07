@@ -1191,6 +1191,14 @@ Logs and settings changed through the launcher and in-game will be saved here.</
         <translation>Фикс экипировки предметов торговцами</translation>
     </message>
     <message>
+        <source>Endless Dialogue Fix</source>
+        <translation>Фикс бесконечных диалогов</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gives the goodbye back when a question in a dialogue only leads back to itself. For example, the topic &quot;East Empire Company&quot; away from Ebonheart, with Bloodmoon.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Возвращает возможность попрощаться, если вопрос в диалоге ведет только к самому себе.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Trainers now only choose which skills to train using their base skill points, allowing mercantile improving effects to be used without making mercantile an offered skill.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Учителя выбирают навыки, которым учат, по базовым значениям навыка, благодаря чему моды могут использовать эффекты на усиление навыка торговли, не делая его предлагаемым навыком.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>

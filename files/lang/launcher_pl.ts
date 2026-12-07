@@ -817,6 +817,14 @@ Logi i ustawienia zmienione za pomocą programu uruchamiającego i w grze zostan
         <translation>Poprawka zakładania przedmiotów przez kupców</translation>
     </message>
     <message>
+        <source>Endless Dialogue Fix</source>
+        <translation>Poprawka niekończących się dialogów</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gives the goodbye back when a question in a dialogue only leads back to itself. For example, the topic &quot;East Empire Company&quot; away from Ebonheart, with Bloodmoon.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Przywraca możliwość pożegnania, gdy pytanie w rozmowie prowadzi tylko z powrotem do siebie.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Trainers now only choose which skills to train using their base skill points, allowing mercantile improving effects to be used without making mercantile an offered skill.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Trenerzy teraz wybierają umiejętności do trenowania tylko na podstawie swoich bazowych punktów umiejętności, co pozwala na korzystanie z efektów poprawiających umiejętność Handlu bez konieczności oferowania umiejętności Handlu jako umiejętności do trenowania.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>

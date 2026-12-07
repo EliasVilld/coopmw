@@ -1172,6 +1172,14 @@ Loggar och inställningar som ändras genom startaren och inne i spelet kommer s
         <translation>Handlare klär inte på sig</translation>
     </message>
     <message>
+        <source>Endless Dialogue Fix</source>
+        <translation>Rättning av ändlösa dialoger</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gives the goodbye back when a question in a dialogue only leads back to itself. For example, the topic &quot;East Empire Company&quot; away from Ebonheart, with Bloodmoon.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gör det möjligt att säga adjö igen när en fråga i en dialog bara leder tillbaka till sig själv.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
         <source>Can Loot During Death Animation</source>
         <translation>Kan plundra under dödsanimation</translation>
     </message>

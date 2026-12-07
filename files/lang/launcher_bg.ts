@@ -813,6 +813,14 @@ Logs and settings changed through the launcher and in-game will be saved here.</
         <translation>Поправка за екипирането при търговци</translation>
     </message>
     <message>
+        <source>Endless Dialogue Fix</source>
+        <translation>Поправка за безкрайните диалози</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gives the goodbye back when a question in a dialogue only leads back to itself. For example, the topic &quot;East Empire Company&quot; away from Ebonheart, with Bloodmoon.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Връща възможността за сбогуване, когато въпрос в диалог води само обратно към себе си.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Trainers now only choose which skills to train using their base skill points, allowing mercantile improving effects to be used without making mercantile an offered skill.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Треньорите ще избират кои умения да преподават според базовите си точки, позволявайки използването на ефекти за подобряване на търговията, без това да превръща търговията в предлагано умение.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>

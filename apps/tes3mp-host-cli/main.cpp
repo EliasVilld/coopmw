@@ -67,6 +67,9 @@ namespace
         { "banlist", {}, 0, "list what is banned" },
         { "setrank", { "account", "rank" }, 2, "make an account a player, moderator, admin or owner" },
         { "resetpassword", { "account" }, 1, "end the password of a player, and get a code for them to choose another" },
+        { "settings", { "group" }, 0, "list the settings of the server, or of a group" },
+        { "set", { "key", "value" }, 2, "change a setting" },
+        { "unset", { "key" }, 1, "give a setting its default value again" },
     };
 
     class Client
@@ -152,6 +155,46 @@ namespace
         }
     }
 
+    void printSettings(const Tree& settings, const std::string& group)
+    {
+        std::string current;
+        for (const auto& [index, setting] : settings)
+        {
+            const std::string name = setting.get("group", "");
+            if (!group.empty() && name != group)
+                continue;
+            if (name != current)
+                std::cout << '[' << clean(name) << "]\n";
+            current = name;
+
+            const std::string value = setting.get("value", "");
+            std::cout << "  " << clean(setting.get("key", "")) << " = " << clean(value);
+            if (const auto next = setting.get_optional<std::string>("next"))
+                std::cout << ", " << clean(*next) << " at the next start";
+            std::cout << "  (";
+            if (const auto values = setting.get_child_optional("values"))
+            {
+                std::string separator;
+                for (const auto& [i, allowed] : *values)
+                {
+                    std::cout << separator << clean(allowed.data());
+                    separator = "|";
+                }
+            }
+            else if (const auto min = setting.get_optional<std::string>("min"))
+                std::cout << clean(*min) << " to " << clean(setting.get("max", ""));
+            else
+                std::cout << "true|false";
+            if (value != setting.get("default", ""))
+                std::cout << ", default " << clean(setting.get("default", ""));
+            if (!setting.get("live", false))
+                std::cout << ", changes at the next start";
+            std::cout << ")\n      " << clean(setting.get("help", "")) << '\n';
+        }
+        if (current.empty())
+            std::cout << "None.\n";
+    }
+
     int run(const control::Request& request, const control::Access& access)
     {
         Client client(access);
@@ -179,6 +222,14 @@ namespace
                       << "\nIt is shown only once. The player has " << result->get("minutes", "")
                       << " minutes to sign in with it as their password, and then chooses a new one.\n"
                          "The previous password no longer works.\n";
+        else if (request.command == "settings" && result)
+        {
+            const auto group = request.arguments.find("group");
+            printSettings(*result, group == request.arguments.end() ? std::string() : group->second);
+        }
+        else if ((request.command == "set" || request.command == "unset") && result)
+            std::cout << clean(request.arguments.at("key")) << " = " << clean(result->get("value", ""))
+                      << (result->get("live", false) ? "\n" : ", at the next start of the server\n");
         else if (result && !result->empty())
             print(*result);
         else

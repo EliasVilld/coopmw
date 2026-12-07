@@ -269,6 +269,18 @@ controlCommands.Register("cancel", function()
     if not serverStop.Cancel() then return nil, "the server is not about to stop" end
 end)
 
+controlCommands.Register("settings", function()
+    return serverSettings.Describe()
+end)
+
+controlCommands.Register("set", function(arguments)
+    return serverSettings.Set(arguments.key, arguments.value)
+end)
+
+controlCommands.Register("unset", function(arguments)
+    return serverSettings.Unset(arguments.key)
+end)
+
 -- Events
 
 local joinedAccounts = {}

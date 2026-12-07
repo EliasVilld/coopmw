@@ -790,6 +790,9 @@ local function disconnectPlayer(pid)
                     tableHelper.removeValue(pidsByIpAddress[ipAddress], pid)
                 end
 
+                -- Never saved: the transformation replayed on connection would give a second one
+                Players[pid]:RemoveWerewolfRobe()
+
                 Players[pid].data.timestamps.lastDisconnect = os.time()
                 Players[pid].data.timestamps.lastSessionDuration = os.time() - Players[pid].data.timestamps.lastLogin
 

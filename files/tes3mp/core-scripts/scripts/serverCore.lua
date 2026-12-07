@@ -33,7 +33,8 @@ worldStartup = require("worldStartup")
 -- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file
 local foldedScripts = {
     ["custom/timerewind"] = true,
-    ["custom/timesync"] = true
+    ["custom/timesync"] = true,
+    ["custom/werewolf"] = true
 }
 
 table.insert(package.searchers or package.loaders, function(name)

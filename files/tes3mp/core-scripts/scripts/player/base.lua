@@ -1377,6 +1377,24 @@ function BasePlayer:SaveSpellbook(playerPacket)
     end
 end
 
+-- Remove from the record the technical item that the game adds when turning into a werewolf and removes when changing back
+function BasePlayer:RemoveWerewolfRobe()
+
+    local function isRobe(item)
+        return type(item.refId) == "string" and string.lower(item.refId) == "werewolfrobe"
+    end
+
+    for index, item in pairs(self.data.inventory or {}) do
+        if isRobe(item) then self.data.inventory[index] = nil end
+    end
+
+    if self.data.inventory ~= nil then tableHelper.cleanNils(self.data.inventory) end
+
+    for slot, item in pairs(self.data.equipment or {}) do
+        if isRobe(item) then self.data.equipment[slot] = nil end
+    end
+end
+
 -- Subtract the time spent connected from the remaining time of the active spells, at the disconnection
 function BasePlayer:UpdateActiveSpellTimes()
 

@@ -209,56 +209,65 @@ logicHandler.GetPlayerByName = function(targetName)
     end
 end
 
-logicHandler.BanPlayer = function(pid, targetName)
+-- Ban an account, or unban it: returns whether it is done, and what to tell whoever asks
+logicHandler.BanAccount = function(targetName)
 
     -- Ban players based on their account names, i.e. based on the filenames used for their JSON files that
     -- have had invalid characters replaced
     local accountName = fileHelper.fixFilename(targetName)
 
-    if not tableHelper.containsValue(banList.playerNames, string.lower(accountName)) then
-        local targetPlayer = logicHandler.GetPlayerByName(targetName)
-
-        if targetPlayer ~= nil then
-            table.insert(banList.playerNames, string.lower(accountName))
-            SaveBanList()
-
-            tes3mp.SendMessage(pid, "All IP addresses stored for " .. targetName ..
-                " are now banned.\n", false)
-
-            for index, ipAddress in pairs(targetPlayer.data.ipAddresses) do
-                tes3mp.BanAddress(ipAddress)
-            end
-        else
-            tes3mp.SendMessage(pid, targetName .. " does not have an account on this server.\n", false)
-        end
-    else
-        tes3mp.SendMessage(pid, targetName .. " was already banned.\n", false)
+    if tableHelper.containsValue(banList.playerNames, string.lower(accountName)) then
+        return false, targetName .. " was already banned."
     end
+
+    local targetPlayer = logicHandler.GetPlayerByName(targetName)
+
+    if targetPlayer == nil then
+        return false, targetName .. " does not have an account on this server."
+    end
+
+    table.insert(banList.playerNames, string.lower(accountName))
+    SaveBanList()
+
+    for index, ipAddress in pairs(targetPlayer.data.ipAddresses) do
+        tes3mp.BanAddress(ipAddress)
+    end
+
+    return true, "All IP addresses stored for " .. targetName .. " are now banned."
+end
+
+logicHandler.UnbanAccount = function(targetName)
+
+    if not logicHandler.IsPlayerNameBanned(targetName) then
+        return false, targetName .. " is not banned."
+    end
+
+    -- The account name, as banned by BanAccount, or the name as written by hand in the ban list
+    tableHelper.removeValue(banList.playerNames, string.lower(fileHelper.fixFilename(targetName)))
+    tableHelper.removeValue(banList.playerNames, string.lower(targetName))
+    SaveBanList()
+
+    local targetPlayer = logicHandler.GetPlayerByName(targetName)
+
+    if targetPlayer == nil then
+        return true, targetName .. " does not have an account on this server, but has been removed from the ban list."
+    end
+
+    for index, ipAddress in pairs(targetPlayer.data.ipAddresses) do
+        tes3mp.UnbanAddress(ipAddress)
+    end
+
+    return true, "All IP addresses stored for " .. targetName .. " are now unbanned."
+end
+
+logicHandler.BanPlayer = function(pid, targetName)
+    local _, message = logicHandler.BanAccount(targetName)
+    tes3mp.SendMessage(pid, message .. "\n", false)
 end
 
 logicHandler.UnbanPlayer = function(pid, targetName)
-    if logicHandler.IsPlayerNameBanned(targetName) then
-        -- The account name, as banned by BanPlayer, or the name as written by hand in the ban list
-        tableHelper.removeValue(banList.playerNames, string.lower(fileHelper.fixFilename(targetName)))
-        tableHelper.removeValue(banList.playerNames, string.lower(targetName))
-        SaveBanList()
-
-        local targetPlayer = logicHandler.GetPlayerByName(targetName)
-
-        if targetPlayer ~= nil then
-            tes3mp.SendMessage(pid, "All IP addresses stored for " .. targetName ..
-                " are now unbanned.\n", false)
-
-            for index, ipAddress in pairs(targetPlayer.data.ipAddresses) do
-                tes3mp.UnbanAddress(ipAddress)
-            end
-        else
-            tes3mp.SendMessage(pid, targetName .. " does not have an account on this server, " ..
-                "but has been removed from the ban list.\n", false)
-        end
-    else
-        tes3mp.SendMessage(pid, targetName .. " is not banned.\n", false)
-    end
+    local _, message = logicHandler.UnbanAccount(targetName)
+    tes3mp.SendMessage(pid, message .. "\n", false)
 end
 
 logicHandler.TeleportToPlayer = function(pid, originPid, targetPid)

@@ -17,6 +17,11 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace
 {
@@ -32,8 +37,34 @@ namespace
         WrongUsage = 3,
     };
 
-    constexpr std::chrono::seconds answerTime(5);
+    constexpr std::chrono::seconds answerTime(10);
     constexpr std::chrono::seconds stopTime(60);
+
+    struct Command
+    {
+        std::string name;
+        std::vector<std::string> arguments;
+        std::size_t required; // of the arguments
+        std::string help;
+    };
+
+    const std::vector<Command> commands{
+        { "status", {}, 0, "print the state of the server" },
+        { "stop", {}, 0, "save everything and stop the server, at once" },
+        { "shutdown", { "delay" }, 0, "the same after a delay in seconds (60 by default), which the players are told" },
+        { "restart", { "delay" }, 0, "the same, then start the server again (if it was started by run)" },
+        { "cancel", {}, 0, "cancel a shutdown or a restart" },
+        { "players", {}, 0, "list the players in the game" },
+        { "accounts", {}, 0, "list the accounts of the server" },
+        { "say", { "text" }, 1, "send a message to the players" },
+        { "kick", { "account" }, 1, "disconnect a player" },
+        { "ban", { "account" }, 1, "ban an account and the IP addresses it used" },
+        { "unban", { "account" }, 1, "cancel the ban of an account" },
+        { "banip", { "ip" }, 1, "ban an IP address" },
+        { "unbanip", { "ip" }, 1, "cancel the ban of an IP address" },
+        { "banlist", {}, 0, "list what is banned" },
+        { "setrank", { "account", "rank" }, 2, "make an account a player, moderator, admin or owner" },
+    };
 
     class Client
     {
@@ -46,35 +77,79 @@ namespace
 
         bool isConnected() const { return static_cast<bool>(mStream); }
 
-        void send(const std::string& line) { mStream << line << std::endl; }
-
-        bool receive(Tree& message, std::chrono::seconds time)
-        {
-            mStream.expires_after(time);
-            std::string line;
-            if (!std::getline(mStream, line))
-                return false;
-            std::istringstream stream(line);
-            boost::property_tree::read_json(stream, message);
-            return true;
-        }
-
         Tree call(const std::string& line)
         {
-            send(line);
+            mStream << line << std::endl;
+            mStream.expires_after(answerTime);
             Tree answer;
-            if (!receive(answer, answerTime))
-                throw std::runtime_error("no answer from the server");
+            do
+            {
+                if (!receive(answer))
+                    throw std::runtime_error("no answer from the server");
+            } while (answer.count("event") != 0);
             if (!answer.get("ok", false))
                 throw std::runtime_error(answer.get("error", "refused"));
             return answer;
         }
 
+        bool waitForEvent(const std::string& name, std::chrono::seconds time)
+        {
+            mStream.expires_after(time);
+            Tree message;
+            while (receive(message))
+                if (message.get("event", "") == name)
+                    return true;
+            return false;
+        }
+
     private:
+        bool receive(Tree& message)
+        {
+            std::string line;
+            if (!std::getline(mStream, line))
+                return false;
+            std::istringstream stream(line);
+            message.clear();
+            boost::property_tree::read_json(stream, message);
+            return true;
+        }
+
         boost::asio::ip::tcp::iostream mStream;
     };
 
-    int run(const std::string& command, const control::Access& access)
+    // A text given by the server, without what could control the terminal
+    std::string clean(std::string text)
+    {
+        for (char& c : text)
+            if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F)
+                c = ' ';
+        return text;
+    }
+
+    void print(const Tree& result)
+    {
+        for (const auto& [key, value] : result)
+        {
+            if (value.empty())
+                std::cout << (key.empty() ? "" : key + ": ") << clean(value.data()) << '\n';
+            else if (key.empty())
+            {
+                // One line for each object of a list, starting with the account
+                std::cout << clean(value.get("account", ""));
+                for (const auto& [name, field] : value)
+                    if (name != "account")
+                        std::cout << ", " << name << ": " << clean(field.data());
+                std::cout << '\n';
+            }
+            else
+            {
+                std::cout << key << ":\n";
+                print(value);
+            }
+        }
+    }
+
+    int run(const control::Request& request, const control::Access& access)
     {
         Client client(access);
         if (!client.isConnected())
@@ -84,28 +159,77 @@ namespace
         }
 
         client.call(control::makeTokenLine(access.token));
-        const Tree answer = client.call("{\"id\": 1, \"cmd\": " + control::quote(command) + "}");
+        const Tree answer = client.call(control::makeRequest(request));
 
-        if (command != "stop")
+        if (request.command == "stop")
         {
-            if (const auto result = answer.get_child_optional("result"))
-                for (const auto& [key, value] : *result)
-                    if (value.empty())
-                        std::cout << key << ": " << value.data() << '\n';
+            std::cout << "Stopping the server..." << std::endl;
+            if (!client.waitForEvent("stopped", stopTime))
+                throw std::runtime_error("the server didn't say that everything is saved, see its log");
+            std::cout << "Everything is saved." << std::endl;
             return Success;
         }
 
-        std::cout << "Stopping the server..." << std::endl;
-        Tree event;
-        if (!client.receive(event, stopTime) || event.get("event", "") != "stopped")
-            throw std::runtime_error("the server didn't say that everything is saved, see its log");
-        std::cout << "Everything is saved." << std::endl;
+        const auto result = answer.get_child_optional("result");
+        if (result && !result->empty())
+            print(*result);
+        else
+            std::cout << (result && result->data() == "null" ? "Done.\n" : "None.\n");
         return Success;
     }
+
+    void printUsage(const bpo::options_description& options)
+    {
+        std::cout << "Usage: tes3mp-host-cli [options] <command> [arguments]\n"
+                     "Controls the server running on this computer, given the same --config as the server.\n\n"
+                     "Commands:\n";
+        for (const Command& command : commands)
+        {
+            std::cout << "  " << command.name;
+            for (std::size_t i = 0; i < command.arguments.size(); ++i)
+                std::cout << (i < command.required ? " <" : " [") << command.arguments[i]
+                          << (i < command.required ? ">" : "]");
+            std::cout << "\n      " << command.help << '\n';
+        }
+        std::cout << '\n' << options;
+    }
+
+#ifdef _WIN32
+    // The arguments are in the code page of the system
+    std::string toUtf8(const std::string& text)
+    {
+        std::wstring wide(MultiByteToWideChar(CP_ACP, 0, text.data(), static_cast<int>(text.size()), nullptr, 0), L' ');
+        MultiByteToWideChar(CP_ACP, 0, text.data(), static_cast<int>(text.size()), wide.data(), static_cast<int>(wide.size()));
+        const int wideSize = static_cast<int>(wide.size());
+        std::string result(WideCharToMultiByte(CP_UTF8, 0, wide.data(), wideSize, nullptr, 0, nullptr, nullptr), ' ');
+        WideCharToMultiByte(
+            CP_UTF8, 0, wide.data(), wideSize, result.data(), static_cast<int>(result.size()), nullptr, nullptr);
+        return result;
+    }
+
+    // The console prints UTF-8 while this program runs
+    struct ConsoleCodePage
+    {
+        const UINT mPrevious = GetConsoleOutputCP();
+
+        ConsoleCodePage() { SetConsoleOutputCP(CP_UTF8); }
+        ~ConsoleCodePage() { SetConsoleOutputCP(mPrevious); }
+    };
+#else
+    std::string toUtf8(const std::string& text)
+    {
+        return text;
+    }
+
+    struct ConsoleCodePage
+    {
+    };
+#endif
 }
 
 int main(int argc, char* argv[])
 {
+    [[maybe_unused]] const ConsoleCodePage codePage;
     try
     {
         bpo::options_description options("Options");
@@ -113,26 +237,30 @@ int main(int argc, char* argv[])
         // The same folders as the server's
         Files::ConfigurationManager::addCommonOptions(options);
         bpo::options_description all;
-        all.add(options).add_options()("command", bpo::value<std::string>()->default_value(""));
+        all.add(options).add_options()("command", bpo::value<std::vector<std::string>>()->default_value({}, ""));
 
         bpo::positional_options_description positional;
-        positional.add("command", 1);
+        positional.add("command", -1);
 
         bpo::variables_map variables;
         bpo::store(bpo::command_line_parser(argc, argv).options(all).positional(positional).run(), variables);
         bpo::notify(variables);
 
-        const std::string command = variables["command"].as<std::string>();
-        if (variables.count("help") || (command != "status" && command != "stop"))
+        const std::vector<std::string> words = variables["command"].as<std::vector<std::string>>();
+        const Command* command = nullptr;
+        for (const Command& known : commands)
+            if (!words.empty() && words[0] == known.name)
+                command = &known;
+        if (variables.count("help") || command == nullptr || words.size() - 1 < command->required
+            || words.size() - 1 > command->arguments.size())
         {
-            std::cout << "Usage: tes3mp-host-cli [options] <command>\n"
-                         "Controls the server running on this computer, given the same --config as the server.\n\n"
-                         "Commands:\n"
-                         "  status  print the state of the server\n"
-                         "  stop    save everything, then stop the server\n\n"
-                      << options;
+            printUsage(options);
             return variables.count("help") ? Success : WrongUsage;
         }
+
+        control::Request request{ 1, command->name, {} };
+        for (std::size_t i = 1; i < words.size(); ++i)
+            request.arguments[command->arguments[i - 1]] = toUtf8(words[i]);
 
         Files::ConfigurationManager configuration(true);
         configuration.processPaths(variables, std::filesystem::current_path());
@@ -144,7 +272,7 @@ int main(int argc, char* argv[])
             std::cerr << "No server is running with this configuration." << std::endl;
             return NoServer;
         }
-        return run(command, *access);
+        return run(request, *access);
     }
     catch (const std::exception& e)
     {

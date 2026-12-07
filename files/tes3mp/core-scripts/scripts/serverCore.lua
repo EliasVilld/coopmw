@@ -29,6 +29,7 @@ speechHelper = require("speechHelper")
 menuHelper = require("menuHelper")
 require("defaultCommands")
 serverStop = require("serverStop")
+controlCommands = require("controlCommands")
 worldStartup = require("worldStartup")
 
 -- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file
@@ -764,6 +765,11 @@ end
 function OnCoopChannel(pid, channel, payload)
     local eventStatus = customEventHooks.triggerValidators("OnCoopChannel", {pid, channel, payload})
     customEventHooks.triggerHandlers("OnCoopChannel", eventStatus, {pid, channel, payload})
+end
+
+-- A command of the host's tools (control channel), with its arguments in JSON
+function OnControlCommand(command, arguments)
+    controlCommands.Handle(command, arguments)
 end
 
 function OnMpNumIncrement(currentMpNum)

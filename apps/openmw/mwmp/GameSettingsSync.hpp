@@ -21,6 +21,10 @@ namespace mwmp
         // Gives the player back their own values for the settings enforced by the server (new settings packet,
         // connection to another server, disconnection)
         void restorePlayerGameSettings();
+        // Whether the current server enforces this [Game] setting
+        bool isEnforced(const std::string& name);
+        // Whether the enforced settings changed since the last call
+        bool consumeChange();
     }
 }
 

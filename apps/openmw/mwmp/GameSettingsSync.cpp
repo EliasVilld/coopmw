@@ -1,6 +1,7 @@
 #include <optional>
 #include <set>
 #include <stdexcept>
+#include <utility>
 
 #include <components/misc/strings/algorithm.hpp>
 #include <components/misc/strings/lower.hpp>
@@ -93,6 +94,7 @@ namespace
 
     // Settings enforced by the current server, to give back to the player when changing or leaving servers
     std::set<std::string> sServerGameSettings;
+    bool sChanged = false;
 }
 
 void mwmp::GameSettingsSync::applyServerGameSetting(const std::string& name, const std::string& value)
@@ -102,6 +104,7 @@ void mwmp::GameSettingsSync::applyServerGameSetting(const std::string& name, con
         if (setCachedOnly(name, value))
         {
             sServerGameSettings.insert(name);
+            sChanged = true;
             LOG_APPEND(TimedLog::LOG_INFO, "- game setting \"%s\" applied for this server: %s", name.c_str(),
                 value.c_str());
         }
@@ -131,8 +134,20 @@ void mwmp::GameSettingsSync::restorePlayerGameSettings()
                 e.what());
         }
     }
-    if (!sServerGameSettings.empty())
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Restored the player's own value of %zu game setting(s)",
-            sServerGameSettings.size());
+    if (sServerGameSettings.empty())
+        return;
+    sChanged = true;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Restored the player's own value of %zu game setting(s)",
+        sServerGameSettings.size());
     sServerGameSettings.clear();
+}
+
+bool mwmp::GameSettingsSync::isEnforced(const std::string& name)
+{
+    return sServerGameSettings.contains(name);
+}
+
+bool mwmp::GameSettingsSync::consumeChange()
+{
+    return std::exchange(sChanged, false);
 }

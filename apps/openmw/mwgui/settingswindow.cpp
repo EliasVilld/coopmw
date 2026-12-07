@@ -42,6 +42,7 @@
 #include "weightedsearch.hpp"
 
 #include "../mwmp/GUI/MultiplayerSettingsTab.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/GUI/ServerSettingsLock.hpp" // tes3mp addition (coop 0.52)
 
 namespace
 {
@@ -249,12 +250,16 @@ namespace MWGui
                     updateSliderLabel(scroll, getSliderLabel(scroll), argNames, args);
             }
 
+            mwmp::gui::ServerSettingsLock::update(current); // tes3mp addition (coop 0.52)
+
             configureWidgets(current, init);
         }
     }
 
     void SettingsWindow::onFrame(float duration)
     {
+        if (mwmp::gui::ServerSettingsLock::consumeChange()) configureWidgets(mMainWidget, false); // tes3mp addition (coop 0.52)
+
         if (mScriptView->getVisible())
         {
             const auto scriptsSize = mScriptAdapter->getSize();

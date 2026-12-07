@@ -137,7 +137,7 @@ else()
 endif()
 
 add_openmw_dir (mwmp/GUI ChatWindow PromptDialog RequiredModsDialog CharacterDialog PlayerMarkerCollection ListDialog ServerDetailsWindow ServerRules MainMenuButtons MyCharactersWindow
-    ServerBrowserWindow Widgets MultiplayerSettingsTab Localization
+    ServerBrowserWindow Widgets MultiplayerSettingsTab ServerSettingsLock Localization
     )
 
 add_openmw_dir(mwmp/processors BaseClientPacketProcessor SystemProcessor PlayerProcessor ObjectProcessor ActorProcessor

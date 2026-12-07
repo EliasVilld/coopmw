@@ -1,2 +1,26 @@
 IDI_ICON1               ICON    DISCARDABLE     "tes3mp.ico"
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "tes3mp.exe.manifest"
+
+#include <winver.h>
+#include <components/openmw-mp/Version.hpp>
+
+VS_VERSION_INFO VERSIONINFO
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", COOPMW_NAME
+            VALUE "ProductName", COOPMW_NAME
+            VALUE "FileVersion", TES3MP_VERSION
+            VALUE "ProductVersion", TES3MP_VERSION
+            VALUE "Comments", "Based on TES3MP and OpenMW"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

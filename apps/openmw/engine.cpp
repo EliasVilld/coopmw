@@ -50,6 +50,7 @@
     Include additional headers for multiplayer purposes
 */
 #include <components/openmw-mp/TimedLog.hpp>
+#include <components/openmw-mp/Version.hpp>
 #include "mwmp/Main.hpp"
 #include "mwmp/HitResult.hpp" // tes3mp addition (coop 0.52)
 #include "mwmp/LuaHooks.hpp" // tes3mp addition (coop 0.52)
@@ -646,7 +647,7 @@ void OMW::Engine::createWindow()
     {
         while (!mWindow)
         {
-            mWindow = SDL_CreateWindow("OpenMW", posX, posY, width, height, flags);
+            mWindow = SDL_CreateWindow(COOPMW_NAME, posX, posY, width, height, flags); // tes3mp change (coop 0.52)
             if (!mWindow)
             {
                 // Try with a lower AA
@@ -928,7 +929,9 @@ void OMW::Engine::prepareEngine()
 
     mWindowManager = std::make_unique<MWGui::WindowManager>(mWindow, mViewer, guiRoot, mResourceSystem.get(),
         mWorkQueue.get(), mCfgMgr.getLogPath(), mScriptConsoleMode, mTranslationDataStorage, mEncoding, mExportFonts,
-        Version::getOpenmwVersionDescription(), mCfgMgr);
+        COOPMW_NAME " " TES3MP_VERSION ", based on TES3MP\n" // tes3mp addition (coop 0.52)
+            + Version::getOpenmwVersionDescription(),
+        mCfgMgr);
     mEnvironment.setWindowManager(*mWindowManager);
 
     mInputManager = std::make_unique<MWInput::InputManager>(mWindow, mViewer, mScreenCaptureHandler, keybinderUser,

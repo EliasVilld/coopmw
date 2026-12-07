@@ -1,6 +1,9 @@
 #ifndef OPENMW_VERSION_HPP
 #define OPENMW_VERSION_HPP
 
+// Name of the project, as players see it. Folders, executables, the network and the Lua API keep TES3MP's names
+#define COOPMW_NAME "CoopMW"
+
 // Our own protocol, no longer compatible with TES3MP 0.8.1 (protocol 10; 11 was used by an earlier branch).
 // A client and a server join only when version, protocol and build hash all match (VersionCheck.hpp).
 #define TES3MP_VERSION "0.9.0"

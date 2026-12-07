@@ -104,7 +104,7 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
 
         Print the multiplayer version first
     */
-    Log(Debug::Info) << Utils::getVersionInfo("TES3MP client", TES3MP_VERSION, std::string(Version::getCommitHash()), TES3MP_PROTO_VERSION);
+    Log(Debug::Info) << Utils::getVersionInfo(COOPMW_NAME " client", TES3MP_VERSION, std::string(Version::getCommitHash()), TES3MP_PROTO_VERSION);
     /* End of tes3mp addition */
     engine.setGrabMouse(!variables["no-grab"].as<bool>());
 

@@ -521,6 +521,8 @@ eventHandler.OnPlayerSignInRequest = function(pid)
             jsonInterface.save("player/" .. candidate.accountFile, candidate.data, config.playerKeyOrder)
             tes3mp.LogMessage(enumerations.log.INFO, "- Plain password of " .. name .. " converted to a salted hash")
         end
+        local refusal = passwordReset.GetRefusal(candidate)
+        if refusal ~= nil then return refuseSignIn(pid, refusal) end
         salt = candidate.data.login.passwordSalt
     else
         return refuseSignIn(pid, "Unknown sign-in request.")
@@ -546,18 +548,29 @@ eventHandler.OnPlayerSignInProof = function(pid)
     end
 
     if pending.intent == signInIntent.resume then
+        -- The password may have been reset since it was asked
+        local candidate = Player(pid, pending.name)
+        candidate:LoadFromDrive()
+        if candidate.loadFailed or candidate.data.login.passwordHash ~= pending.storedHash or
+            passwordReset.GetRefusal(candidate) ~= nil then
+            return refuseSignIn(pid, "The character " .. pending.name .. " cannot be loaded. Try again.")
+        end
+
         local expected = tes3mp.GetSHA256Hash(pending.storedHash .. tes3mp.GetSignInNonce(pid))
         if proof ~= expected then
             pending.attempts = pending.attempts + 1
             tes3mp.LogMessage(enumerations.log.INFO, "Wrong password for " .. pending.name .. " (attempt " ..
                 pending.attempts .. ")")
-            if pending.attempts >= maxSignInAttempts then
+            passwordReset.CountFailure(candidate)
+            if pending.attempts >= maxSignInAttempts or candidate.data.login.needsCode then
                 return refuseSignIn(pid, "Wrong password, too many attempts.")
             end
             tes3mp.SendSignInChallenge(pid, pending.salt, "Wrong password.")
             return
         end
-        signedIn[pid] = { name = pending.name, intent = pending.intent }
+        local usesCode = passwordReset.UsesCode(candidate)
+        if usesCode then passwordReset.UseCode(candidate) end
+        signedIn[pid] = { name = pending.name, intent = pending.intent, usesCode = usesCode }
     else
         -- The salted hash to store: the password itself never reaches the server
         signedIn[pid] = { name = pending.name, intent = pending.intent, salt = pending.salt, passwordHash = proof,
@@ -608,6 +621,7 @@ eventHandler.FinishSignIn = function(pid)
         Players[pid]:ApplyCharacterName(Players[pid].data.character.name or Players[pid].accountName)
         Players[pid]:FinishLogin()
         Players[pid]:Message("You have successfully logged in.\n" .. config.chatWindowInstructions)
+        if signIn.usesCode then passwordReset.Ask(pid) end
     else
         Players[pid]:RegisterSignedIn(signIn.passwordHash, signIn.salt)
         accountAddresses.Record(Players[pid], signIn.address)
@@ -982,6 +996,8 @@ eventHandler.OnGUIAction = function(pid, idGui, data)
     if Players[pid] ~= nil then
         
         data = tostring(data) -- data can be numeric, but we should convert it to a string
+
+        if passwordReset.OnGUIAction(pid, idGui, data) then return false end
         
         local eventStatus = customEventHooks.triggerValidators("OnGUIAction", {pid, idGui, data})
         

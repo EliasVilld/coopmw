@@ -66,6 +66,7 @@ namespace
         { "unbanip", { "ip" }, 1, "cancel the ban of an IP address" },
         { "banlist", {}, 0, "list what is banned" },
         { "setrank", { "account", "rank" }, 2, "make an account a player, moderator, admin or owner" },
+        { "resetpassword", { "account" }, 1, "end the password of a player, and get a code for them to choose another" },
     };
 
     class Client
@@ -173,7 +174,12 @@ namespace
         }
 
         const auto result = answer.get_child_optional("result");
-        if (result && !result->empty())
+        if (request.command == "resetpassword" && result)
+            std::cout << "Code of " << clean(request.arguments.at("account")) << ": " << clean(result->get("code", ""))
+                      << "\nIt is shown only once. The player has " << result->get("minutes", "")
+                      << " minutes to sign in with it as their password, and then chooses a new one.\n"
+                         "The previous password no longer works.\n";
+        else if (result && !result->empty())
             print(*result);
         else
             std::cout << (result && result->data() == "null" ? "Done.\n" : "None.\n");

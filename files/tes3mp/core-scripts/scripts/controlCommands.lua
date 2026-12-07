@@ -252,6 +252,13 @@ controlCommands.Register("setrank", function(arguments)
     end
 end)
 
+-- The code is only in this answer: never log it
+controlCommands.Register("resetpassword", function(arguments)
+    local player, refusal = getPlayer(arguments)
+    if player == nil then return nil, refusal end
+    return { code = passwordReset.Start(player), minutes = passwordReset.validTime / 60 }
+end)
+
 for _, kind in ipairs({ "shutdown", "restart" }) do
     controlCommands.Register(kind, function(arguments)
         return nil, serverStop.Start(kind, arguments.delay)

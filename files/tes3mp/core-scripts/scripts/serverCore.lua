@@ -29,6 +29,18 @@ speechHelper = require("speechHelper")
 menuHelper = require("menuHelper")
 require("defaultCommands")
 worldStartup = require("worldStartup")
+
+-- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file
+local foldedScripts = {
+    ["custom/timesync"] = true
+}
+
+table.insert(package.searchers or package.loaders, function(name)
+    if foldedScripts[string.gsub(name, "%.", "/")] then
+        return function() return true end
+    end
+end)
+
 require("customScripts")
 
 Database = nil

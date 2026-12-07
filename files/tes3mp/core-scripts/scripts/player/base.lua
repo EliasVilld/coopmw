@@ -346,6 +346,7 @@ function BasePlayer:EndCharGen()
     self:SaveIpAddress()
     self:CreateAccount()
 
+    WorldInstance:RefreshHour()
     WorldInstance:LoadTime(self.pid, false)
     WorldInstance:LoadWeather(self.pid, false, true)
 

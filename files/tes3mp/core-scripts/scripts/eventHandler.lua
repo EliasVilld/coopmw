@@ -709,6 +709,8 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
 
         logicHandler.SendConfigCollisionOverrides(pid, false)
 
+        -- Also used by FinishLogin, further down
+        WorldInstance:RefreshHour()
         WorldInstance:LoadTime(pid, false)
 
         local message = logicHandler.GetChatName(pid) .. " has joined the server"

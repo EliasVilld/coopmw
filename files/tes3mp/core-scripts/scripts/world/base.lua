@@ -276,6 +276,15 @@ function BaseWorld:LoadWeather(pid, forEveryone, forceState)
     end
 end
 
+-- The stored hour follows the running clock only when the hour changes: bring it up to date before a joining player gets
+-- it, or that player would be up to one game hour late until the next change
+function BaseWorld:RefreshHour()
+
+    if type(hourCounter) == "number" and hourCounter >= 0 and hourCounter < 24 then
+        self.data.time.hour = hourCounter
+    end
+end
+
 function BaseWorld:LoadTime(pid, forEveryone)
 
     tes3mp.SetHour(self.data.time.hour)

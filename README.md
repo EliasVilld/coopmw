@@ -1,6 +1,8 @@
 CoopMW
 ======
 
+![CoopMW: Morrowind co-op](docs/coopmw-banner.png)
+
 Play Morrowind with your friends, on a current OpenMW.
 
 **CoopMW is based on [TES3MP](https://github.com/TES3MP/TES3MP) and [OpenMW](https://gitlab.com/OpenMW/openmw).** TES3MP

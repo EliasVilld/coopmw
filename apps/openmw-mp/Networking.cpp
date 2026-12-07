@@ -79,7 +79,17 @@ Networking::Networking(RakNet::RakPeerInterface *peer) : mclient(nullptr)
 
 Networking::~Networking()
 {
-    Script::Call<Script::CallbackIdentity("OnServerExit")>(false);
+    try
+    {
+        Script::Call<Script::CallbackIdentity("OnServerExit")>(false);
+    }
+    catch (const std::exception &e)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "The scripts failed while the server was stopping: %s", e.what());
+    }
+
+    // Only now: the scripts still use their timers when the server stops
+    TimerAPI::Terminate();
 
     CellController::destroy();
 
@@ -766,7 +776,6 @@ int Networking::mainLoop()
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
-    TimerAPI::Terminate();
     return exitCode;
 }
 

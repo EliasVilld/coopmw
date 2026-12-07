@@ -207,8 +207,8 @@ void TimerAPI::Terminate()
     {
         if (timer.second != nullptr)
             delete timer.second;
-        timer.second = nullptr;
     }
+    timers.clear();
 }
 
 void TimerAPI::Tick()

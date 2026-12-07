@@ -919,6 +919,56 @@ eventHandler.OnPlayerDisconnect = function(pid)
     handleDisconnection(pid)
 end
 
+-- Saves everything when the server stops, its players being disconnected as if they had left. Each step is on its own,
+-- whether script errors are contained or not: one that fails loses nothing of the others.
+eventHandler.SaveBeforeExit = function()
+
+    local function try(callback, ...)
+        local succeeded, err = pcall(callback, ...)
+        if not succeeded then
+            tes3mp.LogMessage(enumerations.log.ERROR, "Error while saving before the server stops: " .. tostring(err))
+        end
+        return succeeded
+    end
+
+    -- The system or the host may kill a server that takes long to stop
+    jsonInterface.replacesFiles = true
+
+    local playerCount, cellCount = 0, 0
+
+    for pid, player in pairs(tableHelper.shallowCopy(Players)) do
+        if kickedPlayers[pid] ~= player and player:IsLoggedIn() then
+            playerCount = playerCount + 1
+            try(tes3mp.SendMessage, pid, color.Warning .. "The server is stopping.\n" .. color.Default, false)
+
+            if not try(handleDisconnection, pid) then
+                try(eventHandler.FinishDisconnection, pid)
+            end
+
+            -- A script may have refused the default handling of the disconnection
+            if Players[pid] ~= nil and player:IsLoggedIn() then
+                try(player.SaveToDrive, player)
+            end
+        end
+    end
+
+    for _, cellDescription in ipairs(tableHelper.getArrayFromIndexes(LoadedCells or {})) do
+        cellCount = cellCount + 1
+        try(logicHandler.UnloadCell, cellDescription)
+    end
+
+    for _, recordStore in pairs(RecordStores or {}) do
+        try(recordStore.SaveToDrive, recordStore)
+    end
+
+    if WorldInstance ~= nil then
+        try(WorldInstance.SaveToDrive, WorldInstance)
+    end
+
+    tes3mp.LogMessage(enumerations.log.INFO, "Saved before the server stops: " .. playerCount .. " players, " ..
+        cellCount .. " cells, the records and the world")
+end
+
 eventHandler.OnGUIAction = function(pid, idGui, data)
 
     if Players[pid] ~= nil then

@@ -308,7 +308,12 @@ end
 function OnServerExit(errorState)
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnServerExit\"")
     tes3mp.LogMessage(enumerations.log.ERROR, "Error state: " .. tostring(errorState))
-    customEventHooks.triggerHandlers("OnServerExit", customEventHooks.makeEventStatus(true, true) , {errorState})
+    -- Everything is saved even if a handler fails, after the handlers, which may still need the players and change their data
+    local succeeded, err = pcall(customEventHooks.triggerHandlers, "OnServerExit",
+        customEventHooks.makeEventStatus(true, true), {errorState})
+    eventHandler.SaveBeforeExit()
+
+    if not succeeded then error(err, 0) end
 end
 
 function OnServerScriptCrash(errorMessage)

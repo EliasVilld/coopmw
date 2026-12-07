@@ -24,6 +24,10 @@ namespace mwmp
         // only goes into combat on ID_ACTOR_AI (combat music, AI.getTargets of the copy)
         void sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
 
+        // The client that takes over an actor may never have heard of its fights (it connected or loaded the cell after
+        // they started), and would run the actor without them: the client that stops running it sends them again
+        void sendOngoingFights(const MWWorld::Ptr& actor);
+
         // End of an actor's combat by a script (StopCombat), sent as ID_ACTOR_AI "COMBAT without a target": the
         // server relays it as is, and our client stops the combat (DedicatedActor::setAi). Not "CANCEL": it would
         // empty the actor's whole AI (a companion would stop following).

@@ -1,5 +1,6 @@
 #include <chrono>
 #include <map>
+#include <vector>
 
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
@@ -61,6 +62,28 @@ void mwmp::AiSync::sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr
     actorList->addAiActor(actor, target, mwmp::BaseActorList::COMBAT);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI start combat of %s against %s",
         actor.getCellRef().getRefId().toDebugString().c_str(), target.getCellRef().getRefId().toDebugString().c_str());
+    actorList->sendAiActors();
+}
+
+void mwmp::AiSync::sendOngoingFights(const MWWorld::Ptr& actor)
+{
+    if (!mwmp::Main::isConnected() || actor.isEmpty() || !actor.isInCell()
+        || !mwmp::Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    const MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+    std::vector<MWWorld::Ptr> targets;
+    if (stats.isDead() || !actor.getRefData().isEnabled() || !stats.getAiSequence().getCombatTargets(targets))
+        return;
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    // The receiver puts each fight in front of the previous ones: the current one goes last
+    for (auto target = targets.rbegin(); target != targets.rend(); ++target)
+    {
+        // A fight waiting behind the current one can outlive its target (a player who left)
+        if (!target->isEmpty() && target->getCellRef().getCount() > 0)
+            actorList->addAiActor(actor, *target, mwmp::BaseActorList::COMBAT);
+    }
     actorList->sendAiActors();
 }
 

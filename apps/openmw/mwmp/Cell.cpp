@@ -8,6 +8,7 @@
 #include "../mwworld/livecellref.hpp"
 #include "../mwworld/worldimp.hpp"
 
+#include "AiSync.hpp"
 #include "Cell.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
@@ -50,6 +51,8 @@ void Cell::updateLocal(bool forceUpdate)
 
     actorList->cell = store->getCell()->getEsm3();
 
+    std::vector<MWWorld::Ptr> handedOver;
+
     for (auto it = localActors.begin(); it != localActors.end();)
     {
         LocalActor *actor = it->second;
@@ -83,6 +86,7 @@ void Cell::updateLocal(bool forceUpdate)
             {
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "- Deleting LocalActor %s which is no longer under our authority",
                     mapIndex.c_str(), getShortDescription().c_str());
+                handedOver.push_back(actor->getPtr());
                 cellController->removeLocalActorRecord(mapIndex);
                 delete actor;
             }
@@ -124,6 +128,10 @@ void Cell::updateLocal(bool forceUpdate)
     actorList->sendAttackActors();
     actorList->sendCastActors();
     actorList->sendCellChangeActors();
+
+    // After the cell changes: the authority of the new cell must have the actor there first
+    for (const MWWorld::Ptr& ptr : handedOver)
+        AiSync::sendOngoingFights(ptr);
 }
 
 void Cell::updateDedicated(float dt)
@@ -601,6 +609,12 @@ void Cell::initializeDedicatedActors(ActorList& actorList)
             initializeDedicatedActor(ptrFound);
         }
     }
+}
+
+void Cell::sendOngoingFights()
+{
+    for (const auto &actor : localActors)
+        AiSync::sendOngoingFights(actor.second->getPtr());
 }
 
 void Cell::uninitializeLocalActors()

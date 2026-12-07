@@ -24,6 +24,7 @@
 #include "LocalActor.hpp"
 #include "LocalPlayer.hpp"
 #include "Main.hpp"
+#include "NetId.hpp"
 #include "Networking.hpp"
 #include "PlayerRegistry.hpp"
 
@@ -305,7 +306,7 @@ mwmp::Target mwmp::ActorSync::getTarget(const MWWorld::Ptr& ptr)
             if (ptrRef)
             {
                 target.isPlayer = false;
-                target.refId = ptrRef->getRefId().getRefIdString();
+                target.refId = netId(ptrRef->getRefId());
                 target.refNum = ptrRef->getMpRefNum();
                 target.mpNum = ptrRef->getMpNum();
                 target.name = std::string(ptr.getClass().getName(ptr));

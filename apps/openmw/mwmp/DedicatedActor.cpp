@@ -385,8 +385,12 @@ void DedicatedActor::setAi()
             {
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Starting combat with target");
 
-                MWMechanics::AiCombat package(targetPtr);
-                ptrCreatureStats->getAiSequence().stack(package, ptr, true);
+                // A fight already known here can be received again when the actor changes authority
+                if (!ptrCreatureStats->getAiSequence().isInCombat(targetPtr))
+                {
+                    MWMechanics::AiCombat package(targetPtr);
+                    ptrCreatureStats->getAiSequence().stack(package, ptr, true);
+                }
             }
             else if (aiAction == mwmp::BaseActorList::ESCORT)
             {

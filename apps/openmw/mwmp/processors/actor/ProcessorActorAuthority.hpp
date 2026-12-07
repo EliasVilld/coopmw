@@ -53,6 +53,7 @@ namespace mwmp
                     if (player != nullptr)
                         LOG_APPEND(TimedLog::LOG_INFO, "- The new authority is %s", player->npc.mName.c_str());
 
+                    cell->sendOngoingFights();
                     cell->uninitializeLocalActors();
                 }
             }

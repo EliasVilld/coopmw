@@ -187,18 +187,7 @@ function BaseCell:AddVisitor(pid)
 
         self:LoadGeneratedRecords(pid)
 
-        local shouldSendInfo = false
-        local lastVisitTimestamp = self.data.lastVisit[Players[pid].accountName]
-
-        -- If this player has never been in this cell, they should be
-        -- sent its cell data
-        if lastVisitTimestamp == nil then
-            shouldSendInfo = true
-        -- Otherwise, send them the cell data only if they haven't
-        -- visited since last connecting to the server
-        elseif Players[pid].data.timestamps.lastLogin > lastVisitTimestamp then
-            shouldSendInfo = true
-        end
+        local shouldSendInfo = not self:HasVisitedSinceLogin(pid)
 
         if shouldSendInfo == true then
             -- First, fix whatever quest problems exist in this cell
@@ -206,6 +195,8 @@ function BaseCell:AddVisitor(pid)
 
             self:LoadInitialCellData(pid)
         end
+
+        self:LoadMissedContainers(pid, not shouldSendInfo)
 
         self:LoadMomentaryCellData(pid)
 
@@ -223,6 +214,68 @@ function BaseCell:AddVisitor(pid)
             tes3mp.LogAppend(enumerations.log.INFO, "- Requesting actor list")
             self:RequestActorList(pid)
         end
+    end
+end
+
+-- A player is sent the full data of a cell on the first visit since connecting to the server only
+function BaseCell:HasVisitedSinceLogin(pid)
+
+    local lastVisitTimestamp = self.data.lastVisit[Players[pid].accountName]
+
+    return lastVisitTimestamp ~= nil and Players[pid].data.timestamps.lastLogin <= lastVisitTimestamp
+end
+
+-- [coop] Clients ignore the changes to the containers of a cell that is not active: remember them for the players who
+-- left this cell earlier in their session, as they won't be sent its full data when they come back
+function BaseCell:TrackMissedContainer(uniqueIndex)
+
+    for otherPid, player in pairs(Players) do
+        if player:IsLoggedIn() and not tableHelper.containsValue(self.visitors, otherPid) and
+            self:HasVisitedSinceLogin(otherPid) then
+            player.missedContainers = player.missedContainers or {}
+            player.missedContainers[uniqueIndex] = true
+        end
+    end
+end
+
+-- [coop] Send a returning player the current contents of the containers changed while they were away
+-- Note: an actor may have moved here since, so the containers are not tracked by cell
+function BaseCell:LoadMissedContainers(pid, shouldSend)
+
+    local missedContainers = Players[pid].missedContainers
+
+    if missedContainers == nil then return end
+
+    local containers, equipment = {}, {}
+
+    for uniqueIndex in pairs(missedContainers) do
+        local object = self.data.objectData[uniqueIndex]
+
+        if object ~= nil and object.refId ~= nil then
+            missedContainers[uniqueIndex] = nil
+
+            if object.inventory ~= nil then
+                table.insert(containers, uniqueIndex)
+
+                -- Setting the contents of an actor takes off its equipment, and clients add the equipped items an
+                -- actor doesn't have: forget the ones removed since
+                if object.equipment ~= nil then
+                    for slot, item in pairs(object.equipment) do
+                        if not tableHelper.containsKeyValue(object.inventory, "refId", item.refId, true) then
+                            object.equipment[slot] = nil
+                        end
+                    end
+
+                    table.insert(equipment, uniqueIndex)
+                end
+            end
+        end
+    end
+
+    if shouldSend and #containers > 0 then
+        tes3mp.LogAppend(enumerations.log.INFO, "- Sent " .. #containers .. " container(s) changed since the last visit")
+        self:LoadContainers(pid, self.data.objectData, containers)
+        self:LoadActorEquipment(pid, self.data.objectData, equipment)
     end
 end
 
@@ -792,6 +845,10 @@ function BaseCell:SaveContainers(pid)
 
         tableHelper.cleanNils(inventory)
         self.data.objectData[uniqueIndex].inventory = inventory
+
+        if action ~= enumerations.container.SET then
+            self:TrackMissedContainer(uniqueIndex)
+        end
 
         ::nextContainer::
     end

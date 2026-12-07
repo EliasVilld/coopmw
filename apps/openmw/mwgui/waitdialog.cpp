@@ -302,7 +302,7 @@ namespace MWGui
 
             Multiplayer requires that time not get advanced here, unless every player rests
         */
-        if (mwmp::RestSync::isTogether())
+        if (mwmp::RestSync::onHour())
             MWBase::Environment::get().getWorld()->advanceTime(1);
         /* End of tes3mp change (major)*/
 

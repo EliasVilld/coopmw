@@ -15,10 +15,11 @@ namespace mwmp
     // still rest alone, as without this setting: their rest has its effects but time does not pass.
     // Channel "coop.rest":
     // - to the server: "choose <hours>", those of the slider of an open window; "ready <hours>"; "roll <hour>", once
-    //   the rest begins: the hour at which a creature wakes this player, or 0; "cancel"; "done", once the rest is over;
+    //   the rest begins: the hour at which a creature wakes this player, or 0; "cancel [reason]"; "done [reason]", once the rest is
+    //   over, with a reason if it was cut short (those of sReasons in RestSync.cpp, but "left");
     // - from the server: "on", "off"; "status <ready> <players> <fewest hours, or 0>"; "start <hours>"; "go <hours> <woken>", the
     //   hours that pass, cut short by the first creature, and whether it comes to this player; "asked <ready> <players>
-    //   <name>", another player waits for this one; "woken <name>", another player is attacked.
+    //   <name>", another player waits for this one; "notice <reason> <name>", another player no longer rests, and why.
     // Server side: files/tes3mp/core-scripts/scripts/restTogether.lua
     class RestSync
     {
@@ -30,8 +31,8 @@ namespace mwmp
         static void onStarted(int interruptAt);
         // The screen is black: whether the hours can go by, which ones being given to the window
         static bool canRun(MWGui::WaitDialog& dialog, float dt);
-        // Whether time passes
-        static bool isTogether();
+        // An hour goes by: whether time passes
+        static bool onHour();
         // The window is shown, with its slider at one hour, maybe after another one that covered it
         static void onOpen(MWGui::WaitDialog& dialog);
         static void onFrame(MWGui::WaitDialog& dialog, float dt);

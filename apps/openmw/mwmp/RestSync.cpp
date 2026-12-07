@@ -1,6 +1,7 @@
 #include "RestSync.hpp"
 
 #include <algorithm>
+#include <map>
 #include <sstream>
 
 #include <MyGUI_Button.h>
@@ -18,6 +19,11 @@
 #include "../mwgui/mode.hpp"
 #include "../mwgui/waitdialog.hpp"
 
+#include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/creaturestats.hpp"
+
+#include "../mwworld/class.hpp"
+
 #include "CoopChannel.hpp"
 #include "GUI/Localization.hpp"
 
@@ -28,6 +34,17 @@ namespace
     constexpr float sDoubleClick = 0.5f; // seconds in which a second click isn't a choice to rest alone
     constexpr float sCheckPeriod = 0.5f;
     constexpr float sMaxBlackScreen = 5.f; // seconds without an answer of the server
+
+    // Why a player no longer rests, and what the others are told
+    const std::map<std::string, const char*> sReasons = {
+        { "attacked", "RestAttacked" }, // by a creature that woke them, or an enemy that came near
+        { "awake", "RestAwake" }, // they were to sleep, or a script woke them
+        { "stopped", "RestStopped" }, // the same, waiting
+        { "sleepsalone", "RestSleepsAlone" },
+        { "waitsalone", "RestWaitsAlone" },
+        { "died", "RestDied" },
+        { "left", "RestLeft" }, // the game
+    };
 
     enum class State
     {
@@ -50,6 +67,10 @@ namespace
     int sStartHours = 0; // 0: not yet
     int sGoHours = 0; // 0: not yet
     bool sWoken = false;
+    int sHoursPassed = 0;
+
+    bool sSleeping = false; // rather than waiting
+    bool sAttacked = false; // the window is closed by an enemy
 
     bool sStartingWindow = false; // the window is being started for the group
     bool sChoosing = false; // the server knows the hours of this player's window
@@ -139,11 +160,15 @@ void mwmp::RestSync::onReceived(const std::string& sender, const std::string& pa
             MWBase::Environment::get().getWindowManager()->messageBox(
                 gui::tr("RestAsked", { { "name", name }, { "ready", ready }, { "players", players } }));
     }
-    else if (kind == "woken")
+    else if (kind == "notice")
     {
+        std::string reason;
         std::string name;
-        if (std::getline(stream >> std::ws, name))
-            MWBase::Environment::get().getWindowManager()->messageBox(gui::tr("RestWoken", { { "name", name } }));
+        if (!(stream >> reason) || !std::getline(stream >> std::ws, name))
+            return;
+        const auto found = sReasons.find(reason);
+        if (found != sReasons.end())
+            MWBase::Environment::get().getWindowManager()->messageBox(gui::tr(found->second, { { "name", name } }));
     }
 }
 
@@ -157,7 +182,7 @@ bool mwmp::RestSync::hold(MWGui::WaitDialog& dialog, int& hours)
         if (sElapsed < sDoubleClick || sReadyCount >= sPlayerCount) // all ready: it is about to begin
             return true;
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Resting alone");
-        CoopChannel::send(sChannel, "cancel");
+        CoopChannel::send(sChannel, sSleeping ? "cancel sleepsalone" : "cancel waitsalone");
         sChoosing = false;
         hours = sHours;
         enter(State::None);
@@ -165,6 +190,8 @@ bool mwmp::RestSync::hold(MWGui::WaitDialog& dialog, int& hours)
     }
 
     sHours = hours;
+    sSleeping = dialog.mSleeping;
+    sAttacked = false;
     enter(State::Ready);
     sendReady();
 
@@ -195,6 +222,7 @@ bool mwmp::RestSync::canRun(MWGui::WaitDialog& dialog, float dt)
         dialog.mHours = sGoHours;
         dialog.mInterruptAt = sWoken ? sGoHours : -1;
         dialog.mProgressBar.setProgress(0, sGoHours);
+        sHoursPassed = 0;
         enter(State::Running);
         return true;
     }
@@ -209,9 +237,12 @@ bool mwmp::RestSync::canRun(MWGui::WaitDialog& dialog, float dt)
     return true;
 }
 
-bool mwmp::RestSync::isTogether()
+bool mwmp::RestSync::onHour()
 {
-    return sState == State::Running;
+    if (sState != State::Running)
+        return false;
+    ++sHoursPassed;
+    return true;
 }
 
 void mwmp::RestSync::onFrame(MWGui::WaitDialog& dialog, float dt)
@@ -245,6 +276,7 @@ void mwmp::RestSync::onFrame(MWGui::WaitDialog& dialog, float dt)
         const bool enemies = (flags & MWBase::World::Rest_EnemiesAreNearby) != 0;
         if (enemies || (flags & MWBase::World::Rest_PlayerIsUnderwater) != 0)
         {
+            sAttacked = enemies;
             windowManager->messageBox(enemies ? "#{sNotifyMessage2}" : "#{sNotifyMessage1}");
             windowManager->removeGuiMode(MWGui::GM_Rest);
             return;
@@ -388,7 +420,19 @@ void mwmp::RestSync::update()
 {
     if ((sState == State::None && !sChoosing) || MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_Rest))
         return;
-    CoopChannel::send(sChannel, sState == State::Running ? "done" : "cancel");
+
+    std::string message = sState == State::Running ? "done" : "cancel";
+    if (sState != State::None && (sState != State::Running || sHoursPassed < sGoHours))
+    {
+        const MWWorld::Ptr player = MWMechanics::getPlayer();
+        if (player.getClass().getCreatureStats(player).isDead())
+            message += " died";
+        else if (sAttacked)
+            message += " attacked";
+        else
+            message += sSleeping ? " awake" : " stopped";
+    }
+    CoopChannel::send(sChannel, message);
     sChoosing = false;
     enter(State::None);
 }

@@ -15,7 +15,10 @@ local ROLL_WAIT = 3000     -- milliseconds left to the clients to begin
 local PASS_WAIT = 1000     -- milliseconds left to the clients to show the hours, which take them 1/60 s each
 local NOTICE_INTERVAL = 10 -- seconds between two messages about the same player
 
-local inGame = {}    -- pids whose character is in the game
+-- Why a player no longer rests, told to the others; "left" is the server's own
+local CLIENT_REASONS = { attacked = true, awake = true, stopped = true, sleepsalone = true, waitsalone = true, died = true }
+
+local inGame = {}    -- pid -> name of the players whose character is in the game
 local chosen = {}    -- pid -> hours of the rest window this player has open
 local ready = {}     -- pid -> true, once they have chosen to rest these hours
 local current = nil  -- the rest under way: hours, resters (pid -> true), rolls (pid -> hour), isPassing
@@ -111,7 +114,7 @@ local function go()
 
     if wokenPid ~= nil then
         for pid in pairs(inGame) do
-            if pid ~= wokenPid then send(pid, "woken " .. logicHandler.GetChatName(wokenPid)) end
+            if pid ~= wokenPid then send(pid, "notice attacked " .. inGame[wokenPid]) end
         end
     end
 
@@ -127,10 +130,19 @@ local function goIfAllRolled()
     go()
 end
 
-local function withdraw(pid)
+-- The reason is told to those who were to rest with this player
+local function withdraw(pid, name, reason)
+    local isBeginning = current ~= nil and not current.isPassing and current.resters[pid] == true
+
+    if reason ~= nil and (ready[pid] or isBeginning) then
+        for otherPid in pairs(isBeginning and current.resters or ready) do
+            if otherPid ~= pid then send(otherPid, "notice " .. reason .. " " .. name) end
+        end
+    end
+
     ready[pid], chosen[pid] = nil, nil
 
-    if current ~= nil and not current.isPassing and current.resters[pid] then
+    if isBeginning then
         current.resters[pid] = nil
         current.rolls[pid] = nil
         goIfAllRolled()
@@ -164,7 +176,7 @@ local function setHours(pid, hours, isReady)
     if lastNotice[pid] ~= nil and now - lastNotice[pid] < NOTICE_INTERVAL then return end
     lastNotice[pid] = now
 
-    local message = "asked " .. getReady() .. " " .. tableHelper.getCount(inGame) .. " " .. logicHandler.GetChatName(pid)
+    local message = "asked " .. getReady() .. " " .. tableHelper.getCount(inGame) .. " " .. inGame[pid]
     for otherPid in pairs(inGame) do
         if ready[otherPid] == nil then send(otherPid, message) end
     end
@@ -173,7 +185,8 @@ end
 local function onMessage(pid, payload)
     if not inGame[pid] then return end
 
-    local kind, argument = string.match(payload or "", "^(%a+) ?(%d*)$")
+    local kind, argument = string.match(payload or "", "^(%a+) ?(%w*)$")
+    local reason = CLIENT_REASONS[argument] and argument or nil
 
     if kind == "done" then
         -- The clock of a client that took longer than expected has gone too far
@@ -181,8 +194,14 @@ local function onMessage(pid, payload)
             WorldInstance:RefreshHour()
             WorldInstance:LoadTime(pid, false)
         end
+
+        if reason ~= nil then
+            for otherPid in pairs(inGame) do
+                if otherPid ~= pid then send(otherPid, "notice " .. reason .. " " .. inGame[pid]) end
+            end
+        end
     elseif kind == "cancel" then
-        withdraw(pid)
+        withdraw(pid, inGame[pid], reason)
         update()
     elseif not config.restTogether then
         return
@@ -213,16 +232,17 @@ serverSettings.Register({ key = "restTogether", group = "players", type = "bool"
     end })
 
 customEventHooks.registerHandler("OnPlayerAuthentified", function(eventStatus, pid)
-    inGame[pid] = true
+    inGame[pid] = tes3mp.GetName(pid)
     sendState(pid)
     lastStatus = nil -- they don't know it
     update()
 end)
 
 customEventHooks.registerHandler("OnPlayerDisconnect", function(eventStatus, pid)
+    local name = inGame[pid]
     inGame[pid] = nil
     lastNotice[pid] = nil
-    withdraw(pid)
+    withdraw(pid, name, name ~= nil and "left" or nil)
     update()
 end)
 

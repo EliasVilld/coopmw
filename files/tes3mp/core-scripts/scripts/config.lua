@@ -24,8 +24,9 @@ config.difficulty = 0
 -- The game settings to enforce for players
 -- Note 1: Anything from OpenMW's game settings can be added here, which means anything listed
 --         on https://openmw.readthedocs.io/en/latest/reference/modding/settings/game.html
--- Note 2: Some settings, such as "difficulty" and "actors processing range", cannot be
---         changed from here
+-- Note 2: "difficulty" cannot be changed from here, see config.difficulty above
+-- Note 3: Each actor is run by the game of one player: a setting left to the players makes it behave as that player
+--         chose, for everyone
 config.gameSettings = {
     { name = "best attack", value = false },
     { name = "prevent merchant equipping", value = false },
@@ -39,7 +40,14 @@ config.gameSettings = {
     { name = "NPCs avoid collisions", value = false },
     { name = "swim upward correction", value = false },
     { name = "trainers training skills based on base skill", value = true },
-    { name = "always allow stealing from knocked out actors", value = false }
+    { name = "always allow stealing from knocked out actors", value = false },
+    { name = "followers attack on sight", value = false },
+    { name = "classic calm spells behavior", value = true },
+    { name = "classic reflected absorb spells behavior", value = true },
+    { name = "only appropriate ammunition bypasses resistance", value = false },
+    { name = "can loot during death animation", value = true },
+    { name = "allow actors to follow over water surface", value = true },
+    { name = "actors processing range", value = 7168 }
 }
 
 -- The VR settings to enforce for players

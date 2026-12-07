@@ -1,14 +1,21 @@
 # Mod compatibility
 
-How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP and OpenMW 0.52), and what is still missing
-**on our side** to support them. This page measures compatibility; it is not a list of recommended mods.
+How well popular OpenMW mods and TES3MP server scripts work in multiplayer with CoopMW (based on TES3MP and OpenMW 0.52), and
+what is still missing **on our side** to support them. This page measures compatibility; it is not a list of recommended mods.
 
-- **No mod is modified or patched.** Every problem listed here is either a gap in our multiplayer layer (to be completed by
-  us) or a rule of multiplayer itself (shared clock, no pause).
+Last updated: 7 December 2026. Unless marked otherwise, a state comes from trying the mod online. What was only read in the
+code, or never tried, is said to be.
+
+- **No mod is modified or patched**, and none gets a special case in our code. A problem listed here is either a gap in our
+  multiplayer layer (to be completed by us), a rule of multiplayer itself (shared clock, no pause), or a fault of the mod.
 - **Reference behaviour**: what the mod does in single-player OpenMW 0.52.
 - **Installing a mod for multiplayer**: content files (`.esm`, `.esp`, `.omwaddon`) must be identical, in the same order, on
-  the server and on every client. Lua-only mods (`.omwscripts`) can run on a client alone if the server allows client-only
-  mods.
+  the server and on every client. Lua-only mods (`.omwscripts`) can run on a client alone, unless the server refuses
+  client-only mods. The server can also require some mods: a player without them is refused and shown where to get them.
+- **Give gameplay mods to everyone.** An interface mod is fine on one client. A Lua mod that moves NPCs or changes the world by
+  itself is best installed by every player: from reading the code, what it does on its own is shared only while its owner's
+  client runs the area, so with one owner it would work only some of the time.
+- **Textures, models and sounds** are never compared between players.
 
 **States**
 
@@ -26,7 +33,7 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 | OpenMW Skyrim Style Quest Notifications 1.38 | Lua (player, UI) | Compatible | — |
 | NCGDMW Lua Edition 4.6.6 | Lua (player) | Compatible, one difference kept | Skill decay also counts the time a player is away (mod rule, kept) |
 | Go Home! 1.19 | Lua (global, actors) | Partial | After the host disconnects at night, some NPCs stay indoors the next morning |
-| Sun's Dusk 1.10.1 | Lua (player, global), addon | Partial | Cooked food and drinks are created at run time and lost on reconnection |
+| Sun's Dusk 1.10.1 | Lua (player, global), addon | Partial | Cooked food and drinks, created at run time, should be lost on reconnection (cooking itself not tried) |
 | Pursuit 2.1 | Lua (global, actors) | Compatible | — |
 | Mercy: Combat AI Overhaul 1.6.7 | Lua (actor AI) | Partial | The AI script also runs on other players' copies of the NPC: different decisions, animations and voice lines |
 | Max Yari's Script Services 2 | Lua (library) | Compatible | — |
@@ -36,8 +43,10 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 | Dynamic Timescale 1.21 | Lua (global) | Incompatible (by design) | The time scale is shared and set by the server: no effect, nothing breaks |
 | Pause Control | Lua (player) | Incompatible (by design) | Menus never pause the game online: no effect, nothing breaks |
 | Morrowind Optimization Patch 1.18.0 | Assets, small plugins | Compatible | — |
-| Tamriel Rebuilt 26.11.19 + Tamriel Data 26.08 | ESM, MWScript, some Lua | Compatible | — |
+| Tamriel Rebuilt 26.11.19 + Tamriel Data 26.08 | ESM, MWScript, some Lua | Compatible, quests not tried | Part of the quest variables are not shared (our side) |
 | Unofficial Morrowind Official Plugins Patched | ESP, MWScript | Compatible | — |
+
+TES3MP server scripts have [their own table](#tes3mp-server-scripts).
 
 ## Details
 
@@ -82,8 +91,8 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 - **Known issues (our side)**:
   - The mod learns that an NPC went home only on the client where the NPC walked to its door (the cell authority). When the
     host leaves, authority and the mod's global state move to another client that does not know about those NPCs: they are
-    not brought out in the morning. The world stays consistent; only the morning return is missing. To complete: keep the
-    global mod state of the client that has authority where the mod acts, or merge states.
+    not brought out in the morning. The world stays consistent; only the morning return is missing. The mod expects a single
+    game to run its global script. To complete: let the host choose how the global state of a mod is kept.
   - When the mod resets, it teleports disabled NPCs back to their place; a Lua teleport re-enables them locally without
     sharing that state.
 - **Setting "Only disable NPCs"** (no teleport into houses): no known issue.
@@ -97,10 +106,10 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
   cooking, tea, campfires, bathing, backpack; starter items.
 - **In multiplayer**: needs and their effects are per player and kept by the server; eating from the inventory lowers hunger
   and consumes the item for the server too; starter items are given once; attributes stay stable across reconnections.
-- **Known issue (our side)**: cooked food and liquids are new item records created at run time (`world.createRecord`). These
-  records exist only in the client's session: they are not shared with other players nor kept by the server. Same cause as
-  Corporeal Carryable Containers below.
-- **Not checked yet**: campfire and other placed objects, woodcutting, bathing, tea, backpack.
+- **Expected issue (our side)**: cooked food and liquids are new item records created at run time (`world.createRecord`). These
+  records exist only in the client's session: they are not shared with other players nor kept by the server. Seen with
+  Corporeal Carryable Containers below; read in the code for Sun's Dusk.
+- **Not checked yet**: cooking, campfire and other placed objects, woodcutting, bathing, tea, backpack.
 </details>
 
 <details>
@@ -109,6 +118,7 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 - **What it does**: a pursuer follows the player through doors, then goes back home.
 - **In multiplayer**: the pursuer entering the player's cell is seen at the same place by every player; the cell change is
   made by the client that has authority over the cell left, or by the client that does it when nobody holds that cell.
+- **Not checked yet**: a long chase in a real fight, with a pursuer run by another player's client.
 </details>
 
 <details>
@@ -126,8 +136,8 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
     ignore AI writes from actor scripts on a copy, or do not run them there and relay the decision.
   - Animations and voice lines played through Lua are not relayed: the surrender animation is seen only by the authority's
     player, and each client hears the lines of its own instance.
-  - An item moved by Lua out of an NPC's inventory stays in the copy's inventory; after an authority change it could be
-    looted twice.
+  - An item moved by Lua out of an NPC's inventory can stay in the copy's inventory. The likely cause, not confirmed, is a
+    difference in the item's wear between clients; after an authority change the item could be dropped twice.
   - Spells and an item the mod creates at run time are not shared (the mod recreates missing spells, so this is tolerated).
 - **Not checked yet**: custom spells of spellcaster NPCs; cost with many NPCs fighting.
 </details>
@@ -148,12 +158,10 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
   run time (`world.createRecord`), the real container is hidden in an unused cell.
 - **What breaks**: the carried container is lost when the player reconnects.
 - **Why**: in single-player, the save game keeps records created at run time. Online there is no local save: nothing is sent
-  when a record is created, and generated ids restart at each connection, so they differ between clients and sessions. The
-  TES3MP 0.8.1 server scripts also rename the records they receive, which breaks ids kept by the mod.
+  when a record is created, and generated ids restart at each connection, so they differ between clients and sessions.
 - **To complete on our side**: share records created by Lua (ids made unique per client and session, record sent to the
-  server, kept as a permanent record and sent back before the inventory at connection). Possible without changing the network
-  protocol for most record types; levelled lists created at run time and complete NPC/creature records would need protocol
-  changes. The container hidden in an unused cell must also be shared (not checked yet).
+  server, kept as a permanent record and sent back before the inventory at connection). The container hidden in an
+  unused cell must also be shared (not checked yet).
 </details>
 
 <details>
@@ -163,6 +171,7 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 - **In multiplayer**: marks are personal, kept on the player's machine across reconnections; a recall is seen by other
   players. Use the "legacy" version (plugin): the newer one creates Lua magic effects with text ids that the network packets
   do not carry.
+- **Not checked yet**: casting the Recall spell itself (the recall was started through the mod's own event).
 </details>
 
 <details>
@@ -200,15 +209,16 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 </details>
 
 <details>
-<summary><b>Tamriel Rebuilt 26.11.19 + Tamriel Data 26.08</b>: compatible</summary>
+<summary><b>Tamriel Rebuilt 26.11.19 + Tamriel Data 26.08</b>: compatible, quests not tried</summary>
 
 - **What it does**: the mainland (towns, quests, factions); Tamriel Data provides shared assets and a few Lua scripts.
 - **In multiplayer**: the server checks the ESM files of each client; towns show the same actors to every player, with no Lua
   error from the TR/TD scripts. With Unofficial Morrowind Official Plugins Patched, add `TR_Firemoth_remover.esp` (otherwise
   TR reports incompatible mods at startup, as in single-player).
 - **Mod issue (also in single-player)**: `l10n/tamrieldata/fr.yaml` is malformed.
-- **Known risks on our side** (not seen with TR so far): MWScript `Disable` without an explicit reference, `SetPos` to another
-  cell, `SetAngle` on two axes.
+- **Known risk on our side** (read in the files, effect in game not checked): the journal is shared, but a quest's global
+  script variables are shared or kept only if the server lists them: 134 of the 817 in `TR_Mainland.esm`. Not all of the
+  others matter; a quest that relies on one could go out of step between players.
 - **Not checked yet**: TR quests played by several players, factions.
 </details>
 
@@ -219,6 +229,45 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 - **In multiplayer**: works like the base game (MWScript run by the authority or the player, relayed by the server).
 </details>
 
+## TES3MP server scripts
+
+Scripts written for the TES3MP server (CoreScripts). Only the host installs them. Each one below was tried online, as its
+author publishes it, with the scripts it depends on and settings suited to the server. Old scripts are
+repaired on request, when the cause is on our side.
+
+| Script (author) | State | Remark |
+|---|---|---|
+| Alternate Start Script (Boyos999) | Compatible | Set `config.useInstancedSpawn = false` |
+| Cell Reset (urm) | Compatible | Needs the global `CellReset = require(...)` of its readme, or the server does not start |
+| Container Framework (urm), Full Loot (urm) | Compatible | Need `allowOnContainerForUnloadedCells`; the default storage cell has an English name, change it for another language |
+| Data Manager (urm) | Compatible | — |
+| LoginState (johnnyhostile) | Compatible | — |
+| Player Lobby (urm) | Compatible | The default lobby cell has an English name, change it for another language |
+| Player Packet Helper (Boyos999) | Compatible | — |
+| RandomSpawn (johnnyhostile) | Compatible | — |
+| Shutdown Server (urm) | Compatible | — |
+| Starter Equipment Script (Boyos999) | Compatible | — |
+| TES3MP-MBSP (Illya Moskvin) | Compatible | — |
+| trueDisableAssassins (Learwolf) | Compatible | — |
+| Visual Harvesting (urm) | Compatible | — |
+| YAM (johnnyhostile) | Compatible | — |
+| Better Vanilla Leveling (urm) | Partial | Fault of the script: the new base health arrives one step late |
+| Mail System (Learwolf) | Partial (our side) | Finds players by account name, not by character name |
+| StarterKit (TeamFOSS) | Partial | Fault of the script: 2 of its 7 spells have wrong ids |
+| Weather Controller (urm) | Partial (our side) | The weather can differ between players after its first change, as in TES3MP 0.8.1 |
+| NCGD-TES3MP (johnnyhostile) | Incompatible (our side) | Expects the skill names of TES3MP 0.8.1; fails at the first skill gain |
+| Double Trouble (urm) | Incompatible | Written for TES3MP 0.7 |
+| Original Start (urm) | Incompatible | Uses TES3MP 0.7 settings |
+
+**Not tried, expected not to work** (from reading their code):
+
+- LevelingFramework and Atkana's scripts for 0.7: same skill names as NCGD-TES3MP.
+- UniqueItems, IrcBridge, GeoLocation: they need Lua libraries our server does not include.
+- Dawn of Resdayn, tes3mp_scriptloader: they replace the server's own scripts, sign-in included.
+
+**Not tried to the end**: Custom Alchemy (urm) needs GuiFramework, which was not installed. Any script not named here has not
+been tried.
+
 ## Still to complete on our side
 
 | Gap | Mods affected |
@@ -226,10 +275,23 @@ How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP an
 | Records created by Lua (`world.createRecord`) are neither shared nor kept | Corporeal Carryable Containers, Sun's Dusk (cooking), Mercy (minor) |
 | Actor scripts run on copies of an actor and act there | Mercy |
 | Lua animations and voice lines are not relayed | Mercy |
-| Items moved by Lua out of an NPC's inventory remain on the copy | Mercy |
-| Global Lua mod state is lost when the host changes | Go Home! |
+| Items moved by Lua out of an NPC's inventory can remain on the copy | Mercy |
+| Global Lua mod state: a new host may not know what the previous one did | Go Home! |
+| Global Lua mod state: up to a minute old for a player who returns right after the host left | any mod with a global script |
 | A Lua teleport that re-enables an object does not share the enabled state | Go Home! (reset) |
 | `onNewGame` of global scripts runs at each connection | none of the mods above (risk for mods that give items there) |
+| Skill names of TES3MP 0.8.1 are not accepted from server scripts | NCGD-TES3MP |
+
+**Expected from reading the code**, with no mod tried yet:
+
+| Gap | Kind of mod |
+|---|---|
+| Most script variables of quest mods are neither shared nor kept; the journal is | Quest mods, new lands |
+| More than 1000 content files: the connection closes without an explanation | Very large mod lists |
+| Magic effects added by Lua are not sent to the other players | Spell packs made with Lua |
+| A hit on an NPC run by another player's client does not reach the attacker's Lua scripts | Lua combat mods |
+| Scenery moved by Lua sends a constant flow of updates | Animated lanterns and similar |
+| The saved state of all global scripts together is limited to about 144 KB; past that, none is saved | Very large mod lists |
 
 Multiplayer rules (not gaps): one shared clock and no pause. They explain Dynamic Timescale, Pause Control, Signpost Fast
 Travel's travel time and NCGDMW's decay while away.

@@ -131,7 +131,7 @@ void Cell::updateLocal(bool forceUpdate)
 
     // After the cell changes: the authority of the new cell must have the actor there first
     for (const MWWorld::Ptr& ptr : handedOver)
-        AiSync::sendOngoingFights(ptr);
+        AiSync::sendOngoingAi(ptr);
 }
 
 void Cell::updateDedicated(float dt)
@@ -602,10 +602,10 @@ void Cell::initializeDedicatedActors(ActorList& actorList)
     }
 }
 
-void Cell::sendOngoingFights()
+void Cell::sendOngoingAi()
 {
     for (const auto &actor : localActors)
-        AiSync::sendOngoingFights(actor.second->getPtr());
+        AiSync::sendOngoingAi(actor.second->getPtr());
 }
 
 void Cell::uninitializeLocalActors()

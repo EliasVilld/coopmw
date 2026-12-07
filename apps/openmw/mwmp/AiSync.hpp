@@ -7,7 +7,7 @@
 
 namespace mwmp
 {
-    // AI of the actors in multiplayer: where it runs, and the combat starts and stops sent as ID_ACTOR_AI
+    // AI of the actors in multiplayer: where it runs, and the fights and followed players sent as ID_ACTOR_AI
     namespace AiSync
     {
         // What scripts and the character controller should read as "AI enabled". In multiplayer the global
@@ -31,9 +31,10 @@ namespace mwmp
         // only goes into combat on ID_ACTOR_AI (combat music, AI.getTargets of the copy)
         void sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
 
-        // The client that takes over an actor may never have heard of its fights (it connected or loaded the cell after
-        // they started), and would run the actor without them: the client that stops running it sends them again
-        void sendOngoingFights(const MWWorld::Ptr& actor);
+        // The client that takes over an actor may never have heard of its fights, or of the player it follows (it connected or
+        // loaded the cell after they started), and would run the actor without them: the client that stops running it
+        // sends them again
+        void sendOngoingAi(const MWWorld::Ptr& actor);
 
         // End of an actor's combat by a script (StopCombat), sent as ID_ACTOR_AI "COMBAT without a target": the
         // server relays it as is, and our client stops the combat (DedicatedActor::setAi). Not "CANCEL": it would
@@ -42,6 +43,9 @@ namespace mwmp
         // local AI (it runs on the authority): the stop is then sent unconditionally, at most once per second and per
         // actor (a script can call StopCombat every frame)
         void sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat);
+
+        // Whether the actor follows this target, other than under a Command spell
+        bool isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
 
         // Forgets the stops sent on the previous server (return to the server browser)
         void reset();

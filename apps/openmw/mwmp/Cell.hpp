@@ -38,7 +38,7 @@ namespace mwmp
         void initializeDedicatedActor(const MWWorld::Ptr& ptr);
         void initializeDedicatedActors(ActorList& actorList);
 
-        void sendOngoingFights();
+        void sendOngoingAi();
         void uninitializeLocalActors();
         void uninitializeDedicatedActors(ActorList& actorList);
         void uninitializeDedicatedActors();

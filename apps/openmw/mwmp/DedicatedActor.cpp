@@ -34,6 +34,7 @@
 #include "CellController.hpp"
 #include "ActiveSpellSync.hpp"
 #include "ActorSync.hpp"
+#include "AiSync.hpp"
 #include "NetId.hpp"
 #include <components/vfs/pathutil.hpp>
 
@@ -404,9 +405,13 @@ void DedicatedActor::setAi()
             {
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Following target");
 
-                MWMechanics::AiFollow package(targetPtr);
-                // allowAnyDistance removed in newer API
-                ptrCreatureStats->getAiSequence().stack(package, ptr, true);
+                // Already known here when the actor changes cell or authority
+                if (!AiSync::isFollowing(ptr, targetPtr))
+                {
+                    MWMechanics::AiFollow package(targetPtr);
+                    package.allowAnyDistance(true);
+                    ptrCreatureStats->getAiSequence().stack(package, ptr, true);
+                }
             }
         }
     }

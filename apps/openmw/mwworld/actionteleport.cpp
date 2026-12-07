@@ -134,9 +134,8 @@ namespace MWWorld
 
             // Send ActorAI to bring all players in the new cell up to speed with this follower
             actorList->cell = baseActor.cell;
-            baseActor.aiAction = mwmp::BaseActorList::FOLLOW;
-            baseActor.aiTarget = mwmp::ActorSync::getTarget(world->getPlayerPtr());
-            actorList->addAiActor(baseActor);
+            // tes3mp change (coop 0.52): with hasAiTarget, without which the target is not sent
+            actorList->addAiActor(actor, world->getPlayerPtr(), mwmp::BaseActorList::FOLLOW);
             actorList->sendAiActors();
             /* End of tes3mp addition */
         }

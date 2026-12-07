@@ -46,7 +46,7 @@ namespace mwmp
 
         bool isFollowerCellChange;
 
-        bool hasAiTarget;
+        bool hasAiTarget = false;
         Target aiTarget;
         unsigned int aiAction;
         unsigned int aiDistance;

@@ -11,6 +11,7 @@
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/aifollow.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
@@ -32,6 +33,22 @@ namespace
 {
     // Last "stop combat" sent per copied actor (sendStopCombat, at most one per second)
     std::map<ESM::RefNum, std::chrono::steady_clock::time_point> sStopCombatLastSent;
+
+    bool isFollow(const MWMechanics::AiPackage& package)
+    {
+        return package.getTypeId() == MWMechanics::AiPackageTypeId::Follow
+            && !static_cast<const MWMechanics::AiFollow&>(package).isCommanded();
+    }
+
+    const MWMechanics::AiPackage* findFollow(const MWMechanics::AiSequence& sequence)
+    {
+        for (const auto& package : sequence)
+        {
+            if (isFollow(*package))
+                return package.get();
+        }
+        return nullptr;
+    }
 }
 
 bool mwmp::AiSync::isAIEnabled()
@@ -89,18 +106,27 @@ void mwmp::AiSync::sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr
     actorList->sendAiActors();
 }
 
-void mwmp::AiSync::sendOngoingFights(const MWWorld::Ptr& actor)
+void mwmp::AiSync::sendOngoingAi(const MWWorld::Ptr& actor)
 {
     if (!mwmp::Main::isConnected() || actor.isEmpty() || !actor.isInCell()
         || !mwmp::Main::get().getLocalPlayer()->isLoggedIn())
         return;
     const MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
     std::vector<MWWorld::Ptr> targets;
-    if (stats.isDead() || !actor.getRefData().isEnabled() || !stats.getAiSequence().getCombatTargets(targets))
+    if (stats.isDead() || !actor.getRefData().isEnabled())
+        return;
+    stats.getAiSequence().getCombatTargets(targets);
+    const MWMechanics::AiPackage* follow = findFollow(stats.getAiSequence());
+    const MWWorld::Ptr followed = follow != nullptr ? follow->getTarget() : MWWorld::Ptr();
+    const bool followsPlayer = !followed.isEmpty() && ActorSync::getTarget(followed).isPlayer;
+    if (targets.empty() && !followsPlayer)
         return;
     mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
     actorList->reset();
     actorList->cell = actor.getCell()->getCell()->getEsm3();
+    // Before the fights, which a new follow would stop
+    if (followsPlayer)
+        actorList->addAiActor(actor, followed, mwmp::BaseActorList::FOLLOW);
     // The receiver puts each fight in front of the previous ones: the current one goes last
     for (auto target = targets.rbegin(); target != targets.rend(); ++target)
     {
@@ -138,6 +164,16 @@ void mwmp::AiSync::sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat)
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI stop combat about %s %i-%i",
         actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum);
     actorList->sendAiActors();
+}
+
+bool mwmp::AiSync::isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& target)
+{
+    for (const auto& package : actor.getClass().getCreatureStats(actor).getAiSequence())
+    {
+        if (isFollow(*package) && package->getTarget() == target)
+            return true;
+    }
+    return false;
 }
 
 void mwmp::AiSync::reset()

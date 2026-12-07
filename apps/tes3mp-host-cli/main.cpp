@@ -12,6 +12,8 @@
 #include <components/files/configurationmanager.hpp>
 #include <components/openmw-mp/Control/ControlProtocol.hpp>
 
+#include "runserver.hpp"
+
 #include <chrono>
 #include <iostream>
 #include <sstream>
@@ -181,8 +183,10 @@ namespace
     void printUsage(const bpo::options_description& options)
     {
         std::cout << "Usage: tes3mp-host-cli [options] <command> [arguments]\n"
+                     "       tes3mp-host-cli run [options of the server]\n"
                      "Controls the server running on this computer, given the same --config as the server.\n\n"
-                     "Commands:\n";
+                     "Commands:\n"
+                     "  run\n      start the server, and start it again when it is asked to restart\n";
         for (const Command& command : commands)
         {
             std::cout << "  " << command.name;
@@ -229,6 +233,9 @@ namespace
 
 int main(int argc, char* argv[])
 {
+    if (argc > 1 && std::string(argv[1]) == "run")
+        return host::runServer(argc, argv);
+
     [[maybe_unused]] const ConsoleCodePage codePage;
     try
     {

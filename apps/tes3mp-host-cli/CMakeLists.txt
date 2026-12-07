@@ -1,6 +1,6 @@
 # Command line tool of the host: controls the server running on this computer
 
-openmw_add_executable(tes3mp-host-cli main.cpp)
+openmw_add_executable(tes3mp-host-cli main.cpp runserver.cpp runserver.hpp)
 
 target_link_libraries(tes3mp-host-cli
     Boost::program_options

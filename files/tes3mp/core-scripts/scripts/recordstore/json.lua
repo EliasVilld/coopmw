@@ -15,7 +15,7 @@ function RecordStore:__init(storeType)
         local home = config.dataPath .. "/recordstore/"
         local file = io.open(home .. self.recordstoreFile, "r")
         if file ~= nil then
-            io.close()
+            file:close()
             self.hasEntry = true
         else
             self.hasEntry = false

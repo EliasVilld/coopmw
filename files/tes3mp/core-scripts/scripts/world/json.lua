@@ -14,7 +14,7 @@ function World:__init()
         local home = config.dataPath .. "/world/"
         local file = io.open(home .. self.worldFile, "r")
         if file ~= nil then
-            io.close()
+            file:close()
             self.hasEntry = true
         else
             self.hasEntry = false

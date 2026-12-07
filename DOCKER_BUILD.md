@@ -1,12 +1,12 @@
-# Docker Build Guide for TES3MP Merged Branch
+# Docker Build Guide for CoopMW
 
-This guide explains how to build the TES3MP merged branch using Docker, which avoids dependency issues on your host system.
+This guide explains how to build CoopMW (based on TES3MP and OpenMW) using Docker, which avoids dependency issues on your host system.
 
 ## Prerequisites
 
 - Docker installed on your system
 - At least 10GB free disk space
-- The TES3MP merged branch repository
+- This repository
 
 ## Quick Start
 
@@ -18,7 +18,7 @@ docker build -f Dockerfile.tes3mp -t tes3mp-merged:latest .
 
 This creates a Docker image with all build dependencies pre-installed.
 
-### 2. Build TES3MP in Docker
+### 2. Build CoopMW in Docker
 
 ```bash
 docker run --rm \

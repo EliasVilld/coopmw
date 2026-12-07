@@ -1,6 +1,6 @@
-# TES3MP 1.0.0 - Quick Start Guide
+# CoopMW - Quick Start Guide
 
-This guide will help you quickly build and run TES3MP 1.0.0, based on OpenMW 0.52.
+This guide will help you quickly build and run CoopMW, based on TES3MP and OpenMW 0.52.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ This guide will help you quickly build and run TES3MP 1.0.0, based on OpenMW 0.5
 This will:
 - Install all required system dependencies
 - Build CrabNet (TES3MP's RakNet fork - networking library)
-- Build TES3MP client and server
+- Build the CoopMW client and server
 - Save build log to `build.log`
 
 **Note:** CrabNet is vendored in `extern/crabnet/` and is built automatically.
@@ -163,13 +163,12 @@ After successful build, you'll have:
 
 - **Build Issues**: Check `build.log` for errors
 - **Full Documentation**: See `BUILD_INSTRUCTIONS.md`
-- **TES3MP Community**: [Discord](https://discord.gg/ECJk293)
 - **OpenMW Documentation**: [openmw.readthedocs.io](https://openmw.readthedocs.io/)
 
 ## Merge Information
 
 This build combines:
-- **TES3MP 1.0.0**: Multiplayer client, dedicated server, server browser and scripting API
+- **TES3MP**: Multiplayer client, dedicated server, server browser and scripting API
 - **OpenMW 0.52**: Current engine base with modern Lua, navigation, rendering and content APIs
 
 The original OpenMW 0.50 integration resolved 237 merge conflicts while preserving TES3MP's multiplayer features; the codebase was subsequently advanced to OpenMW 0.52.

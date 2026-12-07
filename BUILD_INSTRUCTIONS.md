@@ -1,10 +1,10 @@
-# Building TES3MP 1.0.0 (OpenMW 0.52)
+# Building CoopMW (OpenMW 0.52)
 
-This document provides build instructions for TES3MP 1.0.0, based on OpenMW 0.52.
+This document provides build instructions for CoopMW, based on TES3MP and OpenMW 0.52.
 
 ## Project Information
 
-- **TES3MP Version:** 1.0.0
+- **Version:** see `TES3MP_VERSION` in `components/openmw-mp/Version.hpp`
 - **OpenMW Base:** 0.52.0
 - **Branch:** tes3mp_merged
 - **C++ Standard:** C++20
@@ -24,7 +24,7 @@ Build in an isolated Docker container with all dependencies pre-installed:
 # Build the Docker image (first time only)
 docker build -f Dockerfile.tes3mp -t tes3mp-merged:latest .
 
-# Build TES3MP in Docker
+# Build CoopMW in Docker
 docker run --rm -v "$(pwd)":/tes3mp:Z -e NPROC=$(nproc) tes3mp-merged:latest
 ```
 
@@ -211,8 +211,8 @@ cmake .. \
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `BUILD_OPENMW` | ON | Build the main TES3MP client |
-| `BUILD_OPENMW_MP` | ON | Build TES3MP server (154 multiplayer files) |
+| `BUILD_OPENMW` | ON | Build the CoopMW client |
+| `BUILD_OPENMW_MP` | ON | Build the CoopMW server (154 multiplayer files) |
 | `BUILD_BROWSER` | ON | Build server browser (22 files) |
 | `BUILD_MASTER` | OFF | Build master server (9 files) |
 | `BUILD_LAUNCHER` | ON | Build game launcher |
@@ -258,8 +258,8 @@ After successful compilation, executables will be located in:
 
 ```
 build/
-├── tes3mp              # Main TES3MP client executable
-├── tes3mp-server       # TES3MP multiplayer server
+├── tes3mp              # CoopMW client executable
+├── tes3mp-server       # CoopMW server
 ├── tes3mp-browser      # Server browser
 ├── openmw-launcher     # Game launcher
 ├── openmw-cs           # Construction Set
@@ -364,8 +364,6 @@ The original OpenMW 0.50 integration resolved 237 merge conflicts while preservi
 - [TES3MP Wiki](https://github.com/TES3MP/TES3MP/wiki)
 - [TES3MP-deploy Script](https://github.com/GrimKriegor/TES3MP-deploy)
 - [OpenMW Documentation](https://openmw.readthedocs.io/)
-- [TES3MP Discord](https://discord.gg/ECJk293)
-- [TES3MP Forum](https://forum.openmw.org/viewforum.php?f=45)
 
 ---
 

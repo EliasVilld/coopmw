@@ -225,6 +225,7 @@ void OMW::Engine::executeLocalScripts()
         /* End of tes3mp addition */
 
         mScriptManager->run(script.first, interpreterContext);
+        interpreterContext.sendLocalChanges(); // tes3mp addition (coop 0.52)
     }
 }
 

@@ -211,26 +211,27 @@ namespace MWScript
 
             Avoid setting a local to a value it already is, preventing packet spam
         */
-        if (mLocals->mShorts.at(index) == static_cast<Interpreter::Type_Short>(value)) return;
+        const Interpreter::Type_Short oldValue = mLocals->mShorts.at(index);
+        if (oldValue == static_cast<Interpreter::Type_Short>(value)) return;
         /* End of tes3mp addition */
         mLocals->mShorts.at(index) = static_cast<Interpreter::Type_Short>(value);
         /*
             Start of tes3mp addition
 
-            Send an ID_CLIENT_SCRIPT_LOCAL packet when a local short changes its value if
+            Keep for an ID_CLIENT_SCRIPT_LOCAL packet, sent once the script has run, when a local short changes its value if
             it is being set in a script that has been approved for packet sending
         */
         if (sendPackets)
-        {
-            mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-            objectList->reset();
-            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(getContextType());
-            objectList->originClientScript = getCurrentScriptName();
-            objectList->addClientScriptLocal(mReference, index, value, mwmp::VARIABLE_TYPE::SHORT);
-            objectList->sendClientScriptLocal();
-        }
+            mLocalSync.change(mwmp::VARIABLE_TYPE::SHORT, index, oldValue, value);
         /* End of tes3mp addition */
     }
+
+    /* Start of tes3mp addition (coop 0.52) */
+    void InterpreterContext::sendLocalChanges()
+    {
+        mLocalSync.send(mReference, getContextType(), getCurrentScriptName());
+    }
+    /* End of tes3mp addition (coop 0.52) */
 
     void InterpreterContext::setLocalLong(int index, int value)
     {
@@ -247,18 +248,11 @@ namespace MWScript
             /*
             Start of tes3mp addition
 
-            Send an ID_CLIENT_SCRIPT_LOCAL packet when a local long changes its value if
+            Keep for an ID_CLIENT_SCRIPT_LOCAL packet, sent once the script has run, when a local long changes its value if
             it is being set in a script that has been approved for packet sending
         */
         if (sendPackets)
-        {
-            mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-            objectList->reset();
-            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(getContextType());
-            objectList->originClientScript = getCurrentScriptName();
-            objectList->addClientScriptLocal(mReference, index, value, mwmp::VARIABLE_TYPE::LONG);
-            objectList->sendClientScriptLocal();
-        }
+            mLocalSync.change(mwmp::VARIABLE_TYPE::LONG, index, mLocals->mLongs.at(index), value);
         /* End of tes3mp addition */
 
         // tes3mp change (coop 0.52): value written after the test and the sending, as in 0.8.1 (otherwise nothing was sent)
@@ -285,19 +279,12 @@ namespace MWScript
             /*
             Start of tes3mp addition
 
-            Send an ID_CLIENT_SCRIPT_LOCAL packet when a local float changes its value if
+            Keep for an ID_CLIENT_SCRIPT_LOCAL packet, sent once the script has run, when a local float changes its value if
             its value has changed enough and it is being set in a script that has been approved
             for packet sending
         */
-        if (floor(oldValue) != floor(value) && sendPackets)
-        {
-            mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-            objectList->reset();
-            objectList->packetOrigin = mwmp::ScriptOrigin::fromContextType(getContextType());
-            objectList->originClientScript = getCurrentScriptName();
-            objectList->addClientScriptLocal(mReference, index, value);
-            objectList->sendClientScriptLocal();
-        }
+        if (sendPackets)
+            mLocalSync.change(mwmp::VARIABLE_TYPE::FLOAT, index, oldValue, value);
         /* End of tes3mp addition */
 
         // tes3mp change (coop 0.52): value written after the test and the sending, as in 0.8.1 (otherwise nothing was sent)

@@ -1190,6 +1190,12 @@ void ObjectList::setClientLocals(MWWorld::CellStore* cellStore)
             LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Found %s %i-%i", ptrFound.getCellRef().getRefId().toDebugString().c_str(),
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
+            // The variables of an object whose cell was never active here do not exist yet
+            const ESM::RefId& scriptId = ptrFound.getClass().getScript(ptrFound);
+            if (const ESM::Script* script = scriptId.empty()
+                    ? nullptr : MWBase::Environment::get().getESMStore()->get<ESM::Script>().search(scriptId))
+                ptrFound.getRefData().setLocals(*script);
+
             for (const auto& clientLocal : baseObject.clientLocals)
             {
                 std::string valueAsString;
@@ -1580,6 +1586,15 @@ void ObjectList::addVideoPlay(std::string filename, bool allowSkipping)
     addBaseObject(baseObject);
 }
 
+// The server keeps a single entry by object of a packet: the variables of an object go together
+void ObjectList::addClientLocal(BaseObject baseObject, const ClientVariable& clientLocal)
+{
+    if (baseObjects.empty() || baseObjects.back().refNum != baseObject.refNum || baseObjects.back().mpNum != baseObject.mpNum)
+        addBaseObject(baseObject);
+
+    baseObjects.back().clientLocals.push_back(clientLocal);
+}
+
 void ObjectList::addClientScriptLocal(const MWWorld::Ptr& ptr, int internalIndex, int value, mwmp::VARIABLE_TYPE variableType)
 {
     cell = ptr.getCell()->getCell()->getEsm3();
@@ -1589,8 +1604,7 @@ void ObjectList::addClientScriptLocal(const MWWorld::Ptr& ptr, int internalIndex
     clientLocal.internalIndex = internalIndex;
     clientLocal.variableType = variableType;
     clientLocal.intValue = value;
-    baseObject.clientLocals.push_back(clientLocal);
-    addBaseObject(baseObject);
+    addClientLocal(baseObject, clientLocal);
 }
 
 void ObjectList::addClientScriptLocal(const MWWorld::Ptr& ptr, int internalIndex, float value)
@@ -1602,8 +1616,7 @@ void ObjectList::addClientScriptLocal(const MWWorld::Ptr& ptr, int internalIndex
     clientLocal.internalIndex = internalIndex;
     clientLocal.variableType = mwmp::VARIABLE_TYPE::FLOAT;
     clientLocal.floatValue = value;
-    baseObject.clientLocals.push_back(clientLocal);
-    addBaseObject(baseObject);
+    addClientLocal(baseObject, clientLocal);
 }
 
 void ObjectList::addScriptMemberShort(std::string refId, int index, int shortVal)

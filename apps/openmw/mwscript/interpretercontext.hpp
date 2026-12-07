@@ -11,6 +11,8 @@
 
 #include "../mwworld/ptr.hpp"
 
+#include "../mwmp/ScriptLocalSync.hpp" // tes3mp addition (coop 0.52)
+
 namespace MWScript
 {
     class Locals;
@@ -56,6 +58,8 @@ namespace MWScript
                 to avoid massive packet spam
             */
             bool sendPackets = false;
+            mwmp::ScriptLocalSync mLocalSync; // tes3mp addition (coop 0.52)
+            void sendLocalChanges(); // tes3mp addition (coop 0.52)
             /* End of tes3mp addition */
                 /*
                 Start of tes3mp addition

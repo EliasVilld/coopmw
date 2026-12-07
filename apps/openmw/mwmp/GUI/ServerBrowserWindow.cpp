@@ -2145,7 +2145,7 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
     updateStatus();
     gui::PromptDialog::Options options;
     options.title = connectionErrorCode(reason) + " : " + tr("ErrorSignInRefused");
-    options.message = readableError(reason);
+    options.message = readableError(shownError(reason));
     mConnectErrorCode = connectionErrorCode(reason);
     mConnectDialog->open(options, nullptr,
         [this, addr, reason, name, choice]()

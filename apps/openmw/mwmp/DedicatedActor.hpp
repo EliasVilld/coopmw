@@ -37,7 +37,8 @@ namespace mwmp
         struct AttackHoldStats { int windUps = 0; int late = 0; int dropped = 0; float maxDelay = 0.f; };
         static AttackHoldStats attackHoldStats;
 
-        bool hasItem(std::string itemId, int charge);
+        // The item with this charge, otherwise the same item with another one (the copy wears its items on its own)
+        MWWorld::Ptr findItem(const std::string& itemId, int charge);
         void equipItem(std::string itemId, int charge, bool noSound = false);
 
         void addSpellsActive();

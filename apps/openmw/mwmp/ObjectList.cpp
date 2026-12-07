@@ -313,55 +313,67 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
 
                 else if (action == BaseObjectList::REMOVE && containerItem.actionCount > 0)
                 {
-                    // We have to find the right item ourselves because ContainerStore has no method
-                    // accounting for charge
+                    // Each client wears and recharges the items of a container on its own: take the item with the same
+                    // charges first, then the same item whatever its charges, or it would never leave this container
+                    std::vector<MWWorld::Ptr> matches;
+                    size_t exactMatches = 0;
                     for (const auto itemPtr : containerStore)
                     {
-                        if (Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), containerItem.refId))
+                        const MWWorld::CellRef& itemRef = itemPtr.getCellRef();
+                        if (!Misc::StringUtils::ciEqual(netId(itemRef.getRefId()), containerItem.refId)
+                            || !Misc::StringUtils::ciEqual(netId(itemRef.getSoul()), containerItem.soul))
+                            continue;
+
+                        if (itemRef.getCharge() == containerItem.charge
+                            && itemRef.getEnchantmentCharge() == containerItem.enchantmentCharge)
+                            matches.insert(matches.begin() + exactMatches++, itemPtr);
+                        else
+                            matches.push_back(itemPtr);
+                    }
+
+                    int remaining = containerItem.actionCount;
+                    for (MWWorld::Ptr itemPtr : matches)
+                    {
+                        const int removedCount = std::min(remaining, itemPtr.getCellRef().getCount());
+                        if (removedCount <= 0)
+                            continue;
+                        remaining -= removedCount;
+
+                        // Store the sound of the first item in a TAKE_ALL
+                        if (isLocalTakeAll && takeAllSound.empty())
+                            takeAllSound = itemPtr.getClass().getUpSoundId(itemPtr); // ESM::RefId
+
+                        // Is this an actor's container? If so, unequip this item if it was equipped
+                        if (hasActorEquipment)
                         {
-                            if (itemPtr.getCellRef().getCharge() == containerItem.charge &&
-                                itemPtr.getCellRef().getEnchantmentCharge() == containerItem.enchantmentCharge &&
-                                Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getSoul()), containerItem.soul))
+                            MWWorld::InventoryStore& invStore = ptrFound.getClass().getInventoryStore(ptrFound);
+
+                            if (invStore.isEquipped(itemPtr))
+                                // Once unequipped, the item may have joined another stack
+                                itemPtr = *invStore.unequipItemQuantity(itemPtr, removedCount);
+                        }
+
+                        bool isDragResolved = false;
+
+                        if (isLocalDrag && isCurrentContainer)
+                        {
+                            MWGui::ContainerWindow* containerWindow = MWBase::Environment::get().getWindowManager()->getContainerWindow();
+
+                            if (!containerWindow->isOnDragAndDrop())
                             {
-                                // Store the sound of the first item in a TAKE_ALL
-                                if (isLocalTakeAll && takeAllSound.empty())
-                                    takeAllSound = itemPtr.getClass().getUpSoundId(itemPtr); // ESM::RefId
+                                isDragResolved = containerWindow->dragItemByPtr(itemPtr, removedCount);
+                            }
+                        }
 
-                                // Is this an actor's container? If so, unequip this item if it was equipped
-                                if (hasActorEquipment)
-                                {
-                                    MWWorld::InventoryStore& invStore = ptrFound.getClass().getInventoryStore(ptrFound);
+                        if (!isLocalDrag || !isDragResolved)
+                        {
+                            containerStore.remove(itemPtr, removedCount);
 
-                                    if (invStore.isEquipped(itemPtr))
-                                        // The count to remove is actionCount (count is 0 in a removal), at most the
-                                        // equipped count: OpenMW refuses to unequip nothing or more than equipped
-                                        invStore.unequipItemQuantity(itemPtr,
-                                            std::min(containerItem.actionCount, itemPtr.getCellRef().getCount()));
-                                }
-
-                                bool isDragResolved = false;
-
-                                if (isLocalDrag && isCurrentContainer)
-                                {
-                                    MWGui::ContainerWindow* containerWindow = MWBase::Environment::get().getWindowManager()->getContainerWindow();
-
-                                    if (!containerWindow->isOnDragAndDrop())
-                                    {
-                                        isDragResolved = containerWindow->dragItemByPtr(itemPtr, containerItem.actionCount);
-                                    }
-                                }
-
-                                if (!isLocalDrag || !isDragResolved)
-                                {
-                                    containerStore.remove(itemPtr, containerItem.actionCount);
-
-                                    if (isLocalDrag || isLocalTakeAll)
-                                    {
-                                        MWWorld::Ptr ptrPlayer = MWBase::Environment::get().getWorld()->getPlayerPtr();
-                                        MWWorld::ContainerStore &playerStore = ptrPlayer.getClass().getContainerStore(ptrPlayer);
-                                        playerStore.add(itemPtr, containerItem.actionCount);
-                                    }
-                                }
+                            if (isLocalDrag || isLocalTakeAll)
+                            {
+                                MWWorld::Ptr ptrPlayer = MWBase::Environment::get().getWorld()->getPlayerPtr();
+                                MWWorld::ContainerStore &playerStore = ptrPlayer.getClass().getContainerStore(ptrPlayer);
+                                playerStore.add(itemPtr, removedCount);
                             }
                         }
                     }

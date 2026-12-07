@@ -292,7 +292,7 @@ void DedicatedActor::setEquipment()
             continue;
         }
 
-        if (!hasItem(packetRefId, packetCharge))
+        if (findItem(packetRefId, packetCharge).isEmpty())
         {
             ptr.getClass().getContainerStore(ptr).add(ESM::RefId::stringRefId(packetRefId), count);
         }
@@ -469,28 +469,32 @@ void DedicatedActor::playSound()
     }
 }
 
-bool DedicatedActor::hasItem(std::string itemId, int charge)
+MWWorld::Ptr DedicatedActor::findItem(const std::string& itemId, int charge)
 {
+    MWWorld::Ptr found;
+
     for (const auto &itemPtr : ptr.getClass().getInventoryStore(ptr))
     {
-        if (::Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
-            return true;
+        if (!::Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), itemId))
+            continue;
+
+        if (itemPtr.getCellRef().getCharge() == charge)
+            return itemPtr;
+        if (found.isEmpty())
+            found = itemPtr;
     }
 
-    return false;
+    return found;
 }
 
 void DedicatedActor::equipItem(std::string itemId, int charge, bool noSound)
 {
-    for (const auto &itemPtr : ptr.getClass().getInventoryStore(ptr))
-    {
-        if (::Misc::StringUtils::ciEqual(netId(itemPtr.getCellRef().getRefId()), itemId) && itemPtr.getCellRef().getCharge() == charge)
-        {
-            std::shared_ptr<MWWorld::Action> action = itemPtr.getClass().use(itemPtr);
-            action->execute(ptr, noSound);
-            break;
-        }
-    }
+    const MWWorld::Ptr itemPtr = findItem(itemId, charge);
+    if (itemPtr.isEmpty())
+        return;
+
+    std::shared_ptr<MWWorld::Action> action = itemPtr.getClass().use(itemPtr);
+    action->execute(ptr, noSound);
 }
 
 void DedicatedActor::addSpellsActive()

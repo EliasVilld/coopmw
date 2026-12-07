@@ -18,15 +18,35 @@ You need your own copy of Morrowind to play.
 What works today
 ----------------
 
-* **Co-op.** Movement, combat, spells, animations, deaths, containers, doors, locks, the journal, factions, bounties, the
-  weather and the time of day are shared between players. There are still bugs: some quests can get stuck, for one.
+* **Co-op.** Movement, combat, spells, animations, deaths, containers, doors, locks, the weather and the time of day are
+  shared between players. There are still bugs, see [What doesn't work yet](#what-doesnt-work-yet).
+* **One story for the group.** By default, the journal, dialogue topics, faction ranks and reputation are common to
+  everyone, including players who are away or join later. Each player keeps their own inventory, skills, bounty and
+  relations with NPCs. The host can choose what is shared.
 * **A current engine.** CoopMW runs on OpenMW 0.52, with its rendering, Lua scripting and bug fixes.
 * **OpenMW Lua mods in multiplayer.** Many of those we tried work online as they are: most of what they change in the world
-  is sent to the other players, and their saved state is kept by the server. See
+  is sent to the other players, and their saved state survives a reconnection. Many TES3MP server scripts still work too. See
   [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
 * **Made for friends.** The server does little against cheating: play with people you trust.
 * **A friendlier way in.** Server browser with favourites, details and a direct connect tab, your characters listed per
   server, a remembered password if you want one, and menus in English and French.
+
+What doesn't work yet
+---------------------
+
+* **Some quests can get stuck**, and an admin has to step in:
+  * a wait started in a dialogue, such as the building of a stronghold, is lost if the player who started it disconnects;
+  * some quest objects, such as the Skaal stones, forget what was done to them when a player reconnects;
+  * a few quest stages that have no journal text don't reach the other players, and are lost on reconnection;
+  * an item a quest puts in a container or on an NPC can be missing if you already visited that place, until you reconnect;
+  * a quest can fail to move an NPC who is in a place nobody has visited yet.
+
+  We are working on these.
+* **Followers.** An NPC who follows you may freeze after a door, or stop following when you reconnect.
+* **Other players' gear.** When you join, you may not see all the equipment of a player who wears an item enchanted in game.
+* **Resting doesn't skip time.** The clock is shared, so waiting and sleeping heal you but don't move it forward.
+* **One language per server.** Your Morrowind has to be in the same language as the server's; you are told if it isn't.
+* **Single-player.** Starting a new single-player game with this client crashes. Use OpenMW for that.
 
 Where it's going
 ----------------
@@ -34,8 +54,11 @@ Where it's going
 Not there yet:
 
 * **A first beta**, with player builds for Windows and Linux. It comes before everything else below.
-* **Single-player with the same client.** It isn't available for now: starting a new single-player game crashes.
-* **A mod list per server**, switched on when you join, instead of a refusal when your mods differ.
+* **A tool for hosts**, to run and set up a server without editing its files.
+* **A mod list per server**, right after the beta: switched on when you join, with your other mods switched off for that
+  server, instead of a refusal when your mods differ.
+* **Single-player with the same client.**
+* **Players in different languages** on the same server.
 * **Following OpenMW**, with fewer and smaller changes in its code.
 
 How it works, in short
@@ -71,21 +94,27 @@ Playing with mods
 
 * Content files (`.esm`, `.esp`, `.omwaddon`) have to be the same, in the same order, on the server and on every client.
   The server checks this when you connect and tells you what's missing.
-* Lua-only mods (`.omwscripts`) can run on a single client if the server allows it.
+* Lua-only mods (`.omwscripts`) can run on a single client, unless the server refuses it. Mods that change the game itself
+  are best installed by everyone.
+* Textures, models and sounds are up to you: they aren't checked.
+* Nothing is downloaded for you: each player installs the mods.
 * Everyone (server and clients) needs the same release of this project.
 
-Tested so far:
+Tried online so far:
 
 | Mod | Works? |
 |---|---|
-| Questman, Skyrim Style Quest Notifications, Pursuit, Daisy's Lua Multimark (legacy), Max Yari's Script Services, Morrowind Optimization Patch, Tamriel Rebuilt + Tamriel Data, Unofficial Morrowind Official Plugins Patched | Yes |
+| Questman, Skyrim Style Quest Notifications, Pursuit, Daisy's Lua Multimark (legacy), Max Yari's Script Services, Morrowind Optimization Patch, Unofficial Morrowind Official Plugins Patched | Yes |
+| Tamriel Rebuilt + Tamriel Data | Yes for the land and its towns; quests not tried yet |
 | NCGDMW Lua Edition | Yes (skill decay also counts the time you're away) |
 | Signpost Fast Travel | Yes (travelling doesn't skip time online) |
 | Go Home!, Sun's Dusk, Mercy: Combat AI Overhaul | Mostly |
 | Corporeal Carryable Containers | Not yet (objects created at run time aren't shared yet) |
 | Dynamic Timescale, Pause Control | No, by design (they do nothing online, nothing breaks) |
 
-Details and what's left to do: [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
+TES3MP server scripts are for the host only: most of those we tried work, at least in part.
+
+Details, server scripts and what's left to do: [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
 
 Controls
 --------

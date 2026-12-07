@@ -16,6 +16,8 @@
 
 #include "interpretercontext.hpp"
 
+#include "../mwmp/GlobalScriptSync.hpp" // tes3mp addition (coop 0.52)
+
 namespace
 {
     struct ScriptCreatingVisitor
@@ -175,7 +177,8 @@ namespace MWScript
     {
         for (const auto& script : mScripts)
         {
-            if (script.second->mRunning)
+            // tes3mp change (coop 0.52): a script that another client runs is not executed
+            if (script.second->mRunning && mwmp::GlobalScriptSync::runsHere(script.first))
             {
                 MWScript::InterpreterContext context(script.second);
 

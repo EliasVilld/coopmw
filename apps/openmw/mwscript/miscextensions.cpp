@@ -17,6 +17,7 @@
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/ScriptOrigin.hpp"
+#include "../mwmp/GlobalScriptSync.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include <components/compiler/locals.hpp>
 #include <components/compiler/opcodes.hpp>
@@ -206,6 +207,7 @@ namespace MWScript
                     return;
                 }
 
+                mwmp::GlobalScriptSync::onStart(name, runtime.getContext()); // tes3mp addition (coop 0.52)
                 MWBase::Environment::get().getScriptManager()->getGlobalScripts().addScript(name, target);
             }
         };

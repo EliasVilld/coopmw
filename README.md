@@ -15,30 +15,41 @@ You need your own copy of Morrowind to play.
 > **Status: work in progress.** No beta yet. It runs, people can play together, but expect rough edges and things
 > that change between builds.
 
-What you get
-------------
+What works today
+----------------
 
-* **Co-op that holds up in the details.** What one player does in the world should look the same for everyone:
-  movement, combat, spells, animations, deaths, containers, doors, locks, the journal, factions, bounties, the weather
-  and the time of day.
-* **A current engine.** Everything OpenMW 0.52 brings (rendering, Lua scripting, bug fixes) is there, and we plan to
-  keep following OpenMW releases.
-* **OpenMW Lua mods in multiplayer.** Most Lua mods work online as they are: what they change in the world is sent to
-  the other players, and their saved state is kept by the server. See [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
-* **Single-player still works.** Same client, same menu: start a normal game with your usual mods, or join a server.
+* **Co-op.** Movement, combat, spells, animations, deaths, containers, doors, locks, the journal, factions, bounties, the
+  weather and the time of day are shared between players. There are still bugs: some quests can get stuck, for one.
+* **A current engine.** CoopMW runs on OpenMW 0.52, with its rendering, Lua scripting and bug fixes.
+* **OpenMW Lua mods in multiplayer.** Many of those we tried work online as they are: most of what they change in the world
+  is sent to the other players, and their saved state is kept by the server. See
+  [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
+* **Made for friends.** The server does little against cheating: play with people you trust.
 * **A friendlier way in.** Server browser with favourites, details and a direct connect tab, your characters listed per
   server, a remembered password if you want one, and menus in English and French.
+
+Where it's going
+----------------
+
+Not there yet:
+
+* **A first beta**, with player builds for Windows and Linux. It comes before everything else below.
+* **Single-player with the same client.** It isn't available for now: starting a new single-player game crashes.
+* **A mod list per server**, switched on when you join, instead of a refusal when your mods differ.
+* **Following OpenMW**, with fewer and smaller changes in its code.
 
 How it works, in short
 ----------------------
 
-* **The server has the last word.** Like in TES3MP 0.8.1, a client asks, the server checks and tells everyone. For each
-  cell, one player's client runs the NPCs and world scripts and shares the result with the others.
-* **OpenMW stays OpenMW.** The changes inside OpenMW's own code are one-line hooks, each marked
-  `tes3mp addition` or `tes3mp change`. The multiplayer code lives in `apps/openmw/mwmp/` (client) and
-  `apps/openmw-mp/` (server). That keeps OpenMW updates easy to bring in.
-* **Single-player is the reference.** A game rule online should behave like in single-player OpenMW 0.52, except where
-  several players make that impossible: there is one shared clock and no pause.
+* **The clients play, the server shares and remembers.** Like in TES3MP 0.8.1, one player's client runs the NPCs and world
+  scripts of each cell, and each player's client runs their own character. The server passes it all on, saves the world
+  and runs its scripts, which can refuse some actions.
+* **As little as possible inside OpenMW.** The multiplayer code lives in `apps/openmw/mwmp/` (client) and
+  `apps/openmw-mp/` (server). A lot of it was moved out of OpenMW's own files; what remains there is marked
+  `tes3mp addition` or `tes3mp change`. New changes are one-line hooks where possible, but larger blocks inherited from
+  TES3MP are still there.
+* **Single-player OpenMW is the reference.** We want a game rule to behave online as it does in single-player OpenMW 0.52,
+  except where several players make that impossible: there is one shared clock and no pause.
 * **Server scripts.** The Lua API of the TES3MP 0.8.1 server (CoreScripts) is kept and extended, so existing server
   scripts are still the starting point. Our own server scripts are in `files/tes3mp/coop-server-scripts/`.
 * **Our own protocol.** We don't aim for compatibility with 0.8.1 servers or clients anymore. Client and server from this
@@ -50,9 +61,8 @@ Getting started
 
 Player builds and install instructions will come with the first beta. The plan:
 
-* install next to your OpenMW, or on top of an OpenMW setup of the same version;
-* settings and saves in their own folder (`My Games/TES3MP-0.52`, its name since the first test builds), never in OpenMW's;
-* reuse your OpenMW content list and saves for single-player.
+* install next to your OpenMW, without touching it;
+* settings and saves in their own folder (`My Games/TES3MP-0.52`, its name since the first test builds), never in OpenMW's.
 
 Want to build it yourself? See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md).
 

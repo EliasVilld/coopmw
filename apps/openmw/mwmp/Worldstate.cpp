@@ -25,6 +25,7 @@
 #include "DedicatedPlayer.hpp"
 #include "RecordStore.hpp"
 #include "CellController.hpp"
+#include "WorldSync.hpp"
 
 using namespace mwmp;
 
@@ -468,6 +469,8 @@ void Worldstate::setWeather()
 {
     MWBase::World *world = MWBase::Environment::get().getWorld();
 
+    WorldSync::rememberWeather(weather);
+
     // There's a chance we've been sent the weather for a region right after a teleportation
     // that hasn't been registered in the WeatherManager yet, meaning the WeatherManager
     // doesn't have the correct new region set for us, so make sure we update it
@@ -651,6 +654,7 @@ void Worldstate::sendWeather(std::string region, int currentWeather, int nextWea
     weather.nextWeather = nextWeather;
     weather.queuedWeather = queuedWeather;
     weather.transitionFactor = transitionFactor;
+    WorldSync::rememberWeather(weather);
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_PLAYER_WEATHER with region: %s, currentWeather: %i, "
         "nextWeather: %i, queuedWeather, %i, transitionFactor: %f",

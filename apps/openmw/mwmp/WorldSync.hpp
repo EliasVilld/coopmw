@@ -14,8 +14,15 @@ namespace MWPhysics
     class PhysicsSystem;
 }
 
+namespace MWWorld
+{
+    class WeatherManager;
+}
+
 namespace mwmp
 {
+    struct Weather;
+
     // World objects: overrides sent by the server (collision, door destinations) and objects moved by scripts
     namespace WorldSync
     {
@@ -34,6 +41,14 @@ namespace mwmp
         // network, and the final state always arrives). updateScriptedTransforms is called every frame
         void queueScriptedTransform(const MWWorld::Ptr& ptr, bool moved, bool rotated);
         void updateScriptedTransforms(float dt);
+
+        // Latest weather received or sent for a region (ID_WORLD_WEATHER), whatever the region of the local player
+        void rememberWeather(const Weather& weather);
+
+        // Indoors the game keeps the weather of the last region visited, and shows it by the windows: after a
+        // teleportation, players in the same room saw different ones. While connected, a player entering an interior
+        // gets the weather of the region its nearest exit leads to. Called before every update of the weather
+        void followInteriorWeather(MWWorld::WeatherManager& weatherManager);
 
         // Nothing of the previous server kept after the return to the server browser (pending scripted
         // transforms would be sent for the object with the same RefNum in the next world)

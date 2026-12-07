@@ -29,6 +29,7 @@
 #include "../mwmp/ClientExtension.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/CastSync.hpp"
+#include "../mwmp/WorldSync.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 
 #include <components/debug/debuglog.hpp>
@@ -3703,6 +3704,7 @@ namespace MWWorld
             mWeatherManager->playerTeleported(playerRegion, isExterior);
         }
 
+        mwmp::WorldSync::followInteriorWeather(*mWeatherManager); // tes3mp addition (coop 0.52)
         const TimeStamp time = getTimeStamp();
         mWeatherManager->update(duration, paused, time, isExterior);
     }

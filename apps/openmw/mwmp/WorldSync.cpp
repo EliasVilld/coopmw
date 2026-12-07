@@ -9,9 +9,11 @@
 #include <components/esm3/loadmisc.hpp>
 #include <components/esm3/loadrepa.hpp>
 #include <components/esm3/loadweap.hpp>
+#include <components/esm/util.hpp>
 #include <components/misc/resourcehelpers.hpp>
 #include <components/misc/strings/algorithm.hpp>
 #include <components/misc/strings/lower.hpp>
+#include <components/openmw-mp/Base/BaseWorldstate.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 #include <components/vfs/pathutil.hpp>
@@ -23,6 +25,7 @@
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
+#include "../mwworld/weather.hpp"
 #include "../mwworld/worldmodel.hpp"
 
 #include "Main.hpp"
@@ -159,7 +162,65 @@ void mwmp::WorldSync::updateScriptedTransforms(float dt)
     }
 }
 
+namespace
+{
+    std::map<std::string, Weather> sRegionWeather; // by region, in lower case
+    ESM::RefId sFollowedCell;
+
+    // Region of the exterior cell that the nearest exit of an interior leads to, empty if it has none
+    ESM::RefId getExitRegion(MWWorld::CellStore* cell)
+    {
+        osg::Vec3f exit;
+        if (!MWBase::Environment::get().getWorld()->findInteriorPositionInWorldSpace(cell, exit))
+            return ESM::RefId();
+        return MWBase::Environment::get()
+            .getWorldModel()
+            ->getExterior(ESM::positionToExteriorCellLocation(exit.x(), exit.y()), false)
+            .getCell()
+            ->getRegion();
+    }
+}
+
+void mwmp::WorldSync::rememberWeather(const Weather& weather)
+{
+    sRegionWeather[Misc::StringUtils::lowerCase(weather.region)] = weather;
+}
+
+void mwmp::WorldSync::followInteriorWeather(MWWorld::WeatherManager& weatherManager)
+{
+    const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+    if (!Main::isConnected() || !player.isInCell())
+        return;
+
+    MWWorld::CellStore* cell = player.getCell();
+    if (cell->getCell()->getId() == sFollowedCell)
+        return;
+    sFollowedCell = cell->getCell()->getId();
+
+    // Outdoors, or a cell open to the sky or with its own region: the game's rules
+    if (cell->isExterior() || cell->isQuasiExterior() || !cell->getCell()->getRegion().empty())
+        return;
+
+    const ESM::RefId region = getExitRegion(cell);
+    if (!region.is<ESM::StringRefId>() || region == weatherManager.getCurrentRegion())
+        return;
+
+    weatherManager.playerTeleported(region, false);
+
+    const std::string& name = region.getRefIdString();
+    const auto known = sRegionWeather.find(Misc::StringUtils::lowerCase(name));
+    if (known != sRegionWeather.end())
+    {
+        const Weather& weather = known->second;
+        weatherManager.setRegionWeather(name, weather.currentWeather, weather.nextWeather, weather.queuedWeather,
+            weather.transitionFactor, true);
+    }
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Weather of region %s followed indoors", name.c_str());
+}
+
 void mwmp::WorldSync::reset()
 {
     sPendingTransforms.clear();
+    sRegionWeather.clear();
+    sFollowedCell = ESM::RefId();
 }

@@ -346,6 +346,8 @@ namespace MWWorld
         float getWindSpeed() const;
         NightDayMode getNightDayMode() const;
 
+        const ESM::RefId& getCurrentRegion() const { return mCurrentRegion; } // tes3mp addition (coop 0.52)
+
         /// Are we in an ash or blight storm?
         bool isInStorm() const;
 

@@ -23,7 +23,9 @@ namespace mwmp::control
 
         std::uint16_t getPort() const;
         void poll();
-        // Tells the signed in clients that the server has saved everything
+        // From now on, requests are refused: the handler is no longer called
+        void close();
+        // Closes, and tells the signed in clients that the server has saved everything
         void announceStopped();
 
     private:

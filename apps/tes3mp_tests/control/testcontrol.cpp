@@ -239,6 +239,30 @@ namespace
         EXPECT_EQ(receive(stranger), "<closed>");
     }
 
+    TEST_F(ControlServerTest, refusesRequestsOnceClosed)
+    {
+        tcp::socket socket = signIn();
+        // Received, but not read yet when the server starts to stop
+        socket.write_some(asio::buffer(std::string("{\"id\": 1, \"cmd\": \"status\"}\n")));
+        std::this_thread::sleep_for(50ms);
+        mServer->close();
+        EXPECT_EQ(receive(socket), control::makeError(1, "the server is stopping"));
+        socket.write_some(asio::buffer(std::string("{\"id\": 2, \"cmd\": \"stop\"}\n")));
+        std::this_thread::sleep_for(50ms);
+        mServer->announceStopped();
+        mServer.reset();
+        EXPECT_TRUE(mCommands.empty());
+    }
+
+    TEST_F(ControlServerTest, handlesNoRequestWhenDestroyed)
+    {
+        tcp::socket socket = signIn();
+        socket.write_some(asio::buffer(std::string("{\"id\": 1, \"cmd\": \"status\"}\n")));
+        std::this_thread::sleep_for(50ms);
+        mServer.reset();
+        EXPECT_TRUE(mCommands.empty());
+    }
+
     TEST_F(ControlServerTest, portIsTaken)
     {
         EXPECT_ANY_THROW(control::ControlServer(mServer->getPort(), "other", {}, {}));

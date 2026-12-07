@@ -80,6 +80,9 @@ namespace mwmp::control
                 const auto request = parseRequest(line);
                 if (!request)
                     return write(makeError(0, "invalid request"), true);
+                // What the handler would use may already be destroyed
+                if (mServer.mClosed)
+                    return write(makeError(request->id, "the server is stopping"), true);
                 std::string answer;
                 try
                 {
@@ -179,6 +182,7 @@ namespace mwmp::control
         std::string mToken;
         Handler mHandler;
         Logger mLogger;
+        bool mClosed = false;
         int mFailures = 0;
         Clock::time_point mPausedUntil{};
     };
@@ -190,6 +194,7 @@ namespace mwmp::control
 
     ControlServer::~ControlServer()
     {
+        close();
         for (const auto& session : std::vector(mImpl->mSessions))
             session->close();
         // The sessions kept by their pending operations refer to the server
@@ -211,8 +216,14 @@ namespace mwmp::control
         }
     }
 
+    void ControlServer::close()
+    {
+        mImpl->mClosed = true;
+    }
+
     void ControlServer::announceStopped()
     {
+        close();
         poll(); // the answer to the request that stops the server, if it isn't entirely sent
         for (const auto& session : mImpl->mSessions)
         {

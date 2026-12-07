@@ -208,6 +208,23 @@ namespace mwmp::gui
             if (sClick)
                 sClick(sender);
         }
+
+        // The button of an entry, created in the menu's box the first time
+        Tes3mpGlowButton& buttonOf(MyGUI::Widget* box, const std::string& id)
+        {
+            Tes3mpGlowButton*& button = sButtons[id];
+            if (button == nullptr)
+            {
+                // its look (colours, glow, size) is in its skin
+                button = box->createWidget<Tes3mpGlowButton>("Tes3mp_MenuButton", MyGUI::IntCoord(), MyGUI::Align::Default);
+                button->setUserString(OURS, "1");
+                button->setUserData(std::string(id)); // read by the menu's handler, as its images
+                button->eventMouseButtonClick += MyGUI::newDelegate(&onTextButtonClick);
+                if (button->getCaptionFont() == "Default") // a skin naming another font keeps it, scaled
+                    button->setUserString(SHARP, "1");
+            }
+            return *button;
+        }
     }
 
     void MainMenuButtons::replaceImages(MyGUI::Widget* box, std::vector<std::string> ids,
@@ -225,23 +242,18 @@ namespace mwmp::gui
             child->setVisible(false); // the game's images, and our buttons shown again below
         }
 
+        // the arrows and Tab follow the order of creation: all created at once, in an order every menu keeps
+        for (const char* id : { "return", "continue", "newgame", "savegame", "loadgame", "multiplayer", "options",
+                 "backtomenu", "credits", "exitgame" })
+            buttonOf(box, id).setVisible(false);
+
         int width = 0;
         int fontHeight = 0;
         int lineHeight = 0;
         std::vector<Tes3mpGlowButton*> shown;
         for (const std::string& id : ids)
         {
-            Tes3mpGlowButton*& button = sButtons[id];
-            if (button == nullptr)
-            {
-                // its look (colours, glow, size) is in its skin
-                button = box->createWidget<Tes3mpGlowButton>("Tes3mp_MenuButton", MyGUI::IntCoord(), MyGUI::Align::Default);
-                button->setUserString(OURS, "1");
-                button->setUserData(std::string(id)); // read by the menu's handler, as its images
-                button->eventMouseButtonClick += MyGUI::newDelegate(&onTextButtonClick);
-                if (button->getCaptionFont() == "Default") // a skin naming another font keeps it, scaled
-                    button->setUserString(SHARP, "1");
-            }
+            Tes3mpGlowButton* button = &buttonOf(box, id);
             // the interface's font (font size setting) scaled up, about as large as the game's images
             fontHeight = static_cast<int>(defaultFontHeight() * button->getFontScale());
             lineHeight = static_cast<int>(fontHeight * button->getLineSpacing());

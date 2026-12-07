@@ -594,7 +594,7 @@ void Launcher::MainDialog::play()
 
     // Launch the game detached
 
-    if (mGameInvoker->startProcess(QLatin1String("tes3mp-browser"), true))
+    if (mGameInvoker->startProcess(QLatin1String("tes3mp"), true)) // tes3mp change (coop 0.52): our client
         return qApp->quit();
 }
 

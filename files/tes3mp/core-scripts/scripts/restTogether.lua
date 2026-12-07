@@ -16,7 +16,8 @@ local PASS_WAIT = 1000     -- milliseconds left to the clients to show the hours
 local NOTICE_INTERVAL = 10 -- seconds between two messages about the same player
 
 local inGame = {}    -- pids whose character is in the game
-local ready = {}     -- pid -> hours
+local chosen = {}    -- pid -> hours of the rest window this player has open
+local ready = {}     -- pid -> true, once they have chosen to rest these hours
 local current = nil  -- the rest under way: hours, resters (pid -> true), rolls (pid -> hour), isPassing
 local lastNotice = {}
 local lastStatus = nil
@@ -38,13 +39,13 @@ local function startTimer(id, callback, delay)
     return id
 end
 
+-- How many players are ready, and the fewest hours chosen, by them or by those who aren't yet
 local function getReady()
-    local count, hours = 0, nil
-    for _, chosen in pairs(ready) do
-        count = count + 1
-        if hours == nil or chosen < hours then hours = chosen end
+    local hours = nil
+    for _, value in pairs(chosen) do
+        if hours == nil or value < hours then hours = value end
     end
-    return count, hours
+    return tableHelper.getCount(ready), hours
 end
 
 local function begin()
@@ -52,7 +53,7 @@ local function begin()
 
     current = { hours = hours, resters = {}, rolls = {}, isPassing = false }
     for pid in pairs(ready) do current.resters[pid] = true end
-    ready = {}
+    ready, chosen = {}, {}
     for pid in pairs(current.resters) do send(pid, "start " .. hours) end
     rollTimer = startTimer(rollTimer, "OnRestTogetherRollTimeout", ROLL_WAIT)
 end
@@ -127,7 +128,7 @@ local function goIfAllRolled()
 end
 
 local function withdraw(pid)
-    ready[pid] = nil
+    ready[pid], chosen[pid] = nil, nil
 
     if current ~= nil and not current.isPassing and current.resters[pid] then
         current.resters[pid] = nil
@@ -149,11 +150,12 @@ function OnRestTogetherPassed()
     update()
 end
 
-local function setReady(pid, hours)
+local function setHours(pid, hours, isReady)
     if hours == nil or hours < 1 or hours > MAX_HOURS or hours ~= math.floor(hours) then return end
 
-    local isNew = ready[pid] == nil
-    ready[pid] = hours
+    local isNew = isReady and ready[pid] == nil
+    chosen[pid] = hours
+    if isReady then ready[pid] = true end
     update()
 
     if not isNew or current ~= nil then return end -- other hours, or it begins, or the others are resting
@@ -184,8 +186,8 @@ local function onMessage(pid, payload)
         update()
     elseif not config.restTogether then
         return
-    elseif kind == "ready" then
-        setReady(pid, tonumber(argument))
+    elseif kind == "choose" or kind == "ready" then
+        setHours(pid, tonumber(argument), kind == "ready")
     elseif kind == "roll" and current ~= nil and not current.isPassing and current.resters[pid] then
         current.rolls[pid] = tonumber(argument) or 0
         goIfAllRolled()
@@ -202,7 +204,7 @@ serverSettings.Register({ key = "restTogether", group = "players", type = "bool"
     set = function(value) config.restTogether = value end,
     apply = function(value)
         if not value then
-            ready = {}
+            ready, chosen = {}, {}
             if current ~= nil and not current.isPassing then current = nil end
         end
         for pid in pairs(inGame) do sendState(pid) end

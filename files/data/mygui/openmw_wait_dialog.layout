@@ -29,7 +29,12 @@
             <Widget type="ImageBox" skin="ImageBox" name="CoopMinimumMark" position="0 4 14 14">
                 <Property key="ImageTexture" value="textures\omw_menu_scroll_down.dds"/>
             </Widget>
-            <Widget type="TextBox" skin="SandText" name="CoopMinimumText" position="0 0 60 18"/>
+        </Widget>
+
+        <!-- beside the mark: placed by the code, not by the box -->
+        <Widget type="TextBox" skin="SandText" name="CoopMinimumText" position="0 0 60 18">
+            <Property key="Visible" value="false"/>
+            <UserString key="Hidden" value="true"/>
         </Widget>
 
         <Widget type="ScrollBar" skin="MW_HScroll" name="HourSlider" position="0 0 0 18">

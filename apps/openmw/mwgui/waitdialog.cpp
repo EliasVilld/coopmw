@@ -184,6 +184,7 @@ namespace MWGui
 
         onHourSliderChangedPosition(mHourSlider, 0);
         mHourSlider->setScrollPosition(0);
+        mwmp::RestSync::onOpen(*this); // tes3mp addition (coop 0.52)
 
         const MWWorld::DateTimeManager& timeManager = *MWBase::Environment::get().getWorld()->getTimeManager();
         std::string_view month = timeManager.getMonthName();

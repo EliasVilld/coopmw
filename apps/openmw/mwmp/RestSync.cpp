@@ -52,7 +52,8 @@ namespace
     bool sWoken = false;
 
     bool sStartingWindow = false; // the window is being started for the group
-    int sSliderHours = 0; // those of the slider when the rest was chosen
+    bool sChoosing = false; // the server knows the hours of this player's window
+    int sSliderHours = 0; // those of the slider when they were last sent
 
     const MyGUI::Colour sAllReadyColour(0.4f, 0.85f, 0.4f);
 
@@ -153,10 +154,11 @@ bool mwmp::RestSync::hold(MWGui::WaitDialog& dialog, int& hours)
 
     if (sState == State::Ready)
     {
-        if (sElapsed < sDoubleClick)
+        if (sElapsed < sDoubleClick || sReadyCount >= sPlayerCount) // all ready: it is about to begin
             return true;
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Resting alone");
         CoopChannel::send(sChannel, "cancel");
+        sChoosing = false;
         hours = sHours;
         enter(State::None);
         return false;
@@ -169,11 +171,8 @@ bool mwmp::RestSync::hold(MWGui::WaitDialog& dialog, int& hours)
     // A key of the gamepad that set the hours isn't released by the window, and would go on changing them
     MyGUI::InputManager::getInstance().injectKeyRelease(MyGUI::KeyCode::ArrowUp);
     MyGUI::InputManager::getInstance().injectKeyRelease(MyGUI::KeyCode::ArrowDown);
-    const int position = std::min(hours, static_cast<int>(dialog.mHourSlider->getScrollRange())) - 1;
-    dialog.mHourSlider->setScrollPosition(position);
-    dialog.onHourSliderChangedPosition(dialog.mHourSlider, position);
-    dialog.mHourText->setCaptionWithReplacing(std::to_string(hours) + " #{sRestMenu2}"); // until healed: maybe more
-    sSliderHours = dialog.mManualHours;
+    showHours(dialog, hours);
+    sChoosing = true;
     return true;
 }
 
@@ -181,6 +180,7 @@ void mwmp::RestSync::onStarted(int interruptAt)
 {
     if (!sStartingWindow)
         return;
+    sChoosing = false;
     enter(State::Starting);
     CoopChannel::send(sChannel, "roll " + std::to_string(interruptAt > 0 ? interruptAt : 0));
 }
@@ -216,10 +216,18 @@ bool mwmp::RestSync::isTogether()
 
 void mwmp::RestSync::onFrame(MWGui::WaitDialog& dialog, float dt)
 {
-    if (sState == State::Ready && !sEnabled)
-        enter(State::None);
+    if (!sEnabled)
+    {
+        sChoosing = false;
+        if (sState == State::Ready)
+            enter(State::None);
+    }
 
-    if (sState == State::None || sState == State::Ready)
+    // Not once a rest has begun, alone or not, nor closed the window in this very frame
+    const bool isOpen = dialog.mFadeTimeRemaining <= 0 && !dialog.mTimeAdvancer.isRunning()
+        && MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_Rest);
+
+    if (isOpen && (sState == State::None || sState == State::Ready))
         refresh(dialog);
 
     if (sState != State::Ready)
@@ -249,11 +257,42 @@ void mwmp::RestSync::onFrame(MWGui::WaitDialog& dialog, float dt)
         dialog.startWaiting(sStartHours);
         sStartingWindow = false;
     }
-    else if (dialog.mManualHours != sSliderHours) // the slider still changes the hours
+}
+
+void mwmp::RestSync::onOpen(MWGui::WaitDialog& dialog)
+{
+    if (sChoosing)
+        showHours(dialog, sHours);
+}
+
+// The slider and its text at these hours
+void mwmp::RestSync::showHours(MWGui::WaitDialog& dialog, int hours)
+{
+    const int position = std::min(hours, static_cast<int>(dialog.mHourSlider->getScrollRange())) - 1;
+    dialog.mHourSlider->setScrollPosition(position);
+    dialog.onHourSliderChangedPosition(dialog.mHourSlider, position);
+    dialog.mHourText->setCaptionWithReplacing(std::to_string(hours) + " #{sRestMenu2}"); // until healed: maybe more
+    sSliderHours = dialog.mManualHours;
+}
+
+// The hours of the slider count for everyone as soon as the window is open
+void mwmp::RestSync::sendSlider(MWGui::WaitDialog& dialog)
+{
+    if (!sChoosing)
     {
-        sHours = sSliderHours = dialog.mManualHours;
-        sendReady();
+        // Opened at the hours of the others, and not at one hour, which would become theirs
+        if (sCommonHours > 0)
+            showHours(dialog, sCommonHours);
+        sChoosing = true;
     }
+    else if (dialog.mManualHours == sSliderHours)
+        return;
+
+    sHours = sSliderHours = dialog.mManualHours;
+    if (sState == State::Ready)
+        sendReady();
+    else
+        CoopChannel::send(sChannel, "choose " + std::to_string(sHours));
 }
 
 // The window as single player has it, with the players who rest and short names for the buttons
@@ -288,7 +327,8 @@ void mwmp::RestSync::refresh(MWGui::WaitDialog& dialog)
         }
 
         const bool ready = sState == State::Ready;
-        const char* label = dialog.mSleeping ? (ready ? "RestAlone" : "RestSleep") : (ready ? "WaitAlone" : "RestWait");
+        const bool alone = ready && sReadyCount < sPlayerCount;
+        const char* label = dialog.mSleeping ? (alone ? "RestAlone" : "RestSleep") : (alone ? "WaitAlone" : "RestWait");
         if (setCaption(dialog.mWaitButton, gui::tr(label)))
             changed = true;
         if (ready && dialog.mUntilHealedButton->getVisible())
@@ -306,7 +346,8 @@ void mwmp::RestSync::refresh(MWGui::WaitDialog& dialog)
     }
 
     if (shown)
-        showMinimum(dialog);
+        sendSlider(dialog);
+    showMinimum(dialog);
 }
 
 // The mark above the slider, at the fewest hours chosen
@@ -318,7 +359,7 @@ void mwmp::RestSync::showMinimum(MWGui::WaitDialog& dialog)
     if (row == nullptr || mark == nullptr || text == nullptr)
         return;
 
-    const bool chosen = sCommonHours > 0;
+    const bool chosen = row->getVisible() && sCommonHours > 0;
     mark->setVisible(chosen);
     text->setVisible(chosen);
     if (!chosen)
@@ -337,22 +378,25 @@ void mwmp::RestSync::showMinimum(MWGui::WaitDialog& dialog)
     setCaption(text, gui::tr("RestMinimum", { { "hours", std::to_string(sCommonHours) } }));
     const int width = text->getTextSize().width;
     const int gap = 2;
+    const int lowered = 3; // level with the mark
     const bool fitsRight = x + mark->getWidth() / 2 + gap + width <= row->getWidth();
-    text->setCoord(fitsRight ? x + mark->getWidth() / 2 + gap : x - mark->getWidth() / 2 - gap - width, 0, width,
-        row->getHeight());
+    const int left = fitsRight ? x + mark->getWidth() / 2 + gap : x - mark->getWidth() / 2 - gap - width;
+    text->setCoord(row->getLeft() + left, row->getTop() + lowered, width, row->getHeight());
 }
 
 void mwmp::RestSync::update()
 {
-    if (sState == State::None || MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_Rest))
+    if ((sState == State::None && !sChoosing) || MWBase::Environment::get().getWindowManager()->containsMode(MWGui::GM_Rest))
         return;
     CoopChannel::send(sChannel, sState == State::Running ? "done" : "cancel");
+    sChoosing = false;
     enter(State::None);
 }
 
 void mwmp::RestSync::reset()
 {
     sEnabled = false;
+    sChoosing = false;
     sReadyCount = sPlayerCount = sCommonHours = 0;
     enter(State::None);
 }

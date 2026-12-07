@@ -14,8 +14,8 @@ namespace mwmp
     // chooses a rest is first held in the rest window, which says how many players are ready; from there they may
     // still rest alone, as without this setting: their rest has its effects but time does not pass.
     // Channel "coop.rest":
-    // - to the server: "ready <hours>"; "roll <hour>", once the rest begins: the hour at which a creature wakes this
-    //   player, or 0; "cancel"; "done", once the rest is over;
+    // - to the server: "choose <hours>", those of the slider of an open window; "ready <hours>"; "roll <hour>", once
+    //   the rest begins: the hour at which a creature wakes this player, or 0; "cancel"; "done", once the rest is over;
     // - from the server: "on", "off"; "status <ready> <players> <fewest hours, or 0>"; "start <hours>"; "go <hours> <woken>", the
     //   hours that pass, cut short by the first creature, and whether it comes to this player; "asked <ready> <players>
     //   <name>", another player waits for this one; "woken <name>", another player is attacked.
@@ -32,6 +32,8 @@ namespace mwmp
         static bool canRun(MWGui::WaitDialog& dialog, float dt);
         // Whether time passes
         static bool isTogether();
+        // The window is shown, with its slider at one hour, maybe after another one that covered it
+        static void onOpen(MWGui::WaitDialog& dialog);
         static void onFrame(MWGui::WaitDialog& dialog, float dt);
 
         // Each frame: tells the server once the window is closed
@@ -43,6 +45,8 @@ namespace mwmp
         static void onReceived(const std::string& sender, const std::string& payload);
         static void refresh(MWGui::WaitDialog& dialog);
         static void showMinimum(MWGui::WaitDialog& dialog);
+        static void showHours(MWGui::WaitDialog& dialog, int hours);
+        static void sendSlider(MWGui::WaitDialog& dialog);
 
         static const bool sRegistered;
     };

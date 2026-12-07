@@ -46,6 +46,7 @@
 #include "Networking.hpp"
 #include "GUI/Localization.hpp"
 #include "Main.hpp"
+#include "MasterQuery.hpp"
 #include "ServerPasswords.hpp"
 #include "GameSettingsSync.hpp"
 #include "GuiController.hpp"
@@ -99,96 +100,33 @@ static uint32_t luaFileChecksum(const std::filesystem::path &file, const Files::
     return crc.checksum();
 }
 
-std::string listDiscrepancies(PacketPreInit::PluginContainer checksums, PacketPreInit::PluginContainer checksumsResponse)
+// The refusal in English, for the logs and the error codes
+static std::string describeDataFilesRefusal(const DataFilesRefusal &refusal)
 {
-    std::ostringstream sstr;
-    sstr << "Your plugins or their load order don't match the server's. A full comparison is included in your debug window and latest log file. In short, the following discrepancies have been found:\n\n";
-
-    int discrepancyCount = 0;
-
-    for (size_t fileIndex = 0; fileIndex < checksums.size() || fileIndex < checksumsResponse.size(); fileIndex++)
+    if (refusal.isLanguage())
+        return std::string(Networking::GAME_LANGUAGE_REFUSAL) + ": the server uses Morrowind in "
+            + DataFilesCheck::languageName(refusal.serverLanguage) + ", yours is in "
+            + DataFilesCheck::languageName(refusal.clientLanguage) + ".";
+    std::string text = std::string(Networking::DATA_FILES_REFUSAL) + ":";
+    for (const DataFileProblem &problem : refusal.problems)
     {
-        if (fileIndex >= checksumsResponse.size())
+        switch (problem.kind)
         {
-            discrepancyCount++;
-
-            if (discrepancyCount > 1)
-                sstr << "\n";
-
-            std::string clientFilename = checksums.at(fileIndex).first;
-
-            sstr << fileIndex << ": ";
-            sstr << clientFilename << " is past the number of plugins used by the server";
-        }
-        else if (fileIndex >= checksums.size())
-        {
-            discrepancyCount++;
-
-            if (discrepancyCount > 1)
-                sstr << "\n";
-
-            std::string serverFilename = checksumsResponse.at(fileIndex).first;
-
-            sstr << fileIndex << ": ";
-            sstr << serverFilename << " is completely missing from the client but required by the server";
-        }
-        else
-        {
-            std::string clientFilename = checksums.at(fileIndex).first;
-            std::string serverFilename = checksumsResponse.at(fileIndex).first;
-
-            std::string clientChecksum = Utils::intToHexStr(checksums.at(fileIndex).second.at(0));
-
-            bool filenameMatches = false;
-            bool checksumMatches = false;
-            std::string eligibleChecksums = "";
-
-            if (Misc::StringUtils::ciEqual(clientFilename, serverFilename))
-                filenameMatches = true;
-
-            if (checksumsResponse.at(fileIndex).second.size() > 0)
-            {
-                for (size_t checksumIndex = 0; checksumIndex < checksumsResponse.at(fileIndex).second.size(); checksumIndex++)
-                {
-                    std::string serverChecksum = Utils::intToHexStr(checksumsResponse.at(fileIndex).second.at(checksumIndex));
-
-                    if (checksumIndex != 0)
-                        eligibleChecksums = eligibleChecksums + " or ";
-
-                    eligibleChecksums = eligibleChecksums + serverChecksum;
-
-                    if (Misc::StringUtils::ciEqual(clientChecksum, serverChecksum))
-                    {
-                        checksumMatches = true;
-                        break;
-                    }
-                }
-            }
-            else
-                checksumMatches = true;
-
-            if (!filenameMatches || !checksumMatches)
-            {
-                discrepancyCount++;
-
-                if (discrepancyCount > 1)
-                    sstr << "\n";
-
-                sstr << fileIndex << ": ";
-
-                if (!filenameMatches)
-                    sstr << clientFilename << " doesn't match " << serverFilename;
-
-                if (!filenameMatches && !checksumMatches)
-                    sstr << ", ";
-
-                if (!checksumMatches)
-                    sstr << "checksum " << clientChecksum << " doesn't match " << eligibleChecksums;
-            }
+            case DataFileProblem::Kind::Missing:
+                text += "\n" + problem.file + ": missing";
+                break;
+            case DataFileProblem::Kind::Extra:
+                text += "\n" + problem.file + ": not used by the server";
+                break;
+            case DataFileProblem::Kind::Different:
+                text += "\n" + problem.file + ": different version";
+                break;
+            case DataFileProblem::Kind::Order:
+                text += "\nsame files, loaded in another order";
+                break;
         }
     }
-
-    return sstr.str();
+    return text;
 }
 
 std::string listComparison(PacketPreInit::PluginContainer checksums, PacketPreInit::PluginContainer checksumsResponse,
@@ -460,8 +398,7 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
                 case ID_INVALID_PASSWORD:
                 {
                     // The RakNet password is the same for all our versions: this is not one of our servers
-                    errmsg = "Connection refused: this server is not a MWNet-Coop server (TES3MP 0.8.1 or another build). "
-                        "Your client runs " + VersionCheck::describe(VersionCheck::own()) + ".";
+                    errmsg = NOT_COOP_SERVER_REFUSAL + VersionCheck::describe(VersionCheck::own()) + ".";
                     queue = false;
                     break;
                 }
@@ -677,6 +614,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
     std::vector<std::pair<std::string, std::vector<std::string>>> luaFileScripts;
     requiredMods.clear();
     requiredModProblems.clear();
+    dataFilesRefusal = DataFilesRefusal();
     clientOnlyMods.clear();
     clientOnlyModsPolicyApplied = false;
     clientOnlyModsRefusalShown = false;
@@ -758,9 +696,9 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
                 VersionCheck::Info server;
                 const VersionCheck::Info client = VersionCheck::own();
                 lastError = VersionCheck::read(*packet, server)
-                    ? "Version mismatch: the server runs " + VersionCheck::describe(server) + ", your client runs "
-                        + VersionCheck::describe(client) + ".\nClient and server must run the same version."
-                    : "Version mismatch: the server refused the version of your client (" + VersionCheck::describe(client) + ").";
+                    ? VERSION_REFUSAL + VersionCheck::describe(server) + VERSION_REFUSAL_CLIENT
+                        + VersionCheck::describe(client) + VERSION_REFUSAL_END
+                    : VERSION_UNKNOWN_REFUSAL + VersionCheck::describe(client) + ").";
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
                 connected = false;
                 done = true;
@@ -780,7 +718,9 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
 
     if (!checksumsResponse.empty()) // something wrong
     {
-        std::string errmsg = listDiscrepancies(checksums, checksumsResponse);
+        dataFilesRefusal.problems = DataFilesCheck::compare(checksums, checksumsResponse);
+        findLanguageMismatch(checksumsResponse, collections);
+        std::string errmsg = describeDataFilesRefusal(dataFilesRefusal);
         std::string comparison = listComparison(checksums, checksumsResponse, true);
 
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", errmsg.c_str());
@@ -823,6 +763,41 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
                                  }),
             clientOnlyMods.end());
     }
+}
+
+// Another language of Morrowind than the server's, only when both are certain: else the refusal names the files
+void Networking::findLanguageMismatch(const PacketPreInit::PluginContainer &serverFiles, const Files::Collections &collections)
+{
+    const bool masterDiffers = std::any_of(dataFilesRefusal.problems.begin(), dataFilesRefusal.problems.end(),
+        [](const DataFileProblem &problem) {
+            return problem.kind == DataFileProblem::Kind::Different
+                && Misc::StringUtils::ciEqual(problem.file, DataFilesCheck::MASTER_FILE);
+        });
+    if (!masterDiffers)
+        return;
+
+    const std::string clientLanguage
+        = DataFilesCheck::languageOfFile(collections.getCollection("esm").getPath(DataFilesCheck::MASTER_FILE));
+    std::string serverLanguage;
+    for (const auto &file : serverFiles)
+        if (Misc::StringUtils::ciEqual(file.first, DataFilesCheck::MASTER_FILE))
+            serverLanguage = DataFilesCheck::languageOfChecksums(file.second);
+    // not official files: the language the server declares, asked without a connection
+    ServerDetails details;
+    if (serverLanguage.empty() && !clientLanguage.empty()
+        && MasterQuery::queryDetails(serverAddr.ToString(false), serverAddr.GetPort(), details))
+    {
+        for (const auto &rule : details.rules)
+            if (rule.first == DataFilesCheck::LANGUAGE_RULE)
+                serverLanguage = DataFilesCheck::knownLanguage(rule.second);
+    }
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Game language: server %s, client %s",
+        serverLanguage.empty() ? "unknown" : serverLanguage.c_str(),
+        clientLanguage.empty() ? "unknown" : clientLanguage.c_str());
+    if (serverLanguage.empty() || clientLanguage.empty() || serverLanguage == clientLanguage)
+        return;
+    dataFilesRefusal.serverLanguage = serverLanguage;
+    dataFilesRefusal.clientLanguage = clientLanguage;
 }
 
 void Networking::receiveMessage(RakNet::Packet *packet)

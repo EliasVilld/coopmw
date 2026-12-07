@@ -57,3 +57,12 @@ CoopSettings.luaStateSavePeriod = 1
 --   { name = "Tamriel Data", link = "https://www.nexusmods.com/morrowind/mods/44537",
 --     files = { "Tamriel_Data.esm", "Tamriel_Data.omwscripts" }, hashes = { ["Tamriel_Data.omwscripts"] = { 0x1A2B3C4D } } }
 CoopSettings.requiredMods = {}
+
+-- Language of the Morrowind this server expects (the checksums of data/requiredDataFiles.json), told to a player refused
+-- because theirs is in another language: "en", "fr", "de", "es", "it", "pl" or "ru". "" (default): not declared; the
+-- client then knows only the official English and French files, and names the differing files for any other.
+CoopSettings.gameLanguage = ""
+
+customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
+    if CoopSettings.gameLanguage ~= "" then tes3mp.SetRuleString("gameLanguage", CoopSettings.gameLanguage) end
+end)

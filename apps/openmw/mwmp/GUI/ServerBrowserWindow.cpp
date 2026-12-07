@@ -475,6 +475,8 @@ static const ConnectionErrorKind CONNECTION_ERRORS[] = {
     { 105, VersionCheck::REFUSAL_WRONG_PASSWORD, "ErrorWrongPassword" },
     { 106, "connected too recently", "ErrorTooFast" },
     { 107, "banned from this server", "ErrorBanned" },
+    { 112, Networking::GAME_LANGUAGE_REFUSAL, "ErrorGameLanguage" },
+    { 108, Networking::DATA_FILES_REFUSAL, "ErrorDataFiles" },
     { 108, "Plugin not found", "ErrorDataFiles" },
     { 108, "client-only mods", "ErrorClientOnlyMods" },
     { 111, Networking::REQUIRED_MODS_REFUSAL, "ErrorRequiredMods" },
@@ -528,11 +530,71 @@ static std::string readableError(std::string text)
     return out;
 }
 
+static bool isDataFilesRefusal(const std::string& error)
+{
+    return error.rfind(Networking::DATA_FILES_REFUSAL, 0) == 0;
+}
+
+static bool isGameLanguageRefusal(const std::string& error)
+{
+    return error.rfind(Networking::GAME_LANGUAGE_REFUSAL, 0) == 0;
+}
+
+// The data files that differ from the server's, one per line (the whole list is in the log)
+static std::string describeDataFiles(const DataFilesRefusal& refusal)
+{
+    constexpr size_t MAX_SHOWN = 10;
+    std::string text = tr("DataFilesRefusal");
+    for (size_t i = 0; i < refusal.problems.size() && i < MAX_SHOWN; ++i)
+    {
+        const DataFileProblem& problem = refusal.problems[i];
+        const char* key = "DataFileOrder";
+        if (problem.kind == DataFileProblem::Kind::Missing)
+            key = "DataFileMissing";
+        else if (problem.kind == DataFileProblem::Kind::Extra)
+            key = "DataFileExtra";
+        else if (problem.kind == DataFileProblem::Kind::Different)
+            key = "DataFileDifferent";
+        text += "\n" + tr(key, { { "file", problem.file } });
+    }
+    if (refusal.problems.size() > MAX_SHOWN)
+        text += "\n" + tr("DataFilesMore", { { "count", std::to_string(refusal.problems.size() - MAX_SHOWN) } });
+    return text;
+}
+
+// After an error: the version announced by the server, and "."
+static const char* const SERVER_ANNOUNCES = " The server announces TES3MP ";
+
+// Errors of the client without arguments, and their l10n keys
+static const std::pair<const char*, const char*> FIXED_ERRORS[] = {
+    { Networking::NO_SIGN_IN_ANSWER, "ErrorNoSignInAnswer" },
+    { Networking::DISCONNECTED_WHILE_CONNECTING, "ErrorDisconnectedWhileConnecting" },
+    { Networking::SERVER_REFUSED, "ErrorServerRefusedConnection" },
+    { VersionCheck::REFUSAL_WRONG_PASSWORD, "ErrorWrongServerPassword" },
+    { "Connection failed. Check the address and try again.", "ErrorCheckAddress" },
+    { "The server is full.", "ErrorServerIsFull" },
+    { "Connection attempt failed.", "ErrorAttemptFailed" },
+    { "No answer from the server.", "ErrorNoAnswer" },
+    { "Connection lost during connection attempt.", "ErrorLostWhileConnecting" },
+    { "The server still holds the previous connection of this client. Try again.", "ErrorPreviousConnection" },
+    { "Connection refused: this address connected too recently. Try again in a few seconds.", "ErrorTooRecent" },
+    { "Connection failed. The server may be offline or a firewall is blocking the connection.", "ErrorConnectionFailed" },
+    { "Network protocol mismatch! Make sure your client is on the same version as the server.", "ErrorNetworkProtocol" },
+    { "You have been banned from this server.", "ErrorYouAreBanned" },
+};
+
 // A connection error in the player's language: the errors made by the client are translated here (their English
 // text stays the one logged and read by connectionErrorKind); a server's own reason is shown as it wrote it
 static std::string shownError(const std::string& error)
 {
     auto startsWith = [&error](const char* head) { return error.rfind(head, 0) == 0; };
+    const size_t announces = error.rfind(SERVER_ANNOUNCES);
+    if (announces != std::string::npos)
+    {
+        const size_t version = announces + std::strlen(SERVER_ANNOUNCES);
+        return shownError(error.substr(0, announces)) + " "
+            + tr("ErrorServerAnnounces", { { "version", error.substr(version, error.size() - version - 1) } });
+    }
     if (startsWith(Networking::REQUIRED_MODS_REFUSAL))
     {
         const Networking* networking = Main::get().getNetworking();
@@ -550,12 +612,39 @@ static std::string shownError(const std::string& error)
         const size_t end = error.find(')', head);
         return tr("ErrorAccountLimit", { { "limit", error.substr(head, end == std::string::npos ? end : end - head) } });
     }
-    if (error == Networking::NO_SIGN_IN_ANSWER)
-        return tr("ErrorNoSignInAnswer");
-    if (error == Networking::DISCONNECTED_WHILE_CONNECTING)
-        return tr("ErrorDisconnectedWhileConnecting");
-    if (error == Networking::SERVER_REFUSED)
-        return tr("ErrorServerRefusedConnection");
+    const Networking* networking = Main::get().getNetworking();
+    if (networking != nullptr && isGameLanguageRefusal(error)
+        && networking->getDataFilesRefusal().isLanguage())
+    {
+        const DataFilesRefusal& refusal = networking->getDataFilesRefusal();
+        return tr("GameLanguageRefusal",
+            { { "server", tr(DataFilesCheck::languageKey(refusal.serverLanguage)) },
+                { "client", tr(DataFilesCheck::languageKey(refusal.clientLanguage)) } });
+    }
+    if (networking != nullptr && isDataFilesRefusal(error) && !networking->getDataFilesRefusal().problems.empty())
+        return describeDataFiles(networking->getDataFilesRefusal());
+    if (startsWith(Networking::VERSION_REFUSAL))
+    {
+        const size_t server = std::strlen(Networking::VERSION_REFUSAL);
+        const size_t middle = error.find(Networking::VERSION_REFUSAL_CLIENT, server);
+        const size_t end = error.rfind(Networking::VERSION_REFUSAL_END);
+        if (middle != std::string::npos && end != std::string::npos && end > middle)
+        {
+            const size_t client = middle + std::strlen(Networking::VERSION_REFUSAL_CLIENT);
+            return tr("ErrorVersionsDiffer",
+                { { "server", error.substr(server, middle - server) }, { "client", error.substr(client, end - client) } });
+        }
+    }
+    const size_t unknownVersion = std::strlen(Networking::VERSION_UNKNOWN_REFUSAL);
+    if (startsWith(Networking::VERSION_UNKNOWN_REFUSAL) && error.size() >= unknownVersion + 2)
+        return tr("ErrorVersionRefused", { { "client", error.substr(unknownVersion, error.size() - unknownVersion - 2) } });
+    const size_t notCoop = std::strlen(Networking::NOT_COOP_SERVER_REFUSAL);
+    if (startsWith(Networking::NOT_COOP_SERVER_REFUSAL) && error.size() > notCoop)
+        return tr("ErrorNotCoopServerMessage", { { "client", error.substr(notCoop, error.size() - notCoop - 1) } });
+    const std::string fixed = error.substr(0, error.find_last_not_of('\n') + 1);
+    for (const auto& [text, key] : FIXED_ERRORS)
+        if (fixed == text)
+            return tr(key);
     return error;
 }
 
@@ -585,7 +674,7 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
     const std::string retryAccount = wrongPassword ? sLastPlayedAccount : std::string();
     gui::PromptDialog::Options options;
     options.title = code + " : " + tr(connectionErrorKind(error).title); // the code is in the title
-    options.message = readableError(shownError(error));
+    options.message = isDataFilesRefusal(error) ? shownError(error) : readableError(shownError(error));
     mConnectErrorCode = code;
     mConnectDialog->open(options, nullptr,
         [this, retryAddr, retryAccount]()
@@ -1889,8 +1978,14 @@ void ServerBrowserWindow::askCharacterAt(const std::string& addr, const std::str
         // refused for its mods: the character is not the matter, the mods and their links are shown instead
         if (showRequiredMods(connectionErrorCode(message) + " : " + tr(connectionErrorKind(message).title)))
             return;
+        // nor for its data files: the error window
+        if (isDataFilesRefusal(message) || isGameLanguageRefusal(message))
+        {
+            reportError(message, false);
+            return;
+        }
     }
-    askCharacter(addr, "", name, message);
+    askCharacter(addr, "", name, message.empty() ? message : shownError(message));
 }
 
 void ServerBrowserWindow::playCharacter(
@@ -2073,7 +2168,7 @@ void ServerBrowserWindow::connectNow(
         const VersionCheck::Info own = VersionCheck::own();
         for (const ServerEntry& sd : mServers)
             if (sd.addr == addr && !sd.version.empty() && sd.version != own.version)
-                error += " The server announces TES3MP " + sd.version + ".";
+                error += SERVER_ANNOUNCES + sd.version + ".";
         reportError(error);
     }
 }

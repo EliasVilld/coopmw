@@ -17,6 +17,7 @@
 
 #include <components/files/collections.hpp>
 
+#include "DataFilesCheck.hpp"
 #include "LocalSystem.hpp"
 #include "ActorList.hpp"
 #include "ObjectList.hpp"
@@ -70,11 +71,26 @@ namespace mwmp
         void clearRequiredModProblems() { requiredModProblems.clear(); }
         // Code and first words of a refusal for missing required mods (CONNECTION_ERRORS)
         static constexpr const char* REQUIRED_MODS_REFUSAL = "Required mods missing";
+        // What differed when the server refused the data files of this client (no problem otherwise), and the first words
+        // of the two errors
+        const DataFilesRefusal& getDataFilesRefusal() const { return dataFilesRefusal; }
+        static constexpr const char* DATA_FILES_REFUSAL = "Data files mismatch";
+        static constexpr const char* GAME_LANGUAGE_REFUSAL = "Game language mismatch";
         // Errors made by the client, in English (logs, error codes); translated where they are shown
         static constexpr const char* CLIENT_ONLY_MODS_REFUSAL = "Connection refused: this server does not allow client-only mods (";
         static constexpr const char* NO_SIGN_IN_ANSWER = "No answer from the server to the sign-in.";
         static constexpr const char* DISCONNECTED_WHILE_CONNECTING = "Disconnected during connection attempt.";
         static constexpr const char* SERVER_REFUSED = "The server refused the connection.";
+        // The server's version, VERSION_REFUSAL_CLIENT, the client's version, VERSION_REFUSAL_END
+        static constexpr const char* VERSION_REFUSAL = "Version mismatch: the server runs ";
+        static constexpr const char* VERSION_REFUSAL_CLIENT = ", your client runs ";
+        static constexpr const char* VERSION_REFUSAL_END = ".\nClient and server must run the same version.";
+        // The client's version and ")." following
+        static constexpr const char* VERSION_UNKNOWN_REFUSAL
+            = "Version mismatch: the server refused the version of your client (";
+        // The client's version and "." following
+        static constexpr const char* NOT_COOP_SERVER_REFUSAL
+            = "Connection refused: this server is not a MWNet-Coop server (TES3MP 0.8.1 or another build). Your client runs ";
         // First words of the server's refusal of a new character over its limit of accounts per address, the limit
         // and ")." following (server scripts); translated where it is shown
         static constexpr const char* ACCOUNT_LIMIT_REFUSAL
@@ -98,6 +114,7 @@ namespace mwmp
         std::vector<std::string> clientOnlyMods;
         RequiredModList requiredMods;
         std::vector<RequiredModProblem> requiredModProblems;
+        DataFilesRefusal dataFilesRefusal;
         bool clientOnlyModsPolicyApplied = false;
         bool clientOnlyModsRefusalShown = false;
         std::vector<std::vector<unsigned char>> pendingPackets;
@@ -118,6 +135,7 @@ namespace mwmp
         void receiveMessage(RakNet::Packet *packet);
 
         void preInit(std::vector<std::string> &content, Files::Collections &collections);
+        void findLanguageMismatch(const PacketPreInit::PluginContainer &serverFiles, const Files::Collections &collections);
 
         SignInState signInState = SignInState::None;
         std::string signInSalt;

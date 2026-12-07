@@ -1109,6 +1109,10 @@ function BasePlayer:LoadEquipment()
         local currentItem = self.data.equipment[index]
 
         if currentItem ~= nil then
+            if currentItem.charge == nil then
+                currentItem.charge = -1
+            end
+
             if currentItem.enchantmentCharge == nil then
                 currentItem.enchantmentCharge = -1
             end

@@ -53,6 +53,56 @@ LangLua::~LangLua()
 
 }
 
+namespace
+{
+    // Error handler: the error as text (it may be any Lua value), then the stack
+    int addTraceback(lua_State* lua)
+    {
+        const char* message = lua_tostring(lua, 1);
+
+        if (message == nullptr)
+            message = lua_pushfstring(lua, "(error object is a %s value)", luaL_typename(lua, 1));
+
+        luaL_traceback(lua, lua, message, 1);
+        return 1;
+    }
+
+    // Calls the function below its arguments on the stack, leaving one result; on an error, the stack is left as it
+    // was before the function was pushed
+    void callWithTraceback(lua_State* lua, int argumentCount)
+    {
+        const int handlerIndex = lua_gettop(lua) - argumentCount;
+        lua_pushcfunction(lua, addTraceback);
+        lua_insert(lua, handlerIndex);
+
+        const int status = lua_pcall(lua, argumentCount, 1, handlerIndex);
+        lua_remove(lua, handlerIndex);
+
+        if (status != 0)
+        {
+            const char* message = lua_tostring(lua, -1);
+            const std::string error = message != nullptr ? message : "unknown error";
+            lua_pop(lua, 1);
+            throw std::runtime_error(error);
+        }
+    }
+
+    // A C++ function given something else than text where it needs some would crash on a null string: a Lua error
+    // instead, which names the script
+    template <unsigned int FunctionIndex>
+    void checkStringArguments(lua_State* lua)
+    {
+        constexpr ScriptFunctionMetadata const& function = ScriptFunctions::functions[FunctionIndex];
+
+        for (unsigned int i = 0; i < function.func.numargs; ++i)
+        {
+            if (function.func.types[i] == 's' && !lua_isstring(lua, i + 1))
+                luaL_error(lua, "bad argument #%d to '%s' (string expected, got %s)", static_cast<int>(i + 1),
+                    function.name, luaL_typename(lua, i + 1));
+        }
+    }
+}
+
 // LuaFunctionDispatcher template struct for Lua function dispatch
 template <unsigned int ArgIndex, unsigned int FunctionIndex>
 struct LuaFunctionDispatcher {
@@ -84,7 +134,8 @@ struct LuaFunctionDispatcher<0, FunctionIndex> {
 
 // Lua function wrapper for functions returning 'void'
 template <unsigned int FunctionIndex>
-static typename std::enable_if<ScriptFunctions::functions[FunctionIndex].func.ret == 'v', int>::type LuaFunctionWrapper(lua_State* lua) noexcept {
+static typename std::enable_if<ScriptFunctions::functions[FunctionIndex].func.ret == 'v', int>::type LuaFunctionWrapper(lua_State* lua) {
+    checkStringArguments<FunctionIndex>(lua);
     // Dispatch the Lua function
     LuaFunctionDispatcher<ScriptFunctions::functions[FunctionIndex].func.numargs, FunctionIndex>::template Dispatch<void>(std::forward<lua_State*>(lua));
     return 0;
@@ -92,7 +143,8 @@ static typename std::enable_if<ScriptFunctions::functions[FunctionIndex].func.re
 
 // Lua function wrapper for functions with non-void return types
 template <unsigned int FunctionIndex>
-static typename std::enable_if<ScriptFunctions::functions[FunctionIndex].func.ret != 'v', int>::type LuaFunctionWrapper(lua_State* lua) noexcept {
+static typename std::enable_if<ScriptFunctions::functions[FunctionIndex].func.ret != 'v', int>::type LuaFunctionWrapper(lua_State* lua) {
+    checkStringArguments<FunctionIndex>(lua);
     // Dispatch the Lua function
     auto result = LuaFunctionDispatcher<ScriptFunctions::functions[FunctionIndex].func.numargs, FunctionIndex>::template Dispatch<
         typename CharType<ScriptFunctions::functions[FunctionIndex].func.ret>::type>(std::forward<lua_State*>(lua));
@@ -264,8 +316,7 @@ boost::any LangLua::Call(const char *name, const char *argl, int buf, ...)
 
     va_end(vargs);
 
-    if (lua_pcall(lua, n_args, 1, 0) != 0)
-        throw std::runtime_error(std::string("Lua error: ") + lua_tostring(lua, -1));
+    callWithTraceback(lua, n_args);
     boost::any ret;
     if (lua_isstring(lua, -1))       ret = boost::any(std::string(lua_tostring(lua, -1)));
     else if (lua_isnumber(lua, -1))  ret = boost::any(lua_tonumber(lua, -1));
@@ -320,8 +371,7 @@ boost::any LangLua::Call(const char *name, const char *argl, const std::vector<b
         }
     }
 
-    if (lua_pcall(lua, n_args, 1, 0) != 0)
-        throw std::runtime_error(std::string("Lua error: ") + lua_tostring(lua, -1));
+    callWithTraceback(lua, n_args);
     boost::any ret;
     if (lua_isstring(lua, -1))       ret = boost::any(std::string(lua_tostring(lua, -1)));
     else if (lua_isnumber(lua, -1))  ret = boost::any(lua_tonumber(lua, -1));

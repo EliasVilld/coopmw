@@ -3,6 +3,9 @@
 #include <chrono>
 
 #include <iostream>
+
+#include <Script/ScriptErrors.hpp>
+
 using namespace mwmp;
 
 Timer::Timer(ScriptFunc callback, long msec, const std::string& def, std::vector<boost::any> args) : ScriptFunction(callback, 'v', def)
@@ -32,7 +35,24 @@ void Timer::Tick()
     if (time - startTime >= targetMsec)
     {
         isEnded = true;
-        Call(args);
+
+        // The script may free this timer: its name is kept for an error
+        std::string context = "a timer";
+#if defined(ENABLE_LUA)
+        if (script_type == SCRIPT_LUA)
+            context = "timer " + fLua.name;
+#endif
+
+        // A timer that fails is stopped, unless its function has already restarted it
+        try
+        {
+            Call(args);
+        }
+        catch (const std::exception& e)
+        {
+            if (!ScriptErrors::contain(context, e.what()))
+                throw;
+        }
     }
 }
 

@@ -9,6 +9,7 @@
 #include "SystemInterface.hpp"
 #include "ScriptFunction.hpp"
 #include "ScriptFunctions.hpp"
+#include "ScriptErrors.hpp"
 #include "Language.hpp"
 
 #include "Networking.hpp"
@@ -100,11 +101,16 @@ public:
                 }
                 catch (std::exception &e)
                 {
-                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, e.what());
-                    Script::Call<Script::CallbackIdentity("OnServerScriptCrash")>(e.what());
+                    if (!ScriptErrors::contain(data.name, e.what()))
+                    {
+                        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", e.what());
 
-                    if (!mwmp::Networking::getPtr()->getScriptErrorIgnoringState())
+                        // An error of the crash event itself must not call it again
+                        if constexpr (I != CallbackIdentity("OnServerScriptCrash"))
+                            Script::Call<Script::CallbackIdentity("OnServerScriptCrash")>(e.what());
+
                         throw;
+                    }
                 }
             }
 #endif

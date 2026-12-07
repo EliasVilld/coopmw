@@ -16,6 +16,7 @@ require("color")
 require("config")
 require("time")
 
+scriptErrors = require("scriptErrors")
 customEventHooks = require("customEventHooks")
 customCommandHooks = require("customCommandHooks")
 logicHandler = require("logicHandler")
@@ -131,6 +132,9 @@ do
 
     function UpdateTime()
 
+        -- Restarted first, so that an error further down doesn't stop the clock of the world
+        tes3mp.RestartTimer(updateTimerId, time.seconds(1))
+
         if config.passTimeWhenEmpty or tableHelper.getCount(Players) > 0 then
 
             hourCounter = hourCounter + (0.0083 * WorldInstance.frametimeMultiplier)
@@ -163,8 +167,6 @@ do
                 previousHourFloor = hourFloor
             end
         end
-
-        tes3mp.RestartTimer(updateTimerId, time.seconds(1))
     end
 end
 
@@ -204,7 +206,6 @@ function OnServerInit()
         LoadBanList()
 
         tes3mp.SetDataFileEnforcementState(config.enforceDataFiles)
-        tes3mp.SetScriptErrorIgnoringState(config.ignoreScriptErrors)
     end
 
     customEventHooks.triggerHandlers("OnServerInit", eventStatus, {})
@@ -280,6 +281,10 @@ function OnServerPostInit()
         tes3mp.SetRuleString("respawnCell", respawnCell)
     end
     customEventHooks.triggerHandlers("OnServerPostInit", eventStatus, {})
+
+    -- Only now that everything has started without error: a server missing one of its scripts, maybe one of those that
+    -- protect it, doesn't start at all
+    tes3mp.SetScriptErrorIgnoringState(config.ignoreScriptErrors)
 end
 
 function OnServerExit(errorState)
@@ -356,7 +361,7 @@ function OnRequestPluginList()
     OnRequestDataFileList()
 end
 
-function OnPlayerConnect(pid)
+local function connectPlayer(pid)
 
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnPlayerConnect\" for pid " .. pid)
 
@@ -382,13 +387,25 @@ function OnPlayerConnect(pid)
     end
 end
 
+-- A player whose connection or sign-in fails because of a script error is refused, never let in half checked or half
+-- loaded
+function OnPlayerConnect(pid)
+    if not scriptErrors.call("OnPlayerConnect", connectPlayer, pid) then
+        eventHandler.RefuseAfterScriptError(pid)
+    end
+end
+
 function OnPlayerSignInRequest(pid)
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnPlayerSignInRequest\" for pid " .. pid)
-    eventHandler.OnPlayerSignInRequest(pid)
+    if not scriptErrors.call("OnPlayerSignInRequest", eventHandler.OnPlayerSignInRequest, pid) then
+        eventHandler.RefuseAfterScriptError(pid)
+    end
 end
 
 function OnPlayerSignInProof(pid)
-    eventHandler.OnPlayerSignInProof(pid)
+    if not scriptErrors.call("OnPlayerSignInProof", eventHandler.OnPlayerSignInProof, pid) then
+        eventHandler.RefuseAfterScriptError(pid)
+    end
 end
 
 function OnPlayerCharacterName(pid, name)
@@ -399,7 +416,9 @@ function OnPlayerDisconnect(pid)
 
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnPlayerDisconnect\" for " .. logicHandler.GetChatName(pid))
 
-    eventHandler.OnPlayerDisconnect(pid)
+    if not scriptErrors.call("OnPlayerDisconnect", eventHandler.OnPlayerDisconnect, pid) then
+        eventHandler.FinishDisconnection(pid)
+    end
 end
 
 function OnPlayerResurrect(pid)

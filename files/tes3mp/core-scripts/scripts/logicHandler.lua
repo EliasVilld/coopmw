@@ -847,15 +847,18 @@ logicHandler.LoadCell = function(cellDescription)
     -- If this cell isn't loaded at all, load it
     if LoadedCells[cellDescription] == nil then
 
-        LoadedCells[cellDescription] = Cell(cellDescription)
+        local cell = Cell(cellDescription)
 
         -- If this cell has a data entry, load it
-        if LoadedCells[cellDescription]:HasEntry() then
-            LoadedCells[cellDescription]:LoadFromDrive()
+        if cell:HasEntry() then
+            cell:LoadFromDrive()
         -- Otherwise, create a data file for it
         else
-            LoadedCells[cellDescription]:CreateEntry()
+            cell:CreateEntry()
         end
+
+        -- Only once it is complete: an error above must not leave an empty cell in use
+        LoadedCells[cellDescription] = cell
     -- Otherwise, save momentary actor data so it can be sent
     -- to the cell's new loader
     else

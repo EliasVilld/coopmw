@@ -443,6 +443,21 @@ local function refuseSignIn(pid, reason)
     tes3mp.RefuseConnection(pid, reason)
 end
 
+-- Refuses a player whose sign-in or connection was stopped by a script error; nothing of them is kept or saved
+eventHandler.RefuseAfterScriptError = function(pid)
+
+    if Players[pid] ~= nil then
+        Players[pid]:Destroy()
+        Players[pid] = nil
+    end
+
+    for _, pids in pairs(pidsByIpAddress) do
+        tableHelper.removeValue(pids, pid)
+    end
+
+    refuseSignIn(pid, "The server could not let you in because of a script error. Tell its administrator.")
+end
+
 eventHandler.OnPlayerSignInRequest = function(pid)
     local name = tes3mp.GetHandshakeName(pid)
     local intent = tes3mp.GetHandshakeIntent(pid)
@@ -631,7 +646,12 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
     Players[pid].name = characterNames.GetNameOf(accountName) or accountName
 
     local eventStatus = customEventHooks.triggerValidators("OnPlayerConnect", {pid})
-    
+
+    if eventStatus.scriptError then
+        eventHandler.RefuseAfterScriptError(pid)
+        return
+    end
+
     if eventStatus.validDefaultHandler then 
 
         -- Send instanced spawn cell record now so it has time to arrive
@@ -724,7 +744,7 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
     customEventHooks.triggerHandlers("OnPlayerConnect", eventStatus, {pid})
 end
 
-eventHandler.OnPlayerDisconnect = function(pid)
+local function disconnectPlayer(pid)
 
     pendingSignIns[pid] = nil
     signedIn[pid] = nil
@@ -804,6 +824,48 @@ eventHandler.OnPlayerDisconnect = function(pid)
             recordStore:DeleteUnlinkedRecords()
             recordStore:SaveToDrive()
         end
+    end
+end
+
+-- What is left to do for a player whose disconnection was stopped by a script error, each step on its own: the player
+-- must neither stay in the game as a ghost nor keep the cells loaded
+eventHandler.FinishDisconnection = function(pid)
+
+    local player = Players[pid]
+
+    if player == nil then return end
+
+    local context = "the end of a disconnection"
+    local wasLoggedIn = player:IsLoggedIn()
+
+    for _, pids in pairs(pidsByIpAddress) do
+        tableHelper.removeValue(pids, pid)
+    end
+
+    if wasLoggedIn then
+        scriptErrors.call(context, player.SaveToDrive, player)
+
+        for _, cellDescription in pairs(tableHelper.shallowCopy(player.cellsLoaded)) do
+            scriptErrors.call(context, logicHandler.UnloadCellForPlayer, pid, cellDescription)
+        end
+
+        if player.data.location.regionName ~= nil then
+            scriptErrors.call(context, logicHandler.UnloadRegionForPlayer, pid, player.data.location.regionName)
+        end
+    end
+
+    player:Destroy()
+    Players[pid] = nil
+
+    if wasLoggedIn then
+        customEventHooks.triggerHandlers("OnPlayerDisconnect", customEventHooks.makeEventStatus(true, true), {pid})
+    end
+end
+
+-- Never fails because of a script error, so that a kick always goes to its end
+eventHandler.OnPlayerDisconnect = function(pid)
+    if not scriptErrors.call("OnPlayerDisconnect", disconnectPlayer, pid) then
+        eventHandler.FinishDisconnection(pid)
     end
 end
 
@@ -896,7 +958,7 @@ eventHandler.OnPlayerSendMessage = function(pid, message)
             if message:sub(1, 1) == '/' then
 
                 local command = (message:sub(2, #message)):split(" ")
-                commandHandler.ProcessCommand(pid, command)
+                scriptErrors.callCommand(pid, command[1], commandHandler.ProcessCommand, pid, command)
             else
                 local message = color.White .. logicHandler.GetChatName(pid) .. ": " .. message .. "\n"
 

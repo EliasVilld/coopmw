@@ -30,19 +30,23 @@ function Cell:CreateEntry()
 end
 
 function Cell:SaveToDrive()
-    if self.hasEntry then
+    if self.hasEntry and not self.loadFailed then
         tableHelper.cleanNils(self.data.packets)
         jsonInterface.save("cell/" .. self.entryFile, self.data, config.cellKeyOrder)
     end
 end
 
 function Cell:QuicksaveToDrive()
-    if self.hasEntry then
+    if self.hasEntry and not self.loadFailed then
         jsonInterface.quicksave("cell/" .. self.entryFile, self.data)
     end
 end
 
 function Cell:LoadFromDrive()
+
+    -- Until the file is entirely read, nothing may be saved over it
+    self.loadFailed = true
+
     self.data = jsonInterface.load("cell/" .. self.entryFile)
 
     if self.data == nil then
@@ -52,6 +56,8 @@ function Cell:LoadFromDrive()
         -- JSON doesn't allow numerical keys, but we use them, so convert
         -- all string number keys into numerical keys
         tableHelper.fixNumericalKeys(self.data)
+
+        self.loadFailed = nil
     end
 end
 

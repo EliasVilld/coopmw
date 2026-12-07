@@ -50,6 +50,7 @@
     {"SetMaxPlayers",                   ServerFunctions::SetMaxPlayers},\
     {"SetDataFileEnforcementState",     ServerFunctions::SetDataFileEnforcementState},\
     {"SetScriptErrorIgnoringState",     ServerFunctions::SetScriptErrorIgnoringState},\
+    {"LogScriptError",                  ServerFunctions::LogScriptError},\
     {"SetRuleString",                   ServerFunctions::SetRuleString},\
     {"SetRuleValue",                    ServerFunctions::SetRuleValue},\
     \
@@ -383,6 +384,18 @@ public:
     * \return void
     */
     static void SetScriptErrorIgnoringState(bool state) noexcept;
+
+    /**
+    * \brief Write a contained script error to the log.
+    *
+    * The same error coming back (same context, script and line) is only counted, the count being logged
+    * once a minute at most.
+    *
+    * \param context What was running, e.g. "a handler of OnObjectPlace".
+    * \param message The error and its stack.
+    * \return void
+    */
+    static void LogScriptError(const char *context, const char *message) noexcept;
 
     /**
     * \brief Set a rule string for the server details displayed in the server browser.

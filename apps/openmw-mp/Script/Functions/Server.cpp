@@ -298,6 +298,11 @@ void ServerFunctions::SetScriptErrorIgnoringState(bool state) noexcept
     mwmp::Networking::getPtr()->setScriptErrorIgnoringState(state);
 }
 
+void ServerFunctions::LogScriptError(const char *context, const char *message) noexcept
+{
+    ScriptErrors::report(context, message);
+}
+
 void ServerFunctions::SetRuleString(const char *key, const char *value) noexcept
 {
     // tes3mp change (coop 0.52): the free "description" rule is also given in our answer to pings (server browser)

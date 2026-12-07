@@ -20,6 +20,8 @@
 ]]
 
 
+local scriptErrors = require("scriptErrors")
+
 local customCommandHooks = {}
 
 local specialCharacter = "/"
@@ -78,16 +80,16 @@ function customCommandHooks.validator(eventStatus, pid, message)
         if callback ~= nil then
             if customCommandHooks.nameRequirement[cmd[1]] ~= nil then
                 if tableHelper.containsValue(customCommandHooks.nameRequirement[cmd[1]], Players[pid].accountName) then
-                    callback(pid, cmd)
+                    scriptErrors.callCommand(pid, cmd[1], callback, pid, cmd)
                     return customEventHooks.makeEventStatus(false, nil)
                 end
             elseif customCommandHooks.rankRequirement[cmd[1]] ~= nil then
                 if Players[pid].data.settings.staffRank >= customCommandHooks.rankRequirement[cmd[1]] then
-                    callback(pid, cmd)
+                    scriptErrors.callCommand(pid, cmd[1], callback, pid, cmd)
                     return customEventHooks.makeEventStatus(false, nil)
                 end
             else
-                callback(pid, cmd)
+                scriptErrors.callCommand(pid, cmd[1], callback, pid, cmd)
                 return customEventHooks.makeEventStatus(false, nil)
             end
         end

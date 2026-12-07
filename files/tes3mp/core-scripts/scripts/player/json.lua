@@ -34,19 +34,23 @@ function Player:CreateAccount()
 end
 
 function Player:SaveToDrive()
-    if self.hasAccount then
+    if self.hasAccount and not self.loadFailed then
         tes3mp.LogMessage(enumerations.log.INFO, "Saving player " .. logicHandler.GetChatName(self.pid))
         jsonInterface.save("player/" .. self.accountFile, self.data, config.playerKeyOrder)
     end
 end
 
 function Player:QuicksaveToDrive()
-    if self.hasAccount then
+    if self.hasAccount and not self.loadFailed then
         jsonInterface.quicksave("player/" .. self.accountFile, self.data)
     end
 end
 
 function Player:LoadFromDrive()
+
+    -- Until the file is entirely read, nothing may be saved over it
+    self.loadFailed = true
+
     self.data = jsonInterface.load("player/" .. self.accountFile)
 
     if self.data == nil then
@@ -62,6 +66,8 @@ function Player:LoadFromDrive()
         end
 
         self:MigrateStatNames()
+
+        self.loadFailed = nil
     end
 end
 

@@ -58,12 +58,12 @@ inline std::vector<boost::any> DefToVec(lua_State *lua, std::string types, int a
     return args;
 }
 
-int LangLua::MakePublic(lua_State *lua) noexcept
+int LangLua::MakePublic(lua_State *lua)
 {
-    const char * callback = sol::stack::get<const char*>(lua, 1);
-    const char * name = sol::stack::get<const char*>(lua, 2);
+    const char * callback = luaL_checkstring(lua, 1);
+    const char * name = luaL_checkstring(lua, 2);
     char ret_type = sol::stack::get<char>(lua, 3);
-    const char * def = sol::stack::get<const char*>(lua, 4);
+    const char * def = luaL_checkstring(lua, 4);
 
     Public::MakePublic(callback, lua, name, ret_type, def);
     return 0;
@@ -72,7 +72,7 @@ int LangLua::MakePublic(lua_State *lua) noexcept
 
 int LangLua::CallPublic(lua_State *lua)
 {
-    const char * name = sol::stack::get<const char*>(lua, 1);
+    const char * name = luaL_checkstring(lua, 1);
 
     int args_n = lua_gettop(lua) - 1;
 
@@ -98,10 +98,10 @@ int LangLua::CallPublic(lua_State *lua)
     return 1;
 }
 
-int LangLua::CreateTimer(lua_State *lua) noexcept
+int LangLua::CreateTimer(lua_State *lua)
 {
 
-    const char * callback= sol::stack::get<const char*>(lua, 1);
+    const char * callback = luaL_checkstring(lua, 1);
     int msec = sol::stack::get<int>(lua, 2);
 
     int id = mwmp::TimerAPI::CreateTimerLua(lua, callback, msec, "", std::vector<boost::any>());
@@ -111,10 +111,10 @@ int LangLua::CreateTimer(lua_State *lua) noexcept
 
 int LangLua::CreateTimerEx(lua_State *lua)
 {
-    const char * callback = sol::stack::get<const char*>(lua, 1);
+    const char * callback = luaL_checkstring(lua, 1);
     int msec = sol::stack::get<int>(lua, 2);
 
-    const char * types = sol::stack::get<const char*>(lua, 3);
+    const char * types = luaL_checkstring(lua, 3);
 
     int args_n = (int)lua_strlen(lua, 3);
 

@@ -446,10 +446,11 @@ config.cellPacketTypes = { "delete", "place", "spawn", "lock", "trap", "scale", 
 --          their usage of unshared plugins.
 config.enforceDataFiles = true
 
--- Whether the server should avoid crashing when Lua script errors occur
--- Warning: Only set this to true if you want to have a highly experimental server where
---          important data can potentially stay unloaded or get overwritten
-config.ignoreScriptErrors = false
+-- Whether the server should keep running when Lua script errors occur once it has started
+-- The error and the script it comes from are written to the server log; what an erroring validator was checking is
+-- refused, the other scripts still run, and a data file that couldn't be entirely read is never saved over
+-- Note: Set this to false to have the server stop at the first error instead, e.g. while you are writing a script
+config.ignoreScriptErrors = true
 
 -- The type of database or data format used by the server
 -- Valid values: json, sqlite3

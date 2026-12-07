@@ -1674,6 +1674,10 @@ function BaseCell:LoadContainers(pid, objectData, uniqueIndexArray)
 
             for itemIndex, item in pairs(objectData[uniqueIndex].inventory) do
 
+                if item.charge == nil then
+                    item.charge = -1
+                end
+
                 if item.enchantmentCharge == nil then
                     item.enchantmentCharge = -1
                 end
@@ -1882,6 +1886,10 @@ function BaseCell:LoadActorEquipment(pid, objectData, uniqueIndexArray)
                 local currentItem = equipment[itemIndex]
 
                 if currentItem ~= nil then
+                    if currentItem.charge == nil then
+                        currentItem.charge = -1
+                    end
+
                     if currentItem.enchantmentCharge == nil then
                         currentItem.enchantmentCharge = -1
                     end

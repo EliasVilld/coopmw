@@ -29,18 +29,22 @@ function RecordStore:CreateEntry()
 end
 
 function RecordStore:SaveToDrive()
-    if self.hasEntry then
+    if self.hasEntry and not self.loadFailed then
         jsonInterface.save("recordstore/" .. self.recordstoreFile, self.data, config.recordstoreKeyOrder)
     end
 end
 
 function RecordStore:QuicksaveToDrive()
-    if self.hasEntry then
+    if self.hasEntry and not self.loadFailed then
         jsonInterface.quicksave("recordstore/" .. self.recordstoreFile, self.data)
     end
 end
 
 function RecordStore:LoadFromDrive()
+
+    -- Until the file is entirely read, nothing may be saved over it
+    self.loadFailed = true
+
     self.data = jsonInterface.load("recordstore/" .. self.recordstoreFile)
 
     if self.data == nil then
@@ -50,6 +54,8 @@ function RecordStore:LoadFromDrive()
         -- JSON doesn't allow numerical keys, but we use them, so convert
         -- all string number keys into numerical keys
         tableHelper.fixNumericalKeys(self.data)
+
+        self.loadFailed = nil
     end
 end
 

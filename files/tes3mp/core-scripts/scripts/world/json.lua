@@ -29,26 +29,30 @@ function World:CreateEntry()
 end
 
 function World:SaveToDrive()
-    if self.hasEntry then
+    if self.hasEntry and not self.loadFailed then
         jsonInterface.save("world/" .. self.coreVariablesFile, self.coreVariables)
         jsonInterface.save("world/" .. self.worldFile, self.data, config.worldKeyOrder)
     end
 end
 
 function World:QuicksaveToDrive()
-    if self.hasEntry then
+    if self.hasEntry and not self.loadFailed then
         jsonInterface.quicksave("world/" .. self.coreVariablesFile, self.coreVariables)
         jsonInterface.quicksave("world/" .. self.worldFile, self.data)
     end
 end
 
 function World:QuicksaveCoreVariablesToDrive()
-    if self.hasEntry then
+    if self.hasEntry and not self.loadFailed then
         jsonInterface.quicksave("world/" .. self.coreVariablesFile, self.coreVariables)
     end
 end
 
 function World:LoadFromDrive()
+
+    -- Until the file is entirely read, nothing may be saved over it
+    self.loadFailed = true
+
     self.coreVariables = jsonInterface.load("world/" .. self.coreVariablesFile)
     self.data = jsonInterface.load("world/" .. self.worldFile)
 
@@ -59,6 +63,8 @@ function World:LoadFromDrive()
         -- JSON doesn't allow numerical keys, but we use them, so convert
         -- all string number keys into numerical keys
         tableHelper.fixNumericalKeys(self.data)
+
+        self.loadFailed = nil
     end
 end
 

@@ -84,6 +84,11 @@ function jsonInterface.writeToFile(fileName, content)
         return false
     end
 
+    -- Checked before the file is opened, which empties it
+    if type(content) ~= "string" then
+        error("No content to write to " .. fileName .. ", which is left as it was")
+    end
+
     local home = config.dataPath .. "/"
     local file = jsonInterface.ioLibrary.open(home .. fileName, 'w+b')
 

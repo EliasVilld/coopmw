@@ -50,7 +50,7 @@ set(SERVER
     Cell.cpp
     CellController.cpp
     Utils.cpp
-    Script/Script.cpp Script/ScriptFunction.cpp
+    Script/Script.cpp Script/ScriptFunction.cpp Script/ScriptErrors.cpp
     Script/ScriptFunctions.cpp
 
     Script/Functions/Actors.cpp Script/Functions/Objects.cpp Script/Functions/Miscellaneous.cpp
@@ -71,7 +71,7 @@ set(SERVER
 
 set(SERVER_HEADER
         Script/Types.hpp Script/Script.hpp Script/SystemInterface.hpp
-        Script/ScriptFunction.hpp Script/Platform.hpp Script/Language.hpp
+        Script/ScriptFunction.hpp Script/ScriptErrors.hpp Script/Platform.hpp Script/Language.hpp
         Script/ScriptFunctions.hpp Script/API/TimerAPI.hpp Script/API/PublicFnAPI.hpp
         ${LuaScript_Headers}
         ${NativeScript_Headers}

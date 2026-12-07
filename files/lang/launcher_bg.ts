@@ -470,8 +470,8 @@ to default Morrowind fonts. Check this box if you still prefer original fonts ov
         <translation>Затвори</translation>
     </message>
     <message>
-        <source>Launch OpenMW</source>
-        <translation>Стартирай OpenMW</translation>
+        <source>Launch TES3MP</source>
+        <translation>Стартирай TES3MP</translation>
     </message>
     <message>
         <source>Help</source>
@@ -490,8 +490,8 @@ to default Morrowind fonts. Check this box if you still prefer original fonts ov
         <translation>Първо стартиране</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to OpenMW!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Добре дошли в OpenMW!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Препоръчително е да стартирате инсталационния съветник.&lt;/p&gt;&lt;p&gt;Съветникът ще ви позволи да изберете съществуваща инсталация на Morrowind или да инсталирате Morrowind, който да се използва от OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to TES3MP!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Добре дошли в TES3MP!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Препоръчително е да стартирате инсталационния съветник.&lt;/p&gt;&lt;p&gt;Съветникът ще ви позволи да изберете съществуваща инсталация на Morrowind или да инсталирате Morrowind, който да се използва от OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Run &amp;Installation Wizard</source>
@@ -624,8 +624,8 @@ Logs and settings changed through the launcher and in-game will be saved here.</
 <context>
     <name>MainWindow</name>
     <message>
-        <source>OpenMW Launcher</source>
-        <translation>Стартираща програма на OpenMW</translation>
+        <source>TES3MP Launcher</source>
+        <translation>Стартираща програма на TES3MP</translation>
     </message>
     <message>
         <source>OpenMW version</source>

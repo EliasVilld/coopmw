@@ -36,7 +36,7 @@ int runLauncher(int argc, char* argv[])
     {
         Platform::Application app(argc, argv);
 
-        app.setDesktopFileName("org.openmw.launcher");
+        app.setDesktopFileName("tes3mp-0.52"); // tes3mp change (coop 0.52): not OpenMW's launcher
 
         QString resourcesPath(".");
         if (!variables["resources"].empty())

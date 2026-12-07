@@ -470,8 +470,8 @@ to default Morrowind fonts. Check this box if you still prefer original fonts ov
         <translation>Закрыть</translation>
     </message>
     <message>
-        <source>Launch OpenMW</source>
-        <translation>Запустить OpenMW</translation>
+        <source>Launch TES3MP</source>
+        <translation>Запустить TES3MP</translation>
     </message>
     <message>
         <source>Help</source>
@@ -534,8 +534,8 @@ to default Morrowind fonts. Check this box if you still prefer original fonts ov
         <translation>Файл игры не выбран</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to OpenMW!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Добро пожаловать в OpenMW!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Рекомендуется запустить Мастер установки.&lt;/p&gt;&lt;p&gt;Мастер позволит вам выбрать существующую установку Morrowind или же установить Morrowind для использования его OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to TES3MP!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Добро пожаловать в TES3MP!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Рекомендуется запустить Мастер установки.&lt;/p&gt;&lt;p&gt;Мастер позволит вам выбрать существующую установку Morrowind или же установить Morrowind для использования его OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>&lt;br&gt;&lt;b&gt;Could not open %0 for reading:&lt;/b&gt;&lt;br&gt;&lt;br&gt;%1&lt;br&gt;&lt;br&gt;Please make sure you have the right permissions and try again.&lt;br&gt;</source>
@@ -624,8 +624,8 @@ Logs and settings changed through the launcher and in-game will be saved here.</
 <context>
     <name>MainWindow</name>
     <message>
-        <source>OpenMW Launcher</source>
-        <translation>Лаунчер OpenMW</translation>
+        <source>TES3MP Launcher</source>
+        <translation>Лаунчер TES3MP</translation>
     </message>
     <message>
         <source>OpenMW version</source>

@@ -472,8 +472,8 @@ do domyślnych czcionek Morrowind. Zaznacz to pole, jeśli nadal wolisz oryginal
         <translation>Zamknij</translation>
     </message>
     <message>
-        <source>Launch OpenMW</source>
-        <translation>Uruchom OpenMW</translation>
+        <source>Launch TES3MP</source>
+        <translation>Uruchom TES3MP</translation>
     </message>
     <message>
         <source>Help</source>
@@ -492,8 +492,8 @@ do domyślnych czcionek Morrowind. Zaznacz to pole, jeśli nadal wolisz oryginal
         <translation>Pierwsze uruchomienie</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to OpenMW!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Witamy w OpenMW!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Zalecamy uruchomienie kreatora instalacji.&lt;/p&gt;&lt;p&gt;Kreator umożliwi wybór istniejącej instalacji Morrowinda lub instalację gry do użytku z OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to TES3MP!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Witamy w TES3MP!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Zalecamy uruchomienie kreatora instalacji.&lt;/p&gt;&lt;p&gt;Kreator umożliwi wybór istniejącej instalacji Morrowinda lub instalację gry do użytku z OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Run &amp;Installation Wizard</source>
@@ -626,8 +626,8 @@ Logi i ustawienia zmienione za pomocą programu uruchamiającego i w grze zostan
 <context>
     <name>MainWindow</name>
     <message>
-        <source>OpenMW Launcher</source>
-        <translation>Program uruchamiający OpenMW</translation>
+        <source>TES3MP Launcher</source>
+        <translation>Program uruchamiający TES3MP</translation>
     </message>
     <message>
         <source>OpenMW version</source>

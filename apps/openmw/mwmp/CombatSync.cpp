@@ -636,14 +636,11 @@ void mwmp::CombatSync::processAttack(Attack attack, const MWWorld::Ptr& attacker
             if (!isRanged)
                 blocked = MWMechanics::blockMeleeAttack(attacker, victim, weaponPtr, attack.damage, 1);
 
-            std::map<std::string, float> damages;
-            damages[isHealthDamage ? "health" : "fatigue"] = attack.damage;
-
             const MWMechanics::DamageSourceType sourceType = isRanged
                 ? MWMechanics::DamageSourceType::Ranged
                 : MWMechanics::DamageSourceType::Melee;
             // A victim simulated here gets the raw hit through its Lua combat scripts
-            // (armor, difficulty, stagger, sound, blood, mods' handlers), as in OpenMW; a copy is updated directly
+            // (armor, difficulty, stagger, sound, blood, mods' handlers), as in OpenMW; a copy only learns who hit it
             if (victim == MWMechanics::getPlayer() || mwmp::Main::get().getCellController()->isLocalActor(victim))
             {
                 int attackType = ESM::Weapon::AT_Chop;
@@ -658,7 +655,9 @@ void mwmp::CombatSync::processAttack(Attack attack, const MWWorld::Ptr& attacker
             }
             else
             {
-                victim.getClass().onHit(victim, damages,
+                // No damage: the raw one is before armor, and could kill or voice the copy on its own. Its stats, death and
+                // voice come from its owner
+                victim.getClass().onHit(victim, {},
                     weaponPtr.isEmpty() ? ESM::RefId{} : weaponPtr.getCellRef().getRefId(), attacker, attack.success,
                     sourceType);
                 // Sounds, blood and reaction come with the hit result sent by the victim's owner

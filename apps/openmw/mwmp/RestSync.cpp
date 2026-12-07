@@ -103,6 +103,12 @@ namespace
         return true;
     }
 
+    bool isPlayerDead()
+    {
+        const MWWorld::Ptr player = MWMechanics::getPlayer();
+        return player.getClass().getCreatureStats(player).isDead();
+    }
+
     void sendReady()
     {
         sStartHours = 0;
@@ -272,6 +278,11 @@ void mwmp::RestSync::onFrame(MWGui::WaitDialog& dialog, float dt)
     {
         sSinceCheck = 0.f;
         MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+        if (isPlayerDead())
+        {
+            windowManager->removeGuiMode(MWGui::GM_Rest);
+            return;
+        }
         const int flags = MWBase::Environment::get().getWorld()->canRest();
         const bool enemies = (flags & MWBase::World::Rest_EnemiesAreNearby) != 0;
         if (enemies || (flags & MWBase::World::Rest_PlayerIsUnderwater) != 0)
@@ -424,8 +435,7 @@ void mwmp::RestSync::update()
     std::string message = sState == State::Running ? "done" : "cancel";
     if (sState != State::None && (sState != State::Running || sHoursPassed < sGoHours))
     {
-        const MWWorld::Ptr player = MWMechanics::getPlayer();
-        if (player.getClass().getCreatureStats(player).isDead())
+        if (isPlayerDead())
             message += " died";
         else if (sAttacked)
             message += " attacked";

@@ -19,11 +19,29 @@ namespace mwmp::control
 {
     namespace
     {
+        // One object, without objects or arrays in it
+        bool isFlatObject(const std::string& line)
+        {
+            int objects = 0;
+            bool inText = false;
+            for (std::size_t i = 0; i < line.size(); ++i)
+            {
+                if (inText && line[i] == '\\')
+                    ++i;
+                else if (line[i] == '"')
+                    inText = !inText;
+                else if (!inText && line[i] == '{')
+                    ++objects;
+                else if (!inText && line[i] == '[')
+                    return false;
+            }
+            return objects == 1;
+        }
+
         std::optional<boost::property_tree::ptree> parse(const std::string& line)
         {
             // The parser is recursive, and no message has nested values
-            if (line.size() > maxLineLength || std::count(line.begin(), line.end(), '{') != 1
-                || line.find('[') != std::string::npos)
+            if (line.size() > maxLineLength || !isFlatObject(line))
                 return std::nullopt;
             try
             {
@@ -100,7 +118,11 @@ namespace mwmp::control
         const auto command = tree->get_optional<std::string>("cmd");
         if (!id || !command || command->empty())
             return std::nullopt;
-        return Request{ *id, *command };
+        Request request{ *id, *command, {} };
+        for (const auto& [name, value] : *tree)
+            if (name != "id" && name != "cmd")
+                request.arguments[name] = value.data();
+        return request;
     }
 
     std::string quote(std::string_view text)
@@ -122,6 +144,22 @@ namespace mwmp::control
                 result += c;
         }
         return result + '"';
+    }
+
+    std::string makeObject(const Arguments& values)
+    {
+        std::string result = "{";
+        for (const auto& [name, value] : values)
+            result += (result.size() > 1 ? ", " : "") + quote(name) + ": " + quote(value);
+        return result + "}";
+    }
+
+    std::string makeRequest(const Request& request)
+    {
+        std::string result = "{\"id\": " + std::to_string(request.id) + ", \"cmd\": " + quote(request.command);
+        for (const auto& [name, value] : request.arguments)
+            result += ", " + quote(name) + ": " + quote(value);
+        return result + "}";
     }
 
     std::string makeTokenLine(std::string_view token)

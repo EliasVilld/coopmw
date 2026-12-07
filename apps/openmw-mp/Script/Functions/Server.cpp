@@ -13,6 +13,7 @@
 #include <components/openmw-mp/Version.hpp>
 
 #include <apps/openmw-mp/Script/ScriptFunctions.hpp>
+#include <apps/openmw-mp/ControlChannel.hpp>
 #include <apps/openmw-mp/Networking.hpp>
 #include <apps/openmw-mp/MasterClient.hpp>
 #include <Script/Script.hpp>
@@ -34,6 +35,18 @@ void ServerFunctions::LogAppend(unsigned short level, const char *message) noexc
 void ServerFunctions::StopServer(int code) noexcept
 {
     mwmp::Networking::getPtr()->stopServer(code);
+}
+
+void ServerFunctions::AnswerControlCommand(bool succeeded, const char *text) noexcept
+{
+    if (mwmp::ControlChannel *channel = mwmp::Networking::getPtr()->getControlChannel())
+        channel->answer(succeeded, text);
+}
+
+void ServerFunctions::SendControlEvent(const char *event) noexcept
+{
+    if (mwmp::ControlChannel *channel = mwmp::Networking::getPtr()->getControlChannel())
+        channel->sendEvent(event);
 }
 
 void ServerFunctions::Kick(unsigned short pid) noexcept

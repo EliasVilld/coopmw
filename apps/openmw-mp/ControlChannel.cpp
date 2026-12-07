@@ -9,6 +9,8 @@
 #include <components/openmw-mp/Version.hpp>
 #include <components/settings/settings.hpp>
 
+#include <Script/Script.hpp>
+
 #include "Networking.hpp"
 #include "Player.hpp"
 
@@ -57,7 +59,7 @@ ControlChannel::ControlChannel(const std::filesystem::path &folder, unsigned sho
 {
     const std::string token = control::makeToken();
     server = std::make_unique<control::ControlServer>(port, token,
-        [this](const std::string &command) { return handle(command); },
+        [this](const control::Request &request) { return handle(request); },
         [](const std::string &message) { LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "%s", message.c_str()); });
     // Only once the port is ours: the token is never given to another program listening on it
     std::filesystem::create_directories(folder);
@@ -78,8 +80,23 @@ void ControlChannel::poll()
     server->poll();
 }
 
-std::string ControlChannel::handle(const std::string &command)
+void ControlChannel::answer(bool succeeded, const std::string &text)
 {
+    answered = true;
+    scriptSucceeded = succeeded;
+    scriptAnswer = text;
+}
+
+void ControlChannel::sendEvent(const std::string &line)
+{
+    // A line end would start another message
+    if (line.find_first_of("\r\n") == std::string::npos)
+        server->sendEvent(line);
+}
+
+std::string ControlChannel::handle(const control::Request &request)
+{
+    const std::string &command = request.command;
     if (command == "hello")
         return "{\"protocol\": " + std::to_string(control::protocolVersion)
             + ", \"version\": " + control::quote(TES3MP_VERSION) + ", \"commands\": [\"hello\", \"status\", \"stop\"]}";
@@ -91,5 +108,15 @@ std::string ControlChannel::handle(const std::string &command)
         Networking::getPtr()->stopServer(0);
         return "null";
     }
-    throw std::runtime_error("unknown command");
+
+    answered = false;
+    Script::Call<Script::CallbackIdentity("OnControlCommand")>(command.c_str(),
+        control::makeObject(request.arguments).c_str());
+    if (!answered)
+        throw std::runtime_error("the command failed, see the log of the server");
+    if (!scriptSucceeded)
+        throw std::runtime_error(scriptAnswer);
+    if (scriptAnswer.find_first_of("\r\n") != std::string::npos)
+        throw std::runtime_error("invalid answer of the scripts");
+    return scriptAnswer;
 }

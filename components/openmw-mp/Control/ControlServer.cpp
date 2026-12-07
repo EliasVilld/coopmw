@@ -11,7 +11,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <deque>
 #include <istream>
+#include <thread>
 #include <vector>
 
 namespace mwmp::control
@@ -24,9 +26,11 @@ namespace mwmp::control
         using ErrorCode = boost::system::error_code;
 
         constexpr std::size_t maxClients = 4;
+        constexpr std::size_t maxWaitingLines = 256;
         constexpr int maxFailures = 3;
         constexpr std::chrono::seconds failurePause(5);
         constexpr std::chrono::seconds signInTime(5);
+        constexpr std::chrono::milliseconds farewellTime(500);
     }
 
     struct ControlServer::Impl
@@ -53,11 +57,13 @@ namespace mwmp::control
 
             void read()
             {
+                mReading = true;
                 // A line longer than the buffer is an error
                 asio::async_read_until(
                     mSocket, mInput, '\n', [self = shared_from_this()](ErrorCode error, std::size_t) {
                         if (error)
                             return self->close();
+                        self->mReading = false;
                         std::istream stream(&self->mInput);
                         std::string line;
                         std::getline(stream, line);
@@ -69,41 +75,56 @@ namespace mwmp::control
             {
                 if (!mSignedIn)
                 {
-                    const auto token = parseToken(line);
-                    mSignedIn = mServer.signIn(token.value_or(std::string()));
+                    mSignedIn = mServer.signIn(parseToken(line).value_or(std::string()));
                     if (mSignedIn)
                         mTimer.cancel();
-                    write(mSignedIn ? makeGreeting() : makeError(0, "wrong token"), mSignedIn);
-                    return;
+                    else
+                        mEnding = true;
+                    return send(mSignedIn ? makeGreeting() : makeError(0, "wrong token"));
                 }
 
                 const auto request = parseRequest(line);
                 if (!request)
-                    return write(makeError(0, "invalid request"), true);
+                    return send(makeError(0, "invalid request"));
                 // What the handler would use may already be destroyed
                 if (mServer.mClosed)
-                    return write(makeError(request->id, "the server is stopping"), true);
+                    return send(makeError(request->id, "the server is stopping"));
                 std::string answer;
                 try
                 {
-                    answer = makeResult(request->id, mServer.mHandler(request->command));
+                    answer = makeResult(request->id, mServer.mHandler(*request));
                 }
                 catch (const std::exception& e)
                 {
                     answer = makeError(request->id, e.what());
                 }
-                write(std::move(answer), true);
+                send(std::move(answer));
             }
 
-            // The next line is only read once the answer is sent: a client that doesn't read fills no memory
-            void write(std::string line, bool keepOpen)
+            void send(std::string line)
             {
-                mOutput = std::move(line) + '\n';
-                asio::async_write(mSocket, asio::buffer(mOutput),
-                    [self = shared_from_this(), keepOpen](ErrorCode error, std::size_t) {
-                        if (error || !keepOpen)
+                // A client that doesn't read its events
+                if (mOutput.size() >= maxWaitingLines)
+                    return close();
+                mOutput.push_back(std::move(line) + '\n');
+                if (mOutput.size() == 1)
+                    write();
+            }
+
+            void write()
+            {
+                asio::async_write(
+                    mSocket, asio::buffer(mOutput.front()), [self = shared_from_this()](ErrorCode error, std::size_t) {
+                        if (error)
                             return self->close();
-                        self->read();
+                        self->mOutput.pop_front();
+                        if (!self->mOutput.empty())
+                            self->write();
+                        else if (self->mEnding)
+                            self->close();
+                        // The next request is only read once everything is sent
+                        else if (!self->mReading)
+                            self->read();
                     });
             }
 
@@ -120,8 +141,10 @@ namespace mwmp::control
             tcp::socket mSocket;
             asio::steady_timer mTimer;
             asio::streambuf mInput;
-            std::string mOutput;
+            std::deque<std::string> mOutput;
+            bool mReading = false;
             bool mSignedIn = false;
+            bool mEnding = false;
         };
 
         Impl(std::uint16_t port, std::string token, Handler handler, Logger logger)
@@ -167,13 +190,27 @@ namespace mwmp::control
                 mFailures = 0;
                 return true;
             }
-            mLogger("Control channel: client refused, wrong token");
+            if (!mClosed)
+                mLogger("Control channel: client refused, wrong token");
             if (++mFailures >= maxFailures)
             {
                 mFailures = 0;
                 mPausedUntil = Clock::now() + failurePause;
             }
             return false;
+        }
+
+        void broadcast(const std::string& line)
+        {
+            for (const auto& session : std::vector(mSessions))
+                if (session->mSignedIn)
+                    session->send(line);
+        }
+
+        bool isSending() const
+        {
+            return std::any_of(
+                mSessions.begin(), mSessions.end(), [](const auto& session) { return !session->mOutput.empty(); });
         }
 
         asio::io_context mContext;
@@ -216,6 +253,11 @@ namespace mwmp::control
         }
     }
 
+    void ControlServer::sendEvent(const std::string& line)
+    {
+        mImpl->broadcast(line);
+    }
+
     void ControlServer::close()
     {
         mImpl->mClosed = true;
@@ -224,14 +266,12 @@ namespace mwmp::control
     void ControlServer::announceStopped()
     {
         close();
-        poll(); // the answer to the request that stops the server, if it isn't entirely sent
-        for (const auto& session : mImpl->mSessions)
+        mImpl->broadcast(makeEvent("stopped"));
+        const auto end = Clock::now() + farewellTime;
+        while (mImpl->isSending() && Clock::now() < end)
         {
-            if (!session->mSignedIn)
-                continue;
-            ErrorCode ignored;
-            session->mSocket.non_blocking(true, ignored);
-            session->mSocket.write_some(asio::buffer(makeEvent("stopped") + '\n'), ignored);
+            poll();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }
 }

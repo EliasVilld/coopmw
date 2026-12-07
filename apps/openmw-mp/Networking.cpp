@@ -680,6 +680,11 @@ void Networking::setControlChannel(ControlChannel *channel)
     controlChannel = channel;
 }
 
+ControlChannel *Networking::getControlChannel() const
+{
+    return controlChannel;
+}
+
 #ifdef _WIN32
 // Called in a thread of its own
 static BOOL WINAPI consoleHandler(DWORD event)

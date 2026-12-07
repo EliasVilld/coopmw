@@ -8,6 +8,8 @@
     {"LogAppend",                       ServerFunctions::LogAppend},\
     \
     {"StopServer",                      ServerFunctions::StopServer},\
+    {"AnswerControlCommand",            ServerFunctions::AnswerControlCommand},\
+    {"SendControlEvent",                ServerFunctions::SendControlEvent},\
     \
     {"Kick",                            ServerFunctions::Kick},\
     {"BanAddress",                      ServerFunctions::BanAddress},\
@@ -98,6 +100,23 @@ public:
     * \return void
     */
     static void StopServer(int code) noexcept;
+
+    /**
+    * \brief Answer the command of the host's tools being handled, in OnControlCommand.
+    *
+    * \param succeeded Whether the command succeeded.
+    * \param text The result as JSON, on one line, or the text of the error.
+    * \return void
+    */
+    static void AnswerControlCommand(bool succeeded, const char *text) noexcept;
+
+    /**
+    * \brief Send an event to the connected tools of the host.
+    *
+    * \param event The event as a JSON object, on one line.
+    * \return void
+    */
+    static void SendControlEvent(const char *event) noexcept;
 
     /**
     * \brief Kick a certain player from the server.

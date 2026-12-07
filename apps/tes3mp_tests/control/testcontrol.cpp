@@ -48,6 +48,17 @@ namespace
         ASSERT_TRUE(request);
         EXPECT_EQ(request->id, 7);
         EXPECT_EQ(request->command, "status");
+        EXPECT_TRUE(request->arguments.empty());
+    }
+
+    TEST(ControlProtocolTest, requestKeepsItsArguments)
+    {
+        const control::Request sent{ 3, "say", { { "text", "a {b} [c] \"d\" \\ \xC3\xA9\n" }, { "x.y", "" } } };
+        const auto request = control::parseRequest(control::makeRequest(sent));
+        ASSERT_TRUE(request);
+        EXPECT_EQ(request->id, 3);
+        EXPECT_EQ(request->command, "say");
+        EXPECT_EQ(request->arguments, sent.arguments);
     }
 
     TEST(ControlProtocolTest, refusesInvalidRequests)
@@ -93,9 +104,9 @@ namespace
         std::string mLog;
         std::unique_ptr<control::ControlServer> mServer = std::make_unique<control::ControlServer>(
             static_cast<std::uint16_t>(0), "secret",
-            [this](const std::string& command) -> std::string {
-                mCommands.push_back(command);
-                if (command == "fail")
+            [this](const control::Request& request) -> std::string {
+                mCommands.push_back(request.command);
+                if (request.command == "fail")
                     throw std::runtime_error("failed");
                 return "true";
             },
@@ -261,6 +272,30 @@ namespace
         std::this_thread::sleep_for(50ms);
         mServer.reset();
         EXPECT_TRUE(mCommands.empty());
+    }
+
+    TEST_F(ControlServerTest, sendsEventsToSignedInClientsOnly)
+    {
+        tcp::socket signedIn = signIn();
+        tcp::socket stranger = connect();
+        EXPECT_EQ(receive(stranger, 50ms), "<nothing>");
+        mServer->sendEvent("first");
+        mServer->sendEvent("second");
+        EXPECT_EQ(receive(signedIn), "first");
+        EXPECT_EQ(receive(signedIn), "second");
+        EXPECT_EQ(exchange(signedIn, R"({"id": 1, "cmd": "status"})"), control::makeResult(1, "true"));
+        EXPECT_EQ(receive(stranger, 50ms), "<nothing>");
+    }
+
+    TEST_F(ControlServerTest, closesClientThatReadsNoEvent)
+    {
+        tcp::socket socket = signIn();
+        for (int i = 0; i < 300; ++i)
+            mServer->sendEvent(std::string(1000, 'a'));
+        std::string received;
+        for (int i = 0; i < 400 && received != "<closed>"; ++i)
+            received = receive(socket);
+        EXPECT_EQ(received.substr(received.size() - 8), "<closed>");
     }
 
     TEST_F(ControlServerTest, portIsTaken)

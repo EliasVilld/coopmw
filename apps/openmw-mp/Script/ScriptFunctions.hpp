@@ -185,6 +185,7 @@ public:
             {"OnPlayerSendMessage",      Callback<unsigned short, const char*>()},
             {"OnPlayerEndCharGen",       Callback<unsigned short>()},
             {"OnGUIAction",              Callback<unsigned short, int, const char*>()},
+            {"OnControlCommand",         Callback<const char*, const char*>()}, // command of the host's tools
             {"OnCoopChannel",            Callback<unsigned short, const char*, const char*>()}, // coop channel message
             {"OnPlayerSignInRequest",    Callback<unsigned short>()}, // handshake with a name and an intent
             {"OnPlayerSignInProof",      Callback<unsigned short>()}, // answer to a sign-in challenge

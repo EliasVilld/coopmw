@@ -50,6 +50,7 @@ namespace  mwmp
         int mainLoop();
         // Polled by mainLoop, may be null
         void setControlChannel(ControlChannel *channel);
+        ControlChannel *getControlChannel() const;
 
         void stopServer(int code);
 

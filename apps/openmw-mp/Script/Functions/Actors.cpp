@@ -223,6 +223,27 @@ const char *ActorFunctions::GetActorKillerName(unsigned int index) noexcept
     return readActorList->baseActors.at(index).killer.name.c_str();
 }
 
+unsigned int ActorFunctions::GetActorAIAction(unsigned int index) noexcept
+{
+    return readActorList->baseActors.at(index).aiAction;
+}
+
+bool ActorFunctions::DoesActorHavePlayerAITarget(unsigned int index) noexcept
+{
+    const mwmp::BaseActor& actor = readActorList->baseActors.at(index);
+    return actor.hasAiTarget && actor.aiTarget.isPlayer;
+}
+
+int ActorFunctions::GetActorAITargetPid(unsigned int index) noexcept
+{
+    Player *player = Players::getPlayer(readActorList->baseActors.at(index).aiTarget.guid);
+
+    if (player != nullptr)
+        return player->getId();
+
+    return -1;
+}
+
 unsigned int ActorFunctions::GetActorDeathState(unsigned int index) noexcept
 {
     return readActorList->baseActors.at(index).deathState;

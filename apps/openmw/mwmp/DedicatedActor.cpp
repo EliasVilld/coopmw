@@ -330,6 +330,11 @@ void DedicatedActor::setAi()
         LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Stopping combat");
         MWBase::Environment::get().getMechanicsManager()->stopCombat(ptr);
     }
+    else if (aiAction == mwmp::BaseActorList::FOLLOW && !hasAiTarget)
+    {
+        LOG_APPEND(TimedLog::LOG_VERBOSE, "-- No longer following");
+        AiSync::stopFollowing(ptr);
+    }
     else if (hasAiTarget)
     {
         MWWorld::Ptr targetPtr;

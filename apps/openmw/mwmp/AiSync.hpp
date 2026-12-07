@@ -47,7 +47,14 @@ namespace mwmp
         // Whether the actor follows this target, other than under a Command spell
         bool isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
 
-        // Forgets the stops sent on the previous server (return to the server browser)
+        // End of the following of a player, received as ID_ACTOR_AI "FOLLOW without a target"
+        void stopFollowing(const MWWorld::Ptr& actor);
+
+        // Sends that end when the actor has stopped following a player here (script, dialogue, mod, end of the package),
+        // whether we have authority over it or not: the server must not give the follower back at the next connection
+        void updateFollow(const MWWorld::Ptr& actor);
+
+        // Forgets the followers known and the stops sent on the previous server (return to the server browser)
         void reset();
     }
 }

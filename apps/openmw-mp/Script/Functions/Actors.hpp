@@ -40,6 +40,10 @@
     {"GetActorEquipmentItemCharge",            ActorFunctions::GetActorEquipmentItemCharge},\
     {"GetActorEquipmentItemEnchantmentCharge", ActorFunctions::GetActorEquipmentItemEnchantmentCharge},\
     \
+    {"GetActorAIAction",                       ActorFunctions::GetActorAIAction},\
+    {"DoesActorHavePlayerAITarget",            ActorFunctions::DoesActorHavePlayerAITarget},\
+    {"GetActorAITargetPid",                    ActorFunctions::GetActorAITargetPid},\
+    \
     {"DoesActorHavePlayerKiller",              ActorFunctions::DoesActorHavePlayerKiller},\
     {"GetActorKillerPid",                      ActorFunctions::GetActorKillerPid},\
     {"GetActorKillerRefId",                    ActorFunctions::GetActorKillerRefId},\
@@ -383,6 +387,30 @@ public:
     * \return The enchantment charge.
     */
     static double GetActorEquipmentItemEnchantmentCharge(unsigned int index, unsigned short slot) noexcept;
+
+    /**
+    * \brief Get the AI action of the actor at a certain index in the read actor list.
+    *
+    * \param index The index of the actor.
+    * \return The AI action.
+    */
+    static unsigned int GetActorAIAction(unsigned int index) noexcept;
+
+    /**
+    * \brief Check whether the AI target of the actor at a certain index in the read actor list is a player.
+    *
+    * \param index The index of the actor.
+    * \return Whether the AI target is a player.
+    */
+    static bool DoesActorHavePlayerAITarget(unsigned int index) noexcept;
+
+    /**
+    * \brief Get the player ID of the AI target of the actor at a certain index in the read actor list.
+    *
+    * \param index The index of the actor.
+    * \return The player ID of the AI target, or -1 if that player is not connected.
+    */
+    static int GetActorAITargetPid(unsigned int index) noexcept;
 
     /**
     * \brief Check whether the killer of the actor at a certain index in the read actor list is a player.

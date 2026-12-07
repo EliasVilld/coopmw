@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <chrono>
 #include <map>
+#include <set>
+#include <string>
 #include <vector>
 
 #include <components/openmw-mp/TimedLog.hpp>
@@ -33,6 +35,9 @@ namespace
 {
     // Last "stop combat" sent per copied actor (sendStopCombat, at most one per second)
     std::map<ESM::RefNum, std::chrono::steady_clock::time_point> sStopCombatLastSent;
+
+    // Actors seen following a player (unique index): kept while they change cell or authority
+    std::set<std::string> sFollowers;
 
     bool isFollow(const MWMechanics::AiPackage& package)
     {
@@ -176,7 +181,54 @@ bool mwmp::AiSync::isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& ta
     return false;
 }
 
+void mwmp::AiSync::stopFollowing(const MWWorld::Ptr& actor)
+{
+    sFollowers.erase(Main::get().getCellController()->generateMapIndex(actor));
+    actor.getClass().getCreatureStats(actor).getAiSequence().erasePackagesIf(
+        [](const auto& package) { return isFollow(*package); });
+}
+
+void mwmp::AiSync::updateFollow(const MWWorld::Ptr& actor)
+{
+    const MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+    if (stats.isDead())
+        return;
+    const MWMechanics::AiPackage* follow = findFollow(stats.getAiSequence());
+    if (follow == nullptr && sFollowers.empty())
+        return;
+    const std::string index = Main::get().getCellController()->generateMapIndex(actor);
+    if (follow != nullptr)
+    {
+        // A followed player who has left keeps the follower
+        const MWWorld::Ptr target = follow->getTarget();
+        if (target.isEmpty())
+            return;
+        if (ActorSync::getTarget(target).isPlayer)
+            sFollowers.insert(index);
+        else
+            sFollowers.erase(index);
+        return;
+    }
+    if (sFollowers.erase(index) == 0)
+        return;
+
+    mwmp::BaseActor baseActor;
+    baseActor.refNum = actor.getCellRef().getMpRefNum();
+    baseActor.mpNum = actor.getCellRef().getMpNum();
+    baseActor.aiAction = mwmp::BaseActorList::FOLLOW;
+    baseActor.hasAiTarget = false;
+
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(baseActor);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI stop following about %s %i-%i",
+        actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum);
+    actorList->sendAiActors();
+}
+
 void mwmp::AiSync::reset()
 {
+    sFollowers.clear();
     sStopCombatLastSent.clear();
 }

@@ -1238,6 +1238,35 @@ function BaseCell:SaveActorSpellsActive(actors)
     self:QuicksaveToDrive()
 end
 
+-- [coop] Remember which player an actor follows, for that player's next connection and for the clients that load the cell
+-- later. A FOLLOW without a player target ends it; the other AI packages are only relayed
+-- Note: the data moves along with the actor when it changes cell
+function BaseCell:SaveActorFollows(actors)
+
+    local hasChanged = false
+
+    for uniqueIndex, actor in pairs(actors) do
+
+        local object = self.data.objectData[uniqueIndex]
+
+        if object ~= nil and actor.ai.action == enumerations.ai.FOLLOW then
+
+            if Players[actor.ai.targetPid] ~= nil then
+                object.ai = dataTableBuilder.BuildAIData(actor.ai.targetPid, nil, actor.ai.action,
+                    nil, nil, nil, nil, nil, false)
+                tableHelper.insertValueIfMissing(self.data.packets.ai, uniqueIndex)
+                hasChanged = true
+            elseif object.ai ~= nil and object.ai.action == enumerations.ai.FOLLOW then
+                object.ai = nil
+                tableHelper.removeValue(self.data.packets.ai, uniqueIndex)
+                hasChanged = true
+            end
+        end
+    end
+
+    if hasChanged then self:QuicksaveToDrive() end
+end
+
 function BaseCell:SaveActorDeath(actors)
 
     if self.data.packets.death == nil then

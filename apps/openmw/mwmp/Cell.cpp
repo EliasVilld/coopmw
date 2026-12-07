@@ -132,6 +132,10 @@ void Cell::updateLocal(bool forceUpdate)
     // After the cell changes: the authority of the new cell must have the actor there first
     for (const MWWorld::Ptr& ptr : handedOver)
         AiSync::sendOngoingAi(ptr);
+
+    // Last: it uses the same actor list
+    for (const auto& actor : localActors)
+        AiSync::updateFollow(actor.second->getPtr());
 }
 
 void Cell::updateDedicated(float dt)
@@ -140,6 +144,9 @@ void Cell::updateDedicated(float dt)
     
     for (auto &actor : dedicatedActors)
         actor.second->update(dt);
+
+    for (const auto& actor : dedicatedActors)
+        AiSync::updateFollow(actor.second->getPtr());
 
     // Are we the authority over this cell? If so, uninitialize DedicatedActors
     // after the above update

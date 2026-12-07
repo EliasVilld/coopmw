@@ -313,6 +313,13 @@ packetReader.GetActorPacketTables = function(packetType)
 
                 table.insert(actor.spellsActive[spellId], spellInstance)
             end
+        elseif packetType == "ActorAI" then
+
+            actor.ai = { action = tes3mp.GetActorAIAction(packetIndex) }
+
+            if tes3mp.DoesActorHavePlayerAITarget(packetIndex) then
+                actor.ai.targetPid = tes3mp.GetActorAITargetPid(packetIndex)
+            end
         elseif packetType == "ActorDeath" then
 
             actor.deathState = tes3mp.GetActorDeathState(packetIndex)

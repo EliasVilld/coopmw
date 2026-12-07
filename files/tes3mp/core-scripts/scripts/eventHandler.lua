@@ -1457,6 +1457,9 @@ eventHandler.OnActorAI = function(pid, cellDescription)
             local eventStatus = customEventHooks.triggerValidators("OnActorAI", {pid, cellDescription})
             if eventStatus.validDefaultHandler then
                 tes3mp.ReadReceivedActorList()
+                local actors = packetReader.GetActorPacketTables("ActorAI").actors
+                LoadedCells[cellDescription]:SaveActorFollows(actors)
+
                 tes3mp.CopyReceivedActorListToStore()
 
                 -- Actor AI packages are currently enabled unilaterally on the client
@@ -1464,6 +1467,21 @@ eventHandler.OnActorAI = function(pid, cellDescription)
                 -- and can skip the original sender
                 -- i.e. sendToOtherVisitors is true and skipAttachedPlayer is true
                 tes3mp.SendActorAI(true, true)
+
+                -- [coop] A player who has been in this cell keeps its actors as they were, and may run them on
+                -- coming back without hearing of a change of followed player: those are sent to everyone
+                for _, actor in pairs(actors) do
+                    if actor.ai.action == enumerations.ai.FOLLOW then
+                        for otherPid, player in pairs(Players) do
+                            if otherPid ~= pid and player:IsLoggedIn() and
+                                not tableHelper.containsValue(LoadedCells[cellDescription].visitors, otherPid) then
+                                tes3mp.SetActorListPid(otherPid)
+                                tes3mp.SendActorAI(false, false)
+                            end
+                        end
+                        break
+                    end
+                end
             end
             customEventHooks.triggerHandlers("OnActorAI", eventStatus, {pid, cellDescription})
             

@@ -256,6 +256,7 @@ namespace MWMechanics
                     spellIt = mSpells.erase(spellIt);
                     for (const auto& effect : params.mEffects)
                         onMagicEffectRemoved(ptr, params, effect);
+                    mwmp::ActiveSpellSync::onSpellRemoved(ptr, params); // tes3mp addition (coop 0.52)
                     applyPurges(ptr, &spellIt);
                 }
                 continue;
@@ -307,7 +308,8 @@ namespace MWMechanics
                 if (spell->mData.mType != ESM::Spell::ST_Spell && spell->mData.mType != ESM::Spell::ST_Power
                     && !isSpellActive(spell->mId))
                 {
-                    initParams(ptr, ActiveSpellParams{ spell, ptr, true }, context);
+                    if (initParams(ptr, ActiveSpellParams{ spell, ptr, true }, context)) // tes3mp change (coop 0.52)
+                        mwmp::ActiveSpellSync::onAbilityAdded(ptr, mSpells.back()); // tes3mp addition (coop 0.52)
                 }
             }
         }

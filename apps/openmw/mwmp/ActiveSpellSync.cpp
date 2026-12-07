@@ -8,6 +8,7 @@
 #include <variant>
 
 #include <components/esm3/loadmgef.hpp>
+#include <components/esm3/loadspel.hpp>
 #include <components/esm/attr.hpp>
 #include <components/openmw-mp/Base/BaseStructs.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
@@ -27,6 +28,7 @@
 #include "ActorSync.hpp"
 #include "CombatSync.hpp"
 #include "NetId.hpp"
+#include "PlayerRegistry.hpp"
 
 namespace
 {
@@ -71,6 +73,15 @@ namespace
         if (mwmp::Main::get().getCellController()->isLocalActor(actor))
             return Owner::Actor;
         return Owner::None;
+    }
+
+    // The record of a spell that lasts as long as its owner has it (ability, disease, blight, curse), otherwise nullptr
+    const ESM::Spell* searchPermanentSpell(const ESM::RefId& id)
+    {
+        const ESM::Spell* spell = MWBase::Environment::get().getESMStore()->get<ESM::Spell>().search(id);
+        if (spell == nullptr || spell->mData.mType == ESM::Spell::ST_Spell || spell->mData.mType == ESM::Spell::ST_Power)
+            return nullptr;
+        return spell;
     }
 
     // Timestamp already known for this instance: the one sent with its addition (taken out of the table if take),
@@ -147,6 +158,13 @@ namespace mwmp::ActiveSpellSync
         }
     }
 
+    void onAbilityAdded(const MWWorld::Ptr& actor, const Params& spell)
+    {
+        // Player only: the copy of an actor has the same spells in its own record
+        if (ownerOf(actor) == Owner::Player)
+            Main::get().getLocalPlayer()->sendSpellsActiveAddition(netId(spell.getSourceSpellId()), false, spell);
+    }
+
     void onEffectRemoved(const MWWorld::Ptr& actor, const Params& spell)
     {
         if (spell.getEffects().empty())
@@ -186,16 +204,30 @@ namespace mwmp::ActiveSpellSync
     {
         if (actor.isEmpty())
             return;
+        const ESM::RefId spellId = ESM::RefId::stringRefId(spell.id);
+        const ESM::Spell* permanent = searchPermanentSpell(spellId);
+        if (permanent != nullptr && actor == MWMechanics::getPlayer())
+        {
+            // The local player's spellbook alone decides: it makes the effect active again by itself, and the others
+            // are told of a recorded effect it no longer has
+            if (!actor.getClass().getCreatureStats(actor).getSpells().hasSpell(permanent))
+                Main::get().getLocalPlayer()->sendSpellsActiveRemoval(
+                    spell.id, false, MWWorld::TimeStamp(static_cast<float>(spell.timestampHour), spell.timestampDay));
+            return;
+        }
         // The caster itself, not its actor id (actor ids are local and may collide)
-        const MWWorld::Ptr caster = ActorSync::getTargetActorPtr(spell.caster);
+        const MWWorld::Ptr caster = permanent != nullptr ? actor : ActorSync::getTargetActorPtr(spell.caster);
         // No check of the spell's existence: effects of potions, ingredients and items come this way too
-        Params params(caster, ESM::RefId::stringRefId(spell.id), spell.params.mDisplayName, ESM::RefNum());
+        Params params(caster, spellId, spell.params.mDisplayName, ESM::RefNum());
         params.getEffects() = spell.params.mEffects;
         params.setActiveSpellId(ESM::RefId::stringRefId(
             receivedIdPrefix(spell.id, spell.timestampDay, spell.timestampHour) + std::to_string(++sCopyCounter)));
         // Temporary: it ends with its duration or with the removal packet (Flag_SpellStore would drop it, since it
-        // does not come from the spellbook)
-        params.setFlag(ESM::ActiveSpells::Flag_Temporary);
+        // does not come from the spellbook). A permanent spell has no duration: only the removal packet ends it
+        if (permanent == nullptr)
+            params.setFlag(ESM::ActiveSpells::Flag_Temporary);
+        else if (permanent->mData.mType == ESM::Spell::ST_Ability)
+            params.setFlag(ESM::ActiveSpells::Flag_AffectsBaseValues);
         if (spell.isStackingSpell)
             params.setFlag(ESM::ActiveSpells::Flag_Stackable);
         actor.getClass().getCreatureStats(actor).getActiveSpells().addSpell(params);
@@ -208,6 +240,10 @@ namespace mwmp::ActiveSpellSync
         MWMechanics::ActiveSpells& activeSpells = actor.getClass().getCreatureStats(actor).getActiveSpells();
         if (!spell.isStackingSpell)
         {
+            // The copy of a player has the abilities of its race and birthsign: it would make this one active again
+            const ESM::Spell* permanent = searchPermanentSpell(ESM::RefId::stringRefId(spell.id));
+            if (permanent != nullptr && PlayerRegistry::isDedicatedPlayer(actor))
+                actor.getClass().getCreatureStats(actor).getSpells().remove(permanent, false);
             activeSpells.removeEffectsBySourceSpellId(actor, ESM::RefId::stringRefId(spell.id));
             return;
         }

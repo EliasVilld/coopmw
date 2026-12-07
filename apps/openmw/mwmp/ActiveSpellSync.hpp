@@ -39,6 +39,9 @@ namespace mwmp
         // Sends the addition of every instance that the queue made active (copies received from the network excluded)
         void sendAdded(const MWWorld::Ptr& actor, const QueueSnapshot& snapshot, const Collection& spells);
 
+        // Sends the addition of a permanent effect (ability, disease, curse) that the local player's spellbook made active
+        void onAbilityAdded(const MWWorld::Ptr& actor, const Params& spell);
+
         // Sends the removal of an instance once its last effect is gone (the others remove the whole instance)
         void onEffectRemoved(const MWWorld::Ptr& actor, const Params& spell);
         // Sends the removal of an instance removed as a whole

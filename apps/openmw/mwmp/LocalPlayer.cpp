@@ -840,7 +840,9 @@ void LocalPlayer::addSpells()
 void LocalPlayer::addSpellsActive()
 {
     MWWorld::Ptr ptrPlayer = getPlayerPtr();
-    for (const auto& activeSpell : spellsActiveChanges.activeSpells)
+    // Copied: addReceived may send a removal, which uses the same list
+    const std::vector<ActiveSpell> received = spellsActiveChanges.activeSpells;
+    for (const auto& activeSpell : received)
         ActiveSpellSync::addReceived(ptrPlayer, activeSpell);
 }
 
@@ -1851,6 +1853,12 @@ void LocalPlayer::sendSpellsActiveAddition(const std::string id, bool isStacking
     spell.isStackingSpell = isStackingSpell;
     spell.caster = ActorSync::getTarget(caster);
     spell.params.mEffects = const_cast<MWMechanics::ActiveSpells::ActiveSpellParams&>(params).getEffects();
+    // A permanent effect (no duration) that has not ticked yet has no magnitude
+    for (ESM::ActiveEffect& effect : spell.params.mEffects)
+    {
+        if (effect.mDuration < 0 && effect.mMagnitude == 0.f)
+            effect.mMagnitude = (effect.mMinMagnitude + effect.mMaxMagnitude) / 2.f;
+    }
     spell.params.mDisplayName = params.getDisplayName();
     // Timestamp identifying this instance, sent back with its removal
     const MWWorld::TimeStamp stamp = ActiveSpellSync::stampAddition(params.getActiveSpellId());

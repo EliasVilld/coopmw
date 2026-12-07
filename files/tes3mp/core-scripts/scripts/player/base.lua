@@ -1422,6 +1422,34 @@ function BasePlayer:LoadSpellsActive()
     end
 end
 
+-- Send this player the permanent active spells (abilities, diseases, curses) of the players already there, gained
+-- before this player came. The client must know these players already (OnOtherPlayersSent)
+function BasePlayer:LoadOtherPlayersAbilities()
+
+    for otherPid, otherPlayer in pairs(Players) do
+        if otherPid ~= self.pid and otherPlayer:IsLoggedIn() then
+            local permanent = {}
+
+            for spellId, spellInstances in pairs(otherPlayer.data.spellsActive or {}) do
+                for spellInstanceIndex, spellInstanceValues in pairs(spellInstances) do
+                    for _, effectTable in pairs(spellInstanceValues.effects or {}) do
+                        if effectTable.duration ~= nil and effectTable.duration < 0 then
+                            if permanent[spellId] == nil then permanent[spellId] = {} end
+                            permanent[spellId][spellInstanceIndex] = spellInstanceValues
+                            break
+                        end
+                    end
+                end
+            end
+
+            if next(permanent) ~= nil then
+                packetBuilder.AddPlayerSpellsActive(otherPid, permanent, enumerations.spellbook.ADD)
+                tes3mp.SendSpellsActiveChangesTo(otherPid, self.pid)
+            end
+        end
+    end
+end
+
 -- Index of the recorded active spell instance that a removal names by its timestamp (see packetBuilder). A spell
 -- that does not stack has a single instance, under index 1
 local function findSpellActiveInstance(instances, removed)

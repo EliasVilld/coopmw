@@ -416,6 +416,18 @@ void SpellFunctions::SendSpellsActiveChanges(unsigned short pid, bool sendToOthe
         packet->Send(true);
 }
 
+void SpellFunctions::SendSpellsActiveChangesTo(unsigned short pid, unsigned short targetPid) noexcept
+{
+    Player* player;
+    GET_PLAYER(pid, player, );
+    Player* target;
+    GET_PLAYER(targetPid, target, );
+
+    mwmp::PlayerPacket* packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_PLAYER_SPELLS_ACTIVE);
+    packet->setPlayer(player);
+    packet->Send(target->guid);
+}
+
 void SpellFunctions::SendCooldownChanges(unsigned short pid) noexcept
 {
     Player* player;

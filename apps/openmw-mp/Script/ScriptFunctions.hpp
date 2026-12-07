@@ -128,6 +128,7 @@ public:
             {"OnServerExit",             Callback<bool>()},
             {"OnServerScriptCrash",      Callback<const char*>()},
             {"OnPlayerConnect",          Callback<unsigned short>()},
+            {"OnOtherPlayersSent",       Callback<unsigned short>()},
             {"OnPlayerDisconnect",       Callback<unsigned short>()},
             {"OnPlayerDeath",            Callback<unsigned short>()},
             {"OnPlayerResurrect",        Callback<unsigned short>()},

@@ -396,6 +396,13 @@ function OnPlayerConnect(pid)
     end
 end
 
+-- The client of a player that just came was told of the players already there
+function OnOtherPlayersSent(pid)
+    if Players[pid] ~= nil and Players[pid]:IsLoggedIn() then
+        Players[pid]:LoadOtherPlayersAbilities()
+    end
+end
+
 function OnPlayerSignInRequest(pid)
     tes3mp.LogMessage(enumerations.log.INFO, "Called \"OnPlayerSignInRequest\" for pid " .. pid)
     if not scriptErrors.call("OnPlayerSignInRequest", eventHandler.OnPlayerSignInRequest, pid) then

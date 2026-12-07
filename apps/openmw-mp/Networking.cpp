@@ -311,6 +311,7 @@ void Networking::processPlayerPacket(RakNet::Packet *packet)
     {
         player->setLoadState(Player::POSTLOADED);
         newPlayer(packet->guid);
+        Script::Call<Script::CallbackIdentity("OnOtherPlayersSent")>(player->getId());
         return;
     }
 

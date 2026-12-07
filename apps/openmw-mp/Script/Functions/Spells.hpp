@@ -46,6 +46,7 @@
     \
     {"SendSpellbookChanges",             SpellFunctions::SendSpellbookChanges},\
     {"SendSpellsActiveChanges",          SpellFunctions::SendSpellsActiveChanges},\
+    {"SendSpellsActiveChangesTo",        SpellFunctions::SendSpellsActiveChangesTo},\
     {"SendCooldownChanges",              SpellFunctions::SendCooldownChanges},\
     \
     {"InitializeSpellbookChanges",     SpellFunctions::InitializeSpellbookChanges}
@@ -411,6 +412,15 @@ public:
     * \return void
     */
     static void SendSpellsActiveChanges(unsigned short pid, bool sendToOtherPlayers, bool skipAttachedPlayer) noexcept;
+
+    /**
+    * \brief Send a PlayerSpellsActive packet with a player's recorded spells active changes to a single player.
+    *
+    * \param pid The player ID whose spells active changes should be used.
+    * \param targetPid The player ID the packet should be sent to.
+    * \return void
+    */
+    static void SendSpellsActiveChangesTo(unsigned short pid, unsigned short targetPid) noexcept;
 
     /**
     * \brief Send a PlayerCooldowns packet with a player's recorded cooldown changes.

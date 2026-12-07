@@ -51,12 +51,15 @@ function Player:LoadFromDrive()
     -- Until the file is entirely read, nothing may be saved over it
     self.loadFailed = true
 
-    self.data = jsonInterface.load("player/" .. self.accountFile)
+    local data = jsonInterface.load("player/" .. self.accountFile)
 
-    if self.data == nil then
-        tes3mp.LogMessage(enumerations.log.ERROR, "player/" .. self.accountFile .. " cannot be read!")
-        tes3mp.StopServer(2)
+    -- The player keeps the data of a new one, never saved: they can't join, and the others go on playing
+    if data == nil then
+        tes3mp.LogMessage(enumerations.log.ERROR, "player/" .. self.accountFile .. " cannot be read! The player " ..
+            self.accountName .. " can't join until this file is repaired or removed.")
     else
+        self.data = data
+
         -- JSON doesn't allow numerical keys, but we use them, so convert
         -- all string number keys into numerical keys
         tableHelper.fixNumericalKeys(self.data)

@@ -511,7 +511,7 @@ eventHandler.OnPlayerSignInRequest = function(pid)
             return refuseSignIn(pid, "No character named " .. name .. " on this server.")
         end
         candidate:LoadFromDrive()
-        if candidate.data == nil or candidate.data.login == nil or candidate.data.login.passwordHash == nil
+        if candidate.loadFailed or candidate.data == nil or candidate.data.login == nil or candidate.data.login.passwordHash == nil
             or candidate.data.login.passwordSalt == nil then
             return refuseSignIn(pid, "The character " .. name .. " cannot be loaded.")
         end
@@ -596,6 +596,14 @@ eventHandler.FinishSignIn = function(pid)
 
     if signIn.intent == signInIntent.resume then
         Players[pid]:LoadFromDrive()
+
+        if Players[pid].loadFailed then
+            Players[pid]:Destroy()
+            Players[pid] = nil
+            tes3mp.RefuseConnection(pid, "The character " .. signIn.name .. " cannot be loaded.")
+            return "refused"
+        end
+
         -- The character's own name (files of older servers: the account's name), sent with the base info
         Players[pid]:ApplyCharacterName(Players[pid].data.character.name or Players[pid].accountName)
         Players[pid]:FinishLogin()

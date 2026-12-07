@@ -56,9 +56,11 @@ function World:LoadFromDrive()
     self.coreVariables = jsonInterface.load("world/" .. self.coreVariablesFile)
     self.data = jsonInterface.load("world/" .. self.worldFile)
 
-    if self.data == nil then
-        tes3mp.LogMessage(enumerations.log.ERROR, "world/" .. self.worldFile .. " cannot be read!")
+    local coreVariablesPath = "world/" .. self.coreVariablesFile
+
+    if self.data == nil or jsonInterface.isUnreadable(coreVariablesPath) then
         tes3mp.StopServer(2)
+        error((self.data == nil and "world/" .. self.worldFile or coreVariablesPath) .. " cannot be read!", 0)
     else
         -- JSON doesn't allow numerical keys, but we use them, so convert
         -- all string number keys into numerical keys

@@ -41,6 +41,37 @@ function jsonInterface.removeHeader(content)
     return content:sub(closestBracketIndex)
 end
 
+-- Files that exist but couldn't be read: never written over, so that they can still be repaired
+local unreadableFiles = {}
+
+function jsonInterface.isUnreadable(fileName)
+    return unreadableFiles[fileName] == true
+end
+
+local function decode(fileName, content)
+
+    if cjsonExists then
+        -- Lua CJSON does not support comments before the JSON data, so remove them if
+        -- they are present
+        if content:sub(1, 2) == "//" then
+            content = jsonInterface.removeHeader(content)
+        end
+
+        local decodedContent
+        local status, result = pcall(function() decodedContent = cjson.decode(content) end)
+
+        if status then
+            return decodedContent
+        else
+            tes3mp.LogMessage(enumerations.log.ERROR, "Could not load " .. fileName .. " using Lua CJSON " ..
+                "due to improperly formatted JSON! Error:\n" .. result .. "\n" .. fileName .. " is being read " ..
+                "via the slower dkjson instead.")
+        end
+    end
+
+    return (dkjson.decode(content))
+end
+
 function jsonInterface.load(fileName)
 
     if jsonInterface.ioLibrary == nil then
@@ -52,29 +83,22 @@ function jsonInterface.load(fileName)
     local file = jsonInterface.ioLibrary.open(home .. fileName, 'r')
 
     if file ~= nil then
-        local content = file:read("*all")
+        -- io2 crashes when it reads an empty file
+        local content = ""
+        if file.size == nil or file:size() > 0 then content = file:read("*all") end
         file:close()
 
-        if cjsonExists then
-            -- Lua CJSON does not support comments before the JSON data, so remove them if
-            -- they are present
-            if content:sub(1, 2) == "//" then
-                content = jsonInterface.removeHeader(content)
-            end
+        local succeeded, data = pcall(decode, fileName, content)
 
-            local decodedContent
-            local status, result = pcall(function() decodedContent = cjson.decode(content) end)
-
-            if status then
-                return decodedContent
-            else
-                tes3mp.LogMessage(enumerations.log.ERROR, "Could not load " .. fileName .. " using Lua CJSON " ..
-                    "due to improperly formatted JSON! Error:\n" .. result .. "\n" .. fileName .. " is being read " ..
-                    "via the slower dkjson instead.")
-            end
+        if not succeeded or (data == nil and content ~= "null") then
+            unreadableFiles[fileName] = true
+            tes3mp.LogMessage(enumerations.log.ERROR, "The file " .. fileName .. " is " .. (content == "" and "empty" or
+                "damaged") .. ": it is kept as it is, until it is repaired or removed")
+            return nil
         end
 
-        return dkjson.decode(content)
+        unreadableFiles[fileName] = nil
+        return data
     else
         return nil
     end
@@ -94,6 +118,11 @@ function jsonInterface.writeToFile(fileName, content)
     end
 
     local path = config.dataPath .. "/" .. fileName
+
+    if unreadableFiles[fileName] and tes3mp.DoesFilePathExist(path) then
+        tes3mp.LogMessage(enumerations.log.ERROR, "The damaged file " .. fileName .. " is not written over")
+        return false
+    end
 
     local temporaryPath = path .. ".tmp"
     local temporaryFile = jsonInterface.replacesFiles and jsonInterface.ioLibrary.open(temporaryPath, 'w+b')

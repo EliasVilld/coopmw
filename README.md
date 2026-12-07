@@ -34,14 +34,8 @@ What works today
 What doesn't work yet
 ---------------------
 
-* **Some quests can get stuck**, and an admin has to step in:
-  * a wait started in a dialogue, such as the building of a stronghold, is lost if the player who started it disconnects;
-  * some quest objects, such as the Skaal stones, forget what was done to them when a player reconnects;
-  * a few quest stages that have no journal text don't reach the other players, and are lost on reconnection;
-  * an item a quest puts in a container or on an NPC can be missing if you already visited that place, until you reconnect;
-  * a quest can fail to move an NPC who is in a place nobody has visited yet.
-
-  We are working on these.
+* **Some quests can get stuck**, and an admin has to step in. The main case known: a wait started in a dialogue, such as the
+  building of a stronghold, is lost if the player who started it disconnects. We are working on it.
 * **Followers.** An NPC who follows you may freeze after a door, or stop following when you reconnect.
 * **Other players' gear.** When you join, you may not see all the equipment of a player who wears an item enchanted in game.
 * **Resting doesn't skip time.** The clock is shared, so waiting and sleeping heal you but don't move it forward.

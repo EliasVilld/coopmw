@@ -1,6 +1,6 @@
 # Mod compatibility
 
-How well popular OpenMW mods work in multiplayer with this client (TES3MP on OpenMW 0.52), and what is still missing
+How well popular OpenMW mods work in multiplayer with CoopMW (based on TES3MP and OpenMW 0.52), and what is still missing
 **on our side** to support them. This page measures compatibility; it is not a list of recommended mods.
 
 - **No mod is modified or patched.** Every problem listed here is either a gap in our multiplayer layer (to be completed by

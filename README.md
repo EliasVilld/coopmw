@@ -1,11 +1,12 @@
-TES3MP on OpenMW 0.52
-=====================
+CoopMW
+======
 
 Play Morrowind with your friends, on a current OpenMW.
 
-[TES3MP](https://github.com/TES3MP/TES3MP) is the multiplayer fork of [OpenMW](https://gitlab.com/OpenMW/openmw). Its
-last release, 0.8.1, is still built on OpenMW 0.47, which is getting old. This repo carries TES3MP over to OpenMW 0.52
-and keeps going from there: client, server and network protocol, all updated together.
+**CoopMW is based on [TES3MP](https://github.com/TES3MP/TES3MP) and [OpenMW](https://gitlab.com/OpenMW/openmw).** TES3MP
+is the multiplayer fork of OpenMW; its last release, 0.8.1, is still built on OpenMW 0.47, which is getting old. This repo
+started from Gabriel Max's port of TES3MP to OpenMW 0.52, now [MWNet](https://github.com/dev-zetta/MWNet), and goes its own
+way from there: client, server and network protocol, all updated together.
 
 You need your own copy of Morrowind to play.
 
@@ -48,7 +49,7 @@ Getting started
 Player builds and install instructions will come with the first beta. The plan:
 
 * install next to your OpenMW, or on top of an OpenMW setup of the same version;
-* settings and saves in their own folder (`My Games/TES3MP-0.52`), never in OpenMW's;
+* settings and saves in their own folder (`My Games/TES3MP-0.52`, its name since the first test builds), never in OpenMW's;
 * reuse your OpenMW content list and saves for single-player.
 
 Want to build it yourself? See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md).
@@ -101,7 +102,7 @@ Credits
 * **OpenMW**, the engine, by the OpenMW team and contributors ([AUTHORS.md](AUTHORS.md)).
 * **TES3MP**, created by David Cernat and Stanislav Zhukov on top of OpenMW ([tes3mp-credits.md](tes3mp-credits.md)).
 * **The TES3MP port to OpenMW 0.52** by Gabriel Max ([dev-zetta](https://github.com/dev-zetta)), which this repo started
-  from.
+  from; it goes on as MWNet, a separate project.
 * **This repo** is maintained by [Elias Villd](https://github.com/EliasVilld).
 
 License
@@ -111,8 +112,8 @@ This is free software under the GNU General Public License version 3, with the a
 TES3MP. See [LICENSE](LICENSE).
 
 **The Elder Scrolls III: Morrowind** and its trademarks belong to Bethesda Softworks / ZeniMax Media. No game files are
-included here. This is a fan project, not affiliated with or endorsed by Bethesda, ZeniMax, the OpenMW team or the
-original TES3MP team.
+included here. This is a fan project, not affiliated with or endorsed by Bethesda, ZeniMax, the OpenMW team, the
+original TES3MP team or MWNet.
 
 Mods named in this repo belong to their authors. None of them is included, redistributed or modified here; grab them
 from their own pages.

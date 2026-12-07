@@ -104,6 +104,25 @@ customEventHooks.registerHandler("OnPlayerDisconnect", function(eventStatus, pid
     coopPids[pid] = nil
 end)
 
+-- Every coop client gets the values of the new mode
+local function sendToAll()
+    for otherPid, _ in pairs(coopPids) do
+        if Players[otherPid] ~= nil and Players[otherPid]:IsLoggedIn() then sendAll(otherPid) end
+    end
+end
+
+if serverSettings ~= nil then
+    serverSettings.Register({ key = "npcDisposition", group = "coop", type = "enum", values = { "player", "shared" },
+        live = true, help = "The relation of an NPC is the one of each player, or of the whole group",
+        get = mode,
+        set = function(value)
+            CoopSettings = CoopSettings or {}
+            CoopSettings.npcDisposition = value
+            modeOverride = nil
+        end,
+        apply = sendToAll })
+end
+
 customCommandHooks.registerCommand("npcdisposition", function(pid, cmd)
     if not Players[pid]:IsAdmin() then
         tes3mp.SendMessage(pid, color.Red .. "Admin only.\n", false)
@@ -113,10 +132,7 @@ customCommandHooks.registerCommand("npcdisposition", function(pid, cmd)
         modeOverride = cmd[2]
         tes3mp.LogMessage(enumerations.log.INFO, "[NpcDisposition] mode set to " .. modeOverride .. " by " ..
             logicHandler.GetChatName(pid))
-        -- Every coop client gets the values of the new mode
-        for otherPid, _ in pairs(coopPids) do
-            if Players[otherPid] ~= nil and Players[otherPid]:IsLoggedIn() then sendAll(otherPid) end
-        end
+        sendToAll()
     end
     tes3mp.SendMessage(pid, color.Green .. "NPC disposition mode: " .. mode() .. "\n", false)
 end)

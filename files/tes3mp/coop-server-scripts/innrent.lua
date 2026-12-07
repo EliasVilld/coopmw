@@ -6,6 +6,7 @@
 -- A mode change does not convert the values already stored (a room rented before keeps its old scope).
 
 local mode = "player"
+local started = false -- the mode of CoopSettings is applied
 
 local function isRentGlobal(id)
     return string.sub(string.lower(id), 1, 5) == "rent_"
@@ -37,7 +38,22 @@ local function applyMode(newMode)
     return moved
 end
 
+if serverSettings ~= nil then
+    serverSettings.Register({ key = "innRent", group = "coop", type = "enum", values = { "player", "shared" }, live = true,
+        help = "A room of an inn is rented for the player who pays, or for the whole group",
+        get = function()
+            if started then return mode end
+            return (CoopSettings ~= nil and CoopSettings.innRent) or "player"
+        end,
+        set = function(value)
+            CoopSettings = CoopSettings or {}
+            CoopSettings.innRent = value
+            if started then applyMode(value) end
+        end })
+end
+
 customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
+    started = true
     local moved = applyMode((CoopSettings ~= nil and CoopSettings.innRent) or "player")
     tes3mp.LogMessage(enumerations.log.INFO, "[InnRent] Rented rooms are " ..
         (mode == "shared" and "shared (" .. moved .. " rent globals worldwide)" or "personal"))

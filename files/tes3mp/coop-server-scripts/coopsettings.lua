@@ -17,6 +17,24 @@ table.insert(config.gameSettings, { name = "allow client-only mods", value = ALL
 table.insert(config.gameSettings, { name = "allow pvp", value = ALLOW_PVP })
 table.insert(config.gameSettings, { name = "allow pvp in team", value = ALLOW_PVP_IN_TEAM })
 
+-- They can also be changed by the tools of the host (serverSettings.lua), like those of the other coop scripts
+if serverSettings ~= nil then
+    local function register(key, name, help)
+        local entry = nil
+        for _, setting in ipairs(config.gameSettings) do
+            if setting.name == name then entry = setting end
+        end
+        serverSettings.Register({ key = key, group = "coop", type = "bool", live = true, help = help,
+            get = function() return entry.value end,
+            set = function(value) entry.value = value end,
+            apply = serverSettings.SendToPlayers })
+    end
+
+    register("allowClientOnlyMods", "allow client-only mods", "Lua mods that only some players have are accepted")
+    register("allowPvp", "allow pvp", "The players can hurt each other")
+    register("allowPvpInTeam", "allow pvp in team", "Allied players can hurt each other")
+end
+
 -- Server-only settings, read by the other coop server scripts (never sent to the clients).
 CoopSettings = CoopSettings or {}
 
@@ -62,6 +80,8 @@ CoopSettings.requiredMods = {}
 -- because theirs is in another language and shown in the server browser: "en", "fr", "de", "es", "it", "pl" or "ru".
 -- "" (default): told by these checksums when they are the official English or French files, else unknown.
 CoopSettings.gameLanguage = ""
+
+if serverSettings ~= nil then serverSettings.Reapply() end
 
 customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
     if type(CoopSettings.gameLanguage) == "string" and CoopSettings.gameLanguage ~= "" then

@@ -159,6 +159,26 @@ customEventHooks.registerHandler("OnPlayerDisconnect", function(eventStatus, pid
     end
 end)
 
+local function sendPeriod()
+    for _, p in ipairs(order) do
+        if Players[p] ~= nil and Players[p]:IsLoggedIn() then
+            CoopChannel.send(p, CHANNEL, "period " .. periodSeconds())
+        end
+    end
+end
+
+if serverSettings ~= nil then
+    serverSettings.Register({ key = "luaStateSavePeriod", group = "coop", type = "number", min = 0.1, max = 60, live = true,
+        help = "Minutes between two saves of the state of Lua mods",
+        get = function() return periodSeconds() / 60 end,
+        set = function(value)
+            CoopSettings = CoopSettings or {}
+            CoopSettings.luaStateSavePeriod = value
+            periodOverride = nil
+        end,
+        apply = sendPeriod })
+end
+
 customCommandHooks.registerCommand("luastateperiod", function(pid, cmd)
     if not Players[pid]:IsAdmin() then
         tes3mp.SendMessage(pid, color.Red .. "Admin only.\n", false)
@@ -169,11 +189,7 @@ customCommandHooks.registerCommand("luastateperiod", function(pid, cmd)
         periodOverride = minutes
         tes3mp.LogMessage(enumerations.log.INFO, "[CoopLuaState] capture period set to " .. periodSeconds() ..
             " s by " .. logicHandler.GetChatName(pid))
-        for _, p in ipairs(order) do
-            if Players[p] ~= nil and Players[p]:IsLoggedIn() then
-                CoopChannel.send(p, CHANNEL, "period " .. periodSeconds())
-            end
-        end
+        sendPeriod()
     end
     tes3mp.SendMessage(pid, color.Green .. "Lua state capture period: " .. periodSeconds() / 60 .. " min\n", false)
 end)

@@ -106,7 +106,30 @@ end
 
 shareRules()
 
+local started = false -- the rules of CoopSettings are applied
+
+if serverSettings ~= nil then
+    for _, category in ipairs(CATEGORIES) do
+        serverSettings.Register({ key = "rule." .. category, group = "rules", type = "enum",
+            values = { "allowed", "requiredMods", "refused" }, live = true,
+            help = "Changes of this kind made by mods: " .. category,
+            get = function()
+                if started then return rules[category] end
+                return CoopSettings ~= nil and CoopSettings.actionRules ~= nil and CoopSettings.actionRules[category] or
+                    rules[category]
+            end,
+            set = function(value)
+                CoopSettings = CoopSettings or {}
+                CoopSettings.actionRules = CoopSettings.actionRules or {}
+                CoopSettings.actionRules[category] = value
+                if started then CoopRules.set(category, value) end
+            end,
+            apply = serverSettings.SendToPlayers })
+    end
+end
+
 customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
+    started = true
     local configured = CoopSettings ~= nil and CoopSettings.actionRules or nil
     for category, value in pairs(configured or {}) do CoopRules.set(category, value) end
     tes3mp.LogMessage(enumerations.log.INFO, "[CoopRules] rules: " .. describe())

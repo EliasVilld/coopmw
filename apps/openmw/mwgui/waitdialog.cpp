@@ -19,6 +19,7 @@
 */
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/RestSync.hpp"
 /* End of tes3mp addition */
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -215,6 +216,10 @@ namespace MWGui
 
     void WaitDialog::startWaiting(int hoursToWait)
     {
+        // tes3mp addition (coop 0.52): the other players may have to rest too
+        if (mwmp::RestSync::hold(*this, hoursToWait))
+            return;
+
         /*
         if (Settings::saves().mAutosave) // autosaves when enabled
             MWBase::Environment::get().getStateManager()->quickSave("Autosave");
@@ -259,6 +264,7 @@ namespace MWGui
         }
 
         mProgressBar.setProgress(0, hoursToWait);
+        mwmp::RestSync::onStarted(mInterruptAt); // tes3mp addition (coop 0.52)
     }
 
     void WaitDialog::onCancelButtonClicked(MyGUI::Widget* /*sender*/)
@@ -293,9 +299,10 @@ namespace MWGui
         /*
             Start of tes3mp change (major)
 
-            Multiplayer requires that time not get advanced here
+            Multiplayer requires that time not get advanced here, unless every player rests
         */
-        //MWBase::Environment::get().getWorld()->advanceTime(1);
+        if (mwmp::RestSync::isTogether())
+            MWBase::Environment::get().getWorld()->advanceTime(1);
         /* End of tes3mp change (major)*/
 
         MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
@@ -312,6 +319,13 @@ namespace MWGui
 
     void WaitDialog::onWaitingFinished()
     {
+        // tes3mp addition (coop 0.52): woken at the last hour of a rest of the group
+        if (mInterruptAt == mHours)
+        {
+            onWaitingInterrupted();
+            return;
+        }
+
         stopWaiting();
 
         MWWorld::Ptr player = MWMechanics::getPlayer();
@@ -352,11 +366,16 @@ namespace MWGui
     void WaitDialog::onFrame(float dt)
     {
         mTimeAdvancer.onFrame(dt);
+        mwmp::RestSync::onFrame(*this, dt); // tes3mp addition (coop 0.52)
 
         if (mFadeTimeRemaining <= 0)
             return;
 
         mFadeTimeRemaining -= dt;
+
+        // tes3mp addition (coop 0.52): the black screen lasts until the whole group is ready
+        if (mFadeTimeRemaining <= 0 && !mwmp::RestSync::canRun(*this, dt))
+            mFadeTimeRemaining = dt / 2;
 
         if (mFadeTimeRemaining <= 0)
         {

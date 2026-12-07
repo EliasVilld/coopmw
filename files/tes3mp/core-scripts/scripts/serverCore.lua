@@ -36,6 +36,7 @@ require("defaultCommands")
 serverStop = require("serverStop")
 controlCommands = require("controlCommands")
 worldStartup = require("worldStartup")
+restTogether = require("restTogether")
 globalScripts = require("globalScripts")
 
 -- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file

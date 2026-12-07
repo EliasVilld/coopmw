@@ -290,3 +290,10 @@ SettingsVerboseTip: "Writes the diagnostic traces of multiplayer to the log (use
 
 CustomItemNotSynchronized: "You cannot place unsynchronized custom items in multiplayer."
 CustomObjectNotSynchronized: "You're trying to spawn a custom object lacking a server-given refId, and those cannot be synchronized in multiplayer."
+RestAsked: "{name} wants to let time pass ({ready} of {players} ready). Rest or wait too."
+RestAlone: "Rest alone (time will not pass)"
+RestTogetherAsked: "Waiting for the other players..."
+RestTogetherHours: "Once everyone rests or waits, {hours} h will pass."
+RestTogetherStatus: "Waiting for the other players: {ready} of {players} ready"
+RestWoken: "The rest is cut short: {name} is attacked."
+WaitAlone: "Wait alone (time will not pass)"

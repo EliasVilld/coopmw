@@ -53,6 +53,7 @@
 #include "AiSync.hpp"
 #include "WorldSync.hpp"
 #include "RecordStore.hpp"
+#include "RestSync.hpp"
 #include "SkillGain.hpp"
 #include "ClientExtension.hpp"
 #include "ClientSettings.hpp"
@@ -358,6 +359,7 @@ void Main::resetCoopState()
     WorldSync::reset();
     ActiveSpellSync::reset();
     AiSync::reset();
+    RestSync::reset();
 }
 
 void Main::postInit()
@@ -434,6 +436,7 @@ void Main::frame(float dt)
     get().getNetworking()->updateClientOnlyModsRefusal();
     WorldSync::updateScriptedTransforms(dt);
     SkillGain::update();
+    RestSync::update();
     LuaHooks::update(); // objects made by Lua without an echo
 
     ClientExtension::update(dt); // tes3mp addition (coop 0.52): optional client extension, no-op by default

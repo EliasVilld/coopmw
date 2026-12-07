@@ -304,6 +304,28 @@ function BaseWorld:LoadTime(pid, forEveryone)
     tes3mp.SendWorldTime(pid, forEveryone)
 end
 
+-- Time passes at once, for everyone
+function BaseWorld:PassHours(hours)
+
+    self:RefreshHour()
+
+    local hour = self.data.time.hour + hours
+
+    while hour >= 24 do
+        hour = hour - 24
+        self:IncrementDay()
+    end
+
+    self.data.time.hour = hour
+    hourCounter = hour
+    self:UpdateFrametimeMultiplier()
+    self:QuicksaveToDrive()
+
+    if tableHelper.getCount(Players) > 0 then
+        self:LoadTime(tableHelper.getAnyValue(Players).pid, true)
+    end
+end
+
 function BaseWorld:SaveJournal(playerPacket)
     stateHelper:SaveJournal(self, playerPacket)
 end

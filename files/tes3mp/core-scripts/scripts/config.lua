@@ -97,6 +97,10 @@ config.allowWildernessRest = true
 -- Whether players should be allowed to wait by default
 config.allowWait = true
 
+-- Whether time passes for everyone when every player rests or waits; a player who rests without the others recovers
+-- but time does not pass
+config.restTogether = false
+
 -- Whether journal entries should be shared across the players on the server or not
 config.shareJournal = true
 

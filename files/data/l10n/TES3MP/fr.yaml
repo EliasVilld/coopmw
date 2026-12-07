@@ -289,3 +289,10 @@ SettingsVerboseTip: "Écrit les traces de diagnostic du multijoueur dans le jour
 
 CustomItemNotSynchronized: "Impossible de poser en multijoueur un objet personnalisé non synchronisé."
 CustomObjectNotSynchronized: "Cet objet personnalisé n'a pas d'identifiant donné par le serveur : il ne peut pas être synchronisé en multijoueur."
+RestAsked: "{name} veut faire passer le temps ({ready} sur {players} prêts). Reposez-vous ou attendez aussi."
+RestAlone: "Se reposer seul (l'heure ne change pas)"
+RestTogetherAsked: "En attente des autres joueurs..."
+RestTogetherHours: "{hours} h passeront dès que tous se reposeront ou attendront."
+RestTogetherStatus: "En attente des autres joueurs : {ready} sur {players} prêts"
+RestWoken: "Le repos est interrompu : {name} se fait attaquer."
+WaitAlone: "Attendre seul (l'heure ne change pas)"

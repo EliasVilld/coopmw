@@ -5,6 +5,11 @@
 #include "windowbase.hpp"
 #include <components/esm/refid.hpp>
 
+namespace mwmp
+{
+    class RestSync;
+}
+
 namespace MWGui
 {
 
@@ -24,6 +29,8 @@ namespace MWGui
 
     class WaitDialog : public WindowBase
     {
+        friend class mwmp::RestSync; // tes3mp addition (coop 0.52): the players rest together
+
     public:
         WaitDialog();
 

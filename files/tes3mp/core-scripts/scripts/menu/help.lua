@@ -172,6 +172,10 @@ Menus["help moderator page 2"] = {
 
 Menus["help admin page 1"] = {
     text = color.Orange .. "Admin command list page 1:\n" ..
+        color.Yellow .. "/shutdown <seconds>/cancel\n" ..
+            color.White .. "Save everything and stop the server after a delay, which the players are told\n" ..
+        color.Yellow .. "/restart <seconds>/cancel\n" ..
+            color.White .. "The same, then start the server again\n" ..
         color.Yellow .. "/runstartup\n" ..
             color.White .. "Run the ingame startup scripts that set the correct states for some quest-related actors and objects\n" ..
         color.Yellow .. "/load <scriptName>\n" ..

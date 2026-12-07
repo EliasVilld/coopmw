@@ -28,6 +28,7 @@ animHelper = require("animHelper")
 speechHelper = require("speechHelper")
 menuHelper = require("menuHelper")
 require("defaultCommands")
+serverStop = require("serverStop")
 worldStartup = require("worldStartup")
 
 -- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file

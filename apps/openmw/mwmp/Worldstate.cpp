@@ -643,14 +643,25 @@ void Worldstate::onMapTileCopied(int imageX, int imageY, const osg::Image& image
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Can't write map tile image: no png writer");
         return;
     }
-    std::ostringstream stream;
-    const osgDB::ReaderWriter::WriteResult result = writer->writeImage(image, stream);
-    if (!result.success())
-    {
+    const auto encode = [writer](const osg::Image& source) -> std::string {
+        std::ostringstream stream;
+        const osgDB::ReaderWriter::WriteResult result = writer->writeImage(source, stream);
+        if (result.success())
+            return stream.str();
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Can't write map tile image: %s", result.message().c_str());
-        return;
+        return {};
+    };
+    std::string data = encode(image);
+    if (data.size() > mwmp::maxImageDataSize)
+    {
+        // "global map cell size" above its default: sent at the default size, which always fits
+        constexpr int size = 18;
+        const osg::ref_ptr<osg::Image> scaled = new osg::Image(image, osg::CopyOp::DEEP_COPY_ALL);
+        scaled->scaleImage(size, size, 1);
+        data = encode(*scaled);
     }
-    const std::string data = stream.str();
+    if (data.empty() || data.size() > mwmp::maxImageDataSize)
+        return;
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "New global map tile corresponds to cell %i, %i", cellX, cellY);
     sendMapExplored(cellX, cellY, std::vector<char>(data.begin(), data.end()));
 }

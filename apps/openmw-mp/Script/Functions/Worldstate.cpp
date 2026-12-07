@@ -297,6 +297,10 @@ void WorldstateFunctions::SaveMapTileImageFile(unsigned int index, const char *f
 
     const std::vector<char>& imageData = readWorldstate->mapTiles.at(index).imageData;
 
+    // Too large to be read from the packet: it would replace a good image
+    if (imageData.empty())
+        return;
+
     std::ofstream outputFile(filePath, std::ios::binary);
     std::ostream_iterator<char> outputIterator(outputFile);
     std::copy(imageData.begin(), imageData.end(), outputIterator);
@@ -311,6 +315,9 @@ void WorldstateFunctions::LoadMapTileImageFile(int cellX, int cellY, const char*
     std::ifstream inputFile(filePath, std::ios::binary);
     mapTile.imageData = std::vector<char>(std::istreambuf_iterator<char>(inputFile), std::istreambuf_iterator<char>());
 
+    if (mapTile.imageData.empty())
+        return;
+
     if (mapTile.imageData.size() > mwmp::maxImageDataSize)
     {
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Error loading image file for map tile: "
@@ -319,7 +326,7 @@ void WorldstateFunctions::LoadMapTileImageFile(int cellX, int cellY, const char*
     }
     else
     {
-        writeWorldstate.mapTiles.push_back(mapTile);
+        writeWorldstate.mapTiles.push_back(std::move(mapTile));
     }
 }
 

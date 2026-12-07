@@ -52,8 +52,8 @@ namespace mwmp
         // After "Wrong password": another try on the connection kept open by connectTo
         static bool retrySignIn(const std::string &password);
         static bool isSignInRetry();
-        // Signed in on the server: the account's name, proposed as the character's name in character generation
-        static std::string getSuggestedCharacterName();
+        // Signed in on the server: the name proposed when a character is named, first the account's name
+        static void suggestCharacterName(std::string &name);
         static bool isNewGamePending();
         static void clearNewGamePending();
         static bool isPostInitDone();

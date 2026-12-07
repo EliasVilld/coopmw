@@ -172,7 +172,7 @@ namespace MWGui
                     mNameDialog = std::make_unique<TextInputDialog>();
                     mNameDialog->setTextLabel(
                         MWBase::Environment::get().getWindowManager()->getGameSettingString("sName", "Name"));
-                    if (mPlayerName.empty()) mPlayerName = mwmp::Main::getSuggestedCharacterName(); // tes3mp addition (coop 0.52): the account's name proposed
+                    mwmp::Main::suggestCharacterName(mPlayerName); // tes3mp addition (coop 0.52): the account's name proposed
                     mNameDialog->setTextInput(mPlayerName);
                     mNameDialog->setNextButtonShow(mCreationStage >= CSE_NameChosen);
                     mNameDialog->eventDone += MyGUI::newDelegate(this, &CharacterCreation::onNameDialogDone);

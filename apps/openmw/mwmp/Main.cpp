@@ -274,12 +274,14 @@ bool Main::isSignInRetry()
         && pMain->mNetworking->getSignInState() == Networking::SignInState::Retry;
 }
 
-std::string Main::getSuggestedCharacterName()
+void Main::suggestCharacterName(std::string &name)
 {
     if (!pMain || !pMain->mNetworking->isConnected()
         || pMain->mNetworking->getSignInState() != Networking::SignInState::Accepted)
-        return std::string();
-    return pMain->mLocalSystem->playerName;
+        return;
+    // At the first stage, the name is that of an earlier character; later, the player came back to change theirs
+    if (name.empty() || pMain->mLocalPlayer->charGenState.currentStage == 0)
+        name = pMain->mLocalSystem->playerName;
 }
 
 bool Main::isNewGamePending()

@@ -1579,6 +1579,10 @@ function BasePlayer:SaveSpellsActive(playerPacket)
                             tostring(spellInstanceValues.timestampHour))
                     end
                 end
+
+                if next(self.data.spellsActive[spellId]) == nil then
+                    self.data.spellsActive[spellId] = nil
+                end
             end
         end
     end

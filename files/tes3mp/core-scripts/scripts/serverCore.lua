@@ -32,6 +32,7 @@ worldStartup = require("worldStartup")
 
 -- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file
 local foldedScripts = {
+    ["custom/activespells"] = true,
     ["custom/kickcleanup"] = true,
     ["custom/timerewind"] = true,
     ["custom/timesync"] = true,

@@ -1,20 +1,5 @@
-# French texts of the multiplayer interfaces: same keys and order as en.yaml; a key missing here is shown in
-# English.
-#
-# Writing a translation (any language):
-# - Encoding: UTF-8, letters written as they are (accents, other alphabets). The game's fonts only draw the characters of the game's
-#   encoding (setting "encoding": win1252 Western, win1250 Central European, win1251 Cyrillic): a character outside it
-#   is not shown, so prefer the plain apostrophe ' and quotes " to typographic ones when unsure.
-# - YAML: every value in double quotes. Inside them: \" for a quote, \\ for a backslash, \n for a new line. Spaces at
-#   the start or the end are kept (tab captions use them as margins).
-# - ICU MessageFormat (every value goes through it): {name} is an argument, keep its name as in en.yaml (its place in
-#   the sentence is free). A literal brace is written '{' or '}'. An apostrophe is literal, except right before a
-#   brace or another apostrophe: write '' there (French "d''{name}", never "d'{name}"). Arguments are given as text:
-#   no plural or number forms ({count, plural, ...}); write "server(s)" as en.yaml does.
-# - MyGUI: # starts a colour code (#FF0000) in a caption; write ## for a literal #.
-# - Typography: a normal space where the language wants a narrow no-break one (French " :", " ?").
-# - Keep texts about as long as the English ones: buttons and columns have fixed widths; check the windows at
-#   960x540 and 1920x1080 after a change.
+# French texts of the multiplayer interfaces: same keys and order as en.yaml, whose first lines say how to write a
+# translation; a key missing here is shown in English.
 
 # Common
 
@@ -83,7 +68,7 @@ BrowserCompatUnknown: "Pas de réponse : version inconnue."
 BrowserCompatVersion: "Incompatible : vous avez CoopMW {version}."
 BrowserCompatYes: "Compatible avec votre client."
 BrowserDirectTitle: "Rejoindre un serveur par son adresse"
-BrowserEmptyAllIncompatible: "Aucun serveur compatible : {count} incompatible(s) masqué(s).\nCochez Afficher les serveurs incompatibles pour les voir."
+BrowserEmptyAllIncompatible: "Aucun serveur compatible : {count, plural, one{{count} incompatible masqué} other{{count} incompatibles masqués}}.\nCochez Afficher les serveurs incompatibles pour les voir."
 BrowserEmptyMasterSilent: "Le serveur maître ne répond pas, et aucun serveur n'a été trouvé sur cet ordinateur.\nVérifiez votre connexion, puis Actualiser, ou rejoignez un serveur par son adresse dans Connexion directe."
 BrowserEmptyNoFavourite: "Aucun favori pour l'instant.\nChoisissez un serveur dans l'onglet Internet, puis Ajouter aux favoris."
 BrowserEmptyNoMaster: "Aucun serveur maître n'est réglé, et aucun serveur n'a été trouvé sur cet ordinateur.\nRéglez-en un dans Options, onglet Multijoueur, ou rejoignez un serveur par son adresse dans Connexion directe."
@@ -102,12 +87,12 @@ BrowserRefreshing: "Actualisation"
 BrowserRemoveFromFavourites: "Retirer des favoris"
 BrowserShowIncompatible: "Afficher les serveurs incompatibles"
 BrowserStatusDirect: "Saisissez l'adresse d'un serveur et son port : Tester l'affiche, Rejoindre y joue."
-BrowserStatusIncompatibleHidden: ", {count} incompatible(s) masqué(s)"
+BrowserStatusIncompatibleHidden: "{count, plural, one{, {count} incompatible masqué} other{, {count} incompatibles masqués}}"
 BrowserStatusMasterSilent: ". Le serveur maître ne répond pas"
 BrowserStatusNoFavourite: "Aucun favori : choisissez un serveur, puis Ajouter aux favoris"
 BrowserStatusNoMaster: ". Aucun serveur maître réglé"
 BrowserStatusNoServer: "Aucun serveur n'a répondu. Vérifiez votre connexion, puis Actualiser"
-BrowserStatusShown: "{count} serveur(s) affiché(s)"
+BrowserStatusShown: "{count, plural, one{{count} serveur affiché} other{{count} serveurs affichés}}"
 BrowserStatusUpdatedAt: " Mis à jour à {time}."
 BrowserTabDirect: " Connexion directe "
 BrowserTabFavourites: " Favoris "
@@ -153,7 +138,7 @@ DataFileExtra: "- {file} : absent du serveur"
 DataFileMissing: "- {file} : manquant"
 DataFileOrder: "- mêmes fichiers, chargés dans un autre ordre"
 DataFilesHint: "Pour changer vos mods, quittez le jeu et ouvrez le lanceur (\"Options et mods\")."
-DataFilesMore: "... et {count} de plus (liste complète dans le journal)"
+DataFilesMore: "... et {count, plural, one{{count} autre} other{{count} autres}} (liste complète dans le journal)"
 DataFilesRefusal: "Vos fichiers de données (mods ou version du jeu) ne sont pas ceux du serveur :"
 ErrorAttemptFailed: "La tentative de connexion a échoué."
 ErrorCheckAddress: "La connexion a échoué. Vérifiez l'adresse et réessayez."
@@ -229,7 +214,7 @@ MyCharactersPlay: "Jouer"
 MyCharactersServerPasswordKept: "Mot de passe du serveur gardé sur cet ordinateur."
 MyCharactersServers: "Serveurs..."
 MyCharactersStatusAsking: ". Interrogation des serveurs..."
-MyCharactersStatusFound: "{count} personnage(s) trouvé(s) sur {servers} serveur(s)"
+MyCharactersStatusFound: "{count, plural, one{{count} personnage trouvé} other{{count} personnages trouvés}} sur {servers, plural, one{{servers} serveur} other{{servers} serveurs}}"
 MyCharactersStatusNone: "Aucun personnage trouvé."
 MyCharactersStatusOnline: ", dont {count} en ligne."
 MyCharactersTitle: "Mes personnages"

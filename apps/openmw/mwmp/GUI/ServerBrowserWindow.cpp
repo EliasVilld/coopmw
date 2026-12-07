@@ -562,7 +562,7 @@ static std::string describeDataFiles(const DataFilesRefusal& refusal)
         text += "\n" + tr(key, { { "file", problem.file } });
     }
     if (refusal.problems.size() > MAX_SHOWN)
-        text += "\n" + tr("DataFilesMore", { { "count", std::to_string(refusal.problems.size() - MAX_SHOWN) } });
+        text += "\n" + tr("DataFilesMore", { { "count", static_cast<int>(refusal.problems.size() - MAX_SHOWN) } });
     if (modChoice)
         text += "\n\n" + tr("DataFilesHint");
     return text;
@@ -861,9 +861,9 @@ void ServerBrowserWindow::updateStatus()
             if (mTab == Tab::Internet || sd.favorite)
                 ++total;
         const size_t shown = mListed.size();
-        std::string status = tr("BrowserStatusShown", { { "count", std::to_string(shown) } });
+        std::string status = tr("BrowserStatusShown", { { "count", static_cast<int>(shown) } });
         if (shown < total)
-            status += tr("BrowserStatusIncompatibleHidden", { { "count", std::to_string(total - shown) } });
+            status += tr("BrowserStatusIncompatibleHidden", { { "count", static_cast<int>(total - shown) } });
         if (mTab == Tab::Favorites && total == 0)
             status = tr("BrowserStatusNoFavourite");
         else if (mTab == Tab::Internet && mServers.empty())
@@ -896,7 +896,7 @@ std::string ServerBrowserWindow::emptyText() const
         return tr("BrowserEmptyMasterSilent");
     if (total == 0)
         return tr("BrowserEmptyNoServer");
-    return tr("BrowserEmptyAllIncompatible", { { "count", std::to_string(total) } });
+    return tr("BrowserEmptyAllIncompatible", { { "count", static_cast<int>(total) } });
 }
 
 void ServerBrowserWindow::updateRefreshing(float dt)

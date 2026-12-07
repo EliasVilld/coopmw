@@ -240,10 +240,10 @@ namespace mwmp::gui
             status = tr("MyCharactersStatusNone");
         else
         {
-            status = tr("MyCharactersStatusFound", { { "count", std::to_string(mCharacters.size()) },
-                { "servers", std::to_string(servers.size()) } });
+            status = tr("MyCharactersStatusFound", { { "count", static_cast<int>(mCharacters.size()) },
+                { "servers", static_cast<int>(servers.size()) } });
             status += mPingQuery ? tr("MyCharactersStatusAsking")
-                                 : tr("MyCharactersStatusOnline", { { "count", std::to_string(online) } });
+                                 : tr("MyCharactersStatusOnline", { { "count", static_cast<int>(online) } });
         }
         mStatusLabel->setCaption(MyGUI::TextIterator::toTagsString(status));
     }

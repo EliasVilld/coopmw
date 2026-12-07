@@ -10,8 +10,8 @@
 #   the start or the end are kept (tab captions use them as margins).
 # - ICU MessageFormat (every value goes through it): {name} is an argument, keep its name as in en.yaml (its place in
 #   the sentence is free). A literal brace is written '{' or '}'. An apostrophe is literal, except right before a
-#   brace or another apostrophe: write '' there (French "d''{name}", never "d'{name}"). Arguments are given as text:
-#   no plural or number forms ({count, plural, ...}); write "server(s)" as en.yaml does.
+#   brace or another apostrophe: write '' there (French "d''{name}", never "d'{name}"). A count may take the plural
+#   forms of the language, where en.yaml has them: {count, plural, one{...} other{...}}. The other arguments are text.
 # - MyGUI: # starts a colour code (#FF0000) in a caption; write ## for a literal #.
 # - Typography: a normal space where the language wants a narrow no-break one (French " :", " ?").
 # - Keep texts about as long as the English ones: buttons and columns have fixed widths; check the windows at
@@ -108,7 +108,7 @@ BrowserStatusMasterSilent: ". The master server does not answer"
 BrowserStatusNoFavourite: "No favourite yet: select a server, then Add to favourites"
 BrowserStatusNoMaster: ". No master server set"
 BrowserStatusNoServer: "No server answered. Check your connection, then Refresh"
-BrowserStatusShown: "{count} server(s) shown"
+BrowserStatusShown: "{count, plural, one{{count} server} other{{count} servers}} shown"
 BrowserStatusUpdatedAt: " Updated at {time}."
 BrowserTabDirect: " Direct connect "
 BrowserTabFavourites: " Favourites "
@@ -230,7 +230,7 @@ MyCharactersPlay: "Play"
 MyCharactersServerPasswordKept: "Server password kept on this computer."
 MyCharactersServers: "Servers..."
 MyCharactersStatusAsking: ". Asking the servers..."
-MyCharactersStatusFound: "{count} character(s) found on {servers} server(s)"
+MyCharactersStatusFound: "{count, plural, one{{count} character} other{{count} characters}} found on {servers, plural, one{{servers} server} other{{servers} servers}}"
 MyCharactersStatusNone: "No character found."
 MyCharactersStatusOnline: ", {count} online."
 MyCharactersTitle: "My Characters"

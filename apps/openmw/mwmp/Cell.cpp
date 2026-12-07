@@ -369,11 +369,6 @@ void Cell::readAi(ActorList& actorList)
 {
     initializeDedicatedActors(actorList);
 
-    // At the authority, the local actor goes through DedicatedActor::setAi here, which sets its fight rating to 0
-    // (meant for copies of remote actors); it is restored, otherwise a received StartCombat stopped at once and the
-    // actor kept a fight rating of 0 (inherited from 0.8.1)
-    const bool localAuthority = hasLocalAuthority();
-
     for (const auto &baseActor : actorList.baseActors)
     {
         std::string mapIndex = Main::get().getCellController()->generateMapIndex(baseActor);
@@ -381,8 +376,6 @@ void Cell::readAi(ActorList& actorList)
         if (dedicatedActors.count(mapIndex) > 0)
         {
             DedicatedActor *actor = dedicatedActors[mapIndex];
-            MWMechanics::CreatureStats& stats = actor->getPtr().getClass().getCreatureStats(actor->getPtr());
-            const MWMechanics::Stat<int> fight = stats.getAiSetting(MWMechanics::AiSetting::Fight);
             actor->aiAction = baseActor.aiAction;
             actor->aiDistance = baseActor.aiDistance;
             actor->aiDuration = baseActor.aiDuration;
@@ -391,15 +384,13 @@ void Cell::readAi(ActorList& actorList)
             actor->hasAiTarget = baseActor.hasAiTarget;
             actor->aiTarget = baseActor.aiTarget;
             actor->setAi();
-            if (localAuthority)
-                stats.setAiSetting(MWMechanics::AiSetting::Fight, fight);
         }
         else
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "ID_ACTOR_AI about %s %i-%i ignored: no such actor here",
                 baseActor.refId.c_str(), baseActor.refNum, baseActor.mpNum);
     }
 
-    if (localAuthority)
+    if (hasLocalAuthority())
         uninitializeDedicatedActors(actorList);
 }
 

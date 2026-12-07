@@ -295,7 +295,6 @@ void DedicatedActor::setEquipment()
 void DedicatedActor::setAi()
 {
     MWMechanics::CreatureStats *ptrCreatureStats = &ptr.getClass().getCreatureStats(ptr);
-    ptrCreatureStats->setAiSetting(MWMechanics::AiSetting::Fight, 0);
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "- actor cellRef: %s %i-%i",
         ptr.getCellRef().getRefId().toDebugString().c_str(), ptr.getCellRef().getMpRefNum(), ptr.getCellRef().getMpNum());

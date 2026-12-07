@@ -1071,7 +1071,14 @@ local function findSpellActiveInstance(instances, removed)
         end
     end
 
-    if not removed.stackingState and instances[1] ~= nil then return 1 end
+    -- Not a dated removal (no timestamp, or 0 0), or instance recorded without a date: the single instance
+    local isDated = type(removed.timestampDay) == "number" and type(removed.timestampHour) == "number" and
+        not (removed.timestampDay == 0 and removed.timestampHour == 0)
+
+    if not removed.stackingState and instances[1] ~= nil and
+        not (isDated and type(instances[1].timestampHour) == "number") then
+        return 1
+    end
 
     return nil
 end

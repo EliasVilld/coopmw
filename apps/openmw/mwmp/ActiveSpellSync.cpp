@@ -238,13 +238,36 @@ namespace mwmp::ActiveSpellSync
         if (actor.isEmpty())
             return;
         MWMechanics::ActiveSpells& activeSpells = actor.getClass().getCreatureStats(actor).getActiveSpells();
+        const ESM::RefId spellId = ESM::RefId::stringRefId(spell.id);
+        const bool dated = spell.timestampDay != 0 || spell.timestampHour != 0;
+        const ESM::Spell* permanent = searchPermanentSpell(spellId);
+        // Cast again while active, a spell that does not stack has a newer instance, which the end of the former one
+        // must leave alone (a permanent one is never replaced: whatever its date, it is the same)
+        bool hasOther = false;
+        if (!spell.isStackingSpell && dated && permanent == nullptr)
+        {
+            for (const Params& instance : activeSpells)
+            {
+                MWWorld::TimeStamp stamp;
+                if (instance.getSourceSpellId() != spellId || !isReceivedCopy(instance.getActiveSpellId())
+                    || !knownStamp(instance.getActiveSpellId(), false, stamp))
+                    continue;
+                if (sameStamp(stamp, spell.timestampDay, spell.timestampHour))
+                {
+                    activeSpells.removeEffectsByActiveSpellId(actor, instance.getActiveSpellId());
+                    return;
+                }
+                hasOther = true;
+            }
+        }
+        if (hasOther)
+            return;
         if (!spell.isStackingSpell)
         {
             // The copy of a player has the abilities of its race and birthsign: it would make this one active again
-            const ESM::Spell* permanent = searchPermanentSpell(ESM::RefId::stringRefId(spell.id));
             if (permanent != nullptr && PlayerRegistry::isDedicatedPlayer(actor))
                 actor.getClass().getCreatureStats(actor).getSpells().remove(permanent, false);
-            activeSpells.removeEffectsBySourceSpellId(actor, ESM::RefId::stringRefId(spell.id));
+            activeSpells.removeEffectsBySourceSpellId(actor, spellId);
             return;
         }
         // Stacking spell: the instance named by the sender's timestamp. Removed by purge, so that every effect is

@@ -1451,7 +1451,8 @@ function BasePlayer:LoadOtherPlayersAbilities()
 end
 
 -- Index of the recorded active spell instance that a removal names by its timestamp (see packetBuilder). A spell
--- that does not stack has a single instance, under index 1
+-- that does not stack has a single instance, under index 1: cast again while active, it is the new one, which the end of
+-- the former one must leave alone
 local function findSpellActiveInstance(instances, removed)
 
     if type(removed.timestampDay) == "number" and type(removed.timestampHour) == "number" then
@@ -1463,7 +1464,14 @@ local function findSpellActiveInstance(instances, removed)
         end
     end
 
-    if not removed.stackingState and instances[1] ~= nil then return 1 end
+    -- Not a dated removal (no timestamp, or 0 0), or instance recorded without a date: the single instance
+    local isDated = type(removed.timestampDay) == "number" and type(removed.timestampHour) == "number" and
+        not (removed.timestampDay == 0 and removed.timestampHour == 0)
+
+    if not removed.stackingState and instances[1] ~= nil and
+        not (isDated and type(instances[1].timestampHour) == "number") then
+        return 1
+    end
 
     return nil
 end

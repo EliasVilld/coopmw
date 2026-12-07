@@ -20,6 +20,9 @@ jsonInterface.libraryMissingMessage = "No input/output library selected for JSON
 -- server is killed. Far slower, so only for when the server stops.
 jsonInterface.replacesFiles = false
 
+-- How many times a file could not be written
+jsonInterface.failedWrites = 0
+
 function jsonInterface.setLibrary(ioLibrary)
     jsonInterface.ioLibrary = ioLibrary
 end
@@ -105,7 +108,7 @@ function jsonInterface.load(fileName)
 end
 
 
-function jsonInterface.writeToFile(fileName, content)
+local function write(fileName, content)
 
     if jsonInterface.ioLibrary == nil then
         tes3mp.LogMessage(enumerations.log.ERROR, jsonInterface.libraryMissingMessage)
@@ -159,8 +162,17 @@ function jsonInterface.writeToFile(fileName, content)
         if temporaryFile then os.remove(temporaryPath) end
         return true
     else
+        tes3mp.LogMessage(enumerations.log.ERROR, "Could not write " .. fileName)
         return false
     end
+end
+
+function jsonInterface.writeToFile(fileName, content)
+    -- Counted first, as an error may end it
+    jsonInterface.failedWrites = jsonInterface.failedWrites + 1
+    local succeeded = write(fileName, content)
+    if succeeded then jsonInterface.failedWrites = jsonInterface.failedWrites - 1 end
+    return succeeded
 end
 
 -- Save data to JSON in a slower but human-readable way, with identation and a specific order

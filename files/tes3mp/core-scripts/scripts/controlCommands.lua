@@ -265,6 +265,11 @@ for _, kind in ipairs({ "shutdown", "restart" }) do
     end)
 end
 
+-- Also run by the server before it copies the data for a backup
+controlCommands.Register("save", function()
+    if not eventHandler.SaveAll() then return nil, "something could not be saved, see the log of the server" end
+end)
+
 controlCommands.Register("cancel", function()
     if not serverStop.Cancel() then return nil, "the server is not about to stop" end
 end)

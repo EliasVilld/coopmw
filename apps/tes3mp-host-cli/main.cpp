@@ -9,13 +9,21 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
 
+#include <components/debug/debuglog.hpp>
 #include <components/files/configurationmanager.hpp>
+#include <components/files/conversion.hpp>
+#include <components/openmw-mp/Control/Backup.hpp>
 #include <components/openmw-mp/Control/ControlProtocol.hpp>
+#include <components/openmw-mp/Version.hpp>
 
+#include "local.hpp"
 #include "runserver.hpp"
 
 #include <chrono>
+#include <filesystem>
 #include <iostream>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -41,6 +49,9 @@ namespace
 
     constexpr std::chrono::seconds answerTime(10);
     constexpr std::chrono::seconds stopTime(60);
+    constexpr std::chrono::seconds backupTime(120);
+    constexpr std::size_t keptStartBackups = 5;
+    constexpr std::size_t keptRestoreBackups = 10;
 
     struct Command
     {
@@ -56,6 +67,10 @@ namespace
         { "shutdown", { "delay" }, 0, "the same after a delay in seconds (60 by default), which the players are told" },
         { "restart", { "delay" }, 0, "the same, then start the server again (if it was started by run)" },
         { "cancel", {}, 0, "cancel a shutdown or a restart" },
+        { "save", {}, 0, "save everything while the game goes on" },
+        { "backup", { "kept" }, 0, "back up the world, and delete the oldest backups beyond this number (10 by default)" },
+        { "backups", {}, 0, "list the backups" },
+        { "restore", { "backup" }, 1, "put a backup in place of the world, itself backed up first (the server stopped)" },
         { "players", {}, 0, "list the players in the game" },
         { "accounts", {}, 0, "list the accounts of the server" },
         { "say", { "text" }, 1, "send a message to the players" },
@@ -83,10 +98,10 @@ namespace
 
         bool isConnected() const { return static_cast<bool>(mStream); }
 
-        Tree call(const std::string& line)
+        Tree call(const std::string& line, std::chrono::seconds time = answerTime)
         {
             mStream << line << std::endl;
-            mStream.expires_after(answerTime);
+            mStream.expires_after(time);
             Tree answer;
             do
             {
@@ -103,8 +118,13 @@ namespace
             mStream.expires_after(time);
             Tree message;
             while (receive(message))
-                if (message.get("event", "") == name)
+            {
+                const std::string event = message.get("event", "");
+                if (event == "saveFailed")
+                    throw std::runtime_error("the server could not save everything, see its log");
+                if (event == name)
                     return true;
+            }
             return false;
         }
 
@@ -237,13 +257,128 @@ namespace
         return Success;
     }
 
+    int backUp(const std::filesystem::path& home, const std::optional<control::Access>& access, std::size_t kept)
+    {
+        std::filesystem::path place = home;
+        std::string name;
+        std::string problem;
+
+        std::unique_ptr<Client> client;
+        if (access)
+            client = std::make_unique<Client>(*access);
+        if (client && client->isConnected())
+        {
+            client->call(control::makeTokenLine(access->token));
+            const Tree answer = client->call(control::makeRequest({ 1, "backup", {} }), backupTime);
+            name = answer.get<std::string>("result.name");
+            place = Files::pathFromUnicodeString(answer.get<std::string>("result.home"));
+            problem = answer.get("result.problem", "");
+            control::finishBackup(place, name);
+        }
+        else
+            name = host::backUpStopped(place, control::BackupKind::Manual);
+
+        std::cout << "Backup " << name << " made." << std::endl;
+        if (!problem.empty())
+        {
+            // The older ones may be the only ones that hold everything
+            std::cerr << "It may lack the last changes: " << clean(problem) << ". No old backup is deleted." << std::endl;
+            return Failure;
+        }
+        if (const std::size_t count = control::pruneBackups(place, control::BackupKind::Manual, kept))
+            std::cout << "Old backups deleted: " << count << '.' << std::endl;
+        return Success;
+    }
+
+    std::size_t getNumber(const control::Request& request, const std::string& name, std::size_t standard)
+    {
+        const auto found = request.arguments.find(name);
+        if (found == request.arguments.end())
+            return standard;
+        const std::string& text = found->second;
+        if (text.empty() || text.size() > 6 || text.find_first_not_of("0123456789") != std::string::npos
+            || std::stoul(text) == 0)
+            throw std::runtime_error("\"" + text + "\" is not a number");
+        return std::stoul(text);
+    }
+
+    // The commands that don't need the server to run
+    std::optional<int> runLocal(const control::Request& request, const Files::ConfigurationManager& configuration)
+    {
+        if (request.command == "backup")
+            return backUp(host::findHome(configuration),
+                control::readAccess(control::getAccessFile(configuration.getUserConfigPath())),
+                getNumber(request, "kept", 10));
+        if (request.command == "backups")
+        {
+            const auto backups = control::listBackups(host::findHome(configuration));
+            for (const control::BackupInfo& info : backups)
+                std::cout << info.name << ", files: " << info.files << ", size: " << info.size / 1024 << " KB\n";
+            if (backups.empty())
+                std::cout << "None.\n";
+            return Success;
+        }
+        if (request.command == "restore")
+        {
+            const std::string saved = host::restoreStopped(host::findHome(configuration), request.arguments.at("backup"));
+            std::cout << "Backup " << request.arguments.at("backup") << " restored.\n";
+            control::pruneBackups(host::findHome(configuration), control::BackupKind::Restore, keptRestoreBackups);
+            if (!saved.empty())
+                std::cout << "What it replaces is in the backup " << saved << ".\n";
+            return Success;
+        }
+        return std::nullopt;
+    }
+
+    // Before each start by run: never prevents it
+    void backUpBeforeStart(const std::filesystem::path& home)
+    {
+        try
+        {
+            if (!std::filesystem::exists(control::getDataFolder(home)) && !control::recoverData(home))
+                return;
+            host::backUpStopped(home, control::BackupKind::Start);
+            control::pruneBackups(home, control::BackupKind::Start, keptStartBackups);
+        }
+        catch (const std::exception& e)
+        {
+            std::cerr << "The world was not backed up before the start: " << e.what() << std::endl;
+        }
+    }
+
+    int runServer(int argc, char* argv[])
+    {
+        std::filesystem::path home;
+        try
+        {
+            bpo::options_description options;
+            Files::ConfigurationManager::addCommonOptions(options);
+            bpo::variables_map variables;
+            bpo::store(bpo::command_line_parser(argc - 1, argv + 1).options(options).allow_unregistered().run(), variables);
+            bpo::notify(variables);
+            Files::ConfigurationManager configuration(true);
+            configuration.processPaths(variables, std::filesystem::current_path());
+            configuration.readConfiguration(variables, options, true);
+            home = host::findHome(configuration);
+        }
+        catch (const std::exception& e)
+        {
+            std::cerr << "No backups before the start: " << e.what() << std::endl;
+        }
+        return host::runServer(argc, argv, [home] {
+            if (!home.empty())
+                backUpBeforeStart(home);
+        });
+    }
+
     void printUsage(const bpo::options_description& options)
     {
         std::cout << "Usage: tes3mp-host-cli [options] <command> [arguments]\n"
                      "       tes3mp-host-cli run [options of the server]\n"
-                     "Controls the server running on this computer, given the same --config as the server.\n\n"
+                     "Controls the " COOPMW_NAME " server of this computer, given the same --config as the server and run from the"
+                     " same folder.\n\n"
                      "Commands:\n"
-                     "  run\n      start the server, and start it again when it is asked to restart\n";
+                     "  run\n      back up the world and start the server, again each time it is asked to restart\n";
         for (const Command& command : commands)
         {
             std::cout << "  " << command.name;
@@ -290,8 +425,11 @@ namespace
 
 int main(int argc, char* argv[])
 {
+    // Not the files it reads
+    Log::sMinDebugLevel = Debug::Warning;
+
     if (argc > 1 && std::string(argv[1]) == "run")
-        return host::runServer(argc, argv);
+        return runServer(argc, argv);
 
     [[maybe_unused]] const ConsoleCodePage codePage;
     try
@@ -329,6 +467,9 @@ int main(int argc, char* argv[])
         Files::ConfigurationManager configuration(true);
         configuration.processPaths(variables, std::filesystem::current_path());
         configuration.readConfiguration(variables, all, true);
+
+        if (const auto code = runLocal(request, configuration))
+            return *code;
 
         const auto access = control::readAccess(control::getAccessFile(configuration.getUserConfigPath()));
         if (!access)

@@ -6,11 +6,13 @@
 #include <boost/iostreams/stream_buffer.hpp>
 
 #include <components/files/configurationmanager.hpp>
+#include <components/files/conversion.hpp>
 #include <components/files/escape.hpp>
 #include <components/settings/parser.hpp>
 #include <components/settings/settings.hpp>
 #include <components/version/version.hpp>
 
+#include <components/openmw-mp/Control/Backup.hpp>
 #include <components/openmw-mp/ErrorMessages.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
@@ -236,6 +238,27 @@ int main(int argc, char *argv[])
 
     RakNet::SocketDescriptor sd((unsigned short) port, address.c_str());
 
+    // Two servers would write over each other's data, and a backup may be being restored
+    const control::HomeLock homeLock(Files::pathFromUnicodeString(pluginHome));
+    if (homeLock.isTaken())
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Another server or a tool is using the folder %s.", pluginHome.c_str());
+        return 1;
+    }
+
+    // Never started without its data: the scripts would make new ones
+    try
+    {
+        if (control::recoverData(Files::pathFromUnicodeString(pluginHome)))
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "The restore of a backup was interrupted: the data are as before it.");
+    }
+    catch (const std::exception &e)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "The data, left in data.previous by an interrupted restore, can't be put "
+            "back: %s", e.what());
+        return 1;
+    }
+
     try
     {
         for (auto plugin : plugins)
@@ -307,7 +330,8 @@ int main(int argc, char *argv[])
 
         networking.postInit();
 
-        controlChannel = ControlChannel::open(cfgMgr.getUserConfigPath(), (unsigned short) port);
+        controlChannel = ControlChannel::open(cfgMgr.getUserConfigPath(), (unsigned short) port,
+            Files::pathFromUnicodeString(pluginHome));
         networking.setControlChannel(controlChannel.get());
 
         code = networking.mainLoop();

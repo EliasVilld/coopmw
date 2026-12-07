@@ -16,9 +16,10 @@ namespace mwmp
     {
     public:
         // Null if it is disabled or cannot be opened: the server runs without it. The folder gets the access file.
-        static std::unique_ptr<ControlChannel> open(const std::filesystem::path &folder, unsigned short gamePort);
+        static std::unique_ptr<ControlChannel> open(const std::filesystem::path &folder, unsigned short gamePort,
+            const std::filesystem::path &home);
 
-        ControlChannel(const std::filesystem::path &folder, unsigned short port);
+        ControlChannel(const std::filesystem::path &folder, unsigned short port, const std::filesystem::path &home);
         ~ControlChannel();
 
         void poll();
@@ -29,8 +30,11 @@ namespace mwmp
 
     private:
         std::string handle(const control::Request &request);
+        std::string callScripts(const control::Request &request);
+        std::string copyData();
 
         std::filesystem::path accessFile;
+        std::filesystem::path home;
         std::unique_ptr<control::ControlServer> server;
         // Exceptions in flight when the channel was opened: one more at its end is a crash, not a stop
         int exceptions;

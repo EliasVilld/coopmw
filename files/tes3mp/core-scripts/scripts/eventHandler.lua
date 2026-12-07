@@ -941,13 +941,62 @@ eventHandler.OnPlayerDisconnect = function(pid)
     handleDisconnection(pid)
 end
 
+-- Saves everything while the game goes on. Returns whether each step succeeded: one that fails loses nothing of the others.
+eventHandler.SaveAll = function()
+
+    local succeeded = true
+    local failedWrites = jsonInterface.failedWrites
+
+    local function try(callback, ...)
+        local done, err = pcall(callback, ...)
+        if not done then
+            succeeded = false
+            tes3mp.LogMessage(enumerations.log.ERROR, "Error while saving everything: " .. tostring(err))
+        end
+    end
+
+    for pid, player in pairs(tableHelper.shallowCopy(Players)) do
+        if kickedPlayers[pid] ~= player and player:IsLoggedIn() then
+            try(function()
+                player:SaveCell(packetReader.GetPlayerPacketTables(pid, "PlayerCellChange"))
+                player:SaveStatsDynamic(packetReader.GetPlayerPacketTables(pid, "PlayerStatsDynamic"))
+            end)
+            try(player.QuicksaveToDrive, player)
+        end
+    end
+
+    for _, cell in pairs(LoadedCells) do
+        try(function()
+            cell:SaveActorPositions()
+            cell:SaveActorStatsDynamic()
+        end)
+        -- Such a cell is never saved
+        if not cell:HasEntry() then
+            succeeded = false
+            tes3mp.LogMessage(enumerations.log.ERROR, "The cell " .. cell.description .. " has no file")
+        end
+        try(cell.QuicksaveToDrive, cell)
+    end
+
+    for _, recordStore in pairs(RecordStores) do
+        try(recordStore.QuicksaveToDrive, recordStore)
+    end
+
+    try(WorldInstance.QuicksaveToDrive, WorldInstance)
+    return succeeded and jsonInterface.failedWrites == failedWrites
+end
+
 -- Saves everything when the server stops, its players being disconnected as if they had left. Each step is on its own,
 -- whether script errors are contained or not: one that fails loses nothing of the others.
 eventHandler.SaveBeforeExit = function()
 
+    local failed = false
+    local failedWrites = jsonInterface.failedWrites
+
     local function try(callback, ...)
         local succeeded, err = pcall(callback, ...)
         if not succeeded then
+            failed = true
             tes3mp.LogMessage(enumerations.log.ERROR, "Error while saving before the server stops: " .. tostring(err))
         end
         return succeeded
@@ -976,6 +1025,7 @@ eventHandler.SaveBeforeExit = function()
 
     for _, cellDescription in ipairs(tableHelper.getArrayFromIndexes(LoadedCells or {})) do
         cellCount = cellCount + 1
+        if not LoadedCells[cellDescription]:HasEntry() then failed = true end
         try(logicHandler.UnloadCell, cellDescription)
     end
 
@@ -989,6 +1039,12 @@ eventHandler.SaveBeforeExit = function()
 
     tes3mp.LogMessage(enumerations.log.INFO, "Saved before the server stops: " .. playerCount .. " players, " ..
         cellCount .. " cells, the records and the world")
+
+    -- The tools of the host don't say then that everything is saved
+    if failed or jsonInterface.failedWrites ~= failedWrites then
+        tes3mp.LogMessage(enumerations.log.ERROR, "Something could not be saved before the server stops")
+        tes3mp.SendControlEvent('{"event": "saveFailed"}')
+    end
 end
 
 eventHandler.OnGUIAction = function(pid, idGui, data)

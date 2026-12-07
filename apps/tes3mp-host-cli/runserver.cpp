@@ -115,7 +115,7 @@ namespace
 namespace host
 {
 #ifdef _WIN32
-    int runServer(int, char*[])
+    int runServer(int, char*[], const std::function<void()>& beforeStart)
     {
         int count = 0;
         wchar_t** arguments = CommandLineToArgvW(GetCommandLineW(), &count);
@@ -132,12 +132,14 @@ namespace host
         SetEnvironmentVariableA(restartVariable, "1");
         int code;
         do
+        {
+            beforeStart();
             code = run(commandLine, program);
-        while (code == restartCode);
+        } while (code == restartCode);
         return code;
     }
 #else
-    int runServer(int argc, char* argv[])
+    int runServer(int argc, char* argv[], const std::function<void()>& beforeStart)
     {
         // Next to this program if its path is known, else in the current folder
         std::error_code error;
@@ -158,8 +160,10 @@ namespace host
         setenv(restartVariable, "1", 1);
         int code;
         do
+        {
+            beforeStart();
             code = run(arguments);
-        while (code == restartCode && !stopAsked);
+        } while (code == restartCode && !stopAsked);
         return code;
     }
 #endif

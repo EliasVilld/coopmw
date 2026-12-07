@@ -7,6 +7,7 @@ set(TES3MP_TESTS_SRC_FILES
 
     config/testconfigfolder.cpp
 
+    control/testbackup.cpp
     control/testcontrol.cpp
 
     packets/packettestutil.hpp

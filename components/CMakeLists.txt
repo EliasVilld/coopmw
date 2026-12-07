@@ -454,7 +454,7 @@ add_component_dir (openmw-mp/Base
         )
 
 add_component_dir (openmw-mp/Control
-        ControlProtocol ControlServer
+        Backup ControlProtocol ControlServer
         )
 
 add_component_dir (openmw-mp/Controllers

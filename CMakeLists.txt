@@ -774,6 +774,7 @@ endif()
 
 if (BUILD_OPENMW_MP)
     add_subdirectory(apps/openmw-mp)
+    add_subdirectory(apps/tes3mp-host-cli)
 endif()
 
 if (BUILD_MASTER)
@@ -1158,6 +1159,7 @@ elseif(NOT APPLE)
         # Add a setting related to building the server
         IF(BUILD_OPENMW_MP)
             INSTALL(PROGRAMS "${INSTALL_SOURCE}/tes3mp-server" DESTINATION "${BINDIR}")
+            INSTALL(PROGRAMS "${INSTALL_SOURCE}/tes3mp-host-cli" DESTINATION "${BINDIR}")
         ENDIF(BUILD_OPENMW_MP)
         # End of tes3mp addition
         IF(BUILD_LAUNCHER)

@@ -97,6 +97,7 @@ namespace  mwmp
         // CRC32 of each Lua content file of the last client that sent it (lower case name): the host may require it
         std::map<std::string, uint32_t> &getSeenLuaFiles();
     private:
+        void announceGameLanguage();
         bool preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn);
         std::string serverPassword;
         std::string pingName;

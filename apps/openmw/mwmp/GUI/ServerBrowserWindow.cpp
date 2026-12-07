@@ -241,6 +241,7 @@ ServerBrowserWindow::ServerBrowserWindow()
     getWidget(mCardMode,             "CardMode");
     getWidget(mCardPassword,         "CardPassword");
     getWidget(mCardModded,           "CardModded");
+    getWidget(mCardLanguage,         "CardLanguage");
     getWidget(mCardDescription,      "CardDescription");
     getWidget(mEmptyLabel,           "EmptyLabel");
     mCardPlayersColour = mCardPlayers->getTextColour();
@@ -751,7 +752,9 @@ void ServerBrowserWindow::pollModQueries()
         if (it->second->answered)
         {
             std::lock_guard<std::mutex> lock(it->second->mutex);
-            count = static_cast<int>(it->second->details.mods.size());
+            const ServerDetails& details = it->second->details;
+            count = static_cast<int>(details.mods.size());
+            mLanguages[it->first] = gui::sortServerRules(details.rules).language;
         }
         mModCounts[it->first] = count;
         LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: %s required mods: %d", it->first.c_str(), count);
@@ -759,7 +762,7 @@ void ServerBrowserWindow::pollModQueries()
         it = mModQueries.erase(it);
     }
     if (changed)
-        mCardModded->setCaption(moddedCaption(mSelectedAddr));
+        updateDetails();
 }
 
 std::string ServerBrowserWindow::moddedCaption(const std::string& addr) const
@@ -942,6 +945,7 @@ void ServerBrowserWindow::refresh()
         return;
     }
     mServers.clear();
+    mLanguages.clear();
     mModCounts.clear(); // asked again when a server is selected
     populateList();
     startQuery();
@@ -1215,7 +1219,7 @@ void ServerBrowserWindow::updateDetails()
     if (sd == nullptr)
     {
         setCardLine(mCardName, tr("BrowserNoServerSelected"));
-        for (MyGUI::TextBox* box : { mCardAddress, mCardVersion, mCardCompat, mCardPlayers, mCardPing, mCardMode, mCardPassword, mCardModded })
+        for (MyGUI::TextBox* box : { mCardAddress, mCardVersion, mCardCompat, mCardPlayers, mCardPing, mCardMode, mCardPassword, mCardModded, mCardLanguage })
             box->setCaption("");
         mCardDescription->setOnlyText("");
         mButtonJoin->setEnabled(false);
@@ -1252,6 +1256,10 @@ void ServerBrowserWindow::updateDetails()
         mCardModded->setCaption(gui::moddedText(sd->queryData.plugins.size()));
     else
         mCardModded->setCaption(moddedCaption(sd->addr));
+    // the language of its Morrowind, told by our servers with their details
+    const auto language = mLanguages.find(sd->addr);
+    setCardLine(mCardLanguage, language == mLanguages.end() && mModQueries.count(sd->addr) ? std::string("...")
+            : gui::languageText(language == mLanguages.end() ? std::string() : language->second));
     mCardLinks->setLinks(gui::sortServerRules(gui::masterRules(sd->queryData)).links);
 
     mButtonJoin->setEnabled(true);
@@ -1300,7 +1308,7 @@ void ServerBrowserWindow::placeCardButtons()
 
     // the names under the server's lines; on a card too short for them (small screen), in Join's tool tip instead
     setTextToolTip(mButtonJoin, std::string());
-    int top = mCardModded->getBottom() + WIDGET_SPACING;
+    int top = mCardLanguage->getBottom() + WIDGET_SPACING;
     if (!mCardAccounts.empty())
     {
         mCardCharacters->setCoord(WINDOW_PADDING, top, mCard->getWidth() - 2 * WINDOW_PADDING, mCardCharacters->getHeight());
@@ -1352,7 +1360,7 @@ std::string ServerBrowserWindow::describeCardButtons() const
     if (!mCardAccounts.empty())
         out << " cardchars=\"" << mCardCharacters->getCaption().asUTF8() << "\" cardcharsshown="
             << (mCardCharacters->getVisible() ? 1 : 0) << " cardcharsclear="
-            << (!mCardCharacters->getVisible() || (mCardCharacters->getTop() >= mCardModded->getBottom()
+            << (!mCardCharacters->getVisible() || (mCardCharacters->getTop() >= mCardLanguage->getBottom()
                    && mCardCharacters->getBottom() <= mButtonJoin->getTop()) ? 1 : 0)
             << " cardcharsat=" << mCardCharacters->getTop() << "-" << mCardCharacters->getBottom() << ",join:"
             << mButtonJoin->getTop();
@@ -1915,6 +1923,8 @@ std::string ServerBrowserWindow::describe() const
     out << " carddescription=\"" << oneLine(mCardDescription->getOnlyText().asUTF8()) << "\" empty=\""
         << oneLine(mEmptyLabel->getVisible() ? mEmptyLabel->getCaption().asUTF8() : "") << "\" master="
         << (!mMasterConfigured ? "none" : mMasterAnswered ? "1" : "0");
+    out << " cardlanguage=\"" << mCardLanguage->getCaption().asUTF8() << "\" cardcut="
+        << (mCardCompat->getNeedMouseFocus() || mCardLanguage->getNeedMouseFocus() ? 1 : 0);
     // password or error window over the browser
     out << " " << describeConnectDialog() << " " << mDetailsWindow->describe()
         << " statuscut=" << (mStatusLabel->getCaption().asUTF8() != mStatusText ? 1 : 0) // one line, "..."

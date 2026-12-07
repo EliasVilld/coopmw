@@ -4,6 +4,7 @@
 #include <Kbhit.h>
 
 #include <components/misc/stringops.hpp>
+#include <components/openmw-mp/GameLanguage.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Version.hpp>
@@ -917,6 +918,29 @@ void Networking::postInit()
 {
     Script::Call<Script::CallbackIdentity("OnRequestDataFileList")>();
     Script::Call<Script::CallbackIdentity("OnServerPostInit")>();
+    announceGameLanguage();
+}
+
+// The language the scripts declared, else the one of the official files required: shown by the server browser
+void Networking::announceGameLanguage()
+{
+    for (const auto &rule : rules)
+        if (rule.first == GameLanguage::RULE && !rule.second.empty())
+            return;
+    if (!dataFileEnforcementState)
+        return;
+    for (const auto &sample : samples)
+    {
+        if (!Misc::StringUtils::ciEqual(sample.first, GameLanguage::MASTER_FILE))
+            continue;
+        const std::string language = GameLanguage::ofChecksums(sample.second);
+        if (language.empty())
+            return;
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Game language of the required data files: %s", language.c_str());
+        setRule(GameLanguage::RULE, language);
+        if (mclient != nullptr)
+            mclient->SetRuleString(GameLanguage::RULE, language);
+    }
 }
 
 PacketPreInit::PluginContainer &Networking::getSamples()

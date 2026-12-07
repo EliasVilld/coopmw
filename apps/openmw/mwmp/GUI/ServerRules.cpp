@@ -10,6 +10,10 @@
 #include <MyGUI_TextBox.h>
 #include <MyGUI_TextIterator.h>
 
+#include <components/misc/strings/algorithm.hpp>
+#include <components/openmw-mp/GameLanguage.hpp>
+
+#include "../DataFilesCheck.hpp"
 #include "Localization.hpp"
 #include "PromptDialog.hpp"
 #include "RequiredModsDialog.hpp"
@@ -89,6 +93,16 @@ namespace mwmp::gui
         }
     }
 
+    std::string languageText(const std::string& code)
+    {
+        if (code.empty())
+            return tr("Unknown");
+        std::string name = tr(DataFilesCheck::languageKey(code)); // written as inside a sentence
+        if (!name.empty() && name[0] >= 'a' && name[0] <= 'z')
+            name[0] = static_cast<char>(name[0] - 'a' + 'A');
+        return name;
+    }
+
     SortedServerRules sortServerRules(const ServerRuleList& rules)
     {
         SortedServerRules sorted;
@@ -99,6 +113,8 @@ namespace mwmp::gui
                 if (sorted.description.empty())
                     sorted.description = rule.second;
             }
+            else if (Misc::StringUtils::ciEqual(rule.first, GameLanguage::RULE))
+                sorted.language = DataFilesCheck::knownLanguage(trimmed(rule.second));
             else if (isWebAddress(rule.second))
                 sorted.links.push_back({ rule.first, trimmed(rule.second) });
             else if (!trimmed(rule.second).empty()) // a rule without value says nothing

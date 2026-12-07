@@ -33,8 +33,12 @@ namespace mwmp::gui
     {
         std::string description; // rule "description", whatever its case; empty: none
         std::vector<ServerLink> links;
+        std::string language; // known code of the rule "gameLanguage"; empty: none, or one this client does not know
         ServerRuleList rules; // the other rules with a value, in their order
     };
+
+    // Name of a game language, as a line of its own; empty code: unknown
+    std::string languageText(const std::string& code);
 
     SortedServerRules sortServerRules(const ServerRuleList& rules);
     // The rules relayed by the master server, as text

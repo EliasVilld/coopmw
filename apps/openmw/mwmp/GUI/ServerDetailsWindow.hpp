@@ -78,6 +78,7 @@ namespace mwmp::gui
         MyGUI::TextBox* mPlayers;
         MyGUI::TextBox* mPassword;
         MyGUI::TextBox* mModded;
+        MyGUI::TextBox* mLanguage;
         MyGUI::TextBox* mModLabel;
         Tes3mpRowList* mModList;
         std::unique_ptr<LinkRows> mLinks; // the rules giving a web address, above the players and rules lists

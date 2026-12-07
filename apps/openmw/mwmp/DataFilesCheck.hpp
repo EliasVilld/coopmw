@@ -35,10 +35,6 @@ namespace mwmp
 
     namespace DataFilesCheck
     {
-        constexpr const char* MASTER_FILE = "Morrowind.esm";
-        // Rule given by a server in its details: the language of its Morrowind (ISO 639-1 code)
-        constexpr const char* LANGUAGE_RULE = "gameLanguage";
-
         std::vector<DataFileProblem> compare(
             const PacketPreInit::PluginContainer& client, const PacketPreInit::PluginContainer& server);
 
@@ -47,8 +43,6 @@ namespace mwmp
         std::string knownLanguage(const std::string& code);
         // The language of a Morrowind.esm, read from its own texts (a modified file keeps its language)
         std::string languageOfFile(const std::filesystem::path& masterFile);
-        // The language of the Morrowind.esm files accepted by a server: all official and of one language
-        std::string languageOfChecksums(const PacketPreInit::HashList& checksums);
         // The l10n key and the English name of a known language
         std::string languageKey(const std::string& code);
         std::string languageName(const std::string& code);

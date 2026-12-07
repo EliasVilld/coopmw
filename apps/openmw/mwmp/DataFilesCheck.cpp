@@ -32,18 +32,6 @@ namespace mwmp::DataFilesCheck
             { "ru", "Russian", "LanguageRussian", "\xC4\xE0", "\xCD\xE5\xF2" },
         };
 
-        struct OfficialChecksum
-        {
-            uint32_t crc;
-            const char* code;
-        };
-
-        // CRC32 of the official Morrowind.esm (Game of the Year edition)
-        constexpr OfficialChecksum OFFICIAL_CHECKSUMS[] = {
-            { 0x7B6AF5B9, "en" },
-            { 0x67C998DD, "fr" },
-        };
-
         const Language* findLanguage(const std::string& code)
         {
             for (const Language& language : LANGUAGES)
@@ -127,20 +115,6 @@ namespace mwmp::DataFilesCheck
             if (Misc::StringUtils::ciEqual(yes, language.yes) && Misc::StringUtils::ciEqual(no, language.no))
                 return language.code;
         return std::string();
-    }
-
-    std::string languageOfChecksums(const PacketPreInit::HashList& checksums)
-    {
-        std::string code;
-        for (const uint32_t checksum : checksums)
-        {
-            const auto official = std::find_if(std::begin(OFFICIAL_CHECKSUMS), std::end(OFFICIAL_CHECKSUMS),
-                [checksum](const OfficialChecksum& known) { return known.crc == checksum; });
-            if (official == std::end(OFFICIAL_CHECKSUMS) || (!code.empty() && code != official->code))
-                return std::string();
-            code = official->code;
-        }
-        return code;
     }
 
     std::string languageKey(const std::string& code)

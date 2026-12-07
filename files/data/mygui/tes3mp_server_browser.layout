@@ -82,6 +82,11 @@
                 <Property key="Caption" value="#{TES3MP:Modded}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 260 258 18" align="Left Top" name="CardModded"/>
+            <!-- Language of the server's Morrowind, asked with its details -->
+            <Widget type="TextBox" skin="SandText" position="8 282 86 18" align="Left Top">
+                <Property key="Caption" value="#{TES3MP:GameLanguage}"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="96 282 258 18" align="Left Top" name="CardLanguage"/>
             <!-- The player's characters known on this server (CharacterRegistry), above the bottom row; shown only
                  when there is one, placed by ServerBrowserWindow; Join lists them all in the Character window -->
             <Widget type="TextBox" skin="SandText" position="8 410 346 18" align="Left Bottom" name="CardCharacters"/>

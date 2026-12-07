@@ -20,31 +20,35 @@
             </Widget>
         </Widget>
 
-        <!-- The server's lines in two columns, the version on a whole line -->
+        <!-- The server's lines in two columns -->
         <Widget type="TextBox" skin="SandText" position="8 112 96 18" align="Left Top">
             <Property key="Caption" value="#{TES3MP:Address}"/>
         </Widget>
         <Widget type="TextBox" skin="SandBrightText" position="106 112 260 18" align="Left Top" name="Address"/>
-        <Widget type="TextBox" skin="SandText" position="374 112 96 18" align="Left Top">
-            <Property key="Caption" value="#{TES3MP:Players}"/>
-        </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="472 112 264 18" align="Left Top HStretch" name="Players"/>
         <Widget type="TextBox" skin="SandText" position="8 134 96 18" align="Left Top">
             <Property key="Caption" value="#{TES3MP:Version}"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="106 134 630 18" align="Left Top HStretch" name="Version"/>
+        <Widget type="TextBox" skin="SandBrightText" position="106 134 260 18" align="Left Top" name="Version"/>
         <Widget type="TextBox" skin="SandText" position="8 156 96 18" align="Left Top">
             <Property key="Caption" value="#{TES3MP:Mode}"/>
         </Widget>
         <Widget type="TextBox" skin="SandBrightText" position="106 156 260 18" align="Left Top" name="Mode"/>
-        <Widget type="TextBox" skin="SandText" position="374 156 96 18" align="Left Top">
+        <Widget type="TextBox" skin="SandText" position="8 178 96 18" align="Left Top">
+            <Property key="Caption" value="#{TES3MP:GameLanguage}"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="106 178 260 18" align="Left Top" name="Language"/>
+        <Widget type="TextBox" skin="SandText" position="374 112 96 18" align="Left Top">
+            <Property key="Caption" value="#{TES3MP:Players}"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="472 112 264 18" align="Left Top HStretch" name="Players"/>
+        <Widget type="TextBox" skin="SandText" position="374 134 96 18" align="Left Top">
             <Property key="Caption" value="#{TES3MP:Password}"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="472 156 264 18" align="Left Top HStretch" name="Password"/>
-        <Widget type="TextBox" skin="SandText" position="8 178 96 18" align="Left Top">
+        <Widget type="TextBox" skin="SandBrightText" position="472 134 264 18" align="Left Top HStretch" name="Password"/>
+        <Widget type="TextBox" skin="SandText" position="374 156 96 18" align="Left Top">
             <Property key="Caption" value="#{TES3MP:Modded}"/>
         </Widget>
-        <Widget type="TextBox" skin="SandBrightText" position="106 178 630 18" align="Left Top HStretch" name="Modded"/>
+        <Widget type="TextBox" skin="SandBrightText" position="472 156 264 18" align="Left Top HStretch" name="Modded"/>
 
         <!-- Players online two fifths of the width, Rules three fifths (longer lines): kept by ServerDetailsWindow
              when the window is resized -->

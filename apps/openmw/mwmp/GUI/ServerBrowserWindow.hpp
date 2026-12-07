@@ -151,6 +151,7 @@ namespace mwmp::gui
         MyGUI::TextBox*      mCardMode;
         MyGUI::TextBox*      mCardPassword;
         MyGUI::TextBox*      mCardModded;
+        MyGUI::TextBox*      mCardLanguage;
         MyGUI::EditBox*      mCardDescription;
         MyGUI::TextBox*      mEmptyLabel;
         MyGUI::Colour        mCardPlayersColour; // as in the layout, red when the server is full
@@ -263,6 +264,8 @@ namespace mwmp::gui
         // "Modded" of the card: the number of required mods, asked to the selected server with its details (no
         // connection), kept per address until the next refresh; -1: no answer
         std::map<std::string, int> mModCounts;
+        // Language of the Morrowind of a server that gave its details (known code, or empty)
+        std::map<std::string, std::string> mLanguages;
         std::map<std::string, std::shared_ptr<ServerDetailsQuery>> mModQueries;
         void askModCount(const std::string& addr);
         void pollModQueries();

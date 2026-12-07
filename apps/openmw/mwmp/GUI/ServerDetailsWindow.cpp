@@ -60,6 +60,7 @@ namespace mwmp::gui
         getWidget(mPlayers, "Players");
         getWidget(mPassword, "Password");
         getWidget(mModded, "Modded");
+        getWidget(mLanguage, "Language");
         getWidget(mModLabel, "ModLabel");
         getWidget(mModList, "ModList");
         getWidget(mPlayerList, "PlayerList");
@@ -209,6 +210,7 @@ namespace mwmp::gui
         for (const auto& rule : sorted.rules)
             mRuleList->addItem(MyGUI::TextIterator::toTagsString(rule.first + ": " + rule.second));
         mLinks->setLinks(sorted.links);
+        mLanguage->setCaption(languageText(sorted.language));
         // a server without our required mods (TES3MP 0.8.1): its content files, from the server list
         const bool contentFiles = !modsKnown && !details.mods.empty();
         mModLabel->setCaption(MyGUI::TextIterator::toTagsString(tr(contentFiles ? "DetailsContentFiles" : "DetailsMods")));
@@ -314,7 +316,8 @@ namespace mwmp::gui
         // the mods' title, the links, the lists under the links and the mods list over the bottom row
         out << " detailsmodlabel=\"" << mModLabel->getCaption().asUTF8() << "\" detailslinks=" << mLinks->describe()
             << " detailslinksclear=" << (mLinks->bottom() <= mPlayerLabel->getTop() ? 1 : 0)
-            << " detailsmodsclear=" << (mModList->getBottom() <= mCloseButton->getTop() ? 1 : 0);
+            << " detailsmodsclear=" << (mModList->getBottom() <= mCloseButton->getTop() ? 1 : 0)
+            << " detailslanguage=\"" << mLanguage->getCaption().asUTF8() << "\"";
         return out.str();
     }
 }

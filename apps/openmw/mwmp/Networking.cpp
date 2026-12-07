@@ -4,6 +4,7 @@
 #include <map>
 #include <string>
 
+#include <components/openmw-mp/GameLanguage.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 #include <components/openmw-mp/Version.hpp>
@@ -771,24 +772,24 @@ void Networking::findLanguageMismatch(const PacketPreInit::PluginContainer &serv
     const bool masterDiffers = std::any_of(dataFilesRefusal.problems.begin(), dataFilesRefusal.problems.end(),
         [](const DataFileProblem &problem) {
             return problem.kind == DataFileProblem::Kind::Different
-                && Misc::StringUtils::ciEqual(problem.file, DataFilesCheck::MASTER_FILE);
+                && Misc::StringUtils::ciEqual(problem.file, GameLanguage::MASTER_FILE);
         });
     if (!masterDiffers)
         return;
 
     const std::string clientLanguage
-        = DataFilesCheck::languageOfFile(collections.getCollection("esm").getPath(DataFilesCheck::MASTER_FILE));
+        = DataFilesCheck::languageOfFile(collections.getCollection("esm").getPath(GameLanguage::MASTER_FILE));
     std::string serverLanguage;
     for (const auto &file : serverFiles)
-        if (Misc::StringUtils::ciEqual(file.first, DataFilesCheck::MASTER_FILE))
-            serverLanguage = DataFilesCheck::languageOfChecksums(file.second);
+        if (Misc::StringUtils::ciEqual(file.first, GameLanguage::MASTER_FILE))
+            serverLanguage = GameLanguage::ofChecksums(file.second);
     // not official files: the language the server declares, asked without a connection
     ServerDetails details;
     if (serverLanguage.empty() && !clientLanguage.empty()
         && MasterQuery::queryDetails(serverAddr.ToString(false), serverAddr.GetPort(), details))
     {
         for (const auto &rule : details.rules)
-            if (rule.first == DataFilesCheck::LANGUAGE_RULE)
+            if (rule.first == GameLanguage::RULE)
                 serverLanguage = DataFilesCheck::knownLanguage(rule.second);
     }
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Game language: server %s, client %s",

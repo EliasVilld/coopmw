@@ -59,10 +59,12 @@ CoopSettings.luaStateSavePeriod = 1
 CoopSettings.requiredMods = {}
 
 -- Language of the Morrowind this server expects (the checksums of data/requiredDataFiles.json), told to a player refused
--- because theirs is in another language: "en", "fr", "de", "es", "it", "pl" or "ru". "" (default): not declared; the
--- client then knows only the official English and French files, and names the differing files for any other.
+-- because theirs is in another language and shown in the server browser: "en", "fr", "de", "es", "it", "pl" or "ru".
+-- "" (default): told by these checksums when they are the official English or French files, else unknown.
 CoopSettings.gameLanguage = ""
 
 customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
-    if CoopSettings.gameLanguage ~= "" then tes3mp.SetRuleString("gameLanguage", CoopSettings.gameLanguage) end
+    if type(CoopSettings.gameLanguage) == "string" and CoopSettings.gameLanguage ~= "" then
+        tes3mp.SetRuleString("gameLanguage", CoopSettings.gameLanguage)
+    end
 end)

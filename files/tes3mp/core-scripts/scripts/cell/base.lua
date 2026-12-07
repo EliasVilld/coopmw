@@ -350,6 +350,9 @@ function BaseCell:InitializeObjectData(uniqueIndex, refId)
     if uniqueIndex ~= nil and refId ~= nil and self.data.objectData[uniqueIndex] == nil then
         self.data.objectData[uniqueIndex] = {}
         self.data.objectData[uniqueIndex].refId = refId
+    -- [coop] First packet that tells which actor this is
+    elseif refId ~= nil and uniqueIndex ~= nil and self.data.objectData[uniqueIndex].isUnconfirmed then
+        self.data.objectData[uniqueIndex].refId = refId
     end
 end
 
@@ -1014,6 +1017,11 @@ end
 
 function BaseCell:SaveActorList(actors)
 
+    -- [coop]
+    if self.isRequestingActorList == true then
+        self:ConfirmMovedActors(actors)
+    end
+
     for uniqueIndex, actor in pairs(actors) do
 
         self:InitializeObjectData(uniqueIndex, actor.refId)
@@ -1238,6 +1246,11 @@ function BaseCell:SaveActorDeath(actors)
 
     for uniqueIndex, actor in pairs(actors) do
 
+        -- [coop]
+        if self.data.objectData[uniqueIndex] ~= nil and self.data.objectData[uniqueIndex].isUnconfirmed then
+            self:InitializeObjectData(uniqueIndex, actor.refId)
+        end
+
         if self:ContainsObject(uniqueIndex) then
 
             self.data.objectData[uniqueIndex].deathState = actor.deathState
@@ -1258,6 +1271,61 @@ function BaseCell:SaveActorDeath(actors)
     end
 
     self:QuicksaveToDrive()
+end
+
+-- [coop] The server does not read the data files: it knows the actors they place in a cell from the list sent by the first
+-- client to load it. Until then, an actor moved out of it by a quest is accepted as unconfirmed, and that list confirms
+-- it or makes the server forget it (see ConfirmMovedActors)
+-- Note: actors spawned by the server, with a mpNum, are always known
+function BaseCell:InitializeUnvisitedActor(uniqueIndex)
+
+    local splitIndex = uniqueIndex:split("-")
+
+    if self.data.objectData[uniqueIndex] == nil and not self:HasFullActorList() and
+        tonumber(splitIndex[1]) > 0 and tonumber(splitIndex[2]) == 0 then
+        self.data.objectData[uniqueIndex] = { isUnconfirmed = true }
+    end
+end
+
+-- [coop] Compare the unconfirmed actors moved out of this cell with the actors a client really has in it
+function BaseCell:ConfirmMovedActors(actors)
+
+    for _, uniqueIndex in pairs(tableHelper.shallowCopy(self.data.packets.cellChangeTo)) do
+
+        local movedObject = self.data.objectData[uniqueIndex]
+        local newCellDescription = movedObject ~= nil and movedObject.cellChangeTo or self.description
+        local useTemporaryLoad = LoadedCells[newCellDescription] == nil
+
+        if useTemporaryLoad then logicHandler.LoadCell(newCellDescription) end
+
+        local newCell = LoadedCells[newCellDescription]
+        local object = newCell.data.objectData[uniqueIndex]
+
+        if object ~= nil and object.isUnconfirmed then
+
+            if actors[uniqueIndex] ~= nil then
+                object.isUnconfirmed = nil
+                object.refId = actors[uniqueIndex].refId
+                tes3mp.LogAppend(enumerations.log.INFO, "- " .. uniqueIndex .. ", moved to " .. newCellDescription ..
+                    ", confirmed as " .. object.refId)
+            else
+                tes3mp.LogAppend(enumerations.log.WARN, "- " .. uniqueIndex .. ", moved to " .. newCellDescription ..
+                    ", does not exist and is forgotten")
+
+                for _, cell in pairs({ self, newCell }) do
+                    for _, packetTable in pairs(cell.data.packets) do
+                        tableHelper.removeValue(packetTable, uniqueIndex)
+                    end
+
+                    cell.data.objectData[uniqueIndex] = nil
+                end
+            end
+
+            newCell:QuicksaveToDrive()
+        end
+
+        if useTemporaryLoad then logicHandler.UnloadCell(newCellDescription) end
+    end
 end
 
 function BaseCell:SaveActorCellChanges(pid)
@@ -1286,6 +1354,9 @@ function BaseCell:SaveActorCellChanges(pid)
             end
 
             local newCell = LoadedCells[newCellDescription]
+
+            -- [coop] A quest may move an actor from a cell that no player has visited yet
+            self:InitializeUnvisitedActor(uniqueIndex)
 
             -- Only proceed if this Actor is actually supposed to exist in this cell
             if self.data.objectData[uniqueIndex] ~= nil then

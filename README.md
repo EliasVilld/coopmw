@@ -107,8 +107,8 @@ Credits
 License
 -------
 
-This is free software under the GNU General Public License version 3, with the additional allowed terms inherited from
-OpenMW. See [LICENSE](LICENSE).
+This is free software under the GNU General Public License version 3, with the additional terms inherited from
+TES3MP. See [LICENSE](LICENSE).
 
 **The Elder Scrolls III: Morrowind** and its trademarks belong to Bethesda Softworks / ZeniMax Media. No game files are
 included here. This is a fan project, not affiliated with or endorsed by Bethesda, ZeniMax, the OpenMW team or the

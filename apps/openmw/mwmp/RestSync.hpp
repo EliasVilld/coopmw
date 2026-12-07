@@ -16,7 +16,7 @@ namespace mwmp
     // Channel "coop.rest":
     // - to the server: "ready <hours>"; "roll <hour>", once the rest begins: the hour at which a creature wakes this
     //   player, or 0; "cancel"; "done", once the rest is over;
-    // - from the server: "on", "off"; "status <ready> <players> <hours>"; "start <hours>"; "go <hours> <woken>", the
+    // - from the server: "on", "off"; "status <ready> <players> <fewest hours, or 0>"; "start <hours>"; "go <hours> <woken>", the
     //   hours that pass, cut short by the first creature, and whether it comes to this player; "asked <ready> <players>
     //   <name>", another player waits for this one; "woken <name>", another player is attacked.
     // Server side: files/tes3mp/core-scripts/scripts/restTogether.lua
@@ -41,8 +41,8 @@ namespace mwmp
 
     private:
         static void onReceived(const std::string& sender, const std::string& payload);
-        static void showStatus(MWGui::WaitDialog& dialog);
-        static void leaveReady(MWGui::WaitDialog& dialog);
+        static void refresh(MWGui::WaitDialog& dialog);
+        static void showMinimum(MWGui::WaitDialog& dialog);
 
         static const bool sRegistered;
     };

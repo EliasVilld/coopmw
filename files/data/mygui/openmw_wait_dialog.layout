@@ -13,7 +13,23 @@
         <Widget type="AutoSizedTextBox" skin="SandText" name="RestText">
         </Widget>
 
+        <!-- tes3mp addition (coop 0.52): the players who rest, and a mark above the slider at the fewest hours they chose -->
+        <Widget type="AutoSizedTextBox" skin="SandText" name="CoopPlayersText">
+            <Property key="Visible" value="false"/>
+            <UserString key="Hidden" value="true"/>
+        </Widget>
+
         <Widget type="AutoSizedTextBox" skin="SandText" name="HourText">
+        </Widget>
+
+        <Widget type="Widget" skin="" name="CoopMinimumRow" position="0 0 0 18">
+            <Property key="Visible" value="false"/>
+            <UserString key="Hidden" value="true"/>
+            <UserString key="HStretch" value="true"/>
+            <Widget type="ImageBox" skin="ImageBox" name="CoopMinimumMark" position="0 4 14 14">
+                <Property key="ImageTexture" value="textures\omw_menu_scroll_down.dds"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" name="CoopMinimumText" position="0 0 60 18"/>
         </Widget>
 
         <Widget type="ScrollBar" skin="MW_HScroll" name="HourSlider" position="0 0 0 18">

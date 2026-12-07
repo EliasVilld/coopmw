@@ -10,6 +10,7 @@ local restTogether = {}
 local CHANNEL = "coop.rest"
 
 local MAX_HOURS = 1000     -- a rest until healed may be long
+local BEGIN_WAIT = 1000    -- milliseconds in which the players see that they are all ready, and may still change their mind
 local ROLL_WAIT = 3000     -- milliseconds left to the clients to begin
 local PASS_WAIT = 1000     -- milliseconds left to the clients to show the hours, which take them 1/60 s each
 local NOTICE_INTERVAL = 10 -- seconds between two messages about the same player
@@ -18,7 +19,8 @@ local inGame = {}    -- pids whose character is in the game
 local ready = {}     -- pid -> hours
 local current = nil  -- the rest under way: hours, resters (pid -> true), rolls (pid -> hour), isPassing
 local lastNotice = {}
-local rollTimer, passTimer = nil, nil
+local lastStatus = nil
+local beginTimer, rollTimer, passTimer = nil, nil, nil
 
 if config.restTogether == nil then config.restTogether = false end -- config.lua of an earlier version
 
@@ -45,27 +47,45 @@ local function getReady()
     return count, hours
 end
 
--- The rest begins if every player is ready; else those who are know how many they are
-local function update()
-    if current ~= nil then return end
-
-    local count, hours = getReady()
-    if count == 0 then return end
-
-    local total = tableHelper.getCount(inGame)
-
-    if count < total then
-        for pid in pairs(ready) do
-            send(pid, "status " .. count .. " " .. total .. " " .. hours)
-        end
-        return
-    end
+local function begin()
+    local _, hours = getReady()
 
     current = { hours = hours, resters = {}, rolls = {}, isPassing = false }
     for pid in pairs(ready) do current.resters[pid] = true end
     ready = {}
     for pid in pairs(current.resters) do send(pid, "start " .. hours) end
     rollTimer = startTimer(rollTimer, "OnRestTogetherRollTimeout", ROLL_WAIT)
+end
+
+local function areAllReady()
+    local count = getReady()
+    return count > 0 and count == tableHelper.getCount(inGame)
+end
+
+-- Every player knows how many are ready; the rest soon begins if all of them are
+local function update()
+    if current ~= nil or not config.restTogether then return end
+
+    local count, hours = getReady()
+    local total = tableHelper.getCount(inGame)
+    local status = "status " .. count .. " " .. total .. " " .. (hours or 0)
+
+    if status ~= lastStatus then
+        lastStatus = status
+        for pid in pairs(inGame) do send(pid, status) end
+    end
+
+    if not areAllReady() then return end
+
+    if total == 1 then
+        begin()
+    else
+        beginTimer = startTimer(beginTimer, "OnRestTogetherBegin", BEGIN_WAIT)
+    end
+end
+
+function OnRestTogetherBegin()
+    if current == nil and config.restTogether and areAllReady() then begin() end
 end
 
 -- The hours pass for those whose client has begun
@@ -132,10 +152,11 @@ end
 local function setReady(pid, hours)
     if hours == nil or hours < 1 or hours > MAX_HOURS or hours ~= math.floor(hours) then return end
 
+    local isNew = ready[pid] == nil
     ready[pid] = hours
     update()
 
-    if current ~= nil then return end -- it begins, or the others are resting
+    if not isNew or current ~= nil then return end -- other hours, or it begins, or the others are resting
 
     local now = os.time()
     if lastNotice[pid] ~= nil and now - lastNotice[pid] < NOTICE_INTERVAL then return end
@@ -185,11 +206,14 @@ serverSettings.Register({ key = "restTogether", group = "players", type = "bool"
             if current ~= nil and not current.isPassing then current = nil end
         end
         for pid in pairs(inGame) do sendState(pid) end
+        lastStatus = nil
+        update()
     end })
 
 customEventHooks.registerHandler("OnPlayerAuthentified", function(eventStatus, pid)
     inGame[pid] = true
     sendState(pid)
+    lastStatus = nil -- they don't know it
     update()
 end)
 

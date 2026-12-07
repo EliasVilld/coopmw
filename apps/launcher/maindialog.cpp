@@ -56,7 +56,7 @@ Launcher::MainDialog::MainDialog(const Files::ConfigurationManager& configuratio
         &MainDialog::wizardFinished);
 
     buttonBox->button(QDialogButtonBox::Close)->setText(tr("Close"));
-    buttonBox->button(QDialogButtonBox::Ok)->setText(tr("Launch TES3MP")); // tes3mp change (coop 0.52)
+    buttonBox->button(QDialogButtonBox::Ok)->setText(tr("Launch CoopMW")); // tes3mp change (coop 0.52)
     buttonBox->button(QDialogButtonBox::Help)->setText(tr("Help"));
 
     buttonBox->button(QDialogButtonBox::Ok)->setMinimumWidth(160);
@@ -166,7 +166,7 @@ Launcher::FirstRunDialogResult Launcher::MainDialog::showFirstRunDialog()
         msgBox.setIcon(QMessageBox::Question);
         msgBox.setStandardButtons(QMessageBox::NoButton);
         msgBox.setText(
-            tr("<html><head/><body><p><b>Welcome to TES3MP!</b></p>" // tes3mp change (coop 0.52)
+            tr("<html><head/><body><p><b>Welcome to CoopMW!</b></p>" // tes3mp change (coop 0.52)
                "<p>It is recommended to run the Installation Wizard.</p>"
                "<p>The Wizard will let you select an existing Morrowind installation, "
                "or install Morrowind for OpenMW to use.</p></body></html>"));
@@ -211,7 +211,7 @@ void Launcher::MainDialog::setVersionLabel()
     else
         versionLabel->setText(tr("OpenMW development (%1)").arg(revision.left(10)));
     // tes3mp addition (coop 0.52): our version, and the OpenMW it is based on
-    versionLabel->setText(QStringLiteral("TES3MP " TES3MP_VERSION " (OpenMW %1, %2)")
+    versionLabel->setText(QStringLiteral(COOPMW_NAME " " TES3MP_VERSION " (OpenMW %1, %2)")
                               .arg(QString::fromUtf8(Version::getVersion().data(), Version::getVersion().size()),
                                   revision.left(10)));
 

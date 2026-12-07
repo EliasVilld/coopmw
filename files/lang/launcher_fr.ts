@@ -468,8 +468,8 @@ to default Morrowind fonts. Check this box if you still prefer original fonts ov
         <translation>Fermer</translation>
     </message>
     <message>
-        <source>Launch TES3MP</source>
-        <translation>Lancer TES3MP</translation>
+        <source>Launch CoopMW</source>
+        <translation>Lancer CoopMW</translation>
     </message>
     <message>
         <source>Help</source>
@@ -532,8 +532,8 @@ to default Morrowind fonts. Check this box if you still prefer original fonts ov
         <translation>Aucun fichier de jeu sélectionné</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to TES3MP!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Bienvenue sur TES3MP !&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Il est recommandé de lancer l&apos;Assistant d&apos;installation .&lt;/p&gt;&lt;p&gt;L&apos;assistant vous permettra de sélectionner une installation de Morrowind existante, ou d&apos;installer Morrowind pour son utilisation dans OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Welcome to CoopMW!&lt;/b&gt;&lt;/p&gt;&lt;p&gt;It is recommended to run the Installation Wizard.&lt;/p&gt;&lt;p&gt;The Wizard will let you select an existing Morrowind installation, or install Morrowind for OpenMW to use.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;b&gt;Bienvenue sur CoopMW !&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Il est recommandé de lancer l&apos;Assistant d&apos;installation .&lt;/p&gt;&lt;p&gt;L&apos;assistant vous permettra de sélectionner une installation de Morrowind existante, ou d&apos;installer Morrowind pour son utilisation dans OpenMW.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>&lt;br&gt;&lt;b&gt;Could not open %0 for reading:&lt;/b&gt;&lt;br&gt;&lt;br&gt;%1&lt;br&gt;&lt;br&gt;Please make sure you have the right permissions and try again.&lt;br&gt;</source>
@@ -621,8 +621,8 @@ Les logs et préférences modifiées y seront sauvegardés.</translation>
 <context>
     <name>MainWindow</name>
     <message>
-        <source>TES3MP Launcher</source>
-        <translation>Lanceur de TES3MP</translation>
+        <source>CoopMW Launcher</source>
+        <translation>Lanceur de CoopMW</translation>
     </message>
     <message>
         <source>OpenMW version</source>

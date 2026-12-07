@@ -17,7 +17,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>TES3MP Launcher</string>
+   <string>CoopMW Launcher</string>
   </property>
   <property name="windowIcon">
    <iconset resource="../../../files/launcher/launcher.qrc">

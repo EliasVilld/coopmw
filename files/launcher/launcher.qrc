@@ -1,6 +1,7 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <qresource prefix="images">
-    <file alias="openmw.png">images/openmw.png</file>
+    <!-- tes3mp change (coop 0.52) -->
+    <file alias="openmw.png">../tes3mp/coopmw.png</file>
     <file alias="openmw-header.png">images/openmw-header.png</file>
     <file alias="openmw-plugin.png">images/openmw-plugin.png</file>
     <file alias="preferences.png">images/preferences.png</file>

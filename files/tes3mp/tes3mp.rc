@@ -1,4 +1,4 @@
-IDI_ICON1               ICON    DISCARDABLE     "tes3mp.ico"
+IDI_ICON1               ICON    DISCARDABLE     "coopmw.ico"
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "tes3mp.exe.manifest"
 
 #include <winver.h>

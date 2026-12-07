@@ -7,4 +7,4 @@ if (NOT DEFINED OPENMW_RESOURCES_ROOT)
     return()
 endif()
 
-copy_resource_file("launcher/images/openmw.png" "${OPENMW_RESOURCES_ROOT}" "resources/openmw.png")
+copy_resource_file("tes3mp/coopmw.png" "${OPENMW_RESOURCES_ROOT}" "resources/openmw.png") # tes3mp change (coop 0.52)

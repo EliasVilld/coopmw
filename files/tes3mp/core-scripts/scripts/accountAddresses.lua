@@ -4,6 +4,8 @@
 -- names), read at each use; an account whose file is gone (removed by an admin) no longer counts.
 -- Known limit: players of one household or behind one VPN share an address.
 
+local playerFiles = require("player.files")
+
 local accountAddresses = {}
 
 local fileName = "accountAddresses.json"
@@ -21,8 +23,8 @@ local function accountExists(accountName)
     for _, player in pairs(Players) do
         if player.accountName ~= nil and string.lower(player.accountName) == lowerName then return true end
     end
-    return tes3mp.GetCaseInsensitiveFilename(config.dataPath .. "/player/",
-        fileHelper.fixFilename(accountName) .. ".json") ~= "invalid"
+    local _, exists = playerFiles.Find(fileHelper.fixFilename(accountName))
+    return exists
 end
 
 -- The limit of the server, 0 meaning none

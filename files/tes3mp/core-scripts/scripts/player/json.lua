@@ -2,6 +2,7 @@ require("config")
 fileHelper = require("fileHelper")
 tableHelper = require("tableHelper")
 local BasePlayer = require("player.base")
+local playerFiles = require("player.files")
 
 local Player = class("Player", BasePlayer)
 
@@ -11,18 +12,17 @@ function Player:__init(pid, playerName)
     -- Ensure filename is valid
     self.accountName = fileHelper.fixFilename(playerName)
 
-    self.accountFile = tes3mp.GetCaseInsensitiveFilename(config.dataPath .. "/player/", self.accountName .. ".json")
-
-    if self.accountFile == "invalid" then
-        self.hasAccount = false
-        self.accountFile = self.accountName .. ".json"
-    else
-        self.hasAccount = true
-    end
+    self.accountFile, self.hasAccount = playerFiles.Find(self.accountName)
 end
 
 function Player:CreateAccount()
-    self.hasAccount = jsonInterface.save("player/" .. self.accountFile, self.data)
+    -- Another account may have taken the file name since this player joined: never write over its file
+    local isTaken = false
+    if not self.hasAccount then
+        self.accountFile, isTaken = playerFiles.Find(self.accountName)
+    end
+
+    self.hasAccount = not isTaken and jsonInterface.save("player/" .. self.accountFile, self.data)
 
     if self.hasAccount then
         tes3mp.LogMessage(enumerations.log.INFO, "Successfully created JSON file for player " .. self.accountName)

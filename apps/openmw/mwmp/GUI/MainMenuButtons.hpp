@@ -28,6 +28,8 @@ namespace mwmp::gui
         // menu's list (with ours), the box placed as the menu places its images. click: the menu's own handler
         static void replaceImages(MyGUI::Widget* box, std::vector<std::string> ids, MWBase::StateManager::State state,
             int screenWidth, int screenHeight, const Click& click);
+        // Laid out again, the known characters having changed behind another window (Continue)
+        static void refresh();
         // Key focus on the first text button (the menu gives it to one of its hidden images)
         static void focusFirst();
         // Our entries (continue, multiplayer): true when handled

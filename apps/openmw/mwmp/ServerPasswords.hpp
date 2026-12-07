@@ -25,7 +25,8 @@ namespace mwmp
         static std::string find(const std::string& address);
         // Forgotten; true if one was kept
         static bool forget(const std::string& address);
-        static void forgetAll();
+        // All of them, also the one of a connection in progress; false if the file could not be erased
+        static bool forgetAll();
 
         static std::filesystem::path path();
         // Test hook: the servers whose password is kept, never the password

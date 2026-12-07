@@ -4,6 +4,7 @@
 
 #include <sstream>
 
+#include <MyGUI_Button.h>
 #include <MyGUI_EditBox.h>
 #include <MyGUI_TabControl.h>
 #include <MyGUI_TabItem.h>
@@ -16,9 +17,13 @@
 #include "apps/openmw/mwbase/environment.hpp"
 #include "apps/openmw/mwbase/windowmanager.hpp"
 
+#include "apps/openmw/mwgui/confirmationdialog.hpp"
+
+#include "../CharacterRegistry.hpp"
 #include "../ClientSettings.hpp"
 #include "../GuiController.hpp"
 #include "../Main.hpp"
+#include "MainMenuButtons.hpp"
 #include "Widgets.hpp"
 
 using namespace mwmp;
@@ -38,6 +43,8 @@ namespace
         Tes3mpCheckBox* verbose = nullptr;
         MyGUI::EditBox* keySay = nullptr;
         MyGUI::EditBox* keyChatMode = nullptr;
+        MyGUI::Button* forgetPasswords = nullptr;
+        MyGUI::Button* forgetAll = nullptr;
         bool changed = false;
     };
 
@@ -129,10 +136,51 @@ namespace
             commitKey(edit, "keyChatMode", "F2");
     }
 
+    void onForgetPasswordsConfirmed()
+    {
+        const bool done = CharacterRegistry::forgetPasswords();
+        MWBase::Environment::get().getWindowManager()->messageBox(
+            tr(done ? "SettingsForgetPasswordsDone" : "SettingsForgetFailed"));
+    }
+
+    void onForgetAllConfirmed()
+    {
+        const bool done = CharacterRegistry::forgetAll();
+        MainMenuButtons::refresh();
+        MWBase::Environment::get().getWindowManager()->messageBox(
+            tr(done ? "SettingsForgetAllDone" : "SettingsForgetFailed"));
+    }
+
+    void ask(const std::string& question, void (*confirmed)())
+    {
+        MWGui::ConfirmationDialog* dialog = MWBase::Environment::get().getWindowManager()->getConfirmationDialog();
+        dialog->askForConfirmation(question);
+        dialog->eventOkClicked.clear();
+        dialog->eventOkClicked += MyGUI::newDelegate(confirmed);
+        dialog->eventCancelClicked.clear();
+    }
+
+    // A button as wide as its text, placed at x; x moves past it
+    MyGUI::Button* addButton(MyGUI::Widget* parent, int& x, int y, const std::string& caption, const std::string& toolTip)
+    {
+        auto* button = parent->createWidget<MyGUI::Button>(
+            "MW_Button", MyGUI::IntCoord(x, y, 100, sLine), MyGUI::Align::Left | MyGUI::Align::Top);
+        button->setCaption(caption);
+        button->setSize(button->getTextSize().width + 24, sLine);
+        setTextToolTip(button, toolTip);
+        x += button->getWidth() + 8;
+        return button;
+    }
+
     struct Handlers
     {
         void onAccept(MyGUI::EditBox* edit) { commit(edit); }
         void onLostFocus(MyGUI::Widget* widget, MyGUI::Widget*) { commit(widget->castType<MyGUI::EditBox>(false)); }
+        void onForgetPasswords(MyGUI::Widget*)
+        {
+            ask(tr("SettingsForgetPasswordsConfirm"), &onForgetPasswordsConfirmed);
+        }
+        void onForgetAll(MyGUI::Widget*) { ask(tr("SettingsForgetAllConfirm"), &onForgetAllConfirmed); }
         void onVerbose(Tes3mpCheckBox*, bool checked)
         {
             const int before = ClientSettings::logLevel();
@@ -190,11 +238,20 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     y += sLine + 12;
 
     addText(page, "SandText", 4, y, sWidth, tr("SettingsSavedIn", { { "path", ClientSettings::filePath().string() } }), hstretch);
+    y += 34;
+
+    addText(page, "NormalText", 4, y, sWidth, tr("SettingsForget"));
+    y += 24;
+    int x = 4;
+    sTab.forgetPasswords = addButton(page, x, y, tr("SettingsForgetPasswords"), tr("SettingsForgetPasswordsTip"));
+    sTab.forgetAll = addButton(page, x, y, tr("SettingsForgetAll"), tr("SettingsForgetAllTip"));
 
     listen(sTab.master);
     listen(sTab.port);
     listen(sTab.keySay);
     listen(sTab.keyChatMode);
+    sTab.forgetPasswords->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetPasswords);
+    sTab.forgetAll->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetAll);
     sTab.verbose->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onVerbose);
 }
 
@@ -246,6 +303,17 @@ bool MultiplayerSettingsTab::setField(const std::string& field, const std::strin
         return false;
     edit->setCaption(value);
     commit(edit);
+    return true;
+}
+
+bool MultiplayerSettingsTab::press(const std::string& name)
+{
+    MyGUI::Button* button = name == "forgetpasswords" ? sTab.forgetPasswords
+        : name == "forgetall"                         ? sTab.forgetAll
+                                                      : nullptr;
+    if (button == nullptr || !button->getInheritedVisible())
+        return false;
+    button->eventMouseButtonClick(button);
     return true;
 }
 

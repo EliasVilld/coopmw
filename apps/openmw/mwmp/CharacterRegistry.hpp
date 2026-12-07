@@ -42,7 +42,10 @@ namespace mwmp
         // Leaving the server: name, level, class and cell of the player in the world
         static void updateFromWorld(const std::string& address, const std::string& account);
         static void forget(const std::string& address, const std::string& account);
-        static void forgetAll();
+        // What this client keeps, on disk or in memory; the connection in progress and the characters on the servers
+        // stay as they are. False when something could not be erased
+        static bool forgetPasswords(); // of the servers and of the characters, which stay listed
+        static bool forgetAll();       // the characters too
 
         // The kept password's hash, read back; empty when none or unreadable
         static std::string keptPasswordHash(const KnownCharacter& character);

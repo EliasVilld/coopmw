@@ -368,12 +368,37 @@ namespace mwmp
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Characters: %s on %s forgotten", account.c_str(), address.c_str());
     }
 
-    void CharacterRegistry::forgetAll()
+    bool CharacterRegistry::forgetPasswords()
     {
+        sPending = Pending(); // nothing written by a sign-in in progress
+        const auto hasPassword = [](const KnownCharacter& c) { return !c.keptPassword.empty(); };
+        std::vector<KnownCharacter> characters = load();
+        if (std::any_of(characters.begin(), characters.end(), hasPassword))
+        {
+            for (KnownCharacter& c : characters)
+                c.keptPassword.clear();
+            save(characters);
+            characters = load(); // as really written
+        }
+        const bool serversDone = ServerPasswords::forgetAll();
+        const bool done = serversDone && std::none_of(characters.begin(), characters.end(), hasPassword);
+        LOG_MESSAGE_SIMPLE(done ? TimedLog::LOG_INFO : TimedLog::LOG_WARN, "Characters: all the passwords %s",
+            done ? "forgotten" : "could not be forgotten");
+        return done;
+    }
+
+    bool CharacterRegistry::forgetAll()
+    {
+        sPending = Pending();
         std::error_code error;
         std::filesystem::remove(path(), error);
-        std::filesystem::remove(ClientSettings::folder() / OLD_FILE_NAME, error);
-        ServerPasswords::forgetAll();
+        std::error_code oldError;
+        std::filesystem::remove(ClientSettings::folder() / OLD_FILE_NAME, oldError);
+        const bool serversDone = ServerPasswords::forgetAll();
+        const bool done = serversDone && !error && !oldError;
+        LOG_MESSAGE_SIMPLE(done ? TimedLog::LOG_INFO : TimedLog::LOG_WARN, "Characters: all the characters and passwords %s",
+            done ? "forgotten" : "could not be forgotten");
+        return done;
     }
 
     std::string CharacterRegistry::keptPasswordHash(const KnownCharacter& character)

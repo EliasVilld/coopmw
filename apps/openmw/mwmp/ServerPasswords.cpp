@@ -183,11 +183,13 @@ namespace mwmp
         return true;
     }
 
-    void ServerPasswords::forgetAll()
+    bool ServerPasswords::forgetAll()
     {
+        setPending("", "", false);
         sUnwritten.clear();
         std::error_code error;
         std::filesystem::remove(path(), error);
+        return !error;
     }
 
     std::string ServerPasswords::describe()

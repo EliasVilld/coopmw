@@ -49,6 +49,7 @@ namespace mwmp::gui
         std::map<std::string, Tes3mpGlowButton*> sButtons; // created once per id, kept in the menu's box
         std::vector<std::string> sShown;
         MainMenuButtons::Click sClick;
+        std::function<void()> sLayOutAgain; // the last replaceImages
 
         // Caption: the game setting of the installed game when it has one, else our l10n key
         std::string caption(const std::string& id)
@@ -215,6 +216,7 @@ namespace mwmp::gui
         if (box == nullptr || !Main::isInitialized())
             return;
         sClick = click;
+        sLayOutAgain = [=]() { replaceImages(box, ids, state, screenWidth, screenHeight, click); };
         adjust(ids, state);
 
         for (size_t i = 0; i < box->getChildCount(); ++i)
@@ -271,6 +273,13 @@ namespace mwmp::gui
             box->setCoord(screenWidth / 2 - width / 2, screenHeight - height - 104, width, height);
         else
             box->setCoord(screenWidth / 2 - width / 2, screenHeight / 2 - height / 2, width, height);
+    }
+
+    void MainMenuButtons::refresh()
+    {
+        const std::function<void()> layOut = sLayOutAgain; // a copy: replaced while it runs
+        if (layOut)
+            layOut();
     }
 
     void MainMenuButtons::focusFirst()

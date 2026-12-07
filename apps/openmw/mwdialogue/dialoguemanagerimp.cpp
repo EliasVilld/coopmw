@@ -213,6 +213,7 @@ namespace MWDialogue
                     MWBase::Environment::get().getLuaManager()->onDialogueResponse(mActor, *info, dialogue);
                     executeScript(info->mResultScript, mActor);
                     mLastTopic = dialogue.mId;
+                    mLastInfo = info->mId; // tes3mp addition (coop 0.52)
 
                     addTopicsFromText(info->mResponse);
 
@@ -362,6 +363,7 @@ namespace MWDialogue
             }
 
             mLastTopic = topic;
+            mLastInfo = info->mId; // tes3mp addition (coop 0.52)
 
             executeScript(info->mResultScript, mActor);
 
@@ -534,6 +536,18 @@ namespace MWDialogue
                     }
 
                     executeScript(info->mResultScript, mActor);
+
+                    // tes3mp change (coop 0.52): a response that asked a question, came back as its answer and would come
+                    // back for every choice again leaves no way out: drop the question. One choice leading elsewhere keeps it
+                    if (mIsInChoice && info->mId == mLastInfo
+                        && std::ranges::all_of(mChoices, [&, asked = info](const auto& choice) {
+                               return Filter(mActor, choice.second, mTalkedTo).search(*dialogue, true).second == asked;
+                           }))
+                    {
+                        mIsInChoice = false;
+                        mChoices.clear();
+                    }
+                    mLastInfo = info->mId;
                 }
                 else
                 {

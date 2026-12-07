@@ -54,6 +54,7 @@ namespace MWDialogue
 
         int mChoice;
         ESM::RefId mLastTopic; // last topic ID, lowercase
+        ESM::RefId mLastInfo; // tes3mp addition (coop 0.52): last response given
         bool mIsInChoice;
         bool mGoodbye;
 

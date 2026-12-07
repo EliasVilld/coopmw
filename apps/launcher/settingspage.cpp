@@ -229,6 +229,7 @@ bool Launcher::SettingsPage::loadSettings()
             Settings::game().mBarterDispositionChangeIsPermanent, *permanentBarterDispositionChangeCheckBox);
         loadSettingBool(Settings::game().mClassicReflectedAbsorbSpellsBehavior, *classicReflectedAbsorbSpellsCheckBox);
         loadSettingBool(Settings::game().mClassicCalmSpellsBehavior, *classicCalmSpellsCheckBox);
+        loadSettingBool(Settings::game().mEndlessDialogueFix, *endlessDialogueFixCheckBox); // tes3mp addition (coop 0.52)
         loadSettingBool(
             Settings::game().mOnlyAppropriateAmmunitionBypassesResistance, *requireAppropriateAmmunitionCheckBox);
         loadSettingBool(Settings::game().mUncappedDamageFatigue, *uncappedDamageFatigueCheckBox);
@@ -517,6 +518,7 @@ void Launcher::SettingsPage::saveSettings()
             *permanentBarterDispositionChangeCheckBox, Settings::game().mBarterDispositionChangeIsPermanent);
         saveSettingBool(*classicReflectedAbsorbSpellsCheckBox, Settings::game().mClassicReflectedAbsorbSpellsBehavior);
         saveSettingBool(*classicCalmSpellsCheckBox, Settings::game().mClassicCalmSpellsBehavior);
+        saveSettingBool(*endlessDialogueFixCheckBox, Settings::game().mEndlessDialogueFix); // tes3mp addition (coop 0.52)
         saveSettingBool(
             *requireAppropriateAmmunitionCheckBox, Settings::game().mOnlyAppropriateAmmunitionBypassesResistance);
         saveSettingBool(*uncappedDamageFatigueCheckBox, Settings::game().mUncappedDamageFatigue);

@@ -73,6 +73,16 @@
            </property>
           </widget>
          </item>
+         <item row="13" column="1">
+          <widget class="QCheckBox" name="endlessDialogueFixCheckBox">
+           <property name="toolTip">
+            <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gives the goodbye back when a question in a dialogue only leads back to itself. For example, the topic &quot;East Empire Company&quot; away from Ebonheart, with Bloodmoon.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+           </property>
+           <property name="text">
+            <string>Endless Dialogue Fix</string>
+           </property>
+          </widget>
+         </item>
          <item row="11" column="1">
           <widget class="QCheckBox" name="avoidCollisionsCheckBox">
            <property name="toolTip">

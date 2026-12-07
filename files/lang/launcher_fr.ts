@@ -1415,6 +1415,14 @@ Les logs et préférences modifiées y seront sauvegardés.</translation>
         <translation>Toujours permettre aux PNJ/créatures à vous suivre sur l&apos;eau</translation>
     </message>
     <message>
+        <source>Endless Dialogue Fix</source>
+        <translation>Correction des dialogues sans fin</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gives the goodbye back when a question in a dialogue only leads back to itself. For example, the topic &quot;East Empire Company&quot; away from Ebonheart, with Bloodmoon.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Rend l&apos;au revoir quand une question d&apos;un dialogue ne ramène qu&apos;à elle-même. Par exemple, le sujet «&#xa0;Compagnie de l&apos;Empire oriental&#xa0;» hors de Coeurébène, avec Bloodmoon.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
         <source>Racial Variation in Speed Fix</source>
         <translation>Correction de la variation raciale pour la vitesse</translation>
     </message>

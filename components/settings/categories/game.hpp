@@ -32,6 +32,8 @@ namespace Settings
         SettingValue<bool> mClassicReflectedAbsorbSpellsBehavior{ mIndex, "Game",
             "classic reflected absorb spells behavior" };
         SettingValue<bool> mClassicCalmSpellsBehavior{ mIndex, "Game", "classic calm spells behavior" };
+        // tes3mp addition (coop 0.52)
+        SettingValue<bool> mEndlessDialogueFix{ mIndex, "Game", "endless dialogue fix" };
         SettingValue<bool> mShowEffectDuration{ mIndex, "Game", "show effect duration" };
         SettingValue<bool> mPreventMerchantEquipping{ mIndex, "Game", "prevent merchant equipping" };
         SettingValue<bool> mEnchantedWeaponsAreMagical{ mIndex, "Game", "enchanted weapons are magical" };

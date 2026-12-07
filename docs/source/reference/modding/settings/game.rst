@@ -130,6 +130,17 @@ Game Settings
    Calm spells will only take their target out of combat once. Allowing them to re-engage if the spell was not sufficiently strong.
 
 .. omw-setting::
+   :title: endless dialogue fix
+   :type: boolean
+   :range: true, false
+   :default: true
+   :location: :bdg-success:`Launcher > Settings > Gameplay`
+
+   If this setting is true, the goodbye is given back when a question in a dialogue only leads back to itself,
+   for example the topic "East Empire Company" away from Ebonheart, with Bloodmoon.
+   If this setting is off, such a question is asked again for ever.
+
+.. omw-setting::
    :title: use magic item animations
    :type: boolean
    :range: true, false

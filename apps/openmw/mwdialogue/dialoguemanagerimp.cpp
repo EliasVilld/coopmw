@@ -539,7 +539,7 @@ namespace MWDialogue
 
                     // tes3mp change (coop 0.52): a response that asked a question, came back as its answer and would come
                     // back for every choice again leaves no way out: drop the question. One choice leading elsewhere keeps it
-                    if (mIsInChoice && info->mId == mLastInfo
+                    if (Settings::game().mEndlessDialogueFix && mIsInChoice && info->mId == mLastInfo
                         && std::ranges::all_of(mChoices, [&, asked = info](const auto& choice) {
                                return Filter(mActor, choice.second, mTalkedTo).search(*dialogue, true).second == asked;
                            }))

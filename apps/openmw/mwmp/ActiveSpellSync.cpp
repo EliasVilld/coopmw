@@ -11,6 +11,7 @@
 #include <components/esm3/loadspel.hpp>
 #include <components/esm/attr.hpp>
 #include <components/openmw-mp/Base/BaseStructs.hpp>
+#include <components/openmw-mp/Packets/ActiveEffectWire.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
@@ -220,6 +221,16 @@ namespace mwmp::ActiveSpellSync
         // No check of the spell's existence: effects of potions, ingredients and items come this way too
         Params params(caster, spellId, spell.params.mDisplayName, ESM::RefNum());
         params.getEffects() = spell.params.mEffects;
+        // An effect on a skill or an attribute that does not say which one would raise an error every frame
+        const std::size_t unusable = std::erase_if(params.getEffects(), [](const ESM::ActiveEffect& effect) {
+            const ESM::RefId* arg = std::get_if<ESM::RefId>(&effect.mArg);
+            return arg != nullptr && isEffectArgMissing(effect.mEffectId, *arg);
+        });
+        if (unusable > 0)
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Ignored %d effect(s) of %s received without their skill or attribute",
+                static_cast<int>(unusable), spell.id.c_str());
+        if (params.getEffects().empty())
+            return;
         params.setActiveSpellId(ESM::RefId::stringRefId(
             receivedIdPrefix(spell.id, spell.timestampDay, spell.timestampHour) + std::to_string(++sCopyCounter)));
         // Temporary: it ends with its duration or with the removal packet (Flag_SpellStore would drop it, since it

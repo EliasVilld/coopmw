@@ -63,7 +63,11 @@ namespace MWScript
                 catch (...)
                 {
                     if (MWBase::Environment::get().getJournal()->getJournalIndex(quest) < index)
+                    {
                         MWBase::Environment::get().getJournal()->setJournalIndex(quest, index);
+                        if (mwmp::Main::get().getLocalPlayer()->isLoggedIn()) // tes3mp addition (coop 0.52)
+                            mwmp::Main::get().getLocalPlayer()->sendJournalIndex(quest.getRefIdString(), index);
+                    }
                 }
             }
         };

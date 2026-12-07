@@ -415,6 +415,15 @@ logicHandler.SendClientScriptSettings = function(pid, forEveryone)
         tes3mp.AddSynchronizedClientScriptId(scriptId)
     end
 
+    -- With a journal for each player, an object used by one of them would be spent for the others
+    if config.shareJournal == true then
+        for _, scriptId in pairs(clientVariableScopes.scripts.quest) do
+            if not tableHelper.containsValue(config.synchronizedClientScriptIds, scriptId) then
+                tes3mp.AddSynchronizedClientScriptId(scriptId)
+            end
+        end
+    end
+
     tes3mp.ClearSynchronizedClientGlobalIds()
 
     for _, variableCategory in pairs({"personal", "quest", "kills", "factionRanks",

@@ -1,7 +1,7 @@
 -- Place clientside variables in different categories to decide how they are synchronized,
 -- saved and loaded
 --
--- Note: Currently, only global variables are handled, not local or member variables
+-- Note: Only global variables are handled that way, not member variables. For local variables, see "scripts" below
 --
 -- Descriptions:
 -- * "ignored" is where you place variables that clients should not send packets about,
@@ -21,7 +21,23 @@
 --   because they affect the physical world in a way that should be visible to everyone,
 --   i.e. they affect structures, mechanism states, water levels, and so on
 local clientVariableScopes = {
-    globals = {}
+    globals = {},
+    -- Scripts of objects whose local variables decide whether a quest can go on: without them, only the player who first
+    -- used the object could finish the quest, and only before disconnecting
+    --
+    -- They are added to config.synchronizedClientScriptIds in the categories described above. Never place here scripts
+    -- with a variable that changes at every frame, or with one that belongs to a single player
+    scripts = {
+        quest = {
+            -- Bloodmoon: ritual stones of the Skaal, riddle of Hrothmund's Barrow
+            "stoneBeastsScript", "stoneEarthScript", "stoneSunScript", "stoneTreesScript", "stoneWaterScript",
+            "stoneWindScript", "WolfDoorScript",
+            -- Tribunal: power box of the weather machine
+            "powerboxScript",
+            -- Morrowind: shrine of Malacath
+            "DaedraMalacath"
+        }
+    }
 }
 
 if tableHelper.containsCaseInsensitiveString(clientDataFiles, "Morrowind.esm") then

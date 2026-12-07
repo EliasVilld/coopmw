@@ -40,17 +40,38 @@ namespace mwmp
             || effectId == ESM::MagicEffect::AbsorbAttribute;
     }
 
+    // Index of the skill or attribute of an effect, -1 otherwise
+    inline int32_t effectArgToIndex(const ESM::RefId& effectId, const ESM::RefId& arg)
+    {
+        if (effectTargetsSkill(effectId))
+            return ESM::Skill::refIdToIndex(arg);
+        if (effectTargetsAttribute(effectId))
+            return ESM::Attribute::refIdToIndex(arg);
+        return -1;
+    }
+
+    // Skill or attribute of an effect from its index, empty otherwise
+    inline ESM::RefId effectArgFromIndex(const ESM::RefId& effectId, int32_t index)
+    {
+        if (effectTargetsSkill(effectId))
+            return ESM::Skill::indexToRefId(index);
+        if (effectTargetsAttribute(effectId))
+            return ESM::Attribute::indexToRefId(index);
+        return ESM::RefId();
+    }
+
+    // Whether an effect on a skill or an attribute does not say which one: a client cannot apply it
+    inline bool isEffectArgMissing(const ESM::RefId& effectId, const ESM::RefId& arg)
+    {
+        return arg.empty() && (effectTargetsSkill(effectId) || effectTargetsAttribute(effectId));
+    }
+
     inline ActiveEffectWire toWire(const ESM::ActiveEffect& effect)
     {
         ActiveEffectWire wire;
         wire.effectId = ESM::MagicEffect::refIdToIndex(effect.mEffectId);
         if (const ESM::RefId* arg = std::get_if<ESM::RefId>(&effect.mArg); arg != nullptr && !arg->empty())
-        {
-            if (effectTargetsSkill(effect.mEffectId))
-                wire.arg = ESM::Skill::refIdToIndex(*arg);
-            else if (effectTargetsAttribute(effect.mEffectId))
-                wire.arg = ESM::Attribute::refIdToIndex(*arg);
-        }
+            wire.arg = effectArgToIndex(effect.mEffectId, *arg);
         wire.magnitude = effect.mMagnitude;
         // tes3mp change (coop 0.52): a per second effect is sent before its first real tick, so its magnitude is
         // still 0. Send the middle of the range, which the resistances of the sender have already scaled
@@ -64,14 +85,7 @@ namespace mwmp
     inline void fromWire(const ActiveEffectWire& wire, ESM::ActiveEffect& effect)
     {
         effect.mEffectId = ESM::MagicEffect::indexToRefId(wire.effectId);
-        effect.mArg = ESM::RefId();
-        if (wire.arg >= 0)
-        {
-            if (effectTargetsSkill(effect.mEffectId))
-                effect.mArg = ESM::Skill::indexToRefId(wire.arg);
-            else if (effectTargetsAttribute(effect.mEffectId))
-                effect.mArg = ESM::Attribute::indexToRefId(wire.arg);
-        }
+        effect.mArg = effectArgFromIndex(effect.mEffectId, wire.arg);
         effect.mMagnitude = wire.magnitude;
         effect.mMinMagnitude = wire.magnitude;
         effect.mMaxMagnitude = wire.magnitude;

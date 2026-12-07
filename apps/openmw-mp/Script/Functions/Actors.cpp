@@ -1,4 +1,5 @@
 #include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/Packets/ActiveEffectWire.hpp>
 #include <components/openmw-mp/Base/BaseActor.hpp>
 
 #include <apps/openmw-mp/Networking.hpp>
@@ -283,9 +284,9 @@ unsigned int ActorFunctions::GetActorSpellsActiveEffectId(unsigned int actorInde
 
 int ActorFunctions::GetActorSpellsActiveEffectArg(unsigned int actorIndex, unsigned int spellIndex, unsigned int effectIndex) noexcept
 {
-    const auto& arg = readActorList->baseActors.at(actorIndex).spellsActiveChanges.activeSpells.at(spellIndex).params.mEffects.at(effectIndex).mArg;
-    if (std::holds_alternative<ESM::RefId>(arg))
-        return ESM::Attribute::refIdToIndex(std::get<ESM::RefId>(arg));
+    const ESM::ActiveEffect& effect = readActorList->baseActors.at(actorIndex).spellsActiveChanges.activeSpells.at(spellIndex).params.mEffects.at(effectIndex);
+    if (const ESM::RefId* arg = std::get_if<ESM::RefId>(&effect.mArg))
+        return mwmp::effectArgToIndex(effect.mEffectId, *arg);
     return 0;
 }
 
@@ -543,7 +544,11 @@ void ActorFunctions::AddActorSpellActiveEffect(int effectId, double magnitude, d
     effect.mMagnitude = magnitude;
     effect.mDuration = duration;
     effect.mTimeLeft = timeLeft;
-    effect.mArg = ESM::Attribute::indexToRefId(arg);
+    const ESM::RefId argId = mwmp::effectArgFromIndex(effect.mEffectId, arg);
+    // Saved before the skills were recorded: no client could apply it
+    if (mwmp::isEffectArgMissing(effect.mEffectId, argId))
+        return;
+    effect.mArg = argId;
 
     storedActorActiveEffects.push_back(effect);
 }

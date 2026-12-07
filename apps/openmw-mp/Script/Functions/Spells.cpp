@@ -2,6 +2,7 @@
 
 #include <components/misc/stringops.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/Packets/ActiveEffectWire.hpp>
 
 #include <apps/openmw-mp/Script/ScriptFunctions.hpp>
 #include <apps/openmw-mp/Networking.hpp>
@@ -142,7 +143,11 @@ void SpellFunctions::AddSpellActiveEffect(unsigned short pid, int effectId, doub
     effect.mMagnitude = magnitude;
     effect.mDuration = duration;
     effect.mTimeLeft = timeLeft;
-    effect.mArg = ESM::Attribute::indexToRefId(arg);
+    const ESM::RefId argId = mwmp::effectArgFromIndex(effect.mEffectId, arg);
+    // Saved before the skills were recorded: no client could apply it
+    if (mwmp::isEffectArgMissing(effect.mEffectId, argId))
+        return;
+    effect.mArg = argId;
 
     storedActiveEffects.push_back(effect);
 }
@@ -256,9 +261,9 @@ int SpellFunctions::GetSpellsActiveEffectArg(unsigned short pid, unsigned int sp
     if (spellIndex >= player->spellsActiveChanges.activeSpells.size())
         return 0;
 
-    const auto& arg = player->spellsActiveChanges.activeSpells.at(spellIndex).params.mEffects.at(effectIndex).mArg;
-    if (std::holds_alternative<ESM::RefId>(arg))
-        return ESM::Attribute::refIdToIndex(std::get<ESM::RefId>(arg));
+    const ESM::ActiveEffect& effect = player->spellsActiveChanges.activeSpells.at(spellIndex).params.mEffects.at(effectIndex);
+    if (const ESM::RefId* arg = std::get_if<ESM::RefId>(&effect.mArg))
+        return mwmp::effectArgToIndex(effect.mEffectId, *arg);
     return 0;
 }
 

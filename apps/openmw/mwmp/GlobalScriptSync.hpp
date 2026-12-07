@@ -1,6 +1,8 @@
 #ifndef OPENMW_MWMP_GLOBALSCRIPTSYNC_HPP
 #define OPENMW_MWMP_GLOBALSCRIPTSYNC_HPP
 
+#include <string_view>
+
 namespace ESM
 {
     class RefId;
@@ -35,6 +37,10 @@ namespace mwmp
 
         // After each run of the global scripts: applies what the server sent, then sends what changed
         void onGlobalScriptsRun();
+
+        // For GetPCCell in a shared script, which may be run by a player who has nothing to do with the quest: is any
+        // other player in this cell?
+        bool isOtherPlayerInCell(const Interpreter::Context& context, std::string_view cellName);
 
         // Forgets the scripts of the previous server
         void reset();

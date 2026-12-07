@@ -23,6 +23,8 @@
 
 #include "../mwmechanics/actorutil.hpp"
 
+#include "../mwmp/GlobalScriptSync.hpp" // tes3mp addition (coop 0.52)
+
 namespace MWScript
 {
     namespace Cell
@@ -173,6 +175,7 @@ namespace MWScript
 
                 std::string_view current = MWBase::Environment::get().getWorld()->getCellName(cell);
                 bool match = Misc::StringUtils::ciCompareLen(name, current, name.length()) == 0;
+                match = match || mwmp::GlobalScriptSync::isOtherPlayerInCell(runtime.getContext(), name); // tes3mp addition (coop 0.52)
 
                 runtime.push(match ? 1 : 0);
             }

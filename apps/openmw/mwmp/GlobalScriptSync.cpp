@@ -17,18 +17,25 @@
 #include <components/esm/refid.hpp>
 #include <components/esm3/loadscpt.hpp>
 #include <components/esm3/loadsscr.hpp>
+#include <components/misc/strings/algorithm.hpp>
 #include <components/misc/strings/lower.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/scriptmanager.hpp"
+#include "../mwbase/world.hpp"
 
 #include "../mwscript/globalscripts.hpp"
 #include "../mwscript/interpretercontext.hpp"
 
+#include "../mwworld/cellstore.hpp"
 #include "../mwworld/esmstore.hpp"
 
+#include "CellController.hpp"
 #include "CoopChannel.hpp"
+#include "DedicatedPlayer.hpp"
+#include "Main.hpp"
+#include "PlayerRegistry.hpp"
 
 // Messages: fields separated by tabs. A variable is "<type><name>=<value>", with the type s, l or f.
 //   client: start  <script> <p|w> <target> <every variable>   the script was started here (p personal, w shared)
@@ -456,6 +463,29 @@ void mwmp::GlobalScriptSync::onGlobalScriptsRun()
         sendChanges(script, entry, *desc);
         ++it;
     }
+}
+
+bool mwmp::GlobalScriptSync::isOtherPlayerInCell(const Interpreter::Context& context, std::string_view cellName)
+{
+    const auto* scriptContext = dynamic_cast<const MWScript::InterpreterContext*>(&context);
+    if (scriptContext == nullptr || scriptContext->getContextType() != Interpreter::Context::SCRIPT_GLOBAL)
+        return false;
+    const auto it = sEntries.find(ESM::RefId::stringRefId(scriptContext->getCurrentScriptName()));
+    if (it == sEntries.end() || it->second.mPersonal)
+        return false;
+
+    for (const auto& [guid, player] : PlayerRegistry::getPlayers())
+    {
+        if (player == nullptr || player->getPtr().isEmpty()) // not in the game yet
+            continue;
+        const MWWorld::CellStore* cell = Main::get().getCellController()->getCellStore(player->cell);
+        if (cell != nullptr
+            && Misc::StringUtils::ciCompareLen(
+                   cellName, MWBase::Environment::get().getWorld()->getCellName(cell), cellName.length())
+                == 0)
+            return true;
+    }
+    return false;
 }
 
 void mwmp::GlobalScriptSync::reset()

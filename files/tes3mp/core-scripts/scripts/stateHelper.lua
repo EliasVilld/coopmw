@@ -195,10 +195,16 @@ function StateHelper:LoadMap(pid, stateObject)
         stateObject.data.mapExplored = {}
     end
 
+    self:SendMapTiles(pid, stateObject.data.mapExplored)
+end
+
+-- The images of these cells on the world map
+function StateHelper:SendMapTiles(pid, cellDescriptions)
+
     local tileCount = 0
     tes3mp.ClearMapChanges()
 
-    for index, cellDescription in pairs(stateObject.data.mapExplored) do
+    for index, cellDescription in pairs(cellDescriptions) do
 
         local filePath = config.dataPath .. "/map/" .. cellDescription .. ".png"
 

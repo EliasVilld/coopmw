@@ -363,6 +363,34 @@ function BaseWorld:SaveMapExploration(pid)
     stateHelper:SaveMapExploration(pid, self)
 end
 
+-- What a player explored while the map wasn't shared, given to everyone
+function BaseWorld:AddMapOfPlayer(player)
+
+    if self.data.mapExplored == nil then self.data.mapExplored = {} end
+
+    local known, added = {}, {}
+
+    for _, cellDescription in pairs(self.data.mapExplored) do known[cellDescription] = true end
+
+    for _, cellDescription in pairs(player.data.mapExplored or {}) do
+        if not known[cellDescription] then
+            known[cellDescription] = true
+            table.insert(self.data.mapExplored, cellDescription)
+            table.insert(added, cellDescription)
+        end
+    end
+
+    if #added == 0 then return end
+
+    self:QuicksaveToDrive()
+
+    for otherPid, otherPlayer in pairs(Players) do
+        if otherPid ~= player.pid and otherPlayer:IsLoggedIn() then
+            stateHelper:SendMapTiles(otherPid, added)
+        end
+    end
+end
+
 function BaseWorld:SaveMapTiles(mapTiles)
 
     for index, mapTile in ipairs(mapTiles) do

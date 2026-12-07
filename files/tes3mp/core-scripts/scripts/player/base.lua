@@ -310,6 +310,7 @@ function BasePlayer:FinishLogin()
         self:LoadSpecialStates()
 
         if config.shareMapExploration == true then
+            WorldInstance:AddMapOfPlayer(self)
             WorldInstance:LoadMap(self.pid)
         else
             self:LoadMap()

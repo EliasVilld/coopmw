@@ -148,6 +148,11 @@ function BasePlayer:Destroy()
 end
 
 function BasePlayer:Kick()
+    -- A player in the game leaves it as in any disconnection (saved, cells unloaded, custom handlers run)
+    if self:IsLoggedIn() and Players[self.pid] == self then
+        eventHandler.DisconnectKickedPlayer(self)
+    end
+
     self:Destroy()
     tes3mp.Kick(self.pid)
 end

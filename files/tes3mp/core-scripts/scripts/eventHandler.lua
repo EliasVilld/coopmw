@@ -650,7 +650,13 @@ eventHandler.OnPlayerCharacterName = function(pid, name)
     player:QuicksaveToDrive()
 end
 
+-- Players whose disconnection was handled when they were kicked, by pid
+local kickedPlayers = {}
+
 eventHandler.OnPlayerConnect = function(pid, playerName)
+
+    -- Never skip the disconnection of a new player on a reused pid
+    kickedPlayers[pid] = nil
 
     -- The account is the name signed in with; the character keeps its own name (shown in the join message)
     local accountName = tes3mp.GetAccountName(pid)
@@ -882,10 +888,35 @@ eventHandler.FinishDisconnection = function(pid)
 end
 
 -- Never fails because of a script error, so that a kick always goes to its end
-eventHandler.OnPlayerDisconnect = function(pid)
+local function handleDisconnection(pid)
     if not scriptErrors.call("OnPlayerDisconnect", disconnectPlayer, pid) then
         eventHandler.FinishDisconnection(pid)
     end
+end
+
+eventHandler.DisconnectKickedPlayer = function(player)
+    local pid = player.pid
+
+    tes3mp.LogMessage(enumerations.log.INFO, "Disconnecting " .. logicHandler.GetChatName(pid) .. " before the kick")
+    handleDisconnection(pid)
+
+    -- The caller of BasePlayer:Kick() may still read Players[pid]: the logged out player stays there until the
+    -- connection ends
+    if Players[pid] == nil then Players[pid] = player end
+    kickedPlayers[pid] = player
+end
+
+eventHandler.OnPlayerDisconnect = function(pid)
+    local kickedPlayer = kickedPlayers[pid]
+
+    if kickedPlayer ~= nil then
+        kickedPlayers[pid] = nil
+        if Players[pid] == kickedPlayer then Players[pid] = nil end
+        tes3mp.LogMessage(enumerations.log.INFO, "- Disconnection of pid " .. pid .. " already handled at the kick")
+        return
+    end
+
+    handleDisconnection(pid)
 end
 
 eventHandler.OnGUIAction = function(pid, idGui, data)

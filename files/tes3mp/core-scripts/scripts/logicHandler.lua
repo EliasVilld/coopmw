@@ -155,6 +155,21 @@ logicHandler.IsPlayerNameLoggedIn = function(newName)
     return false
 end
 
+-- Check if this name opens a banned account
+logicHandler.IsPlayerNameBanned = function(name)
+
+    local accountName = string.lower(fileHelper.fixFilename(name))
+
+    for _, bannedName in pairs(banList.playerNames) do
+        if string.lower(fileHelper.fixFilename(bannedName)) == accountName or
+            string.lower(bannedName) == string.lower(name) then
+            return true
+        end
+    end
+
+    return false
+end
+
 logicHandler.IsPlayerAllowedConsole = function(pid)
 
     local player = Players[pid]
@@ -173,10 +188,12 @@ end
 
 -- Get the Player object of either an online player or an offline one
 logicHandler.GetPlayerByName = function(targetName)
+    local accountName = fileHelper.fixFilename(targetName)
+
     -- Check if the player is online
     for iteratorPid, player in pairs(Players) do
 
-        if string.lower(targetName) == string.lower(player.accountName) then
+        if string.lower(accountName) == string.lower(player.accountName) then
             return player
         end
     end
@@ -220,7 +237,9 @@ logicHandler.BanPlayer = function(pid, targetName)
 end
 
 logicHandler.UnbanPlayer = function(pid, targetName)
-    if tableHelper.containsValue(banList.playerNames, string.lower(targetName)) == true then
+    if logicHandler.IsPlayerNameBanned(targetName) then
+        -- The account name, as banned by BanPlayer, or the name as written by hand in the ban list
+        tableHelper.removeValue(banList.playerNames, string.lower(fileHelper.fixFilename(targetName)))
         tableHelper.removeValue(banList.playerNames, string.lower(targetName))
         SaveBanList()
 

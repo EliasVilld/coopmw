@@ -39,7 +39,9 @@ function characterNames.IsTakenByOther(name, accountName)
     if accountName ~= nil and lowerName == string.lower(accountName) then return false end
     local owner = characterNames.GetOwner(name)
     if owner ~= nil and (accountName == nil or string.lower(owner) ~= string.lower(accountName)) then return true end
-    if logicHandler.GetPlayerByName(name) ~= nil then return true end
+    -- A name may open the player's own account without being written the same ("M. Bob", account "M, Bob")
+    local isOwnAccount = accountName ~= nil and string.lower(fileHelper.fixFilename(name)) == string.lower(accountName)
+    if not isOwnAccount and logicHandler.GetPlayerByName(name) ~= nil then return true end
     for _, player in pairs(Players) do
         if player.name ~= nil and string.lower(player.name) == lowerName and
             (accountName == nil or string.lower(player.accountName) ~= string.lower(accountName)) then
@@ -55,7 +57,7 @@ function characterNames.GetRefusal(name, accountName)
         return "Character names have 1 to 31 characters."
     elseif not logicHandler.IsNameAllowed(name) then
         return "The name " .. name .. " is not allowed on this server."
-    elseif tableHelper.containsValue(banList.playerNames, string.lower(name)) then
+    elseif logicHandler.IsPlayerNameBanned(name) then
         return "The name " .. name .. " is not allowed on this server."
     elseif characterNames.IsTakenByOther(name, accountName) then
         return "The name " .. name .. " is already taken on this server."

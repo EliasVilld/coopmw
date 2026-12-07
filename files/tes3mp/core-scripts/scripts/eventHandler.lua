@@ -460,21 +460,23 @@ end
 
 eventHandler.OnPlayerSignInRequest = function(pid)
     local name = tes3mp.GetHandshakeName(pid)
+    -- The account this name opens: several names may open the same one ("M. Bob" and "M, Bob")
+    local accountName = fileHelper.fixFilename(name)
     local intent = tes3mp.GetHandshakeIntent(pid)
     pendingSignIns[pid] = nil
     signedIn[pid] = nil
 
-    if name == "" or string.len(name) > 35 then
+    if accountName == "" or string.len(name) > 35 then
         return refuseSignIn(pid, "Character names have 1 to 35 characters.")
     elseif not logicHandler.IsNameAllowed(name) then
         return refuseSignIn(pid, "The name " .. name .. " is not allowed on this server.")
-    elseif tableHelper.containsValue(banList.playerNames, string.lower(name)) then
+    elseif logicHandler.IsPlayerNameBanned(name) then
         return refuseSignIn(pid, name .. " is banned from this server.")
     elseif logicHandler.IsPlayerNameLoggedIn(name) then
         return refuseSignIn(pid, name .. " is already in the game.")
     end
     for otherPid, other in pairs(pendingSignIns) do
-        if otherPid ~= pid and string.lower(other.name) == string.lower(name) then
+        if otherPid ~= pid and string.lower(other.name) == string.lower(accountName) then
             return refuseSignIn(pid, name .. " is already signing in.")
         end
     end
@@ -484,7 +486,8 @@ eventHandler.OnPlayerSignInRequest = function(pid)
     local address
 
     if intent == signInIntent.create then
-        if candidate:HasAccount() or characterNames.GetOwner(name) ~= nil then
+        if candidate:HasAccount() or characterNames.GetOwner(name) ~= nil or
+            characterNames.GetOwner(accountName) ~= nil then
             return refuseSignIn(pid, "A character named " .. name .. " already exists on this server.")
         end
         -- Accounts created per address, the creations being signed in from it included
@@ -523,7 +526,7 @@ eventHandler.OnPlayerSignInRequest = function(pid)
         return refuseSignIn(pid, "Unknown sign-in request.")
     end
 
-    pendingSignIns[pid] = { name = name, intent = intent, salt = salt, attempts = 0, address = address,
+    pendingSignIns[pid] = { name = accountName, intent = intent, salt = salt, attempts = 0, address = address,
         storedHash = candidate.data.login.passwordHash }
     tes3mp.SendSignInChallenge(pid, salt, "")
 end
@@ -653,6 +656,7 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
     local accountName = tes3mp.GetAccountName(pid)
     if accountName == "" then accountName = playerName end
     Players[pid] = Player(pid, accountName)
+    accountName = Players[pid].accountName
     Players[pid].name = characterNames.GetNameOf(accountName) or accountName
 
     local eventStatus = customEventHooks.triggerValidators("OnPlayerConnect", {pid})

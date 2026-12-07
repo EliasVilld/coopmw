@@ -300,6 +300,10 @@ SettingsVerboseTip: "Writes the diagnostic traces of multiplayer to the log (use
 
 # Messages in the game
 
+RestNotAllowed: "You are not allowed to rest without a bed."
+SaveWarning: "Note: this save only works in single-player."
+WaitNotAllowed: "You are not allowed to wait."
+
 CustomItemNotSynchronized: "You cannot place unsynchronized custom items in multiplayer."
 CustomObjectNotSynchronized: "You're trying to spawn a custom object lacking a server-given refId, and those cannot be synchronized in multiplayer."
 RestAlone: "Sleep alone"

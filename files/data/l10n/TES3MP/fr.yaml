@@ -284,6 +284,10 @@ SettingsVerboseTip: "Écrit les traces de diagnostic du multijoueur dans le jour
 
 # Messages en jeu
 
+RestNotAllowed: "Vous ne pouvez pas vous reposer sans lit."
+SaveWarning: "Cette sauvegarde ne servira qu'en solo."
+WaitNotAllowed: "Vous ne pouvez pas attendre."
+
 CustomItemNotSynchronized: "Impossible de poser en multijoueur un objet personnalisé non synchronisé."
 CustomObjectNotSynchronized: "Cet objet personnalisé n'a pas d'identifiant donné par le serveur : il ne peut pas être synchronisé en multijoueur."
 RestAlone: "Dormir seul"

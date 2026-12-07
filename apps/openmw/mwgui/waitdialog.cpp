@@ -171,13 +171,13 @@ namespace MWGui
         else if ((MWBase::Environment::get().getWorld()->canRest() & MWBase::World::Rest_CanSleep) && !mwmp::Main::get().getLocalPlayer()->wildernessRestAllowed &&
             !mwmp::Main::get().getLocalPlayer()->isUsingBed)
         {
-            MWBase::Environment::get().getWindowManager()->messageBox("You are not allowed to rest without a bed.");
+            MWBase::Environment::get().getWindowManager()->messageBox("#{TES3MP:RestNotAllowed}");
             MWBase::Environment::get().getWindowManager()->popGuiMode();
         }
         else if (!(MWBase::Environment::get().getWorld()->canRest() & MWBase::World::Rest_CanSleep) && !mwmp::Main::get().getLocalPlayer()->waitAllowed &&
             !mwmp::Main::get().getLocalPlayer()->isUsingBed)
         {
-            MWBase::Environment::get().getWindowManager()->messageBox("You are not allowed to wait.");
+            MWBase::Environment::get().getWindowManager()->messageBox("#{TES3MP:WaitNotAllowed}");
             MWBase::Environment::get().getWindowManager()->popGuiMode();
         }
         /* End of tes3mp addition */

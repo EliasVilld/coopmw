@@ -15,6 +15,7 @@
 #include <iostream>
 #include <Script/Script.hpp>
 #include <Script/API/TimerAPI.hpp>
+#include <atomic>
 #include <chrono>
 #include <thread>
 #include <csignal>
@@ -44,7 +45,7 @@ Networking *Networking::sThis = 0;
 static int currentMpNum = 0;
 static bool dataFileEnforcementState = true;
 static bool scriptErrorIgnoringState = false;
-bool killLoop = false;
+static std::atomic_bool killLoop = false;
 
 Networking::Networking(RakNet::RakPeerInterface *peer) : mclient(nullptr)
 {
@@ -673,11 +674,26 @@ void signalHandler(int signum)
     }
 }
 
+#ifdef _WIN32
+// Called in a thread of its own
+static BOOL WINAPI consoleHandler(DWORD event)
+{
+    killLoop = true;
+    // Windows ends the process when this returns, unless the keyboard sent the event: the main thread ends it first, once
+    // everything is saved. Windows doesn't wait more than a few seconds.
+    if (event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT)
+        Sleep(INFINITE);
+    return TRUE;
+}
+#endif
+
 int Networking::mainLoop()
 {
     RakNet::Packet *packet;
 
-#ifndef _WIN32
+#ifdef _WIN32
+    SetConsoleCtrlHandler(consoleHandler, TRUE);
+#else
     struct sigaction sigIntHandler;
     
     sigIntHandler.sa_handler = signalHandler;

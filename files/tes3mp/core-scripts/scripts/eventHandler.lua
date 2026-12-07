@@ -581,6 +581,16 @@ eventHandler.FinishSignIn = function(pid)
         return "refused"
     end
 
+    -- The account may have been created by another player since this creation was accepted
+    if signIn.intent == signInIntent.create and Players[pid]:HasAccount() then
+        tes3mp.LogMessage(enumerations.log.WARN, "Player " .. pid .. " would create " .. signIn.name ..
+            ", created meanwhile: refused")
+        Players[pid]:Destroy()
+        Players[pid] = nil
+        tes3mp.RefuseConnection(pid, "A character named " .. signIn.name .. " already exists on this server.")
+        return "refused"
+    end
+
     if signIn.intent == signInIntent.resume then
         Players[pid]:LoadFromDrive()
         -- The character's own name (files of older servers: the account's name), sent with the base info

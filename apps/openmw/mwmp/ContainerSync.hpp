@@ -29,6 +29,8 @@ namespace mwmp
         // Take count items of a stack from the open container, by drag and drop or by quick transfer.
         // The server's reply puts a dragged item on the cursor and a quick transfer straight into the inventory.
         static void requestTake(const MWWorld::Ptr& container, const MWWorld::Ptr& item, int count, bool quickTransfer);
+        // Place of an item in the open container, which another player may have changed meanwhile; -1: no longer there
+        static int findItem(MWGui::ItemModel& model, const MWWorld::Ptr& item);
         // Take All button: every item the player is allowed to take, in one packet
         static void requestTakeAll(const MWWorld::Ptr& container, MWGui::ItemModel& model);
         // Drop count items held on the cursor into the open container

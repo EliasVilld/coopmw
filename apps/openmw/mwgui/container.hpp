@@ -64,6 +64,7 @@ namespace MWGui
         SortFilterItemModel* mSortModel;
         ItemModel* mModel;
         int mSelectedItem;
+        MWWorld::Ptr mSelectedPtr; // tes3mp addition (coop 0.52): the item itself, its place may change
         bool mUpdateNextFrame;
         bool mTreatNextOpenAsLoot;
         MyGUI::Button* mDisposeCorpseButton;

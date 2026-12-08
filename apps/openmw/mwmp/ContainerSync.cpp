@@ -52,6 +52,14 @@ namespace mwmp
         }
     }
 
+    int ContainerSync::findItem(MWGui::ItemModel& model, const MWWorld::Ptr& item)
+    {
+        for (size_t i = 0; i < model.getItemCount(); ++i)
+            if (model.getItem(static_cast<MWGui::ItemModel::ModelIndex>(i)).mBase == item)
+                return static_cast<int>(i);
+        return -1;
+    }
+
     void ContainerSync::requestTakeAll(const MWWorld::Ptr& container, MWGui::ItemModel& model)
     {
         // Checked before the loop: taking items may be a crime, only commit it for a request that is sent

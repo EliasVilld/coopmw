@@ -92,6 +92,7 @@ namespace MWGui
             count = 1;
 
         mSelectedItem = mSortModel->mapToSource(index);
+        mSelectedPtr = object; // tes3mp addition (coop 0.52)
 
         if (count > 1 && !shift)
         {
@@ -116,6 +117,7 @@ namespace MWGui
         if (mModel == nullptr)
             return;
 
+        if ((mSelectedItem = mwmp::ContainerSync::findItem(*mModel, mSelectedPtr)) < 0) return; // tes3mp addition (coop 0.52): taken by another player
         const ItemStack item = mModel->getItem(mSelectedItem);
 
         if (!mModel->onTakeItem(item.mBase, static_cast<int>(count)))
@@ -130,6 +132,7 @@ namespace MWGui
         if (mModel == nullptr)
             return;
 
+        if ((mSelectedItem = mwmp::ContainerSync::findItem(*mModel, mSelectedPtr)) < 0) return; // tes3mp addition (coop 0.52): taken by another player
         const ItemStack item = mModel->getItem(mSelectedItem);
 
         if (!mModel->onTakeItem(item.mBase, static_cast<int>(count)))

@@ -2199,6 +2199,18 @@ namespace MWGui
         while (!mGuiModes.empty())
             popGuiMode();
 
+        // tes3mp addition (coop 0.52): a character creation left unfinished ends with its session (a game joined on a
+        // server does not go through setNewGame): its window, if shown, then its stage
+        if (mCharGen)
+        {
+            for (WindowModal* modal : std::vector<WindowModal*>(mCurrentModals))
+                modal->setVisible(false);
+            mStatsWatcher->removeListener(mCharGen.get());
+            mCharGen = std::make_unique<CharacterCreation>(mViewer->getSceneData()->asGroup(), mResourceSystem);
+            mStatsWatcher->addListener(mCharGen.get());
+            mStatsWatcher->forceUpdate();
+        }
+
         updateVisible();
     }
 

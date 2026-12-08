@@ -1207,6 +1207,19 @@ void LocalPlayer::setReputation(int reputation)
     npcStats.mReputation = reputation;
 }
 
+// A player placed on the ground stands on it at once, as after loading a game: not told so, the physics starts with a
+// fall, seen by the other players too. Placed higher, they do fall
+static void standOnGround(const MWWorld::Ptr& player)
+{
+    constexpr float maxDrop = 32.f;
+    constexpr float maxRise = 16.f; // adjustPosition leaves who swims, flies or has no ground below 20 units higher
+    const osg::Vec3f placed = player.getRefData().getPosition().asVec3();
+    player.getClass().adjustPosition(player, false);
+    const float rise = player.getRefData().getPosition().pos[2] - placed.z();
+    if (rise > maxRise || rise < -maxDrop)
+        MWBase::Environment::get().getWorld()->moveObject(player, placed);
+}
+
 void LocalPlayer::setPosition()
 {
     MWBase::World *world = MWBase::Environment::get().getWorld();
@@ -1223,6 +1236,7 @@ void LocalPlayer::setPosition()
         world->moveObject(ptrPlayer, osg::Vec3f(position.pos[0], position.pos[1], position.pos[2]));
         world->rotateObject(ptrPlayer, osg::Vec3f(position.rot[0], position.rot[1], position.rot[2]));
         world->setInertialForce(ptrPlayer, osg::Vec3f(0.f, 0.f, 0.f));
+        standOnGround(ptrPlayer);
     }
 
     updatePosition(true);

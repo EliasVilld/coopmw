@@ -1615,6 +1615,7 @@ function BaseCell:LoadActorPackets(pid, objectData, uniqueIndexArray)
     self:LoadActorStatsDynamic(pid, objectData, tableHelper.getValueOverlap(uniqueIndexArray, packets.statsDynamic))
     self:LoadActorEquipment(pid, objectData, tableHelper.getValueOverlap(uniqueIndexArray, packets.equipment))
     self:LoadActorAI(pid, objectData, tableHelper.getValueOverlap(uniqueIndexArray, packets.ai))
+    actorAiSettings.Load(pid, objectData, uniqueIndexArray)
 end
 
 function BaseCell:LoadObjectsDeleted(pid, objectData, uniqueIndexArray, forEveryone)
@@ -2539,6 +2540,7 @@ function BaseCell:LoadInitialCellData(pid)
     self:LoadActorEquipment(pid, objectData, packets.equipment)
     self:LoadActorSpellsActive(pid, objectData, packets.spellsActive)
     self:LoadActorAI(pid, objectData, packets.ai)
+    actorAiSettings.Load(pid, objectData)
 end
 
 function BaseCell:LoadMomentaryCellData(pid)

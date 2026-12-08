@@ -61,6 +61,7 @@
 #include "SkillGain.hpp"
 #include "ClientExtension.hpp"
 #include "ClientSettings.hpp"
+#include "AiSettingSync.hpp"
 #include "DispositionSync.hpp"
 
 using namespace mwmp;
@@ -397,6 +398,7 @@ void Main::resetCoopState()
     delete pMain->mLocalPlayer;
     pMain->mLocalPlayer = new LocalPlayer();
     DispositionSync::reset();
+    AiSettingSync::reset();
     LuaHooks::reset();
     LuaState::reset(); // Lua mod state of the previous server forgotten
     WorldStartup::reset();

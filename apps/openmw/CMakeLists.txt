@@ -119,7 +119,7 @@ add_openmw_dir (mwbase
 add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer PlayerRegistry LocalActor DedicatedActor ActorList
     ObjectList Worldstate Cell CellController GuiController RecordStore ScriptOrigin ClientExtension
     ClientSettings StackTrace MasterQuery
-    LuaHooks LuaCoop CoopChannel ScriptLocalSync DispositionSync CrimeSync AnimLog LuaState HitResult SpellPrediction SkillGain ActiveSpellSync
+    LuaHooks LuaCoop CoopChannel ScriptLocalSync DispositionSync AiSettingSync CrimeSync AnimLog LuaState HitResult SpellPrediction SkillGain ActiveSpellSync
     ActorSync AiSync CombatSync CastSync ItemSync WorldSync GameSettingsSync NetId CharacterRegistry SecretStore
     ServerPasswords DataFilesCheck RestSync
     )

@@ -8,6 +8,7 @@
 #include "../mwworld/livecellref.hpp"
 #include "../mwworld/worldimp.hpp"
 
+#include "AiSettingSync.hpp"
 #include "AiSync.hpp"
 #include "Cell.hpp"
 #include "Main.hpp"
@@ -552,6 +553,7 @@ void Cell::initializeLocalActor(const MWWorld::Ptr& ptr)
     localActors[mapIndex] = actor;
 
     Main::get().getCellController()->setLocalActorRecord(mapIndex, getShortDescription());
+    AiSettingSync::onActorLoaded(ptr);
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "- Successfully initialized LocalActor %s in %s", mapIndex.c_str(), getShortDescription().c_str());
 }
@@ -595,6 +597,7 @@ void Cell::initializeDedicatedActor(const MWWorld::Ptr& ptr)
     dedicatedActors[mapIndex] = actor;
 
     Main::get().getCellController()->setDedicatedActorRecord(mapIndex, getShortDescription());
+    AiSettingSync::onActorLoaded(ptr);
 
     LOG_APPEND(TimedLog::LOG_VERBOSE, "- Successfully initialized DedicatedActor %s in %s", mapIndex.c_str(), getShortDescription().c_str());
 }

@@ -41,6 +41,7 @@ restTogether = require("restTogether")
 playerMaps = require("playerMaps")
 require("reputationGains")
 require("actorFights")
+actorAiSettings = require("actorAiSettings")
 globalScripts = require("globalScripts")
 
 -- Former custom scripts that are now part of these ones: a customScripts.lua may still require them without their file

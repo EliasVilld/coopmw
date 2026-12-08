@@ -28,7 +28,12 @@ namespace mwmp
 
                 // Because we send PlayerInventory packets from the same OpenMW methods that we use to set the
                 // items received, we need to set a boolean to prevent resending the items set here
-                localPlayer.avoidSendingInventoryPackets = true;
+                struct SendingGuard
+                {
+                    bool& avoidSending;
+                    ~SendingGuard() { avoidSending = false; } // also when an item raises an exception
+                } guard{ localPlayer.avoidSendingInventoryPackets };
+                guard.avoidSending = true;
 
                 if (inventoryAction == InventoryChanges::ADD)
                     localPlayer.addItems();
@@ -36,8 +41,6 @@ namespace mwmp
                     localPlayer.removeItems();
                 else // InventoryChanges::SET
                     localPlayer.setInventory();
-
-                localPlayer.avoidSendingInventoryPackets = false;
             }
         }
     };

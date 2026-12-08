@@ -225,4 +225,5 @@ void mwmp::WorldSync::reset()
     sFollowedCell = ESM::RefId();
     mwmp::Main::get().getNetworking()->getWorldstate()->destinationOverrides.clear();
     mwmp::Main::get().getNetworking()->getWorldstate()->forgetExploredMapTiles();
+    mwmp::Main::get().getNetworking()->getWorldstate()->destinationOverrides.clear();
 }

@@ -38,7 +38,7 @@ end
 -- Server-only settings, read by the other coop server scripts (never sent to the clients).
 CoopSettings = CoopSettings or {}
 
--- NPC disposition (custom/npcdisposition.lua): "player" = each player has their own relation with an NPC
+-- NPC disposition (npcDisposition.lua): "player" = each player has their own relation with an NPC
 -- (default, as without the script); "shared" = one value per NPC for the whole group (persuasion, bribes, crimes and
 -- scripts of one player change it for all).
 CoopSettings.npcDisposition = "player"

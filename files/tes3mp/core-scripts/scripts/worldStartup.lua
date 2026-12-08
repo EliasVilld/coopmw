@@ -138,17 +138,8 @@ customEventHooks.registerHandler("OnPlayerDisconnect", function(eventStatus, pid
     worldStartup.OnPlayerLeft(pid)
 end)
 
--- With coopchannel.lua, the channel has to be registered there, or its messages would be relayed to every player
-customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
-    if CoopChannel ~= nil then
-        CoopChannel.registerHandler(CHANNEL, function(pid, payload)
-            worldStartup.OnDone(pid)
-        end)
-    else
-        customEventHooks.registerHandler("OnCoopChannel", function(handlerStatus, pid, channel, payload)
-            if channel == CHANNEL then worldStartup.OnDone(pid) end
-        end)
-    end
+CoopChannel.registerHandler(CHANNEL, function(pid, payload)
+    worldStartup.OnDone(pid)
 end)
 
 return worldStartup

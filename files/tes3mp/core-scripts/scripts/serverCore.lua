@@ -23,6 +23,7 @@ serverSettings.RegisterConfig()
 scriptErrors = require("scriptErrors")
 customEventHooks = require("customEventHooks")
 customCommandHooks = require("customCommandHooks")
+require("coopChannel")
 logicHandler = require("logicHandler")
 characterNames = require("characterNames")
 accountAddresses = require("accountAddresses")
@@ -56,7 +57,21 @@ table.insert(package.searchers or package.loaders, function(name)
     end
 end)
 
+-- These two as well, but loaded a second time they would handle every message twice: a customScripts.lua that still
+-- requires them gets nothing, even with their former file in scripts/custom
+for _, name in ipairs({ "coopchannel", "npcdisposition" }) do
+    local function skip()
+        tes3mp.LogMessage(enumerations.log.INFO, "custom/" .. name .. " is now part of the CoreScripts: not loaded")
+        return true
+    end
+    package.preload["custom/" .. name] = skip
+    package.preload["custom." .. name] = skip
+end
+
 require("customScripts")
+
+-- After custom/coopsettings.lua, whose values the settings chosen by the host replace
+require("npcDisposition")
 
 Database = nil
 Player = nil
@@ -777,7 +792,7 @@ function OnGUIAction(pid, idGui, data)
 end
 
 -- MWNet coop (protocol 13): a message of the coop channel (ID_COOP_CHANNEL) from a client. No default handling: the
--- scripts register their handler with customEventHooks (custom/coopchannel.lua)
+-- scripts register their handler with customEventHooks (coopChannel.lua)
 function OnCoopChannel(pid, channel, payload)
     local eventStatus = customEventHooks.triggerValidators("OnCoopChannel", {pid, channel, payload})
     customEventHooks.triggerHandlers("OnCoopChannel", eventStatus, {pid, channel, payload})

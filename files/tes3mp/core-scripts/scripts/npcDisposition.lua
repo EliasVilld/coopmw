@@ -1,4 +1,4 @@
--- NPC disposition in coop (Lua mod synchronisation) for TES3MP 0.8.1, on the coop channel (custom/coopchannel.lua,
+-- NPC disposition in coop (Lua mod synchronisation), on the coop channel (coopChannel.lua,
 -- channel "npc.disposition"). The coop 0.52 client sends every permanent change of an NPC's base disposition
 -- ("<key>\t<value>", key "<refNum>-<mpNum> <refId>") and asks for its values once logged in ("?").
 -- Mode (custom/coopsettings.lua, CoopSettings.npcDisposition):

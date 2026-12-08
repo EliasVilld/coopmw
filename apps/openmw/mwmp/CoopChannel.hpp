@@ -14,7 +14,7 @@ namespace mwmp
     // - server -> client: channel, sender (a player's account name, or empty for the server itself) and payload
     //   (tes3mp.SendCoopChannel).
     // Every client of the server is a coop client: the version check (VersionCheck.hpp) refuses any other.
-    // Server side: files/tes3mp/coop-server-scripts/coopchannel.lua (handlers per channel, echo and relay channels).
+    // Server side: files/tes3mp/core-scripts/scripts/coopChannel.lua (handlers per channel, echo and relay channels).
     namespace CoopChannel
     {
         using Listener = std::function<void(const std::string& sender, const std::string& payload)>;

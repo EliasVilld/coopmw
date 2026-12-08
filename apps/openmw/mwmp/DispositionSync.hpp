@@ -10,7 +10,7 @@ namespace mwmp
 {
     // NPC base disposition in coop, carried by the coop channel (CoopChannel, "npc.disposition").
     // The client sends every permanent change of an NPC's base disposition and applies the values the server sends.
-    // The server script (files/tes3mp/coop-server-scripts/npcdisposition.lua) decides what this player sees: its
+    // The server script (files/tes3mp/core-scripts/scripts/npcDisposition.lua) decides what this player sees: its
     // own values (mode "player") or the group's (mode "shared", changes relayed to the others).
     // NPC key: "<refNum>-<mpNum> <refId>", independent of the cell (an NPC that follows the player keeps its key).
     // Channel payloads: "<key>\t<value>" lines; client -> server one change or "?" (values

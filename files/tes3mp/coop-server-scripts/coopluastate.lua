@@ -1,4 +1,4 @@
--- Lua mod state kept online, on the coop channel (custom/coopchannel.lua, channel
+-- Lua mod state kept online, on the coop channel (coopChannel.lua, channel
 -- "lua.state"). Online there is no saved game, so the coop 0.52 client captures the onSave data of the Lua mods
 -- itself (apps/openmw/mwmp/LuaState) and restores it with onLoad after the login:
 --   - PLAYER scripts (personal state: settings, pins, marks) stay on the player's machine, never sent here,

@@ -13,13 +13,4 @@ local function onFightEnded(pid, uniqueIndex)
     end
 end
 
--- With coopchannel.lua, the channel has to be registered there, or its messages would be relayed to every player
-customEventHooks.registerHandler("OnServerPostInit", function(eventStatus)
-    if CoopChannel ~= nil then
-        CoopChannel.registerHandler(CHANNEL, onFightEnded)
-    else
-        customEventHooks.registerHandler("OnCoopChannel", function(handlerStatus, pid, channel, payload)
-            if channel == CHANNEL then onFightEnded(pid, payload) end
-        end)
-    end
-end)
+CoopChannel.registerHandler(CHANNEL, onFightEnded)

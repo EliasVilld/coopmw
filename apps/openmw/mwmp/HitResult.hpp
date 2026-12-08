@@ -21,7 +21,7 @@ namespace mwmp
 {
     // The result of a hit, computed once by the client that simulates the victim (its Lua default hit
     // handler, scripts/omw/combat/local.lua) and sent by it alone on the reserved channel "coop.hitresult"
-    // (scripts/omw/coop/hitresult.lua, server: coopchannel.lua relays it to every other coop client). Each other client
+    // (scripts/omw/coop/hitresult.lua, server: coopChannel.lua relays it to every other coop client). Each other client
     // replays the audible and visible part once on its copy of the victim: the Lua event CoopHitResult on an actor copy
     // (scripts/omw/coop/hitfeedback.lua), the same rules in C++ on a remote player (no local scripts). It replaces the
     // former cosmetic replays at the attacker and at third clients, which used the raw damage and knew no armor piece.

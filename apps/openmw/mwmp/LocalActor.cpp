@@ -141,7 +141,7 @@ void LocalActor::updatePosition(bool forceUpdate)
 void LocalActor::updateAnimFlags(bool forceUpdate)
 {
     MWBase::World *world = MWBase::Environment::get().getWorld();
-    MWMechanics::CreatureStats ptrCreatureStats = ptr.getClass().getCreatureStats(ptr);
+    const MWMechanics::CreatureStats& ptrCreatureStats = ptr.getClass().getCreatureStats(ptr);
 
     using namespace MWMechanics;
 

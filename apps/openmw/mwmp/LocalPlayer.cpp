@@ -734,7 +734,7 @@ void LocalPlayer::updateAnimFlags(bool forceUpdate)
     MWBase::World *world = MWBase::Environment::get().getWorld();
     MWWorld::Ptr ptrPlayer = world->getPlayerPtr();
 
-    MWMechanics::NpcStats ptrNpcStats = ptrPlayer.getClass().getNpcStats(ptrPlayer);
+    const MWMechanics::NpcStats& ptrNpcStats = ptrPlayer.getClass().getNpcStats(ptrPlayer);
     using namespace MWMechanics;
 
     static bool wasRunning = ptrNpcStats.getMovementFlag(CreatureStats::Flag_Run);

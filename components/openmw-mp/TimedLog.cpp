@@ -45,14 +45,20 @@ void TimedLog::SetLevel(int level)
     sTimedLog->logLevel = level;
 }
 
+// The server's thread of the master server logs too: each thread its own time
 const char* getTime()
 {
     time_t t = time(0);
-    struct tm *tm = localtime(&t);
-    static char result[20];
-    sprintf(result, "%.4d-%.2d-%.2d %.2d:%.2d:%.2d",
-            1900 + tm->tm_year, tm->tm_mon + 1, tm->tm_mday,
-            tm->tm_hour, tm->tm_min, tm->tm_sec);
+    struct tm local {};
+#ifdef _WIN32
+    localtime_s(&local, &t);
+#else
+    localtime_r(&t, &local);
+#endif
+    thread_local char result[20];
+    snprintf(result, sizeof(result), "%.4d-%.2d-%.2d %.2d:%.2d:%.2d",
+            1900 + local.tm_year, local.tm_mon + 1, local.tm_mday,
+            local.tm_hour, local.tm_min, local.tm_sec);
     return result;
 }
 

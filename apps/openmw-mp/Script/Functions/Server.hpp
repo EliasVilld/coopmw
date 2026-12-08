@@ -12,6 +12,7 @@
     {"SendControlEvent",                ServerFunctions::SendControlEvent},\
     \
     {"Kick",                            ServerFunctions::Kick},\
+    {"KickBanned",                      ServerFunctions::KickBanned},\
     {"BanAddress",                      ServerFunctions::BanAddress},\
     {"UnbanAddress",                    ServerFunctions::UnbanAddress},\
     \
@@ -125,6 +126,14 @@ public:
     * \return void
     */
     static void Kick(unsigned short pid);
+
+    /**
+    * \brief Kick a certain player from the server because it has just been banned: its client says so.
+    *
+    * \param pid The player ID.
+    * \return void
+    */
+    static void KickBanned(unsigned short pid);
 
     /**
     * \brief The character name given in the handshake of a player who signs in before the world loads

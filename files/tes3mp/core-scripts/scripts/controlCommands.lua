@@ -170,7 +170,7 @@ controlCommands.Register("ban", function(arguments)
     if isOnline(player) then
         tes3mp.SendMessage(player.pid, logicHandler.GetChatName(player.pid) ..
             " was banned from the server by its host.\n", true)
-        player:Kick()
+        player:Kick(true)
     end
 end)
 

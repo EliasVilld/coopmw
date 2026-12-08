@@ -147,14 +147,20 @@ function BasePlayer:Destroy()
     self.hasAccount = nil
 end
 
-function BasePlayer:Kick()
+-- banned: the player is told of a ban instead of a kick
+function BasePlayer:Kick(banned)
     -- A player in the game leaves it as in any disconnection (saved, cells unloaded, custom handlers run)
     if self:IsLoggedIn() and Players[self.pid] == self then
         eventHandler.DisconnectKickedPlayer(self)
     end
 
     self:Destroy()
-    tes3mp.Kick(self.pid)
+
+    if banned then
+        tes3mp.KickBanned(self.pid)
+    else
+        tes3mp.Kick(self.pid)
+    end
 end
 
 function BasePlayer:GenerateSaltedHash(inputString)

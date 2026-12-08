@@ -61,6 +61,16 @@ void ServerFunctions::Kick(unsigned short pid)
     player->setLoadState(Player::KICKED);
 }
 
+void ServerFunctions::KickBanned(unsigned short pid)
+{
+    Player *player;
+    GET_PLAYER(pid, player,);
+
+    // The client shows the first reason it is sent
+    mwmp::Networking::getPtr()->sendRefusal(player, mwmp::VersionCheck::REFUSAL_BANNED);
+    Kick(pid);
+}
+
 const char *ServerFunctions::GetHandshakeName(unsigned short pid)
 {
     Player *player;

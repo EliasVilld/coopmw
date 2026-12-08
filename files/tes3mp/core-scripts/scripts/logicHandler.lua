@@ -255,7 +255,7 @@ logicHandler.BanPlayer = function(pid, targetName)
     local targetPlayer = succeeded and logicHandler.GetPlayerByName(targetName)
     if targetPlayer and targetPlayer.pid ~= nil and Players[targetPlayer.pid] == targetPlayer and
         targetPlayer:IsLoggedIn() then
-        targetPlayer:Kick()
+        targetPlayer:Kick(true)
     end
 end
 

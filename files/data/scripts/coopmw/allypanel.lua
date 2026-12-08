@@ -71,7 +71,7 @@ registerGroup {
     key = DISPLAY, page = PAGE, l10n = L10N, name = 'AllyDisplay', order = 0, permanentStorage = true,
     settings = {
         check('AllyShow', true),
-        check('AllyInMenus', true),
+        check('AllyInMenus', false),
         check('AllyLevel', true),
         check('AllyHealthBar', true),
         check('AllyMagickaBar', true),

@@ -103,12 +103,30 @@ namespace
     }
 }
 
+// Runs a C++ function called by a script; an exception in it is an error of the script that called it (a wrong index...),
+// not the end of the server
+template <int (*Function)(lua_State*)>
+static int CallFromScript(lua_State* lua)
+{
+    try
+    {
+        return Function(lua);
+    }
+    catch (const std::exception& e)
+    {
+        luaL_where(lua, 1);
+        lua_pushstring(lua, e.what());
+        lua_concat(lua, 2);
+    }
+    return lua_error(lua);
+}
+
 // LuaFunctionDispatcher template struct for Lua function dispatch
 template <unsigned int ArgIndex, unsigned int FunctionIndex>
 struct LuaFunctionDispatcher {
     // Dispatch Lua function with the given arguments
     template <typename ReturnType, typename... Args>
-    inline static ReturnType Dispatch(lua_State*&& lua, Args&&... args) noexcept {
+    inline static ReturnType Dispatch(lua_State*&& lua, Args&&... args) {
         // Retrieve function data
         constexpr ScriptFunctionMetadata const& functionData = ScriptFunctions::functions[FunctionIndex];
         // Retrieve argument from the Lua stack
@@ -124,7 +142,7 @@ template <unsigned int FunctionIndex>
 struct LuaFunctionDispatcher<0, FunctionIndex> {
     // Dispatch Lua function with the given arguments
     template <typename ReturnType, typename... Args>
-    inline static ReturnType Dispatch(lua_State*&&, Args&&... args) noexcept {
+    inline static ReturnType Dispatch(lua_State*&&, Args&&... args) {
         // Retrieve function data
         const ScriptFunctionData& functionData = ScriptFunctions::runtimeFunctions[FunctionIndex];
         // Call the C++ function using reinterpret_cast
@@ -157,14 +175,14 @@ static typename std::enable_if<ScriptFunctions::functions[FunctionIndex].func.re
 template <unsigned int FunctionIndex>
 struct LuaFunctionDefinition {
     static constexpr LuaFunctionData FunctionInfo{
-       ScriptFunctions::functions[FunctionIndex].name, LuaFunctionWrapper<FunctionIndex>
+       ScriptFunctions::functions[FunctionIndex].name, CallFromScript<LuaFunctionWrapper<FunctionIndex>>
     };
 };
 
-template<> struct LuaFunctionDefinition<0> { static constexpr LuaFunctionData FunctionInfo{"CreateTimer", LangLua::CreateTimer}; };
-template<> struct LuaFunctionDefinition<1> { static constexpr LuaFunctionData FunctionInfo{"CreateTimerEx", LangLua::CreateTimerEx}; };
-template<> struct LuaFunctionDefinition<2> { static constexpr LuaFunctionData FunctionInfo{"MakePublic", LangLua::MakePublic}; };
-template<> struct LuaFunctionDefinition<3> { static constexpr LuaFunctionData FunctionInfo{"CallPublic", LangLua::CallPublic}; };
+template<> struct LuaFunctionDefinition<0> { static constexpr LuaFunctionData FunctionInfo{"CreateTimer", CallFromScript<LangLua::CreateTimer>}; };
+template<> struct LuaFunctionDefinition<1> { static constexpr LuaFunctionData FunctionInfo{"CreateTimerEx", CallFromScript<LangLua::CreateTimerEx>}; };
+template<> struct LuaFunctionDefinition<2> { static constexpr LuaFunctionData FunctionInfo{"MakePublic", CallFromScript<LangLua::MakePublic>}; };
+template<> struct LuaFunctionDefinition<3> { static constexpr LuaFunctionData FunctionInfo{"CallPublic", CallFromScript<LangLua::CallPublic>}; };
 
 
 #ifdef __arm__

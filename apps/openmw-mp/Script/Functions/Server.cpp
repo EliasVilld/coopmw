@@ -23,34 +23,34 @@ static std::string tempFilename;
 static std::vector<std::string> folderFileNames;
 static std::chrono::high_resolution_clock::time_point startupTime = std::chrono::high_resolution_clock::now();
 
-void ServerFunctions::LogMessage(unsigned short level, const char *message) noexcept
+void ServerFunctions::LogMessage(unsigned short level, const char *message)
 {
     LOG_MESSAGE_SIMPLE(level, "[Script]: %s", message);
 }
 
-void ServerFunctions::LogAppend(unsigned short level, const char *message) noexcept
+void ServerFunctions::LogAppend(unsigned short level, const char *message)
 {
     LOG_APPEND(level, "[Script]: %s", message);
 }
 
-void ServerFunctions::StopServer(int code) noexcept
+void ServerFunctions::StopServer(int code)
 {
     mwmp::Networking::getPtr()->stopServer(code);
 }
 
-void ServerFunctions::AnswerControlCommand(bool succeeded, const char *text) noexcept
+void ServerFunctions::AnswerControlCommand(bool succeeded, const char *text)
 {
     if (mwmp::ControlChannel *channel = mwmp::Networking::getPtr()->getControlChannel())
         channel->answer(succeeded, text);
 }
 
-void ServerFunctions::SendControlEvent(const char *event) noexcept
+void ServerFunctions::SendControlEvent(const char *event)
 {
     if (mwmp::ControlChannel *channel = mwmp::Networking::getPtr()->getControlChannel())
         channel->sendEvent(event);
 }
 
-void ServerFunctions::Kick(unsigned short pid) noexcept
+void ServerFunctions::Kick(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player,);
@@ -61,28 +61,28 @@ void ServerFunctions::Kick(unsigned short pid) noexcept
     player->setLoadState(Player::KICKED);
 }
 
-const char *ServerFunctions::GetHandshakeName(unsigned short pid) noexcept
+const char *ServerFunctions::GetHandshakeName(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, "");
     return player->signIn.name.c_str();
 }
 
-const char *ServerFunctions::GetAccountName(unsigned short pid) noexcept
+const char *ServerFunctions::GetAccountName(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, "");
     return player->signIn.name.c_str();
 }
 
-const char *ServerFunctions::GetCharacterName(unsigned short pid) noexcept
+const char *ServerFunctions::GetCharacterName(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, "");
     return player->characterName.c_str();
 }
 
-void ServerFunctions::SetCharacterName(unsigned short pid, const char *name) noexcept
+void ServerFunctions::SetCharacterName(unsigned short pid, const char *name)
 {
     Player *player;
     GET_PLAYER(pid, player,);
@@ -91,14 +91,14 @@ void ServerFunctions::SetCharacterName(unsigned short pid, const char *name) noe
         player->npc.mName = player->characterName;
 }
 
-int ServerFunctions::GetHandshakeIntent(unsigned short pid) noexcept
+int ServerFunctions::GetHandshakeIntent(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, 0);
     return player->signIn.intent;
 }
 
-void ServerFunctions::SendSignInChallenge(unsigned short pid, const char *salt, const char *message) noexcept
+void ServerFunctions::SendSignInChallenge(unsigned short pid, const char *salt, const char *message)
 {
     Player *player;
     GET_PLAYER(pid, player,);
@@ -106,60 +106,60 @@ void ServerFunctions::SendSignInChallenge(unsigned short pid, const char *salt, 
         message != nullptr ? message : "");
 }
 
-const char *ServerFunctions::GetSignInNonce(unsigned short pid) noexcept
+const char *ServerFunctions::GetSignInNonce(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, "");
     return player->signIn.nonce.c_str();
 }
 
-const char *ServerFunctions::GetSignInProof(unsigned short pid) noexcept
+const char *ServerFunctions::GetSignInProof(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, "");
     return player->signIn.proof.c_str();
 }
 
-void ServerFunctions::AcceptSignIn(unsigned short pid) noexcept
+void ServerFunctions::AcceptSignIn(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player,);
     mwmp::Networking::getPtr()->acceptSignIn(player);
 }
 
-bool ServerFunctions::IsSignedIn(unsigned short pid) noexcept
+bool ServerFunctions::IsSignedIn(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, false);
     return player->signIn.accepted;
 }
 
-void ServerFunctions::RefuseConnection(unsigned short pid, const char *reason) noexcept
+void ServerFunctions::RefuseConnection(unsigned short pid, const char *reason)
 {
     Player *player;
     GET_PLAYER(pid, player,);
     mwmp::Networking::getPtr()->refuseConnection(player, reason != nullptr ? reason : "");
 }
 
-void ServerFunctions::BanAddress(const char *ipAddress) noexcept
+void ServerFunctions::BanAddress(const char *ipAddress)
 {
     mwmp::Networking::getPtr()->banAddress(ipAddress);
 }
 
-void ServerFunctions::UnbanAddress(const char *ipAddress) noexcept
+void ServerFunctions::UnbanAddress(const char *ipAddress)
 {
     mwmp::Networking::getPtr()->unbanAddress(ipAddress);
 }
 
 // Paths from scripts are UTF-8: convert them, so that non-ASCII names (localised cell names) are found on Windows,
 // where the narrow path strings use the system code page instead
-bool ServerFunctions::DoesFilePathExist(const char *filePath) noexcept
+bool ServerFunctions::DoesFilePathExist(const char *filePath)
 {
     std::error_code error;
     return std::filesystem::exists(Files::pathFromUnicodeString(filePath), error);
 }
 
-const char *ServerFunctions::GetCaseInsensitiveFilename(const char *folderPath, const char *filename) noexcept
+const char *ServerFunctions::GetCaseInsensitiveFilename(const char *folderPath, const char *filename)
 {
     std::error_code error;
     const std::filesystem::path folder = Files::pathFromUnicodeString(folderPath);
@@ -177,7 +177,7 @@ const char *ServerFunctions::GetCaseInsensitiveFilename(const char *folderPath, 
     return "invalid";
 }
 
-unsigned int ServerFunctions::GetFolderFileCount(const char *folderPath) noexcept
+unsigned int ServerFunctions::GetFolderFileCount(const char *folderPath)
 {
     folderFileNames.clear();
     std::error_code error;
@@ -192,62 +192,62 @@ unsigned int ServerFunctions::GetFolderFileCount(const char *folderPath) noexcep
     return static_cast<unsigned int>(folderFileNames.size());
 }
 
-const char *ServerFunctions::GetFolderFileName(unsigned int index) noexcept
+const char *ServerFunctions::GetFolderFileName(unsigned int index)
 {
     if (index >= folderFileNames.size()) return "";
     return folderFileNames[index].c_str();
 }
 
-bool ServerFunctions::RenameFilePath(const char *fromPath, const char *toPath) noexcept
+bool ServerFunctions::RenameFilePath(const char *fromPath, const char *toPath)
 {
     std::error_code error;
     std::filesystem::rename(Files::pathFromUnicodeString(fromPath), Files::pathFromUnicodeString(toPath), error);
     return !error;
 }
 
-const char* ServerFunctions::GetDataPath() noexcept
+const char* ServerFunctions::GetDataPath()
 {
     return Script::GetModDir();
 }
 
-unsigned int ServerFunctions::GetMillisecondsSinceServerStart() noexcept
+unsigned int ServerFunctions::GetMillisecondsSinceServerStart()
 {
     std::chrono::high_resolution_clock::time_point currentTime = std::chrono::high_resolution_clock::now();
     std::chrono::milliseconds milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime - startupTime);
     return milliseconds.count();
 }
 
-const char *ServerFunctions::GetOperatingSystemType() noexcept
+const char *ServerFunctions::GetOperatingSystemType()
 {
     static const std::string operatingSystemType = Utils::getOperatingSystemType();
     return operatingSystemType.c_str();
 }
 
-const char *ServerFunctions::GetArchitectureType() noexcept
+const char *ServerFunctions::GetArchitectureType()
 {
     static const std::string architectureType = Utils::getArchitectureType();
     return architectureType.c_str();
 }
 
-const char *ServerFunctions::GetServerVersion() noexcept
+const char *ServerFunctions::GetServerVersion()
 {
     return TES3MP_VERSION;
 }
 
-const char *ServerFunctions::GetProtocolVersion() noexcept
+const char *ServerFunctions::GetProtocolVersion()
 {
     static std::string version = std::to_string(TES3MP_PROTO_VERSION);
     return version.c_str();
 }
 
-int ServerFunctions::GetAvgPing(unsigned short pid) noexcept
+int ServerFunctions::GetAvgPing(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, -1);
     return mwmp::Networking::get().getAvgPing(player->guid);
 }
 
-const char *ServerFunctions::GetIP(unsigned short pid) noexcept
+const char *ServerFunctions::GetIP(unsigned short pid)
 {
     Player *player;
     GET_PLAYER(pid, player, "");
@@ -255,70 +255,70 @@ const char *ServerFunctions::GetIP(unsigned short pid) noexcept
     return addr.ToString(false);
 }
 
-unsigned short ServerFunctions::GetPort() noexcept
+unsigned short ServerFunctions::GetPort()
 {
     return mwmp::Networking::get().getPort();
 }
 
-unsigned int ServerFunctions::GetMaxPlayers() noexcept
+unsigned int ServerFunctions::GetMaxPlayers()
 {
     return mwmp::Networking::get().maxConnections();
 }
 
-bool ServerFunctions::HasPassword() noexcept
+bool ServerFunctions::HasPassword()
 {
     return mwmp::Networking::get().isPassworded();
 }
 
-bool ServerFunctions::GetDataFileEnforcementState() noexcept
+bool ServerFunctions::GetDataFileEnforcementState()
 {
     return mwmp::Networking::getPtr()->getDataFileEnforcementState();
 }
 
-bool ServerFunctions::GetScriptErrorIgnoringState() noexcept
+bool ServerFunctions::GetScriptErrorIgnoringState()
 {
     return mwmp::Networking::getPtr()->getScriptErrorIgnoringState();
 }
 
-void ServerFunctions::SetGameMode(const char *gameMode) noexcept
+void ServerFunctions::SetGameMode(const char *gameMode)
 {
     mwmp::Networking::getPtr()->setGameMode(gameMode); // tes3mp change (coop 0.52): server details, master or not
     if (mwmp::Networking::getPtr()->getMasterClient())
         mwmp::Networking::getPtr()->getMasterClient()->SetModname(gameMode);
 }
 
-void ServerFunctions::SetHostname(const char *name) noexcept
+void ServerFunctions::SetHostname(const char *name)
 {
     if (mwmp::Networking::getPtr()->getMasterClient())
         mwmp::Networking::getPtr()->getMasterClient()->SetHostname(name);
 }
 
-void ServerFunctions::SetServerPassword(const char *password) noexcept
+void ServerFunctions::SetServerPassword(const char *password)
 {
     mwmp::Networking::getPtr()->setServerPassword(password);
 }
 
-void ServerFunctions::SetMaxPlayers(unsigned int maxPlayers) noexcept
+void ServerFunctions::SetMaxPlayers(unsigned int maxPlayers)
 {
     mwmp::Networking::getPtr()->setMaxConnections(maxPlayers);
 }
 
-void ServerFunctions::SetDataFileEnforcementState(bool state) noexcept
+void ServerFunctions::SetDataFileEnforcementState(bool state)
 {
     mwmp::Networking::getPtr()->setDataFileEnforcementState(state);
 }
 
-void ServerFunctions::SetScriptErrorIgnoringState(bool state) noexcept
+void ServerFunctions::SetScriptErrorIgnoringState(bool state)
 {
     mwmp::Networking::getPtr()->setScriptErrorIgnoringState(state);
 }
 
-void ServerFunctions::LogScriptError(const char *context, const char *message) noexcept
+void ServerFunctions::LogScriptError(const char *context, const char *message)
 {
     ScriptErrors::report(context, message);
 }
 
-void ServerFunctions::SetRuleString(const char *key, const char *value) noexcept
+void ServerFunctions::SetRuleString(const char *key, const char *value)
 {
     // tes3mp change (coop 0.52): the free "description" rule is also given in our answer to pings (server browser)
     if (std::string(key) == "description")
@@ -329,7 +329,7 @@ void ServerFunctions::SetRuleString(const char *key, const char *value) noexcept
         mc->SetRuleString(key, value);
 }
 
-void ServerFunctions::SetRuleValue(const char *key, double value) noexcept
+void ServerFunctions::SetRuleValue(const char *key, double value)
 {
     // tes3mp change (coop 0.52): server details, master or not (integers without decimals)
     std::ostringstream text;
@@ -340,12 +340,12 @@ void ServerFunctions::SetRuleValue(const char *key, double value) noexcept
         mc->SetRuleValue(key, value);
 }
 
-void ServerFunctions::ClearRequiredMods() noexcept
+void ServerFunctions::ClearRequiredMods()
 {
     mwmp::Networking::getPtr()->getRequiredMods().clear();
 }
 
-void ServerFunctions::AddRequiredMod(const char *name, const char *link) noexcept
+void ServerFunctions::AddRequiredMod(const char *name, const char *link)
 {
     auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
     if (mods.size() >= mwmp::RequiredModLimits::maxMods)
@@ -356,7 +356,7 @@ void ServerFunctions::AddRequiredMod(const char *name, const char *link) noexcep
     mods.push_back({ name, link, {}, {} });
 }
 
-void ServerFunctions::AddRequiredModFile(const char *fileName) noexcept
+void ServerFunctions::AddRequiredModFile(const char *fileName)
 {
     auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
     if (mods.empty() || mods.back().files.size() >= mwmp::RequiredModLimits::maxFilesPerMod)
@@ -367,7 +367,7 @@ void ServerFunctions::AddRequiredModFile(const char *fileName) noexcept
     mods.back().files.push_back({ fileName, {} });
 }
 
-void ServerFunctions::SetRequiredModVersion(const char *version) noexcept
+void ServerFunctions::SetRequiredModVersion(const char *version)
 {
     auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
     if (mods.empty())
@@ -375,7 +375,7 @@ void ServerFunctions::SetRequiredModVersion(const char *version) noexcept
     mods.back().version = std::string(version).substr(0, mwmp::RequiredModLimits::maxVersionLength);
 }
 
-void ServerFunctions::AddRequiredModHash(const char *checksumString) noexcept
+void ServerFunctions::AddRequiredModHash(const char *checksumString)
 {
     auto &mods = mwmp::Networking::getPtr()->getRequiredMods();
     if (mods.empty() || mods.back().files.empty()
@@ -391,7 +391,7 @@ void ServerFunctions::AddRequiredModHash(const char *checksumString) noexcept
     }
 }
 
-const char *ServerFunctions::GetSeenContentFileCrc(const char *fileName) noexcept
+const char *ServerFunctions::GetSeenContentFileCrc(const char *fileName)
 {
     static std::string result;
     const auto &seen = mwmp::Networking::getPtr()->getSeenLuaFiles();
@@ -400,7 +400,7 @@ const char *ServerFunctions::GetSeenContentFileCrc(const char *fileName) noexcep
     return result.c_str();
 }
 
-void ServerFunctions::AddDataFileRequirement(const char *dataFilename, const char *checksumString) noexcept
+void ServerFunctions::AddDataFileRequirement(const char *dataFilename, const char *checksumString)
 {
     auto &samples = mwmp::Networking::getPtr()->getSamples();
     
@@ -436,27 +436,27 @@ void ServerFunctions::AddDataFileRequirement(const char *dataFilename, const cha
 
 // All methods below are deprecated versions of methods from above
 
-bool ServerFunctions::DoesFileExist(const char *filePath) noexcept
+bool ServerFunctions::DoesFileExist(const char *filePath)
 {
     return DoesFilePathExist(filePath);
 }
 
-const char* ServerFunctions::GetModDir() noexcept
+const char* ServerFunctions::GetModDir()
 {
     return GetDataPath();
 }
 
-bool ServerFunctions::GetPluginEnforcementState() noexcept
+bool ServerFunctions::GetPluginEnforcementState()
 {
     return mwmp::Networking::getPtr()->getDataFileEnforcementState();
 }
 
-void ServerFunctions::SetPluginEnforcementState(bool state) noexcept
+void ServerFunctions::SetPluginEnforcementState(bool state)
 {
     SetDataFileEnforcementState(state);
 }
 
-void ServerFunctions::AddPluginHash(const char *pluginName, const char *checksumString) noexcept
+void ServerFunctions::AddPluginHash(const char *pluginName, const char *checksumString)
 {
     AddDataFileRequirement(pluginName, checksumString);
 }

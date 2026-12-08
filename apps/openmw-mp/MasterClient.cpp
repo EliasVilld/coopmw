@@ -95,7 +95,7 @@ void MasterClient::SetRuleValue(std::string key, double value)
         ServerRule rule;
         rule.val = value;
         rule.type = ServerRule::Type::number;
-        queryData.rules.insert({key, rule});
+        queryData.rules[key] = rule;
         updated = true;
     }
     mutexData.unlock();

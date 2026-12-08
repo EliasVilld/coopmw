@@ -35,7 +35,8 @@ What doesn't work yet
 ---------------------
 
 * **Some quests can get stuck**, and an admin has to step in. We are working on it.
-* **Resting doesn't skip time.** The clock is shared, so waiting and sleeping heal you but don't move it forward.
+* **Resting doesn't skip time by default.** The clock is shared, so waiting and sleeping heal you but don't move it
+  forward. The host can turn on `restTogether`: time then passes when every player rests or waits.
 * **One language per server.** Your Morrowind has to be in the same language as the server's; you are told if it isn't.
 * **Single-player.** Starting a new single-player game with this client crashes. Use OpenMW for that.
 

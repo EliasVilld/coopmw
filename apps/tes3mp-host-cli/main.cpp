@@ -19,6 +19,7 @@
 #include "local.hpp"
 #include "runserver.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <iostream>
@@ -384,6 +385,40 @@ namespace
         });
     }
 
+    // The options first, then "--" and the command: a word of the command that starts with "-" (a negative value) is
+    // one of its arguments. An option written after the command ("--name value" or "--name=value") is still one
+    std::vector<std::string> commandLast(const std::vector<std::string>& arguments)
+    {
+        const auto isCommand = [](const std::string& word) {
+            return std::any_of(commands.begin(), commands.end(), [&](const Command& known) { return word == known.name; });
+        };
+        std::vector<std::string> options;
+        std::vector<std::string> words;
+        bool command = false;
+        for (std::size_t i = 0; i < arguments.size(); ++i)
+        {
+            const std::string& word = arguments[i];
+            if (word == "--")
+                command = true;
+            else if (word.size() > 2 && word.compare(0, 2, "--") == 0)
+            {
+                options.push_back(word);
+                if (word.find('=') == std::string::npos && word != "--help" && i + 1 < arguments.size())
+                    options.push_back(arguments[++i]);
+            }
+            else if (command || isCommand(word))
+            {
+                command = true;
+                words.push_back(word);
+            }
+            else
+                options.push_back(word);
+        }
+        options.push_back("--");
+        options.insert(options.end(), words.begin(), words.end());
+        return options;
+    }
+
     void printUsage(const bpo::options_description& options)
     {
         std::cout << "Usage: tes3mp-host-cli [options] <command> [arguments]\n"
@@ -465,7 +500,8 @@ int main(int argc, char* argv[])
         positional.add("command", -1);
 
         bpo::variables_map variables;
-        bpo::store(bpo::command_line_parser(getArguments(argc, argv)).options(all).positional(positional).run(), variables);
+        bpo::store(bpo::command_line_parser(commandLast(getArguments(argc, argv))).options(all).positional(positional).run(),
+            variables);
         bpo::notify(variables);
 
         const std::vector<std::string> words = variables["command"].as<std::vector<std::string>>();

@@ -27,6 +27,9 @@
 #include "ServerRules.hpp"
 #include <components/openmw-mp/Master/MasterData.hpp>
 
+// The join goes on at each frame (isJoining, finishJoining, cancelJoining)
+#define MWMP_BROWSER_STEPPED_JOIN 1
+
 namespace mwmp::gui
 {
     struct ServerEntry
@@ -109,6 +112,10 @@ namespace mwmp::gui
         gui::ServerDetailsWindow& getDetailsWindow() { return *mDetailsWindow; } // test hooks
         gui::RequiredModsDialog& getRequiredModsDialog() { return *mRequiredModsDialog; } // test hooks
         const std::string& getError() const { return mError; } // last refusal or failure, one line (test hooks)
+        // A connection under way (the Connecting window), advanced at each frame; Cancel stops it
+        bool isJoining() const { return mJoining; }
+        void finishJoining(); // waits for its end (test hooks)
+        void cancelJoining(); // same path as the Cancel button of the Connecting window
 
         // same paths as the buttons and tabs (automation)
         void cancel();
@@ -227,6 +234,11 @@ namespace mwmp::gui
         void connectNow(const std::string& addr, const std::string& typedPassword, const std::string& playedAccount = "");
         void signInAgain(const std::string& addr, const std::string& reason); // wrong password: same connection
         void onConnected(const std::string& addr, const std::string& password);
+        bool mJoining = false;
+        std::string mJoiningAddr;
+        std::string mJoiningPassword;
+        void startJoining(const std::string& addr, const std::string& password);
+        void stepJoining();
         std::unique_ptr<gui::ServerDetailsWindow> mDetailsWindow;
         // Refusal for missing required mods: the mods, their links (instead of the connection error window)
         std::unique_ptr<gui::RequiredModsDialog> mRequiredModsDialog;

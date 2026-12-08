@@ -45,12 +45,21 @@ namespace mwmp
 
         // Deferred connect: called by in-game server browser after init()
         static bool connectTo(const std::string &host, unsigned short port, const std::string &password = ""); // typed in the browser, empty: the configured one
+        // The same without waiting: startConnectTo, then stepConnecting at each frame until it is no longer Pending.
+        // Joined: in the game; Retry: the password is asked again (retrySignIn or startRetrySignIn); Failed: the
+        // error is the networking's last one (none when cancelled)
+        enum class ConnectProgress { Pending, Joined, Retry, Failed };
+        static void startConnectTo(const std::string &host, unsigned short port, const std::string &password = "");
+        static ConnectProgress stepConnecting();
+        static void cancelConnecting();
+        static bool isConnecting();
         static bool hasServerPassword(); // one configured (command line or settings)
         // Character sign-in of the next connectTo (name, create or resume, password hashed at once)
         static void setSignIn(const std::string &name, uint8_t intent, const std::string &password);
         static void setSignInHash(const std::string &name, uint8_t intent, const std::string &hash);
         // After "Wrong password": another try on the connection kept open by connectTo
         static bool retrySignIn(const std::string &password);
+        static bool startRetrySignIn(const std::string &password); // ended by stepConnecting; false: nothing to retry
         static bool isSignInRetry();
         // Signed in on the server: the name proposed when a character is named, first the account's name
         static void suggestCharacterName(std::string &name);

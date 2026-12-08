@@ -3,6 +3,7 @@
 
 #include <RakPeerInterface.h>
 #include <BitStream.h>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,14 @@ namespace mwmp
     public:
         Networking();
         ~Networking();
+        // Connection in steps (connection, data files, sign-in): startConnect, then stepConnect at each frame until
+        // isConnecting() is false; the result is read as after connect(). connect() waits for the end (--connect).
+        // content and collections are kept until the end
         void connect(const std::string& ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections);
+        void startConnect(const std::string& ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections);
+        void stepConnect(); // never waits
+        void cancelConnect(); // the connection under way is closed, without error
+        bool isConnecting() const { return connectStep != ConnectStep::Idle; }
         void update();
 
         SystemPacket *getSystemPacket(RakNet::MessageID id);
@@ -49,7 +57,7 @@ namespace mwmp
             return serverAddr;
         }
 
-        bool isConnected();
+        bool isConnected(); // false until the connection under way is done
         void disconnect();
         void dropForTest(); // test client only
         void sendRawForTest(const std::string &bytes); // test client only, malformed packets
@@ -102,7 +110,11 @@ namespace mwmp
         // Retry: the server asks the password again (getLastError() tells why), the connection stays open
         enum class SignInState { None, Accepted, Retry, Failed };
         SignInState getSignInState() const { return signInState; }
-        bool retrySignIn(); // with the password set again in LocalSystem; false unless accepted
+        // With the password set again in LocalSystem: the sign-in step again, ended by stepConnect; false when there
+        // is nothing to retry
+        bool startRetrySignIn();
+        bool retrySignIn(); // the same, waiting for the end (test client); false unless accepted
+        static constexpr const char* NO_ANSWER = "No answer from the server.";
 
         LocalSystem *getLocalSystem();
         LocalPlayer *getLocalPlayer();
@@ -143,13 +155,34 @@ namespace mwmp
 
         void receiveMessage(RakNet::Packet *packet);
 
-        void preInit(std::vector<std::string> &content, Files::Collections &collections);
+        enum class ConnectStep { Idle, Connecting, PreInit, SignIn };
+        ConnectStep connectStep = ConnectStep::Idle;
+        std::chrono::steady_clock::time_point connectStart; // of the attempt (retries of ID_ALREADY_CONNECTED)
+        std::chrono::steady_clock::time_point stepDeadline;
+        std::chrono::steady_clock::time_point retryAt; // next attempt after ID_ALREADY_CONNECTED (none if epoch)
+        RakNet::SystemAddress connectTarget;
+        std::string connectPassword;
+        std::vector<std::string> *connectContent = nullptr;
+        Files::Collections *connectCollections = nullptr;
+        bool startAttempt();
+        void stepConnecting();
+        void endConnect(const std::string &error); // error empty: on to the next step
+
+        // Data files sent, then the server's answer, then what it says
+        PacketPreInit::PluginContainer preInitChecksums;
+        std::vector<LoadedFile> preInitLuaFiles;
+        std::vector<std::pair<std::string, std::vector<std::string>>> preInitLuaScripts;
+        void sendPreInit(std::vector<std::string> &content, Files::Collections &collections);
+        void stepPreInit();
+        void endPreInit(const PacketPreInit::PluginContainer &checksumsResponse);
+        bool checkPreInitAnswer(const PacketPreInit::PluginContainer &checksumsResponse); // false: refused
         void findLanguageMismatch(const PacketPreInit::PluginContainer &serverFiles, const Files::Collections &collections);
 
         SignInState signInState = SignInState::None;
         std::string signInSalt;
         std::string signInNonce;
-        bool exchangeSignIn(); // until accepted, asked again, refused or closed
+        void startSignIn();
+        void stepSignIn(); // until accepted, asked again, refused or closed
         void sendSignInProof();
         void bufferPostPreInitPackets();
     };

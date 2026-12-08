@@ -321,174 +321,207 @@ void Networking::update()
 
 void Networking::connect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections)
 {
+    // At start (--connect): the steps one after the other, the game waits for the end
+    startConnect(ip, port, content, collections);
+    while (isConnecting())
+    {
+        RakSleep(10);
+        stepConnect();
+    }
+}
+
+bool Networking::startAttempt()
+{
+    const RakNet::ConnectionAttemptResult result = peer->Connect(connectTarget.ToString(false), connectTarget.GetPort(),
+        connectPassword.c_str(), (int) connectPassword.size(), 0, 0, 3, 500, 0);
+    // a retry while the previous attempt is still running keeps waiting for its answer
+    return result == RakNet::CONNECTION_ATTEMPT_STARTED || result == RakNet::CONNECTION_ATTEMPT_ALREADY_IN_PROGRESS
+        || result == RakNet::ALREADY_CONNECTED_TO_ENDPOINT;
+}
+
+void Networking::startConnect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections)
+{
+    cancelConnect(); // one connection at a time
     lastError.clear(); // the reason shown is the one of this attempt
     joinedAddress = ip + ":" + std::to_string(port);
     // Settings enforced by a previous server do not follow the player to this one
     GameSettingsSync::restorePlayerGameSettings();
 
-    RakNet::SystemAddress master;
-    master.SetBinaryAddress(ip.c_str());
-    master.SetPortHostOrder(port);
-    std::string errmsg = "";
+    connectTarget = RakNet::SystemAddress();
+    connectTarget.SetBinaryAddress(ip.c_str());
+    connectTarget.SetPortHostOrder(port);
+    connectContent = &content;
+    connectCollections = &collections;
 
     // Fixed password of our protocol (Version.hpp); versions are compared by ID_MWNET_VERSION
-    std::string password = TES3MP_CONNECTION_PASSWORD;
+    connectPassword = TES3MP_CONNECTION_PASSWORD;
     // A server may use another one, as a server that is not ours would (TES3MP 0.8.1: wrong password message)
     const char *testPassword = std::getenv("TES3MP_TEST_CONNECTION_PASSWORD");
     if (testPassword != nullptr && *testPassword != 0)
-        password = testPassword;
+        connectPassword = testPassword;
 
-    auto startAttempt = [&]() {
-        const RakNet::ConnectionAttemptResult result = peer->Connect(master.ToString(false), master.GetPort(),
-            password.c_str(), (int) password.size(), 0, 0, 3, 500, 0);
-        // a retry while the previous attempt is still running keeps waiting for its answer
-        return result == RakNet::CONNECTION_ATTEMPT_STARTED || result == RakNet::CONNECTION_ATTEMPT_ALREADY_IN_PROGRESS
-            || result == RakNet::ALREADY_CONNECTED_TO_ENDPOINT;
-    };
     // Packets left from the previous connection (its own end, after a disconnection from this side) belong to
     // it, not to this attempt
     for (RakNet::Packet *packet = peer->Receive(); packet; peer->DeallocatePacket(packet), packet = peer->Receive())
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Packet %i of the previous connection dropped", packet->data[0]);
 
-    bool queue = true;
+    signInState = SignInState::None;
+    connectStep = ConnectStep::Connecting;
+    connectStart = std::chrono::steady_clock::now();
+    retryAt = {};
     if (!startAttempt())
-    {
-        errmsg = "Connection attempt failed.\n";
-        queue = false;
-    }
+        endConnect("Connection attempt failed.");
+}
 
-    // Every answer ends the wait (before, an unexpected one, such as ID_ALREADY_CONNECTED, left the
-    // client waiting forever). ID_ALREADY_CONNECTED: the server still holds our previous connection (kick or drop
-    // not acknowledged yet, up to 10 s): try again until it is closed
-    const auto start = std::chrono::steady_clock::now();
-    constexpr auto AlreadyConnectedRetry = std::chrono::seconds(15);
-    constexpr auto Deadline = std::chrono::seconds(30);
-    while (queue)
+void Networking::stepConnect()
+{
+    switch (connectStep)
     {
-        if (std::chrono::steady_clock::now() - start > Deadline)
-        {
-            errmsg = "No answer from the server.";
+        case ConnectStep::Connecting:
+            stepConnecting();
             break;
-        }
-        RakSleep(10);
-        for (RakNet::Packet *packet = peer->Receive(); queue && packet; peer->DeallocatePacket(packet), packet = peer->Receive())
-        {
-            switch (packet->data[0])
-            {
-                case ID_ALREADY_CONNECTED:
-                case ID_CONNECTION_LOST:
-                {
-                    // The server answered: our previous connection, not closed there yet, refuses the new one
-                    if (std::chrono::steady_clock::now() - start < AlreadyConnectedRetry)
-                    {
-                        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,
-                            "The server still holds our previous connection (identifier %i): retrying",
-                            packet->data[0]);
-                        RakSleep(500);
-                        if (!startAttempt())
-                        {
-                            errmsg = "Connection attempt failed.";
-                            queue = false;
-                        }
-                    }
-                    else
-                    {
-                        errmsg = packet->data[0] == ID_CONNECTION_LOST ? "Connection lost during connection attempt." : "The server still holds the previous connection of this client. Try again.";
-                        queue = false;
-                    }
-                    break;
-                }
-                case ID_IP_RECENTLY_CONNECTED:
-                    errmsg = "Connection refused: this address connected too recently. Try again in a few seconds.";
-                    queue = false;
-                    break;
-                case ID_NO_FREE_INCOMING_CONNECTIONS:
-                    errmsg = "The server is full.";
-                    queue = false;
-                    break;
-                case ID_CONNECTION_ATTEMPT_FAILED:
-                {
-                    errmsg = "Connection failed. The server may be offline or a firewall is blocking the connection.";
-                    queue = false;
-                    break;
-                }
-                case ID_INVALID_PASSWORD:
-                {
-                    // The RakNet password is the same for all our versions: this is not one of our servers
-                    errmsg = NOT_COOP_SERVER_REFUSAL + VersionCheck::describe(VersionCheck::own()) + ".";
-                    queue = false;
-                    break;
-                }
-                case ID_INCOMPATIBLE_PROTOCOL_VERSION:
-                {
-                    errmsg = "Network protocol mismatch! Make sure your client is on the same version as the server.";
-                    queue = false;
-                    break;
-                }
-                case ID_CONNECTION_REQUEST_ACCEPTED:
-                {
-                    serverAddr = packet->systemAddress;
-                    BaseClientPacketProcessor::SetServerAddr(packet->systemAddress);
-
-                    connected = true;
-                    queue = false;
-
-                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Received ID_CONNECTION_REQUESTED_ACCEPTED from %s",
-                                       serverAddr.ToString());
-
-                    // Our version first; the server answers only a mismatch (read during preInit)
-                    RakNet::BitStream versionStream;
-                    VersionCheck::write(versionStream, VersionCheck::own());
-                    peer->Send(&versionStream, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, serverAddr, false);
-
-                    break;
-                }
-                case ID_DISCONNECTION_NOTIFICATION:
-                    errmsg = "Disconnected during connection attempt.";
-                    queue = false;
-                    break;
-                case ID_CONNECTION_BANNED:
-                    errmsg = "You have been banned from this server.";
-                    queue = false;
-                    break;
-                default:
-                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Connection message with identifier %i has arrived in initialization.",
-                                       packet->data[0]);
-            }
-        }
-    }
-
-    if (!errmsg.empty())
-    {
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, errmsg.c_str());
-        lastError = errmsg;
-    }
-    else
-    {
-        preInit(content, collections);
-        getLocalPlayer()->guid = getLocalSystem()->guid = peer->GetMyGUID();
-        pendingPackets.clear();
-        heldPackets.clear();
-        signInState = SignInState::None;
-
-        if (connected && !exchangeSignIn())
-            return; // refused, closed, or the password is asked again on this connection
-
-        if (connected)
-            bufferPostPreInitPackets();
+        case ConnectStep::PreInit:
+            stepPreInit();
+            break;
+        case ConnectStep::SignIn:
+            stepSignIn();
+            break;
+        case ConnectStep::Idle:
+            break;
     }
 }
 
-bool Networking::retrySignIn()
+void Networking::cancelConnect()
 {
-    if (!connected || signInState != SignInState::Retry)
+    if (!isConnecting())
+        return;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Connection to %s cancelled", joinedAddress.c_str());
+    if (connectStep == ConnectStep::Connecting)
+    {
+        // an answer may already be on its way: the connection it would open is closed too
+        peer->CancelConnectionAttempt(connectTarget);
+        peer->CloseConnection(connectTarget, true, 0);
+    }
+    connectStep = ConnectStep::Idle;
+    signInState = SignInState::None;
+    disconnect();
+    lastError.clear();
+}
+
+void Networking::endConnect(const std::string &error)
+{
+    connectStep = ConnectStep::Idle;
+    if (error.empty())
+        return;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", error.c_str());
+    lastError = error;
+}
+
+void Networking::stepConnecting()
+{
+    // Every answer ends the wait (before, an unexpected one, such as ID_ALREADY_CONNECTED, left the
+    // client waiting forever). ID_ALREADY_CONNECTED: the server still holds our previous connection (kick or drop
+    // not acknowledged yet, up to 10 s): try again until it is closed
+    constexpr auto AlreadyConnectedRetry = std::chrono::seconds(15);
+    constexpr auto Deadline = std::chrono::seconds(30);
+    const auto now = std::chrono::steady_clock::now();
+    if (now - connectStart > Deadline)
+    {
+        peer->CancelConnectionAttempt(connectTarget);
+        return endConnect(NO_ANSWER);
+    }
+    if (retryAt != std::chrono::steady_clock::time_point())
+    {
+        if (now < retryAt)
+            return;
+        retryAt = {};
+        if (!startAttempt())
+            return endConnect("Connection attempt failed.");
+    }
+
+    std::string errmsg;
+    bool accepted = false;
+    RakNet::Packet *packet = nullptr;
+    while (errmsg.empty() && !accepted && retryAt == std::chrono::steady_clock::time_point()
+        && (packet = peer->Receive()) != nullptr)
+    {
+        switch (packet->data[0])
+        {
+            case ID_ALREADY_CONNECTED:
+            case ID_CONNECTION_LOST:
+            {
+                // The server answered: our previous connection, not closed there yet, refuses the new one
+                if (now - connectStart < AlreadyConnectedRetry)
+                {
+                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,
+                        "The server still holds our previous connection (identifier %i): retrying",
+                        packet->data[0]);
+                    retryAt = now + std::chrono::milliseconds(500);
+                }
+                else
+                    errmsg = packet->data[0] == ID_CONNECTION_LOST ? "Connection lost during connection attempt." : "The server still holds the previous connection of this client. Try again.";
+                break;
+            }
+            case ID_IP_RECENTLY_CONNECTED:
+                errmsg = "Connection refused: this address connected too recently. Try again in a few seconds.";
+                break;
+            case ID_NO_FREE_INCOMING_CONNECTIONS:
+                errmsg = "The server is full.";
+                break;
+            case ID_CONNECTION_ATTEMPT_FAILED:
+                errmsg = "Connection failed. The server may be offline or a firewall is blocking the connection.";
+                break;
+            case ID_INVALID_PASSWORD:
+                // The RakNet password is the same for all our versions: this is not one of our servers
+                errmsg = NOT_COOP_SERVER_REFUSAL + VersionCheck::describe(VersionCheck::own()) + ".";
+                break;
+            case ID_INCOMPATIBLE_PROTOCOL_VERSION:
+                errmsg = "Network protocol mismatch! Make sure your client is on the same version as the server.";
+                break;
+            case ID_CONNECTION_REQUEST_ACCEPTED:
+            {
+                serverAddr = packet->systemAddress;
+                BaseClientPacketProcessor::SetServerAddr(packet->systemAddress);
+                connected = true;
+                accepted = true;
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Received ID_CONNECTION_REQUESTED_ACCEPTED from %s",
+                                   serverAddr.ToString());
+                // Our version first; the server answers only a mismatch (read during preInit)
+                RakNet::BitStream versionStream;
+                VersionCheck::write(versionStream, VersionCheck::own());
+                peer->Send(&versionStream, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, serverAddr, false);
+                break;
+            }
+            case ID_DISCONNECTION_NOTIFICATION:
+                errmsg = DISCONNECTED_WHILE_CONNECTING;
+                break;
+            case ID_CONNECTION_BANNED:
+                errmsg = "You have been banned from this server.";
+                break;
+            default:
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Connection message with identifier %i has arrived in initialization.",
+                                   packet->data[0]);
+        }
+        peer->DeallocatePacket(packet);
+    }
+
+    if (!errmsg.empty())
+        endConnect(errmsg);
+    else if (accepted)
+    {
+        connectStep = ConnectStep::PreInit;
+        sendPreInit(*connectContent, *connectCollections);
+    }
+}
+
+bool Networking::startRetrySignIn()
+{
+    if (!connected || signInState != SignInState::Retry || isConnecting())
         return false;
     lastError.clear();
     sendSignInProof();
-    if (!exchangeSignIn())
-        return false;
-    bufferPostPreInitPackets();
-    return connected;
+    startSignIn();
+    return true;
 }
 
 void Networking::sendSignInProof()
@@ -504,29 +537,28 @@ void Networking::sendSignInProof()
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in proof sent");
 }
 
-bool Networking::exchangeSignIn()
+void Networking::startSignIn()
+{
+    signInState = SignInState::None;
+    stepDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+    connectStep = ConnectStep::SignIn;
+}
+
+void Networking::stepSignIn()
 {
     // The server asks for the handshake (name and intent), then sends the account salt and a nonce; the answer
     // is a proof, never the password. Other packets are kept for the replay once the world exists
     LocalSystem *system = getLocalSystem();
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-    signInState = SignInState::None;
-    while (connected)
+    if (!connected)
+        return endConnect("");
+    if (std::chrono::steady_clock::now() > stepDeadline)
     {
-        if (std::chrono::steady_clock::now() > deadline)
-        {
-            lastError = NO_SIGN_IN_ANSWER;
-            LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
-            signInState = SignInState::Failed;
-            disconnect();
-            return false;
-        }
-        RakNet::Packet *packet = peer->Receive();
-        if (!packet)
-        {
-            RakSleep(1);
-            continue;
-        }
+        signInState = SignInState::Failed;
+        disconnect();
+        return endConnect(NO_SIGN_IN_ANSWER);
+    }
+    for (RakNet::Packet *packet = peer->Receive(); packet; packet = peer->Receive())
+    {
         const unsigned char id = packet->data[0];
         if (id == ID_DISCONNECTION_NOTIFICATION || id == ID_CONNECTION_LOST)
         {
@@ -535,6 +567,8 @@ bool Networking::exchangeSignIn()
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Server closed connection during sign-in.");
             connected = false;
             signInState = SignInState::Failed;
+            peer->DeallocatePacket(packet);
+            return endConnect("");
         }
         else if (id == VersionCheck::ID_MWNET_REFUSED)
         {
@@ -544,7 +578,7 @@ bool Networking::exchangeSignIn()
             signInState = SignInState::Failed;
             peer->DeallocatePacket(packet);
             disconnect();
-            return false;
+            return endConnect("");
         }
         else if (id == ID_SYSTEM_HANDSHAKE)
         {
@@ -577,7 +611,8 @@ bool Networking::exchangeSignIn()
                 ServerPasswords::accepted(serverAddr.ToString(true, ':'));
                 system->setSignInPassword(""); // the hash is not kept once signed in
                 peer->DeallocatePacket(packet);
-                return true;
+                bufferPostPreInitPackets();
+                return endConnect("");
             }
             else if (received.signIn.status == BaseSystem::SignIn::Challenge)
             {
@@ -590,7 +625,7 @@ bool Networking::exchangeSignIn()
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in asked again: %s", lastError.c_str());
                     signInState = SignInState::Retry;
                     peer->DeallocatePacket(packet);
-                    return false;
+                    return endConnect("");
                 }
                 sendSignInProof();
             }
@@ -599,7 +634,19 @@ bool Networking::exchangeSignIn()
             pendingPackets.push_back(std::vector<unsigned char>(packet->data, packet->data + packet->length));
         peer->DeallocatePacket(packet);
     }
-    return false;
+}
+
+bool Networking::retrySignIn()
+{
+    // The blocking form (test client): the steps one after the other
+    if (!startRetrySignIn())
+        return false;
+    while (isConnecting())
+    {
+        RakSleep(10);
+        stepConnect();
+    }
+    return connected && signInState == SignInState::Accepted;
 }
 
 void Networking::bufferPostPreInitPackets()
@@ -627,11 +674,14 @@ void Networking::bufferPostPreInitPackets()
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Buffered %d post-preInit packet(s) for replay.", (int)pendingPackets.size());
 }
 
-void Networking::preInit(std::vector<std::string> &content, Files::Collections &collections)
+void Networking::sendPreInit(std::vector<std::string> &content, Files::Collections &collections)
 {
-    PacketPreInit::PluginContainer checksums;
-    std::vector<LoadedFile> luaFiles;
-    std::vector<std::pair<std::string, std::vector<std::string>>> luaFileScripts;
+    PacketPreInit::PluginContainer &checksums = preInitChecksums;
+    std::vector<LoadedFile> &luaFiles = preInitLuaFiles;
+    std::vector<std::pair<std::string, std::vector<std::string>>> &luaFileScripts = preInitLuaScripts;
+    checksums.clear();
+    luaFiles.clear();
+    luaFileScripts.clear();
     requiredMods.clear();
     requiredModProblems.clear();
     dataFilesRefusal = DataFilesRefusal();
@@ -688,21 +738,24 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
     packetPreInit.setGUID(guid);
     packetPreInit.SetSendStream(&bs);
     packetPreInit.Send(serverAddr);
+    // A server that accepts the connection and never answers it no longer keeps the player waiting
+    stepDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+}
 
-    PacketPreInit::PluginContainer checksumsResponse;
-    bool done = false;
-    while (!done)
+void Networking::stepPreInit()
+{
+    if (std::chrono::steady_clock::now() > stepDeadline)
     {
-        RakNet::Packet *packet = peer->Receive();
-        if (!packet)
-        {
-            RakSleep(500);
-            continue;
-        }
-
+        disconnect();
+        return endConnect(NO_ANSWER);
+    }
+    for (RakNet::Packet *packet = peer->Receive(); packet; packet = peer->Receive())
+    {
         RakNet::BitStream bsIn(&packet->data[0], packet->length, false);
         unsigned char packetId;
         bsIn.Read(packetId);
+        PacketPreInit::PluginContainer checksumsResponse;
+        bool done = false;
         switch(packetId)
         {
             case ID_DISCONNECTION_NOTIFICATION:
@@ -725,21 +778,42 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
                 break;
             }
             case ID_GAME_PREINIT:
+            {
+                PacketPreInit packetPreInit(peer);
                 bsIn.IgnoreBytes((unsigned) RakNet::RakNetGUID::size());
                 packetPreInit.setChecksums(&checksumsResponse);
                 packetPreInit.setRequiredMods(&requiredMods);
                 packetPreInit.Packet(&bsIn, false);
                 done = true;
                 break;
+            }
         }
-
         peer->DeallocatePacket(packet);
+        if (done)
+            return endPreInit(checksumsResponse);
     }
+}
 
+void Networking::endPreInit(const PacketPreInit::PluginContainer &checksumsResponse)
+{
+    getLocalPlayer()->guid = getLocalSystem()->guid = peer->GetMyGUID();
+    pendingPackets.clear();
+    heldPackets.clear();
+    if (checkPreInitAnswer(checksumsResponse))
+        startSignIn();
+    else
+        endConnect("");
+}
+
+bool Networking::checkPreInitAnswer(const PacketPreInit::PluginContainer &checksumsResponse)
+{
+    const PacketPreInit::PluginContainer &checksums = preInitChecksums;
+    const std::vector<LoadedFile> &luaFiles = preInitLuaFiles;
+    const auto &luaFileScripts = preInitLuaScripts;
     if (!checksumsResponse.empty()) // something wrong
     {
         dataFilesRefusal.problems = DataFilesCheck::compare(checksums, checksumsResponse);
-        findLanguageMismatch(checksumsResponse, collections);
+        findLanguageMismatch(checksumsResponse, *connectCollections);
         std::string errmsg = describeDataFilesRefusal(dataFilesRefusal);
         std::string comparison = listComparison(checksums, checksumsResponse, true);
 
@@ -747,7 +821,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", comparison.c_str());
         lastError = errmsg;
         connected = false;
-        return;
+        return false;
     }
 
     // Same check as the server's, to show the player what is missing (the server closes the connection)
@@ -783,6 +857,7 @@ void Networking::preInit(std::vector<std::string> &content, Files::Collections &
                                  }),
             clientOnlyMods.end());
     }
+    return connected;
 }
 
 // Another language of Morrowind than the server's, only when both are certain: else the refusal names the files
@@ -915,7 +990,7 @@ Worldstate *Networking::getWorldstate()
 
 bool Networking::isConnected()
 {
-    return connected;
+    return connected && connectStep == ConnectStep::Idle;
 }
 
 void Networking::applyClientOnlyModsPolicy(bool allowed)

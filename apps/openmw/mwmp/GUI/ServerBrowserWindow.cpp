@@ -20,6 +20,8 @@
 #include <MyGUI_TextBox.h>
 #include <MyGUI_EditBox.h>
 
+#include <RakSleep.h>
+
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Version.hpp>
 #include <components/openmw-mp/VersionCheck.hpp>
@@ -2254,10 +2256,8 @@ void ServerBrowserWindow::signInAgain(const std::string& addr, const std::string
                 [this, addr](gui::CharacterDialog::Choice, const std::string&, const std::string& characterPassword)
                 {
                     CharacterRegistry::setPending(addr, serverNameOf(addr), mCharacterDialog->getRemember());
-                    if (Main::retrySignIn(characterPassword))
-                        onConnected(addr, "");
-                    else if (Main::isSignInRetry())
-                        signInAgain(addr, Main::get().getNetworking()->getLastError());
+                    if (Main::startRetrySignIn(characterPassword))
+                        startJoining(addr, "");
                     else
                     {
                         std::string error = Main::get().getNetworking()->getLastError();
@@ -2301,9 +2301,60 @@ void ServerBrowserWindow::connectNow(
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s joined with its %s server password", addr.c_str(),
             ServerPasswords::isKept(addr) || ServerPasswords::isKept(MasterQuery::resolvedHost(host) + ":" + std::to_string(port))
                 ? "kept" : "last typed");
-    if (Main::connectTo(host, port, password))
-        onConnected(addr, password);
-    else if (Main::isSignInRetry())
+    Main::startConnectTo(host, port, password);
+    startJoining(addr, password);
+}
+
+// The connection goes on at each frame behind the Connecting window, whose button cancels it
+void ServerBrowserWindow::startJoining(const std::string& addr, const std::string& password)
+{
+    mJoining = true;
+    mJoiningAddr = addr;
+    mJoiningPassword = password;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: connecting to %s", addr.c_str());
+    const std::string name = serverNameOf(addr);
+    gui::PromptDialog::Options options;
+    options.title = tr("ConnectingTitle");
+    options.message = tr("ConnectingMessage", { { "server", name.empty() ? addr : name } });
+    options.okCaption = tr("ConnectingCancel");
+    mConnectErrorCode.clear();
+    mConnectDialog->open(options, nullptr, [this]() { cancelJoining(); });
+    stepJoining();
+}
+
+void ServerBrowserWindow::cancelJoining()
+{
+    if (!mJoining)
+        return;
+    mJoining = false;
+    mConnectDialog->close();
+    Main::cancelConnecting();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: connection to %s cancelled", mJoiningAddr.c_str());
+    updateStatus();
+}
+
+void ServerBrowserWindow::finishJoining()
+{
+    while (mJoining)
+    {
+        RakSleep(10);
+        stepJoining();
+    }
+}
+
+void ServerBrowserWindow::stepJoining()
+{
+    if (!mJoining)
+        return;
+    const Main::ConnectProgress progress = Main::stepConnecting();
+    if (progress == Main::ConnectProgress::Pending)
+        return;
+    mJoining = false;
+    mConnectDialog->close();
+    const std::string addr = mJoiningAddr;
+    if (progress == Main::ConnectProgress::Joined)
+        onConnected(addr, mJoiningPassword);
+    else if (progress == Main::ConnectProgress::Retry)
         signInAgain(addr, Main::get().getNetworking()->getLastError());
     else
     {
@@ -2376,6 +2427,7 @@ void ServerBrowserWindow::onFrame(float dt)
         placeCardButtons(); // Join moved with the card
         updateStatus(); // cut again at the new width
     }
+    stepJoining();
     updateRefreshing(dt);
     pollModQueries();
 

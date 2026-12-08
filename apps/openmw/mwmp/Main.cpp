@@ -1,5 +1,7 @@
 #include <cstdlib>
 
+#include <RakSleep.h>
+
 #include <components/openmw-mp/Utils.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Version.hpp>
@@ -224,6 +226,45 @@ void Main::openStartupCharacterWindow()
 
 bool Main::connectTo(const std::string &host, unsigned short port, const std::string &password)
 {
+    startConnectTo(host, port, password);
+    ConnectProgress progress = stepConnecting();
+    while (progress == ConnectProgress::Pending)
+    {
+        RakSleep(10);
+        progress = stepConnecting();
+    }
+    return progress == ConnectProgress::Joined;
+}
+
+Main::ConnectProgress Main::stepConnecting()
+{
+    assert(pMain);
+    Networking *networking = pMain->mNetworking;
+    if (networking->isConnecting())
+        networking->stepConnect();
+    if (networking->isConnecting())
+        return ConnectProgress::Pending;
+    if (!networking->isConnected())
+        return ConnectProgress::Failed;
+    if (networking->getSignInState() == Networking::SignInState::Retry)
+        return ConnectProgress::Retry;
+    sNewGamePending = true;
+    return ConnectProgress::Joined;
+}
+
+void Main::cancelConnecting()
+{
+    assert(pMain);
+    pMain->mNetworking->cancelConnect();
+}
+
+bool Main::isConnecting()
+{
+    return pMain != nullptr && pMain->mNetworking->isConnecting();
+}
+
+void Main::startConnectTo(const std::string &host, unsigned short port, const std::string &password)
+{
     assert(pMain);
     pMain->server = host;
     pMain->port   = port;
@@ -236,12 +277,7 @@ bool Main::connectTo(const std::string &host, unsigned short port, const std::st
     pMain->mLocalPlayer->charGenState.currentStage = 0;
     pMain->mLocalPlayer->charGenState.endStage = 1;
     pMain->mLocalPlayer->charGenState.isFinished = false;
-    pMain->mNetworking->connect(host, port, sContentFiles, sFileCollections);
-    bool connected = pMain->mNetworking->isConnected()
-        && pMain->mNetworking->getSignInState() != Networking::SignInState::Retry;
-    if (connected)
-        sNewGamePending = true;
-    return connected;
+    pMain->mNetworking->startConnect(host, port, sContentFiles, sFileCollections);
 }
 
 bool Main::hasServerPassword()
@@ -269,6 +305,13 @@ bool Main::retrySignIn(const std::string &password)
     if (accepted)
         sNewGamePending = true;
     return accepted;
+}
+
+bool Main::startRetrySignIn(const std::string &password)
+{
+    assert(pMain);
+    pMain->mLocalSystem->setSignInPassword(password);
+    return pMain->mNetworking->startRetrySignIn();
 }
 
 bool Main::isSignInRetry()

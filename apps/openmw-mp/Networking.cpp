@@ -81,7 +81,9 @@ Networking::Networking(RakNet::RakPeerInterface *peer) : mclient(nullptr)
 
     // The actions a player waits for are relayed at once, as the clients send them, instead of at the next update of
     // CrabNet (up to 10 ms); their order within a channel stays the same
-    for (RakNet::MessageID id : { ID_PLAYER_CAST, ID_PLAYER_SPELLS_ACTIVE, ID_PLAYER_ATTACK })
+    // (the dynamic stats too: a healer sees the health of an ally change in time)
+    for (RakNet::MessageID id :
+         { ID_PLAYER_CAST, ID_PLAYER_SPELLS_ACTIVE, ID_PLAYER_ATTACK, ID_PLAYER_STATS_DYNAMIC })
         playerPacketController->GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
     for (RakNet::MessageID id : { ID_ACTOR_CAST, ID_ACTOR_SPELLS_ACTIVE, ID_ACTOR_ATTACK })
         actorPacketController->GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);

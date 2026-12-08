@@ -1,6 +1,9 @@
 #ifndef OPENMW_MASTERCLIENT_HPP
 #define OPENMW_MASTERCLIENT_HPP
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <string>
 #include <mutex>
 #include <thread>
@@ -32,13 +35,17 @@ public:
 private:
     void Send(mwmp::PacketMasterAnnounce::Func func);
     void Thread();
+    // Waits in the thread; false at once when it has to stop
+    bool wait(std::chrono::milliseconds duration);
 private:
     RakNet::SystemAddress masterServer;
     RakNet::RakPeerInterface *peer;
     QueryData queryData;
     unsigned int timeout;
-    static bool sRun;
+    static std::atomic<bool> sRun;
     std::mutex mutexData;
+    std::mutex mutexRun;
+    std::condition_variable stopped;
     std::thread thrQuery;
     mwmp::PacketMasterAnnounce pma;
     RakNet::BitStream writeStream;

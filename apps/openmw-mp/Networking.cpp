@@ -81,6 +81,10 @@ Networking::Networking(RakNet::RakPeerInterface *peer) : mclient(nullptr)
 
 Networking::~Networking()
 {
+    // Its thread uses the players; however the server ends, an error included
+    if (mclient != nullptr)
+        mclient->Stop();
+
     try
     {
         Script::Call<Script::CallbackIdentity("OnServerExit")>(false);

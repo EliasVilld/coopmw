@@ -337,7 +337,6 @@ int main(int argc, char *argv[])
 
         code = networking.mainLoop();
 
-        networking.getMasterClient()->Stop();
         networking.sendRefusalToAll(mwmp::VersionCheck::REFUSAL_STOPPING);
     }
     catch (std::exception &e)

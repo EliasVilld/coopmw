@@ -13,7 +13,7 @@
 using namespace mwmp;
 using namespace RakNet;
 
-bool MasterClient::sRun = false;
+std::atomic<bool> MasterClient::sRun = false;
 
 MasterClient::MasterClient(RakNet::RakPeerInterface *peer, std::string queryAddr, unsigned short queryPort) :
         masterServer(queryAddr.c_str(), queryPort), peer(peer), pma(peer)
@@ -175,7 +175,8 @@ void MasterClient::Send(mwmp::PacketMasterAnnounce::Func func)
             case IS_CONNECTING:
                 break;
         }
-        RakSleep(500);
+        if (!wait(std::chrono::milliseconds(500)))
+            return;
     }
     pma.SetFunc(func);
     pma.Send(masterServer);
@@ -184,10 +185,6 @@ void MasterClient::Send(mwmp::PacketMasterAnnounce::Func func)
 
 void MasterClient::Thread()
 {
-    assert(!sRun);
-
-    sRun = true;
-
     queryData.SetPassword((int) Networking::get().isPassworded());
     queryData.SetVersion(TES3MP_VERSION);
 
@@ -230,22 +227,32 @@ void MasterClient::Thread()
         }
         else
             Send(PacketMasterAnnounce::FUNCTION_KEEP);
-        RakSleep(timeout);
+        wait(std::chrono::milliseconds(timeout));
     }
 }
 
 void MasterClient::Start()
 {
+    assert(!sRun);
+    sRun = true;
     thrQuery = std::thread(&MasterClient::Thread, this);
 }
 
 void MasterClient::Stop()
 {
-    if (!sRun)
-        return;
-    sRun = false;
+    {
+        std::lock_guard<std::mutex> lock(mutexRun);
+        sRun = false;
+    }
+    stopped.notify_all();
     if (thrQuery.joinable())
         thrQuery.join();
+}
+
+bool MasterClient::wait(std::chrono::milliseconds duration)
+{
+    std::unique_lock<std::mutex> lock(mutexRun);
+    return !stopped.wait_for(lock, duration, [] { return !sRun; });
 }
 
 void MasterClient::SetUpdateRate(unsigned int rate)

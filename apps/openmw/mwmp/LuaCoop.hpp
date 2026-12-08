@@ -31,6 +31,11 @@ namespace mwmp
     //                                     script handling the channel decides; otherwise the server relays it to
     //                                     every coop client, the sender included. Offline: delivered locally.
     //                                     The engine's channel coop.hitresult is refused.
+    //   coop.getAllies()               -> the allies of the player in the game, wherever they are: a list of { id, name,
+    //                                     level, isDead, health, magicka, fatigue, effects }, where health, magicka and
+    //                                     fatigue are { current, max } and effects (spells, diseases, curses; not
+    //                                     abilities) a list of { id, timeLeft } (no timeLeft: permanent). Empty
+    //                                     offline, or if the server hides it (config.showAllyStatus).
     // Received messages become the event "CoopMessage" {channel, sender, payload}, sent to the global scripts and
     // to the local player's scripts (sender: account name, "" for the server or offline).
     // The engine's own channel "coop.hitresult" (mwmp/HitResult.hpp) reaches CoopMessage too: mods may read it.

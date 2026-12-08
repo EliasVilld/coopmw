@@ -275,6 +275,9 @@ function serverSettings.RegisterConfig()
     if config.shareEnemyHealth == nil then config.shareEnemyHealth = false end -- config.lua of an earlier version
     registerConfig("sharing", true, "shareEnemyHealth", "The health of an enemy hit by a player is shown to those nearby",
         bool(serverSettings.SendToPlayers))
+    if config.showAllyStatus == nil then config.showAllyStatus = true end -- config.lua of an earlier version
+    registerConfig("sharing", true, "showAllyStatus", "The health and the effects of the allies of a player are shown",
+        bool(serverSettings.SendToPlayers))
 
     registerConfig("world", true, "passTimeWhenEmpty", "Time passes when nobody is in the game", bool())
     registerConfig("world", false, "enablePlayerCollision", "The players can't walk through other characters", bool())

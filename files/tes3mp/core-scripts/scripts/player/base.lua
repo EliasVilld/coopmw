@@ -1991,6 +1991,7 @@ function BasePlayer:LoadSettings()
     end
 
     if config.shareEnemyHealth then tes3mp.SetGameSettingValue(self.pid, "share enemy health", "true") end
+    if config.showAllyStatus then tes3mp.SetGameSettingValue(self.pid, "show ally status", "true") end
 
     tes3mp.SetGameSettingValue(self.pid, "shared globals", logicHandler.GetSharedGlobals())
 

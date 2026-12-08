@@ -16,13 +16,17 @@
 #include "../mwlua/luaevents.hpp"
 #include "../mwlua/luamanagerimp.hpp"
 #include "../mwlua/object.hpp"
+#include "../mwmechanics/stat.hpp"
 
 #include "CoopChannel.hpp"
+#include "DedicatedPlayer.hpp"
+#include "GameSettingsSync.hpp"
 #include "LocalPlayer.hpp"
 #include "LuaHooks.hpp"
 #include "ClientExtension.hpp"
 #include "HitResult.hpp"
 #include "Main.hpp"
+#include "PlayerRegistry.hpp"
 
 // Wire format of a non-string payload: "lua1:" followed by one value:
 //   n                  nil
@@ -196,6 +200,56 @@ namespace
         }
     }
 
+    sol::table makeAlly(sol::state_view& lua, const mwmp::DedicatedPlayer& ally)
+    {
+        sol::table result(lua, sol::create);
+        result["id"] = std::string(ally.guid.ToString());
+        result["name"] = ally.npc.mName;
+        result["level"] = ally.creatureStats.mLevel;
+        result["isDead"] = ally.creatureStats.mDead;
+
+        constexpr const char* names[] = { "health", "magicka", "fatigue" };
+        for (int i = 0; i < 3; ++i)
+        {
+            MWMechanics::DynamicStat<float> value;
+            value.readState(ally.creatureStats.mDynamic[i]);
+            sol::table stat(lua, sol::create);
+            stat["current"] = i == 0 && ally.creatureStats.mDead ? 0.f : value.getCurrent();
+            stat["max"] = value.getModified();
+            result[names[i]] = stat;
+        }
+
+        sol::table effects(lua, sol::create);
+        for (const mwmp::DedicatedPlayer::StatusSpell& status : ally.getStatusSpells())
+        {
+            for (const ESM::ActiveEffect& effect : status.mSpell.params.mEffects)
+            {
+                sol::table entry(lua, sol::create);
+                entry["id"] = effect.mEffectId.serializeText();
+                if (!status.mPermanent && effect.mDuration != -1.f)
+                    entry["timeLeft"] = effect.mTimeLeft;
+                effects.add(entry);
+            }
+        }
+        result["effects"] = effects;
+        return result;
+    }
+
+    sol::table getAllies(sol::state_view lua)
+    {
+        using namespace mwmp;
+        sol::table result(lua, sol::create);
+        if (!isOnline() || !GameSettingsSync::getCoopSetting(GameSettingsSync::SETTING_SHOW_ALLY_STATUS, false))
+            return result;
+        for (const RakNet::RakNetGUID& guid : Main::get().getLocalPlayer()->alliedPlayers)
+        {
+            const DedicatedPlayer* ally = PlayerRegistry::getPlayer(guid);
+            if (ally != nullptr && !ally->npc.mName.empty())
+                result.add(makeAlly(lua, *ally));
+        }
+        return result;
+    }
+
     MWWorld::CellStore* cellOf(const sol::object& cell)
     {
         if (cell.is<MWLua::GCell>())
@@ -252,6 +306,8 @@ sol::table mwmp::LuaCoop::initPackage(const MWLua::Context& context)
     api["isOnline"] = []() { return isOnline(); };
 
     api["isAuthority"] = [](const sol::object& cell) { return LuaHooks::hasAuthority(cellOf(cell)); };
+
+    api["getAllies"] = [](sol::this_state state) { return getAllies(sol::state_view(state)); };
 
     MWLua::LuaManager* manager = context.mLuaManager;
     api["request"] = [manager](const std::string& channel, const sol::object& payload) {

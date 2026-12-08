@@ -13,6 +13,7 @@ namespace mwmp
         inline constexpr const char* SETTING_ALLOW_PVP = "allow pvp";
         inline constexpr const char* SETTING_ALLOW_PVP_IN_TEAM = "allow pvp in team";
         inline constexpr const char* SETTING_SHARE_ENEMY_HEALTH = "share enemy health";
+        inline constexpr const char* SETTING_SHOW_ALLY_STATUS = "show ally status";
         inline constexpr const char* SETTING_SHARED_GLOBALS = "shared globals";
         bool isCoopSetting(const std::string& name);
         // Boolean value of a coop setting ("false"/"0" = false), or defaultValue if the server does not send it

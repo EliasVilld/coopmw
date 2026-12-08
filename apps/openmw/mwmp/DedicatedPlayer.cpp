@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 
 #include <components/settings/values.hpp>
 #include <components/misc/resourcehelpers.hpp>
@@ -7,6 +8,7 @@
 #include <components/esm3/loadbsgn.hpp>
 #include <components/esm3/loadrace.hpp>
 #include <components/esm3/loadskil.hpp>
+#include <components/esm3/loadspel.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/vfs/pathutil.hpp>
 #include <apps/openmw/mwmechanics/steering.hpp>
@@ -59,6 +61,7 @@ DedicatedPlayer::DedicatedPlayer(RakNet::RakNetGUID guid) : BasePlayer(guid)
     cast.pressed = false;
 
     creatureStats.mDead = false;
+    creatureStats.mLevel = 0; // not known yet
     // Give this new character a temporary high fatigue so it doesn't spawn on
     // the ground
     creatureStats.mDynamic[2].mBase = 1000;
@@ -89,6 +92,8 @@ DedicatedPlayer::~DedicatedPlayer()
 
 void DedicatedPlayer::update(float dt)
 {
+    expireStatusSpells(dt);
+
     if (ptr.isEmpty())
         return;
 
@@ -612,6 +617,7 @@ void DedicatedPlayer::equipItem(std::string itemId, bool noSound)
 
 void DedicatedPlayer::die()
 {
+    statusSpells.clear(); // their client clears its own without a word
     if (ptr.isEmpty()) return;
     MWMechanics::DynamicStat<float> health;
     creatureStats.mDead = true;
@@ -675,6 +681,52 @@ void DedicatedPlayer::setSpellsActive()
 
     // Proceed by adding spells active
     addSpellsActive();
+}
+
+void DedicatedPlayer::updateStatusSpells()
+{
+    const auto& spells = MWBase::Environment::get().getESMStore()->get<ESM::Spell>();
+
+    if (spellsActiveChanges.action == SpellsActiveChanges::SET)
+        statusSpells.clear();
+
+    for (const ActiveSpell& changed : spellsActiveChanges.activeSpells)
+    {
+        const ESM::Spell* record = spells.search(ESM::RefId::stringRefId(changed.id));
+        const bool permanent = record != nullptr && record->mData.mType != ESM::Spell::ST_Spell
+            && record->mData.mType != ESM::Spell::ST_Power;
+        if (permanent && record->mData.mType == ESM::Spell::ST_Ability)
+            continue;
+
+        const bool removal = spellsActiveChanges.action == SpellsActiveChanges::REMOVE;
+        const bool dated = changed.timestampDay != 0 || changed.timestampHour != 0;
+        // A spell that does not stack has one instance, which a new one replaces; the end of the former one leaves it alone
+        const bool byDate = changed.isStackingSpell || (removal && dated && !permanent);
+        std::erase_if(statusSpells, [&](const StatusSpell& status) {
+            return Misc::StringUtils::ciEqual(status.mSpell.id, changed.id)
+                && (!byDate
+                    || (status.mSpell.timestampDay == changed.timestampDay
+                        && std::abs(status.mSpell.timestampHour - changed.timestampHour) < 0.00005));
+        });
+        if (!removal)
+            statusSpells.push_back({ changed, permanent });
+    }
+}
+
+void DedicatedPlayer::expireStatusSpells(float dt)
+{
+    for (StatusSpell& status : statusSpells)
+    {
+        if (status.mPermanent)
+            continue;
+        std::erase_if(status.mSpell.params.mEffects, [dt](ESM::ActiveEffect& effect) {
+            if (effect.mDuration == -1.f)
+                return false;
+            effect.mTimeLeft -= dt;
+            return effect.mTimeLeft <= 0.f;
+        });
+    }
+    std::erase_if(statusSpells, [](const StatusSpell& status) { return status.mSpell.params.mEffects.empty(); });
 }
 
 void DedicatedPlayer::updateMarker()

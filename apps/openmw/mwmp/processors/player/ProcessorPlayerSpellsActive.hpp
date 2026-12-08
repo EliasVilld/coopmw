@@ -44,6 +44,8 @@ namespace mwmp
 
                 DedicatedPlayer& dedicatedPlayer = static_cast<DedicatedPlayer&>(*player);
 
+                dedicatedPlayer.updateStatusSpells(); // before the calls below, which may put the change off
+
                 int spellsActiveAction = dedicatedPlayer.spellsActiveChanges.action;
 
                 if (spellsActiveAction == SpellsActiveChanges::ADD)

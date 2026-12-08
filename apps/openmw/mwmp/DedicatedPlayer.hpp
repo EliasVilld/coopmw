@@ -54,6 +54,17 @@ namespace mwmp
         void removeSpellsActive();
         void setSpellsActive();
 
+        // The magic effects shown to the allies of this player: the spells, diseases and curses known from the packets,
+        // since the copy of a player who is far away is not updated. Abilities are left out
+        struct StatusSpell
+        {
+            ActiveSpell mSpell;
+            bool mPermanent = false;
+        };
+        const std::vector<StatusSpell>& getStatusSpells() const { return statusSpells; }
+        // Takes the change just received into account
+        void updateStatusSpells();
+
         void updateMarker();
         void removeMarker();
         void enableMarker();
@@ -94,6 +105,9 @@ namespace mwmp
         std::vector<SpellsActiveChanges> pendingSpellsActive;
         void applyPendingSpellsActive();
         bool isLevitationPurged;
+
+        std::vector<StatusSpell> statusSpells;
+        void expireStatusSpells(float dt);
 
         bool wasJumping;
     };

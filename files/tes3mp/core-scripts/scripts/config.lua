@@ -140,6 +140,9 @@ config.shareVideos = true
 -- Whether the health bar of an enemy is also shown to the players near the one who hits it
 config.shareEnemyHealth = false
 
+-- Whether the players see the name, level, health, magicka, fatigue and magic effects of their allies (/invite)
+config.showAllyStatus = true
+
 -- Which clientside script records should be blanked out so they are not run
 -- Note: By default, the original character generation scripts are included
 --       because they're not suitable for multiplayer

@@ -99,7 +99,7 @@ namespace mwmp
             REPUTATION = 2
         };
 
-        int action; // 0 - Rank, 1 - Expulsion state, 2 - Faction reputation
+        int action = 0; // 0 - Rank, 1 - Expulsion state, 2 - Faction reputation
     };
 
     struct InventoryChanges
@@ -151,8 +151,8 @@ namespace mwmp
 
         struct GUIMessageBox
         {
-            int id;
-            int type;
+            int id = 0;
+            int type = 0;
             enum GUI_TYPE
             {
                 MessageBox = 0,
@@ -244,7 +244,7 @@ namespace mwmp
         bool ignorePosPacket;
 
         unsigned int movementFlags = 0;
-        char drawState;
+        char drawState = 0;
         bool isJumping = false;
         bool isFlying = false;
         bool hasTcl = false;
@@ -270,7 +270,7 @@ namespace mwmp
 
         std::string sound;
         Animation animation;
-        char deathState;
+        char deathState = 0;
 
         bool resetStats = false;
         float scale = 1;
@@ -279,26 +279,26 @@ namespace mwmp
         bool displayCreatureName;
         std::string creatureRefId;
 
-        bool isChangingRegion;
+        bool isChangingRegion = false;
 
         Target killer;
 
-        int jailDays;
-        bool ignoreJailTeleportation;
-        bool ignoreJailSkillIncreases;
+        int jailDays = 0;
+        bool ignoreJailTeleportation = false;
+        bool ignoreJailSkillIncreases = false;
         std::string jailProgressText;
         std::string jailEndText;
 
-        unsigned int resurrectType;
-        unsigned int miscellaneousChangeType;
+        unsigned int resurrectType = 0;
+        unsigned int miscellaneousChangeType = 0;
 
         ESM::Cell markCell;
         ESM::Position markPosition;
         std::string selectedSpellId;
 
         mwmp::Item usedItem;
-        bool usingItemMagic;
-        char itemUseDrawState;
+        bool usingItemMagic = false;
+        char itemUseDrawState = 0;
     };
 }
 

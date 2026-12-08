@@ -178,6 +178,26 @@ namespace
         }
         mwmp::CombatSync::resetAttack(&attack);
     }
+
+    // What Npc::onHit keeps for a player hit here, done here for a player hit by an actor run here, since the player's
+    // own client applies the hit: who tried to hit that player, so that its followers and summons come to defend it
+    // (Actors::engageCombat)
+    void rememberHitOnPlayer(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim)
+    {
+        if (attacker.isEmpty() || !attacker.getClass().isActor() || !mwmp::PlayerRegistry::isDedicatedPlayer(victim)
+            || !attacker.getClass().getCreatureStats(attacker).getAiSequence().isInCombat(victim)
+            || mwmp::CombatSync::isTeamMember(attacker, victim))
+            return;
+        // An actor removed during its fight leaves its number to a remote player: Actors::update forgets it only for
+        // the local player
+        const auto isGone = [](ESM::RefNum actor) {
+            const MWWorld::Ptr ptr = MWBase::Environment::get().getWorldModel()->getPtr(actor);
+            return ptr.isEmpty() || !ptr.isInCell() || ptr.getCellRef().getCount() == 0;
+        };
+        MWMechanics::CreatureStats& stats = victim.getClass().getCreatureStats(victim);
+        if (!stats.getHitAttemptActor().isSet() || isGone(stats.getHitAttemptActor()))
+            stats.setHitAttemptActor(attacker.getCellRef().getRefNum());
+    }
 }
 
 mwmp::Attack* mwmp::CombatSync::beginProjectileHit(const MWWorld::Ptr& attacker)
@@ -252,6 +272,7 @@ bool mwmp::CombatSync::redirectHitToVictimOwner(const MWWorld::Ptr& attacker, co
         return false;
 
     CrimeSync::onHitCopy(attacker, victim, sourceType); // assault, on the client of the player who hits
+    rememberHitOnPlayer(attacker, victim);
 
     mwmp::Attack* localAttack = getLocalAttack(attacker);
     // A copy attacking a copy: the hit is computed by the attacker's owner, nothing to send from here

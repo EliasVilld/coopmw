@@ -148,22 +148,14 @@ function LoadBanList()
     end
 
     if #banList.playerNames > 0 then
-        local message = "- Banning all IP addresses stored for players:\n"
+        -- Accounts alone, checked at sign-in: their IP addresses stay open to the players who share them
+        local message = "- Banned accounts:\n"
 
         for index, targetName in pairs(banList.playerNames) do
             message = message .. targetName
 
             if index < #banList.playerNames then
                 message = message .. ", "
-            end
-
-            local targetPlayer = logicHandler.GetPlayerByName(targetName)
-
-            if targetPlayer ~= nil then
-
-                for index, ipAddress in pairs(targetPlayer.data.ipAddresses) do
-                    tes3mp.BanAddress(ipAddress)
-                end
             end
         end
 

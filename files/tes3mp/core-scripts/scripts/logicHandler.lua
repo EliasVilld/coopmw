@@ -226,14 +226,11 @@ logicHandler.BanAccount = function(targetName)
         return false, targetName .. " does not have an account on this server."
     end
 
+    -- The account alone: its IP addresses stay open to the other players who share them (same home, same VPN)
     table.insert(banList.playerNames, string.lower(accountName))
     SaveBanList()
 
-    for index, ipAddress in pairs(targetPlayer.data.ipAddresses) do
-        tes3mp.BanAddress(ipAddress)
-    end
-
-    return true, "All IP addresses stored for " .. targetName .. " are now banned."
+    return true, targetName .. " is now banned."
 end
 
 logicHandler.UnbanAccount = function(targetName)
@@ -247,22 +244,19 @@ logicHandler.UnbanAccount = function(targetName)
     tableHelper.removeValue(banList.playerNames, string.lower(targetName))
     SaveBanList()
 
-    local targetPlayer = logicHandler.GetPlayerByName(targetName)
-
-    if targetPlayer == nil then
-        return true, targetName .. " does not have an account on this server, but has been removed from the ban list."
-    end
-
-    for index, ipAddress in pairs(targetPlayer.data.ipAddresses) do
-        tes3mp.UnbanAddress(ipAddress)
-    end
-
-    return true, "All IP addresses stored for " .. targetName .. " are now unbanned."
+    return true, targetName .. " is now unbanned."
 end
 
 logicHandler.BanPlayer = function(pid, targetName)
-    local _, message = logicHandler.BanAccount(targetName)
+    local succeeded, message = logicHandler.BanAccount(targetName)
     tes3mp.SendMessage(pid, message .. "\n", false)
+
+    -- Its IP addresses are no longer banned: a banned player still in the game is kicked
+    local targetPlayer = succeeded and logicHandler.GetPlayerByName(targetName)
+    if targetPlayer and targetPlayer.pid ~= nil and Players[targetPlayer.pid] == targetPlayer and
+        targetPlayer:IsLoggedIn() then
+        targetPlayer:Kick()
+    end
 end
 
 logicHandler.UnbanPlayer = function(pid, targetName)

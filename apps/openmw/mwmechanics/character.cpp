@@ -1808,6 +1808,7 @@ namespace MWMechanics
                 || !getAttackingOrSpell()))
         {
             mUpperBodyState = UpperBodyState::AttackRelease;
+            mwmp::CombatSync::notifyDedicatedRelease(mPtr); // tes3mp addition (coop 0.52)
             world->breakInvisibility(mPtr);
             if (mWeaponType == ESM::Weapon::PickProbe)
             {

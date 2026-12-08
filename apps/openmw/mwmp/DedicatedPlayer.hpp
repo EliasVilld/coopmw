@@ -43,6 +43,11 @@ namespace mwmp
         void setShapeshift();
         void setCell();
 
+        // Bow, crossbow or thrown weapon of this player: a press received right after a shot waits until the copy has
+        // released that shot, or the copy would stay with its bow bent and never shoot
+        void receiveRangedAttack(const Attack& received);
+        void onAttackRelease();
+
         void playAnimation();
         void playSpeech();
 
@@ -110,6 +115,9 @@ namespace mwmp
         void expireStatusSpells(float dt);
 
         bool wasJumping;
+
+        bool rangedPressed = false; // last press received, see receiveRangedAttack
+        float shotReleaseTime = 0.f; // time left for the copy to release the shot received
     };
 }
 #endif //OPENMW_DEDICATEDPLAYER_HPP

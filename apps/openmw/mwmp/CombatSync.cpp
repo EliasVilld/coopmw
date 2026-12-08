@@ -115,6 +115,12 @@ void mwmp::CombatSync::notifyDedicatedWindUp(const MWWorld::Ptr& ptr, bool insta
         actor->onAttackWindUp(instant);
 }
 
+void mwmp::CombatSync::notifyDedicatedRelease(const MWWorld::Ptr& ptr)
+{
+    if (mwmp::PlayerRegistry::isDedicatedPlayer(ptr))
+        mwmp::PlayerRegistry::getPlayer(ptr)->onAttackRelease();
+}
+
 std::string mwmp::CombatSync::chooseCreatureAttackGroup(const MWWorld::Ptr& ptr, std::string_view attackType,
     const std::string& randomGroup, const MWRender::Animation& animation)
 {
@@ -231,6 +237,13 @@ void mwmp::CombatSync::updateRangedAttack(const MWWorld::Ptr& actor, const MWWor
         localAttack->projectileOrigin.orientation[2] = orient.z();
         localAttack->projectileOrigin.orientation[3] = orient.w();
         localAttack->shouldSend = true;
+        // The shot is the release the copies wait for, even when the button is already down again for the next one;
+        // it leaves before updatePlayerAttack prepares that next press
+        if (actor == MWMechanics::getPlayer())
+        {
+            localAttack->pressed = false;
+            mwmp::Main::get().getLocalPlayer()->updateAttackOrCast();
+        }
     }
     else if (mwmp::Attack* dedicatedAttack = getDedicatedAttack(actor))
     {
@@ -530,7 +543,10 @@ void mwmp::CombatSync::processAttack(Attack attack, const MWWorld::Ptr& attacker
     }
 
     // A copied actor's melee press is held by DedicatedActor::receiveAttackPress (called by Cell::readAttack)
-    if (attack.type != attack.MELEE || !mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
+    // and a remote player's bow by DedicatedPlayer::receiveRangedAttack
+    if (attack.type == attack.RANGED && mwmp::PlayerRegistry::isDedicatedPlayer(attacker))
+        mwmp::PlayerRegistry::getPlayer(attacker)->receiveRangedAttack(attack);
+    else if (attack.type != attack.MELEE || !mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
         MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(attacker, attack.pressed);
 
     const MWWorld::Ptr victim = ActorSync::getTargetActorPtr(attack.target);

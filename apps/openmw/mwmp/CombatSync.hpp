@@ -39,6 +39,8 @@ namespace mwmp
         // Tell a copied actor (DedicatedActor) that its character controller started winding up an attack, so it
         // releases the received press after as long as the authority held it (instant: animation without wind up)
         void notifyDedicatedWindUp(const MWWorld::Ptr& ptr, bool instant);
+        // Tell the copy of a player (DedicatedPlayer) that its character controller released an attack
+        void notifyDedicatedRelease(const MWWorld::Ptr& ptr);
 
         // Attack group of a non-bipedal creature (attack1/2/3, swimattack1/2/3) chosen from the melee attack type
         // (chop, slash, thrust: the one sent by the authority, or received by a copy), so both clients play the same

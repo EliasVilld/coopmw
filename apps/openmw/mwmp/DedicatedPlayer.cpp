@@ -97,6 +97,10 @@ void DedicatedPlayer::update(float dt)
     if (ptr.isEmpty())
         return;
 
+    // The copy was not able to release the shot (bow not bent, knocked down...): drop it
+    if (shotReleaseTime > 0.f && (shotReleaseTime -= dt) <= 0.f)
+        onAttackRelease();
+
     // Only move and set anim flags if the framerate isn't too low
     if (dt < 0.1)
     {
@@ -140,6 +144,30 @@ void DedicatedPlayer::update(float dt)
     ptrCreatureStats->setAiSetting(MWMechanics::AiSetting::Fight, 0);
     ptrCreatureStats->setAiSetting(MWMechanics::AiSetting::Flee, 0);
     ptrCreatureStats->setAiSetting(MWMechanics::AiSetting::Hello, 0);
+}
+
+void DedicatedPlayer::receiveRangedAttack(const Attack& received)
+{
+    // The impact of a projectile says nothing about the next shot, which may already be bent
+    if (received.isHit)
+        return;
+
+    rangedPressed = received.pressed;
+    if (!received.pressed)
+        shotReleaseTime = 0.5f;
+    MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(
+        ptr, rangedPressed && shotReleaseTime <= 0.f);
+}
+
+void DedicatedPlayer::onAttackRelease()
+{
+    if (attack.type != Attack::RANGED)
+        shotReleaseTime = 0.f;
+    if (shotReleaseTime == 0.f)
+        return;
+
+    shotReleaseTime = 0.f;
+    MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(ptr, rangedPressed);
 }
 
 void DedicatedPlayer::move(float dt)
@@ -386,7 +414,7 @@ void DedicatedPlayer::setEquipment()
                 // have just run out but still need to be kept briefly so they can be used in attacks about to be released
                 bool shouldRemove = true;
 
-                if (attack.type == mwmp::Attack::RANGED && packetRefId.empty() && !attack.pressed)
+                if (attack.type == mwmp::Attack::RANGED && packetRefId.empty() && (!attack.pressed || shotReleaseTime > 0.f))
                 {
                     if (slot == MWWorld::InventoryStore::Slot_CarriedRight && Misc::StringUtils::ciEqual(ptrItemId, attack.rangedWeaponId))
                         shouldRemove = false;

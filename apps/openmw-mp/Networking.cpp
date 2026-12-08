@@ -25,6 +25,7 @@
 #include "Networking.hpp"
 
 #include <random>
+#include "FineClock.hpp"
 #include "MasterClient.hpp"
 #include "Cell.hpp"
 #include "CellController.hpp"
@@ -722,6 +723,7 @@ int Networking::mainLoop()
     RakNet::Packet *packet;
 
 #ifdef _WIN32
+    const FineClock fineClock; // the pauses below last 1 ms, not 15.6
     SetConsoleCtrlHandler(consoleHandler, TRUE);
 #else
     struct sigaction sigIntHandler;

@@ -46,6 +46,7 @@ set(SERVER
     main.cpp
     ControlChannel.cpp
     Player.cpp
+    FineClock.cpp
     Networking.cpp
     MasterClient.cpp
     Cell.cpp
@@ -186,6 +187,10 @@ target_link_libraries(tes3mp-server
     ${LuaJit_LIBRARIES}
     ${Breakpad_Library}
 )
+
+if (WIN32)
+    target_link_libraries(tes3mp-server winmm)
+endif()
 
 if (UNIX)
     target_link_libraries(tes3mp-server dl)

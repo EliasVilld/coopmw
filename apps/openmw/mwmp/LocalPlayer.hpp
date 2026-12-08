@@ -69,7 +69,7 @@ namespace mwmp
         void setSkills();
         void setLevel();
         void setBounty();
-        void setReputation();
+        void setReputation(int reputation);
         void setPosition();
         void setMomentum();
         void setCell();
@@ -134,6 +134,7 @@ namespace mwmp
     private:
         Networking *getNetworking();
 
+        int knownReputation = 0; // last one sent to or received from the server
     };
 }
 

@@ -41,6 +41,7 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "LocalPlayer.hpp"
+#include "CoopChannel.hpp"
 #include "DispositionSync.hpp"
 #include "Main.hpp"
 #include "LuaHooks.hpp"
@@ -413,9 +414,15 @@ void LocalPlayer::updateReputation(bool forceUpdate)
     MWWorld::Ptr ptrPlayer = getPlayerPtr();
     const MWMechanics::NpcStats &ptrNpcStats = ptrPlayer.getClass().getNpcStats(ptrPlayer);
 
-    if (ptrNpcStats.getReputation() != npcStats.mReputation || forceUpdate)
+    const int gain = ptrNpcStats.getReputation() - knownReputation;
+    if (gain == 0 && !forceUpdate)
+        return;
+    knownReputation = ptrNpcStats.getReputation();
+    npcStats.mReputation = knownReputation;
+
+    // The gain, not the result: it may be shared, and another player may be gaining some too (reputationGains.lua)
+    if (gain == 0 || !CoopChannel::send("coop.reputation", std::to_string(gain)))
     {
-        npcStats.mReputation = ptrNpcStats.getReputation();
         getNetworking()->getPlayerPacket(ID_PLAYER_REPUTATION)->setPlayer(this);
         getNetworking()->getPlayerPacket(ID_PLAYER_REPUTATION)->Send();
     }
@@ -448,6 +455,7 @@ void LocalPlayer::primeStatsCache()
     npcStats.mLevelProgress = ptrNpcStats.getLevelProgress();
     npcStats.mBounty = ptrNpcStats.getBounty();
     npcStats.mReputation = ptrNpcStats.getReputation();
+    knownReputation = npcStats.mReputation;
 }
 
 void LocalPlayer::updatePosition(bool forceUpdate)
@@ -1186,13 +1194,17 @@ void LocalPlayer::setBounty()
     ptrNpcStats->setBounty(npcStats.mBounty);
 }
 
-void LocalPlayer::setReputation()
+void LocalPlayer::setReputation(int reputation)
 {
     MWBase::World *world = MWBase::Environment::get().getWorld();
     MWWorld::Ptr ptrPlayer = world->getPlayerPtr();
 
     MWMechanics::NpcStats *ptrNpcStats = &ptrPlayer.getClass().getNpcStats(ptrPlayer);
-    ptrNpcStats->setReputation(npcStats.mReputation);
+    // A gain not sent yet is kept, and sent at the next update
+    const int unsentGain = ptrNpcStats->getReputation() - knownReputation;
+    ptrNpcStats->setReputation(reputation + unsentGain);
+    knownReputation = reputation;
+    npcStats.mReputation = reputation;
 }
 
 void LocalPlayer::setPosition()

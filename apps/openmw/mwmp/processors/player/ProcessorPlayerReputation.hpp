@@ -3,6 +3,7 @@
 
 
 #include "../PlayerProcessor.hpp"
+#include "apps/openmw/mwmp/Main.hpp"
 
 namespace mwmp
 {
@@ -22,7 +23,8 @@ namespace mwmp
             }
             else if (player != nullptr)
             {
-                static_cast<LocalPlayer *>(player)->setReputation();
+                // About any player: the server only sends the reputation of another one when it is shared
+                Main::get().getLocalPlayer()->setReputation(player->npcStats.mReputation);
             }
         }
     };

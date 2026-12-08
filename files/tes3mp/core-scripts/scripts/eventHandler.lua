@@ -1457,9 +1457,9 @@ eventHandler.OnPlayerReputation = function(pid)
             if config.shareReputation == true then
 
                 WorldInstance:SaveReputation(pid)
-                -- Send this PlayerReputation packet to other players (sendToOthersPlayers is true),
-                -- but skip sending it to the player we got it from (skipAttachedPlayer is true)
-                tes3mp.SendReputation(pid, true, true)
+                -- Send this PlayerReputation packet to other players (sendToOthersPlayers is true)
+                -- [coop] And to the player we got it from, whose own reputation may lack what another player has just gained
+                tes3mp.SendReputation(pid, true, false)
             else
                 Players[pid]:SaveReputation()
             end

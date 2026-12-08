@@ -398,6 +398,37 @@ function BaseCell:MoveObjectData(uniqueIndex, newCell)
 
     newCell.data.objectData[uniqueIndex] = self.data.objectData[uniqueIndex]
     self.data.objectData[uniqueIndex] = nil
+
+    self:MoveRecordLinks(uniqueIndex, newCell)
+end
+
+-- [coop] The generated records used by an object (the enchanted items or potions an actor carries) follow it to its
+-- new cell, and the players who are there receive them
+function BaseCell:MoveRecordLinks(uniqueIndex, newCell)
+
+    for storeType, recordList in pairs(self.data.recordLinks or {}) do
+
+        local recordStore = RecordStores[storeType]
+        local movedRecordIds = {}
+
+        for recordId, uniqueIndexes in pairs(recordList) do
+            if tableHelper.containsValue(uniqueIndexes, uniqueIndex) then
+                table.insert(movedRecordIds, recordId)
+            end
+        end
+
+        if recordStore ~= nil and not tableHelper.isEmpty(movedRecordIds) then
+
+            for _, recordId in ipairs(movedRecordIds) do
+                newCell:AddLinkToRecord(storeType, recordId, uniqueIndex)
+                self:RemoveLinkToRecord(storeType, recordId, uniqueIndex)
+            end
+
+            for _, visitorPid in pairs(newCell.visitors) do
+                recordStore:LoadGeneratedRecords(visitorPid, recordStore.data.generatedRecords, movedRecordIds)
+            end
+        end
+    end
 end
 
 function BaseCell:SaveLastVisit(playerName)

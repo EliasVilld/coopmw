@@ -40,7 +40,9 @@ Wizard::MainWizard::MainWizard(Files::ConfigurationManager&& cfgMgr, QWidget* pa
 #endif
 
     setWindowTitle(tr("OpenMW Wizard"));
+#ifndef _WIN32 // tes3mp change (coop 0.52): on Windows, keep the icon of the executable, which the taskbar also shows
     setWindowIcon(QIcon(QStringLiteral(":/images/openmw-wizard.png")));
+#endif
     setMinimumWidth(550);
 
     // Set the property for comboboxes to the text instead of index

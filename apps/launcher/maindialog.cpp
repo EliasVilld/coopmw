@@ -46,6 +46,9 @@ Launcher::MainDialog::MainDialog(const Files::ConfigurationManager& configuratio
     , mGameSettings(mCfgMgr)
 {
     setupUi(this);
+#ifdef _WIN32 // tes3mp addition (coop 0.52): use the icon of the executable, which the taskbar also shows
+    setWindowIcon(QIcon());
+#endif
 
     mGameInvoker = new ProcessInvoker();
     mWizardInvoker = new ProcessInvoker();

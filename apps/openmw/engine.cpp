@@ -683,7 +683,9 @@ void OMW::Engine::createWindow()
             SDL_SetWindowSize(mWindow, width / (dw / w), height / (dh / h));
         }
 
+#ifndef _WIN32 // tes3mp change (coop 0.52): on Windows, keep the icon of the executable, which the taskbar also shows
         setWindowIcon();
+#endif
 
         osg::ref_ptr<osg::GraphicsContext::Traits> traits = new osg::GraphicsContext::Traits;
         SDL_GetWindowPosition(mWindow, &traits->x, &traits->y);

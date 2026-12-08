@@ -1,7 +1,9 @@
 #include <algorithm>
 
+#include <components/esm3/loaddial.hpp>
 #include <components/settings/values.hpp>
 #include <components/misc/resourcehelpers.hpp>
+#include <components/misc/strings/algorithm.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
@@ -43,6 +45,19 @@
 #include <components/vfs/pathutil.hpp>
 
 using namespace mwmp;
+
+namespace
+{
+    // Voice of the topic "hello" (the greeting of an NPC the player comes close to)
+    bool isGreetingVoice(const std::string& sound)
+    {
+        const ESM::Dialogue* hello
+            = MWBase::Environment::get().getESMStore()->get<ESM::Dialogue>().search(ESM::RefId::stringRefId("hello"));
+        return hello != nullptr && std::any_of(hello->mInfo.begin(), hello->mInfo.end(), [&](const ESM::DialInfo& info) {
+            return Misc::StringUtils::ciEqual(sound, info.mSound);
+        });
+    }
+}
 
 DedicatedActor::DedicatedActor()
 {
@@ -471,10 +486,11 @@ void DedicatedActor::playSound()
 {
     if (!sound.empty())
     {
-        // The copy runs its own greeting to the local player: a voice relayed meanwhile (the greeting of its authority to
-        // another player, a moment later) would cut it and be heard as a second greeting
+        // The copy runs its own greeting to the local player: the greeting of its authority to another player, relayed
+        // a moment later, would cut it and be heard as a second one. Any other voice (cry of a hit, attack) is played
         if (MWBase::Environment::get().getSoundManager()->sayActive(ptr)
-            && MWBase::Environment::get().getMechanicsManager()->getGreetingState(ptr) == MWMechanics::GreetingState::InProgress)
+            && MWBase::Environment::get().getMechanicsManager()->getGreetingState(ptr) == MWMechanics::GreetingState::InProgress
+            && isGreetingVoice(sound))
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Actor %s greets the local player, %s not played", refId.c_str(), sound.c_str());
             sound.clear();

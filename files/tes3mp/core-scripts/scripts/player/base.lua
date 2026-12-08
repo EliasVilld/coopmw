@@ -1618,6 +1618,14 @@ end
 function BasePlayer:SaveCooldowns(playerPacket)
 
     for _, cooldown in pairs(playerPacket.cooldowns) do
+
+        -- [coop] A power used again replaces its former use
+        for index = #self.data.cooldowns, 1, -1 do
+            if self.data.cooldowns[index].spellId == cooldown.spellId then
+                table.remove(self.data.cooldowns, index)
+            end
+        end
+
         table.insert(self.data.cooldowns, cooldown)
     end
 end

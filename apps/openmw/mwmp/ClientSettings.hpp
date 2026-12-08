@@ -47,6 +47,11 @@ namespace mwmp
         // NPCs greet the player with a voice line when they come close (Morrowind's behaviour, on by default)
         static bool npcGreetings();
         static void setNpcGreetings(bool enabled);
+
+        // The frames of the allies also show their permanent effects: abilities (race, birthsign...) and worn items of
+        // constant effect (off by default)
+        static bool allyPermanentEffects();
+        static void setAllyPermanentEffects(bool enabled);
     };
 }
 

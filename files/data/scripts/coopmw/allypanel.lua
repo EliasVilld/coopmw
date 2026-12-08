@@ -146,11 +146,12 @@ local function bar(stat, color, position, size)
 end
 
 local iconTextures = {}
-local function effectIcons(ally)
+-- The permanent effects (abilities, worn items), which come last, only fill what the others leave of two rows
+local function effectIcons(ally, perRow)
     local result, seen = {}, {}
     for _, effect in ipairs(ally.effects) do
         local record = core.magic.effects.records[effect.id]
-        if record and not seen[effect.id] then
+        if record and not seen[effect.id] and not (effect.constant and #result >= 2 * perRow) then
             seen[effect.id] = true
             iconTextures[record.icon] = iconTextures[record.icon] or ui.texture { path = record.icon }
             result[#result + 1] = iconTextures[record.icon]
@@ -216,7 +217,7 @@ local function renderAlly(ally, mirrored)
     end
 
     if effects ~= 'AllyHidden' then
-        local icons = effectIcons(ally)
+        local icons = effectIcons(ally, perRow)
         local rows = math.max(1, math.ceil(#icons / perRow))
         local top = iconsBeside and nameHeight or height + gap
         for i, texture in ipairs(icons) do

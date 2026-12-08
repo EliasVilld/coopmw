@@ -267,6 +267,8 @@ ChatWhenNeeded: "Чат появляется при необходимости"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Постоянные эффекты союзников в их рамке"
+SettingsAllyEffectsTip: "Рамки союзников показывают также эффекты расы, знака, других способностей и надетых предметов. Они занимают только место, оставшееся от других эффектов, в двух рядах."
 SettingsChatKeys: "Клавиши чата"
 SettingsForget: "Сохранено на этом компьютере"
 SettingsForgetAll: "Забыть все"

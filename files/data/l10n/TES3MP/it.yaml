@@ -267,6 +267,8 @@ ChatWhenNeeded: "La chat appare quando serve"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Effetti permanenti degli alleati nel riquadro"
+SettingsAllyEffectsTip: "Il riquadro degli alleati mostra anche gli effetti di razza, segno, altre abilità e oggetti indossati. Occupano solo lo spazio lasciato dagli altri effetti, su due righe."
 SettingsChatKeys: "Tasti della chat"
 SettingsForget: "Salvato su questo computer"
 SettingsForgetAll: "Dimentica tutto"

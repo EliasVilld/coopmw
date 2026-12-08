@@ -267,6 +267,8 @@ ChatWhenNeeded: "Czat pojawia się w razie potrzeby"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Stałe efekty sojuszników w ich ramce"
+SettingsAllyEffectsTip: "Ramki sojuszników pokazują też efekty rasy, znaku, innych zdolności i noszonych przedmiotów. Zajmują tylko miejsce pozostawione przez inne efekty, w dwóch rzędach."
 SettingsChatKeys: "Klawisze czatu"
 SettingsForget: "Zapisane na tym komputerze"
 SettingsForgetAll: "Zapomnij wszystko"

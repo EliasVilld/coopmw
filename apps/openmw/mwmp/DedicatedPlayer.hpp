@@ -60,11 +60,13 @@ namespace mwmp
         void setSpellsActive();
 
         // The magic effects shown to the allies of this player: the spells, diseases and curses known from the packets,
-        // since the copy of a player who is far away is not updated. Abilities are left out
+        // since the copy of a player who is far away is not updated. The abilities too, told apart: only
+        // shown on demand (ClientSettings::allyPermanentEffects)
         struct StatusSpell
         {
             ActiveSpell mSpell;
             bool mPermanent = false;
+            bool mAbility = false;
         };
         const std::vector<StatusSpell>& getStatusSpells() const { return statusSpells; }
         // Takes the change just received into account

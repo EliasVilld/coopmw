@@ -267,6 +267,8 @@ ChatWhenNeeded: "Chatten visas vid behov"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Allierades permanenta effekter i deras ram"
+SettingsAllyEffectsTip: "De allierades ramar visar även effekter av ras, födelsetecken, andra förmågor och burna föremål. De fyller bara den plats som de andra effekterna lämnar, på två rader."
 SettingsChatKeys: "Chattangenter"
 SettingsForget: "Sparat på den här datorn"
 SettingsForgetAll: "Glöm allt"

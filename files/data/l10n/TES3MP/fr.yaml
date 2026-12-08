@@ -267,6 +267,8 @@ ChatWhenNeeded: "Chat affiché au besoin"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Effets permanents des alliés dans leur cadre"
+SettingsAllyEffectsTip: "Le cadre des alliés montre aussi les effets de leur race, de leur signe, de leurs autres capacités et des objets portés. Ils occupent seulement la place laissée par les autres effets, sur deux rangées."
 SettingsChatKeys: "Touches du chat"
 SettingsForget: "Retenu sur cet ordinateur"
 SettingsForgetAll: "Tout oublier"

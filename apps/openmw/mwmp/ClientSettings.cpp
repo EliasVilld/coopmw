@@ -175,6 +175,16 @@ void ClientSettings::setNpcGreetings(bool enabled)
     setString("Gameplay", "npcGreetings", enabled ? "true" : "false");
 }
 
+bool ClientSettings::allyPermanentEffects()
+{
+    return getString("Gameplay", "allyPermanentEffects", "false") == "true";
+}
+
+void ClientSettings::setAllyPermanentEffects(bool enabled)
+{
+    setString("Gameplay", "allyPermanentEffects", enabled ? "true" : "false");
+}
+
 void ClientSettings::applyLogLevel()
 {
     applyLogLevel(logLevel());

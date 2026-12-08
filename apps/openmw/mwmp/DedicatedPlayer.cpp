@@ -645,7 +645,8 @@ void DedicatedPlayer::equipItem(std::string itemId, bool noSound)
 
 void DedicatedPlayer::die()
 {
-    statusSpells.clear(); // their client clears its own without a word
+    // Their client clears its own without a word, but the abilities stay
+    std::erase_if(statusSpells, [](const StatusSpell& status) { return !status.mAbility; });
     if (ptr.isEmpty()) return;
     MWMechanics::DynamicStat<float> health;
     creatureStats.mDead = true;
@@ -723,8 +724,7 @@ void DedicatedPlayer::updateStatusSpells()
         const ESM::Spell* record = spells.search(ESM::RefId::stringRefId(changed.id));
         const bool permanent = record != nullptr && record->mData.mType != ESM::Spell::ST_Spell
             && record->mData.mType != ESM::Spell::ST_Power;
-        if (permanent && record->mData.mType == ESM::Spell::ST_Ability)
-            continue;
+        const bool ability = permanent && record->mData.mType == ESM::Spell::ST_Ability;
 
         const bool removal = spellsActiveChanges.action == SpellsActiveChanges::REMOVE;
         const bool dated = changed.timestampDay != 0 || changed.timestampHour != 0;
@@ -737,7 +737,7 @@ void DedicatedPlayer::updateStatusSpells()
                         && std::abs(status.mSpell.timestampHour - changed.timestampHour) < 0.00005));
         });
         if (!removal)
-            statusSpells.push_back({ changed, permanent });
+            statusSpells.push_back({ changed, permanent, ability });
     }
 }
 

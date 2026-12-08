@@ -283,6 +283,8 @@ ChatWhenNeeded: "Chat appearing when needed"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Permanent effects of allies in their frame"
+SettingsAllyEffectsTip: "Allies' frames also show the effects of their race, birthsign, other abilities and worn items. They only fill the room left by the other effects, within two rows."
 SettingsChatKeys: "Chat keys"
 SettingsForget: "Kept on this computer"
 SettingsForgetAll: "Forget everything"

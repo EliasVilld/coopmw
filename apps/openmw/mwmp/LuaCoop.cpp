@@ -7,6 +7,10 @@
 #include <stdexcept>
 #include <vector>
 
+#include <components/esm3/loadarmo.hpp>
+#include <components/esm3/loadclot.hpp>
+#include <components/esm3/loadench.hpp>
+#include <components/esm3/loadweap.hpp>
 #include <components/lua/serialization.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
@@ -17,7 +21,9 @@
 #include "../mwlua/luamanagerimp.hpp"
 #include "../mwlua/object.hpp"
 #include "../mwmechanics/stat.hpp"
+#include "../mwworld/esmstore.hpp"
 
+#include "ClientSettings.hpp"
 #include "CoopChannel.hpp"
 #include "DedicatedPlayer.hpp"
 #include "GameSettingsSync.hpp"
@@ -200,6 +206,51 @@ namespace
         }
     }
 
+    // The constant effect enchantment of an item from its id, nullptr if none (or if the item is not known here)
+    const ESM::Enchantment* findConstantEnchantment(const std::string& itemId)
+    {
+        if (itemId.empty())
+            return nullptr;
+        const MWWorld::ESMStore& store = *MWBase::Environment::get().getESMStore();
+        const ESM::RefId id = ESM::RefId::stringRefId(itemId);
+        ESM::RefId enchantmentId;
+        if (const ESM::Armor* armor = store.get<ESM::Armor>().search(id))
+            enchantmentId = armor->mEnchant;
+        else if (const ESM::Clothing* clothing = store.get<ESM::Clothing>().search(id))
+            enchantmentId = clothing->mEnchant;
+        else if (const ESM::Weapon* weapon = store.get<ESM::Weapon>().search(id))
+            enchantmentId = weapon->mEnchant;
+        if (enchantmentId.empty())
+            return nullptr;
+        const ESM::Enchantment* enchantment = store.get<ESM::Enchantment>().search(enchantmentId);
+        return enchantment != nullptr && enchantment->mData.mType == ESM::Enchantment::ConstantEffect ? enchantment
+                                                                                                     : nullptr;
+    }
+
+    // Abilities, then worn items of constant effect
+    void addPermanentEffects(sol::state_view& lua, sol::table& effects, const mwmp::DedicatedPlayer& ally)
+    {
+        const auto add = [&](const ESM::RefId& effectId) {
+            sol::table entry(lua, sol::create);
+            entry["id"] = effectId.serializeText();
+            entry["constant"] = true;
+            effects.add(entry);
+        };
+        for (const mwmp::DedicatedPlayer::StatusSpell& status : ally.getStatusSpells())
+        {
+            if (!status.mAbility)
+                continue;
+            for (const ESM::ActiveEffect& effect : status.mSpell.params.mEffects)
+                add(effect.mEffectId);
+        }
+        for (const mwmp::Item& item : ally.equipmentItems)
+        {
+            if (const ESM::Enchantment* enchantment = findConstantEnchantment(item.refId))
+                for (const ESM::IndexedENAMstruct& effect : enchantment->mEffects.mList)
+                    add(effect.mData.mEffectID);
+        }
+    }
+
     sol::table makeAlly(sol::state_view& lua, const mwmp::DedicatedPlayer& ally)
     {
         sol::table result(lua, sol::create);
@@ -222,6 +273,8 @@ namespace
         sol::table effects(lua, sol::create);
         for (const mwmp::DedicatedPlayer::StatusSpell& status : ally.getStatusSpells())
         {
+            if (status.mAbility)
+                continue;
             for (const ESM::ActiveEffect& effect : status.mSpell.params.mEffects)
             {
                 sol::table entry(lua, sol::create);
@@ -231,6 +284,8 @@ namespace
                 effects.add(entry);
             }
         }
+        if (mwmp::ClientSettings::allyPermanentEffects())
+            addPermanentEffects(lua, effects, ally);
         result["effects"] = effects;
         return result;
     }

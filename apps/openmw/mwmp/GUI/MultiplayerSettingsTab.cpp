@@ -42,6 +42,7 @@ namespace
         MyGUI::EditBox* port = nullptr;
         Tes3mpCheckBox* verbose = nullptr;
         Tes3mpCheckBox* greetings = nullptr;
+        Tes3mpCheckBox* allyEffects = nullptr;
         MyGUI::EditBox* keySay = nullptr;
         MyGUI::EditBox* keyChatMode = nullptr;
         MyGUI::Button* forgetPasswords = nullptr;
@@ -196,6 +197,13 @@ namespace
             ClientSettings::setNpcGreetings(checked);
             sTab.changed = true;
         }
+        void onAllyEffects(Tes3mpCheckBox*, bool checked)
+        {
+            if (ClientSettings::allyPermanentEffects() == checked)
+                return;
+            ClientSettings::setAllyPermanentEffects(checked);
+            sTab.changed = true;
+        }
     };
 
     Handlers sHandlers;
@@ -239,6 +247,13 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     sTab.greetings->setCaption(tr("SettingsNpcGreetings"));
     sTab.greetings->setChecked(ClientSettings::npcGreetings());
     setTextToolTip(sTab.greetings, tr("SettingsNpcGreetingsTip"));
+    y += 26;
+
+    sTab.allyEffects = page->createWidget<Tes3mpCheckBox>(
+        "Tes3mp_CheckBox", MyGUI::IntCoord(4, y, sWidth, 22), MyGUI::Align::Left | MyGUI::Align::Top);
+    sTab.allyEffects->setCaption(tr("SettingsAllyEffects"));
+    sTab.allyEffects->setChecked(ClientSettings::allyPermanentEffects());
+    setTextToolTip(sTab.allyEffects, tr("SettingsAllyEffectsTip"));
     y += 34;
 
     addText(page, "NormalText", 4, y, sWidth, tr("SettingsChatKeys"));
@@ -269,6 +284,7 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     sTab.forgetAll->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetAll);
     sTab.verbose->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onVerbose);
     sTab.greetings->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onGreetings);
+    sTab.allyEffects->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onAllyEffects);
 }
 
 void MultiplayerSettingsTab::save()
@@ -296,7 +312,8 @@ std::string MultiplayerSettingsTab::describe()
         << text(sTab.keySay) << "\" chatmode=\"" << text(sTab.keyChatMode) << "\" saved=\""
         << ClientSettings::masterAddress() << ":" << ClientSettings::masterPort()
         << " loglevel=" << ClientSettings::logLevel() << "\" active=" << TimedLog::GetLevel() << " unsaved=" << (sTab.changed ? 1 : 0) << " file=\""
-        << ClientSettings::filePath().string() << "\" greetings=" << (sTab.greetings->getChecked() ? 1 : 0);
+        << ClientSettings::filePath().string() << "\" greetings=" << (sTab.greetings->getChecked() ? 1 : 0)
+        << " allyeffects=" << (sTab.allyEffects->getChecked() ? 1 : 0);
     return out.str();
 }
 
@@ -314,6 +331,12 @@ bool MultiplayerSettingsTab::setField(const std::string& field, const std::strin
     {
         if ((value == "1") != sTab.greetings->getChecked())
             sTab.greetings->toggle();
+        return true;
+    }
+    if (field == "allyeffects")
+    {
+        if ((value == "1") != sTab.allyEffects->getChecked())
+            sTab.allyEffects->toggle();
         return true;
     }
     MyGUI::EditBox* edit = field == "master" ? sTab.master

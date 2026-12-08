@@ -267,6 +267,8 @@ ChatWhenNeeded: "El chat aparece cuando hace falta"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Efectos permanentes de los aliados en su marco"
+SettingsAllyEffectsTip: "El marco de los aliados también muestra los efectos de su raza, signo, otras habilidades y objetos equipados. Solo ocupan el espacio que dejan los demás efectos, en dos filas."
 SettingsChatKeys: "Teclas del chat"
 SettingsForget: "Guardado en este equipo"
 SettingsForgetAll: "Olvidar todo"

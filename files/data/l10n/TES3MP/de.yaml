@@ -267,6 +267,8 @@ ChatWhenNeeded: "Chat erscheint bei Bedarf"
 
 # Settings window, Multiplayer tab
 
+SettingsAllyEffects: "Dauerhafte Effekte der Verbündeten anzeigen"
+SettingsAllyEffectsTip: "Die Rahmen der Verbündeten zeigen auch die Effekte von Rasse, Sternzeichen, anderen Fähigkeiten und getragenen Gegenständen. Sie füllen nur den Platz, den die anderen Effekte in zwei Reihen lassen."
 SettingsChatKeys: "Chat-Tasten"
 SettingsForget: "Auf diesem Computer gespeichert"
 SettingsForgetAll: "Alles vergessen"

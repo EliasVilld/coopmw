@@ -131,6 +131,7 @@ namespace mwmp
         }
 
         const static uint32_t maxStrSize = 64 * 1024; // 64 KiB
+        const static uint32_t maxRefIdSize = 256; // each id received is kept until the program ends
 
         bool RW(std::string &str, bool write, bool compress = false, std::string::size_type maxSize = maxStrSize)
         {
@@ -180,7 +181,7 @@ namespace mwmp
             else
             {
                 std::string str;
-                bool res = RW(str, write, compress);
+                bool res = RW(str, write, compress, maxRefIdSize);
                 if (res)
                     refId = ESM::RefId::stringRefId(str);
                 return res;

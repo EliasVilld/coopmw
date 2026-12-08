@@ -12,6 +12,7 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/world.hpp"
+#include "../mwmechanics/actors.hpp"
 #include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/aiescort.hpp"
 #include "../mwmechanics/aifollow.hpp"
@@ -236,6 +237,32 @@ void mwmp::AiSync::sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat)
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI stop combat about %s %i-%i",
         actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum);
     actorList->sendAiActors();
+}
+
+namespace
+{
+    // The remote players standing in the loaded cells
+    std::vector<MWWorld::Ptr> getRemotePlayersInScene()
+    {
+        std::vector<MWWorld::Ptr> ptrs;
+        if (!mwmp::Main::isConnected())
+            return ptrs;
+        for (const auto& [guid, player] : mwmp::PlayerRegistry::getPlayers())
+        {
+            if (player == nullptr)
+                continue;
+            const MWWorld::Ptr ptr = player->getPtr();
+            if (!ptr.isEmpty() && ptr.isInCell() && ptr.getRefData().isEnabled())
+                ptrs.push_back(ptr);
+        }
+        return ptrs;
+    }
+}
+
+void mwmp::AiSync::addRemotePlayersFollowers(const MWMechanics::Actors& actors, std::set<MWWorld::Ptr>& followers)
+{
+    for (const MWWorld::Ptr& player : getRemotePlayersInScene())
+        actors.getActorsFollowing(player, followers);
 }
 
 bool mwmp::AiSync::isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& target)

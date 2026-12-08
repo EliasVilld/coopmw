@@ -1,9 +1,16 @@
 #ifndef OPENMW_MWMP_AISYNC_HPP
 #define OPENMW_MWMP_AISYNC_HPP
 
+#include <set>
+
 #include <osg/Vec3f>
 
 #include "../mwworld/ptr.hpp"
+
+namespace MWMechanics
+{
+    class Actors;
+}
 
 namespace mwmp
 {
@@ -48,6 +55,10 @@ namespace mwmp
         // local AI (it runs on the authority): the stop is then sent unconditionally, at most once per second and per
         // actor (a script can call StopCombat every frame)
         void sendStopCombat(const MWWorld::Ptr& actor, bool wasInCombat);
+
+        // Adds the followers of the remote players present, recursively, as Actors::getEnemiesNearby does for those of the
+        // local player: they are not enemies nearby for him
+        void addRemotePlayersFollowers(const MWMechanics::Actors& actors, std::set<MWWorld::Ptr>& followers);
 
         // Whether the actor follows this target, other than under a Command spell
         bool isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);

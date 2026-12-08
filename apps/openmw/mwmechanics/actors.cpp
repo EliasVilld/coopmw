@@ -2453,6 +2453,7 @@ namespace MWMechanics
 
         std::set<MWWorld::Ptr> followers;
         getActorsFollowing(actor, followers);
+        mwmp::AiSync::addRemotePlayersFollowers(*this, followers); // tes3mp addition (coop 0.52)
         for (const MWWorld::Ptr& neighbor : neighbors)
         {
             const CreatureStats& stats = neighbor.getClass().getCreatureStats(neighbor);

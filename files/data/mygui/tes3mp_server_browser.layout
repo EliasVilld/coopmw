@@ -27,7 +27,9 @@
         <Widget type="Widget" skin="" position="16 50 679 512" align="Stretch" name="ListPanel">
             <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="0 0 679 512" align="Stretch" name="ServerList"/>
             <!-- Empty list explained (no server, no favourite, all hidden, master server silent) -->
-            <Widget type="TextBox" skin="SandText" position="40 140 599 80" align="HCenter VCenter HStretch" name="EmptyLabel">
+            <Widget type="EditBox" skin="SandText" position="40 140 599 80" align="HCenter VCenter HStretch" name="EmptyLabel">
+                <Property key="Static" value="true"/>
+                <Property key="ReadOnly" value="true"/>
                 <Property key="MultiLine" value="true"/>
                 <Property key="WordWrap" value="true"/>
                 <Property key="TextAlign" value="Center"/>

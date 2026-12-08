@@ -7,6 +7,6 @@
   </qresource>
   <qresource prefix="images">
     <file alias="intropage-background.png">images/intropage-background.png</file>    
-    <file alias="openmw-wizard.png">images/openmw-wizard.png</file>
+    <file alias="openmw-wizard.png">../tes3mp/coopmw.png</file> <!-- tes3mp change (coop 0.52) -->
   </qresource>
 </RCC>

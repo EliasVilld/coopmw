@@ -1,0 +1,2 @@
+// Icon alone, for our programs that have no resource file of their own
+IDI_ICON1               ICON    DISCARDABLE     "coopmw.ico"

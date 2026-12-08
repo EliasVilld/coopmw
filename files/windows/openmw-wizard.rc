@@ -1,1 +1,1 @@
-IDI_ICON1               ICON    DISCARDABLE     "openmw-wizard.ico"
+IDI_ICON1               ICON    DISCARDABLE     "../tes3mp/coopmw.ico" // tes3mp change (coop 0.52)

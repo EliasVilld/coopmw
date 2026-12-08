@@ -8,7 +8,8 @@ target_link_libraries(tes3mp-host-cli
 )
 
 if (WIN32)
-    target_sources(tes3mp-host-cli PRIVATE ${CMAKE_SOURCE_DIR}/files/windows/other-apps.manifest)
+    target_sources(tes3mp-host-cli PRIVATE ${CMAKE_SOURCE_DIR}/files/windows/other-apps.manifest
+        ${CMAKE_SOURCE_DIR}/files/tes3mp/coopmw.rc) # tes3mp addition (coop 0.52): icon
     install(TARGETS tes3mp-host-cli RUNTIME DESTINATION ".")
 endif()
 

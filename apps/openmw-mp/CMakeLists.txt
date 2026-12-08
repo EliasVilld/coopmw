@@ -190,6 +190,7 @@ target_link_libraries(tes3mp-server
 
 if (WIN32)
     target_link_libraries(tes3mp-server winmm)
+    target_sources(tes3mp-server PRIVATE ${CMAKE_SOURCE_DIR}/files/tes3mp/coopmw.rc) # tes3mp addition (coop 0.52)
 endif()
 
 if (UNIX)

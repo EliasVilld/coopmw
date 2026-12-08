@@ -5,6 +5,7 @@
 #include <atomic>
 #include <map>
 #include <mutex>
+#include <set>
 #include <vector>
 #include <memory>
 #include <string>
@@ -40,6 +41,7 @@ namespace mwmp::gui
         int                      protocol = -1;
         bool                     compatible = false;
         bool                     favorite = false;
+        bool                     fromMaster = false; // given by the master server
         bool                     offline = false; // a favourite that did not answer
         std::string              description; // given by the server (rule "description")
     };
@@ -233,6 +235,7 @@ namespace mwmp::gui
         float mRefreshAnim { 0.f }; // time of the running query, for the dots of "Refreshing"
         int mRefreshDots { 1 };
         MyGUI::IntSize mTestView; // screen size given by automated tests, 0x0: none
+        std::string mListMaster; // master server of the list ("host:port")
         std::string mUpdatedAt; // time of the last list received ("HH:MM"), shown in the status line
 
         void loadPreferences();
@@ -262,8 +265,9 @@ namespace mwmp::gui
         void onDetailsClicked(MyGUI::Widget* sender);
         void updateCardCharacters(const std::string& addr); // the names, from CharacterRegistry
         // "Modded" of the card: the number of required mods, asked to the selected server with its details (no
-        // connection), kept per address until the next refresh; -1: no answer
+        // connection), once per list received; -1: no answer
         std::map<std::string, int> mModCounts;
+        std::set<std::string> mModCountsAsked;
         // Language of the Morrowind of a server that gave its details (known code, or empty)
         std::map<std::string, std::string> mLanguages;
         std::map<std::string, std::shared_ptr<ServerDetailsQuery>> mModQueries;
@@ -291,8 +295,8 @@ namespace mwmp::gui
 
         void startPingRefresh();
         void startQuery();
-        void populateList();
-        void updateSelection();
+        void populateList(bool keepScroll = false); // keepScroll: new data for the list shown
+        void updateSelection(bool keepScroll = false);
         void updateDetails();
 
         void onFrame(float dt) override;

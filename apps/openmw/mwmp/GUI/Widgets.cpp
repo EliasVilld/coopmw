@@ -847,11 +847,12 @@ namespace mwmp::gui
         return -1;
     }
 
-    void Tes3mpRowList::setSelectedKey(const std::string& key)
+    void Tes3mpRowList::setSelectedKey(const std::string& key, bool scroll)
     {
         mSelectedKey = key;
         updateColours();
-        scrollTo(getSelectedIndex());
+        if (scroll)
+            scrollTo(getSelectedIndex());
     }
 
     void Tes3mpRowList::selectIndex(int index, bool byUser)

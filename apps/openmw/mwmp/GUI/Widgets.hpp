@@ -248,7 +248,7 @@ namespace mwmp::gui
         const Row& getRow(size_t index) const { return mRows[index]; }
 
         // Selection by key, kept while the key is not listed (shown again when it comes back); scrolled into view
-        void setSelectedKey(const std::string& key);
+        void setSelectedKey(const std::string& key, bool scroll = true);
         const std::string& getSelectedKey() const { return mSelectedKey; }
         int getSelectedIndex() const;
 

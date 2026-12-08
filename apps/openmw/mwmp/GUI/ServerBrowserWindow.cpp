@@ -7,6 +7,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <iterator>
 #include <mutex>
 #include <numeric>
 #include <set>
@@ -50,6 +51,16 @@ static std::string sLastPlayedAccount;
 static std::set<std::string> sPasswordRefused;
 // server whose password is to be kept (check box of the password window), still checked when asked again
 static std::string sRememberPasswordAddr;
+// list of the browser last closed, shown by the next one (back from a game) until it receives its own
+static struct
+{
+    std::vector<ServerEntry> servers;
+    std::string master;
+    std::string selected;
+    std::string updatedAt;
+    std::map<std::string, int> modCounts;
+    std::map<std::string, std::string> languages;
+} sListCache;
 
 static std::string oneLine(std::string text)
 {
@@ -372,11 +383,23 @@ ServerBrowserWindow::ServerBrowserWindow()
         reportError(lastErr);
     }
 
+    // the list of the previous browser, until the new one is received
+    mServers = sListCache.servers;
+    mListMaster = sListCache.master;
+    mSelectedAddr = sListCache.selected;
+    mUpdatedAt = sListCache.updatedAt;
+    mModCounts = sListCache.modCounts;
+    mLanguages = sListCache.languages;
+    for (const auto& [addr, count] : mModCounts)
+        mModCountsAsked.insert(addr);
+    populateList();
+
     startQuery();
 }
 
 ServerBrowserWindow::~ServerBrowserWindow()
 {
+    sListCache = { mServers, mListMaster, mSelectedAddr, mUpdatedAt, mModCounts, mLanguages };
     mPing->closed = true; // a ping thread still running keeps the shared state alive and writes nothing here
     if (mConnectDialog)
         mConnectDialog->close();
@@ -773,7 +796,7 @@ bool ServerBrowserWindow::showRequiredMods(const std::string& title)
 
 void ServerBrowserWindow::askModCount(const std::string& addr)
 {
-    if (mModCounts.count(addr) || mModQueries.count(addr))
+    if (mModCountsAsked.count(addr) || mModQueries.count(addr))
         return;
     const std::size_t colon = addr.rfind(':');
     const int port = colon == std::string::npos ? 0 : std::atoi(addr.c_str() + colon + 1);
@@ -782,6 +805,7 @@ void ServerBrowserWindow::askModCount(const std::string& addr)
     // the thread owns a share of the state, never the window
     std::shared_ptr<ServerDetailsQuery> query = std::make_shared<ServerDetailsQuery>();
     mModQueries[addr] = query;
+    mModCountsAsked.insert(addr);
     const std::string host = addr.substr(0, colon);
     std::thread([query, host, port]() {
         ServerDetails details;
@@ -1001,11 +1025,7 @@ void ServerBrowserWindow::refresh()
         mRefreshPending = true; // a favourite added during a query is listed by the next one
         return;
     }
-    mServers.clear();
-    mLanguages.clear();
-    mModCounts.clear(); // asked again when a server is selected
-    populateList();
-    startQuery();
+    startQuery(); // the list stays shown and usable until the new one replaces it
     mRefreshAnim = 0.f;
     mRefreshDots = 1;
     updateRefreshing(0.f);
@@ -1024,13 +1044,20 @@ void ServerBrowserWindow::startQuery()
     // Master server of the settings; none set: no query, only the servers of this computer and the favourites
     const std::string masterAddress = ClientSettings::masterAddress();
     const unsigned short masterPort = ClientSettings::masterPort();
+    // the servers this master server gave last, listed again when it does not answer
+    const std::string master = masterAddress + ":" + std::to_string(masterPort);
+    std::vector<ServerEntry> previous;
+    if (master == mListMaster)
+        std::copy_if(mServers.begin(), mServers.end(), std::back_inserter(previous),
+            [](const ServerEntry& entry) { return entry.fromMaster; });
+    mListMaster = master;
     mMasterConfigured = !masterAddress.empty();
     if (mMasterConfigured)
         LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: querying master server %s:%u",
             masterAddress.c_str(), static_cast<unsigned>(masterPort));
     else
         LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: no master server set, no master query");
-    mQueryThread = std::thread([this, favorites, masterAddress, masterPort]()
+    mQueryThread = std::thread([this, favorites, masterAddress, masterPort, previous = std::move(previous)]() mutable
     {
         decltype(MasterQuery().query()) result;
         bool masterAnswered = true;
@@ -1055,9 +1082,21 @@ void ServerBrowserWindow::startQuery()
             entry.addr = host + ":" + std::to_string(port);
             entry.ping = -1;
             entry.version = kv.second.GetVersion();
+            entry.fromMaster = true;
             pingTargets.push_back({host, port});
             tmp.push_back(std::move(entry));
         }
+
+        if (!masterAnswered)
+            for (ServerEntry& entry : previous)
+            {
+                std::string host;
+                unsigned short port;
+                if (splitAddress(entry.addr, host, port))
+                    pingTargets.push_back({ host, port });
+                entry.ping = -1;
+                tmp.push_back(std::move(entry));
+            }
 
         // servers of this computer (ports 25565 to 25569), listed when they answer with one of our versions;
         // favourites, always listed
@@ -1169,8 +1208,7 @@ void ServerBrowserWindow::startQuery()
             mPendingServers = std::move(tmp);
             mPendingMasterAnswered = masterAnswered;
         }
-        mQueryDone    = true;
-        mQueryRunning = false;
+        mQueryDone = true; // the main thread takes the list, then ends the query
     });
 }
 
@@ -1204,8 +1242,11 @@ std::string ServerBrowserWindow::compatibilityText(const ServerEntry& sd) const
     return tr("BrowserCompatVersion", { { "version", own.version } }); // short, one line of the card
 }
 
-void ServerBrowserWindow::populateList()
+void ServerBrowserWindow::populateList(bool keepScroll)
 {
+    // a silent server is only listed as a favourite
+    std::erase_if(mServers, [this](const ServerEntry& sd) { return sd.offline && !isFavorite(sd.addr); });
+
     // Compatibility against the version of the client now (the test bench may change it between two lists)
     const VersionCheck::Info own = VersionCheck::own();
     for (ServerEntry& sd : mServers)
@@ -1289,12 +1330,12 @@ void ServerBrowserWindow::populateList()
     }
     mServerList->setRows(std::move(rows));
 
-    updateSelection();
+    updateSelection(keepScroll);
 }
 
-void ServerBrowserWindow::updateSelection()
+void ServerBrowserWindow::updateSelection(bool keepScroll)
 {
-    mServerList->setSelectedKey(mSelectedAddr);
+    mServerList->setSelectedKey(mSelectedAddr, !keepScroll);
     updateDetails();
     updateStatus();
 }
@@ -1419,6 +1460,7 @@ void ServerBrowserWindow::addTestServer(const ServerEntry& entry)
     mServers.erase(std::remove_if(mServers.begin(), mServers.end(), [&](const ServerEntry& e) { return e.addr == entry.addr; }),
         mServers.end());
     mServers.push_back(entry);
+    mServers.back().fromMaster = true;
     // as the query does with the master server's answer
     if (mServers.back().description.empty())
         mServers.back().description = gui::ruleDescription(entry.queryData).substr(0, 400);
@@ -2332,7 +2374,9 @@ void ServerBrowserWindow::onFrame(float dt)
 
     if (mQueryDone)
     {
+        mQueryThread.join();
         mQueryDone = false;
+        mQueryRunning = false;
         mPingTimer = 0.f;
         {
             std::lock_guard<std::mutex> lock(mServersMutex);
@@ -2340,8 +2384,11 @@ void ServerBrowserWindow::onFrame(float dt)
             mPendingServers.clear();
             mMasterAnswered = mPendingMasterAnswered;
         }
-        mUpdatedAt = clockText();
-        populateList();
+        if (mMasterAnswered) // else the time of the last list received
+            mUpdatedAt = clockText();
+        mModCountsAsked.clear(); // asked again for the selected server, the former answer shown until then
+        populateList(true);
+        updateRefreshing(0.f);
         populateRecent(); // names of the recent servers listed
     }
 
@@ -2358,7 +2405,7 @@ void ServerBrowserWindow::onFrame(float dt)
             }
             mPing->results.clear();
         }
-        populateList();
+        populateList(true);
     }
 
     if (mDirectTest && mDirectTest->done)

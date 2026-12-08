@@ -505,6 +505,7 @@ function BaseCell:SaveObjectsDeleted(objects)
             originalCell:DeleteObjectData(uniqueIndex)
             table.insert(originalCell.data.packets.delete, uniqueIndex)
             originalCell:InitializeObjectData(uniqueIndex, refId)
+            originalCell:QuicksaveToDrive()
 
             self:DeleteObjectData(uniqueIndex)
 
@@ -1065,6 +1066,8 @@ function BaseCell:SaveActorsByPacketType(packetType, actors)
     end    
 end
 
+local savedAtOnce = { ObjectDelete = true, ObjectLock = true, ObjectTrap = true }
+
 function BaseCell:SaveObjectsByPacketType(packetType, objects)
 
     if packetType == "ObjectPlace" then
@@ -1087,6 +1090,12 @@ function BaseCell:SaveObjectsByPacketType(packetType, objects)
         self:SaveDoorStates(objects)
     elseif packetType == "ClientScriptLocal" then
         self:SaveClientScriptLocals(objects)
+    end
+
+    -- [coop] Saved at once, as the inventory is: otherwise, after a crash, an item picked up would be back on the ground
+    -- too, and a lock opened with a pick that is gone would be closed
+    if savedAtOnce[packetType] then
+        self:QuicksaveToDrive()
     end
 end
 

@@ -360,7 +360,10 @@ boost::any LangLua::Call(const char *name, const char *argl, const std::vector<b
                 break;
 
             case 's':
-                sol::stack::push(lua, boost::any_cast<const char *>(args.at(index)));
+                if (const std::string *text = boost::any_cast<std::string>(&args.at(index)))
+                    sol::stack::push(lua, *text);
+                else
+                    sol::stack::push(lua, boost::any_cast<const char *>(args.at(index)));
                 break;
 
             case 'b':

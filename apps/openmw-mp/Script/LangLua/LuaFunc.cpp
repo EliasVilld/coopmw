@@ -43,7 +43,7 @@ inline std::vector<boost::any> DefToVec(lua_State *lua, std::string types, int a
 
             case 's':
             {
-                args.emplace_back(sol::stack::get<const char*>(lua, i));
+                args.emplace_back(sol::stack::get<std::string>(lua, i)); // Lua may free its own text before the call
                 break;
             }
 
@@ -156,7 +156,7 @@ int LangLua::CreateTimerEx(lua_State *lua)
 
             case 's':
             {
-                args.emplace_back(sol::stack::get<const char*>(lua, i));
+                args.emplace_back(sol::stack::get<std::string>(lua, i)); // Lua may free its own text before the call
                 break;
             }
 

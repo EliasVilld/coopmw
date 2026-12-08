@@ -307,6 +307,7 @@ void Networking::update()
 void Networking::connect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections)
 {
     lastError.clear(); // the reason shown is the one of this attempt
+    joinedAddress = ip + ":" + std::to_string(port);
     // Settings enforced by a previous server do not follow the player to this one
     GameSettingsSync::restorePlayerGameSettings();
 
@@ -554,7 +555,8 @@ bool Networking::exchangeSignIn()
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in accepted");
                 signInState = SignInState::Accepted;
                 // the main menu's Continue
-                mwmp::gui::MainMenuButtons::rememberCharacter(serverAddr.ToString(true, ':'), Main::get().getLocalSystem()->playerName);
+                mwmp::gui::MainMenuButtons::rememberCharacter(
+                    serverAddr.ToString(true, ':'), Main::get().getLocalSystem()->playerName, joinedAddress);
                 ServerPasswords::accepted(serverAddr.ToString(true, ':'));
                 system->setSignInPassword(""); // the hash is not kept once signed in
                 peer->DeallocatePacket(packet);

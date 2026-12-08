@@ -99,7 +99,7 @@ namespace mwmp
 
         bool sameCharacter(const KnownCharacter& character, const std::string& address, const std::string& account)
         {
-            return character.address == address && character.account == account;
+            return character.isOn(address) && character.account == account;
         }
 
         bool parse(const std::string& line, KnownCharacter& character)
@@ -114,7 +114,7 @@ namespace mwmp
                 fields.push_back(field);
             if (!line.empty() && line.back() == '|')
                 fields.emplace_back();
-            if (fields.size() != FIELDS || fields[0].find(':') == std::string::npos || fields[2].empty())
+            if (fields.size() < FIELDS || fields.size() > FIELDS + 1 || fields[0].find(':') == std::string::npos || fields[2].empty())
                 return false;
             try
             {
@@ -127,6 +127,8 @@ namespace mwmp
                 character.cell = fields[6];
                 character.time = fields[7].empty() ? 0 : std::stoll(fields[7]);
                 character.keptPassword = fields[8];
+                if (fields.size() > FIELDS)
+                    character.resolved = fields[FIELDS];
             }
             catch (const std::exception&)
             {
@@ -203,7 +205,8 @@ namespace mwmp
                 for (const KnownCharacter& c : characters)
                     file << "character=" << clean(c.address) << '|' << clean(c.server) << '|' << clean(c.account)
                          << '|' << clean(c.name) << '|' << c.level << '|' << clean(c.className) << '|'
-                         << clean(c.cell) << '|' << c.time << '|' << clean(c.keptPassword) << '\n';
+                         << clean(c.cell) << '|' << c.time << '|' << clean(c.keptPassword)
+                         << (c.resolved.empty() ? std::string() : '|' + clean(c.resolved)) << '\n';
                 if (!file)
                 {
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Characters: %s could not be written",
@@ -264,33 +267,45 @@ namespace mwmp
     }
 
     void CharacterRegistry::signedIn(
-        const std::string& address, const std::string& account, const std::string& passwordHash)
+        const std::string& address, const std::string& account, const std::string& passwordHash, const std::string& joined)
     {
         if (address.empty() || account.empty())
             return;
-        const bool chosen = sPending.address == address;
+        const std::string asked = joined.empty() ? address : joined;
+        const bool chosen = sPending.address == asked;
         const Pending pending = sPending;
         sPending = Pending();
 
         std::vector<KnownCharacter> characters = load();
         auto it = std::find_if(characters.begin(), characters.end(),
-            [&](const KnownCharacter& c) { return sameCharacter(c, address, account); });
+            [&](const KnownCharacter& c) { return sameCharacter(c, asked, account); });
+        if (it == characters.end())
+            it = std::find_if(characters.begin(), characters.end(),
+                [&](const KnownCharacter& c) { return sameCharacter(c, address, account); });
         if (it == characters.end())
         {
             characters.emplace_back();
             it = characters.end() - 1;
-            it->address = address;
+            it->address = asked;
             it->account = account;
         }
+        else if (asked != address && it->address != asked)
+        {
+            // known by its IP address, now joined by its name
+            const std::string kept = keptPasswordHash(*it);
+            it->address = asked;
+            it->keptPassword = kept.empty() ? std::string() : SecretStore::protect(kept, entropyOf(asked, account));
+        }
+        it->resolved = it->address != address ? address : std::string();
         it->time = now();
         if (chosen && !pending.server.empty())
             it->server = pending.server;
-        learnServerName(address); // the server's own name, also after a join from the command line or an address
+        learnServerName(it->address); // the server's own name, also after a join from the command line or an address
         if (chosen)
         {
             const bool had = !it->keptPassword.empty();
             it->keptPassword = pending.keepPassword && !passwordHash.empty()
-                ? SecretStore::protect(passwordHash, entropyOf(address, account))
+                ? SecretStore::protect(passwordHash, entropyOf(it->address, account))
                 : std::string();
             if (!it->keptPassword.empty())
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Characters: password of %s on %s kept", account.c_str(),

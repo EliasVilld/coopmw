@@ -120,6 +120,7 @@ namespace mwmp
         std::vector<std::vector<unsigned char>> pendingPackets;
         RakNet::RakPeerInterface *peer;
         RakNet::SystemAddress serverAddr;
+        std::string joinedAddress; // host:port as the player gave it (serverAddr: its IP address)
         RakNet::BitStream bsOut;
 
         SystemPacketController systemPacketController;

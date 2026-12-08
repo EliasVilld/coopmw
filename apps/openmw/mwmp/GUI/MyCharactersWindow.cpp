@@ -229,7 +229,7 @@ namespace mwmp::gui
         std::set<std::string> servers;
         std::size_t online = 0;
         for (const KnownCharacter& character : mCharacters)
-            if (servers.insert(character.address).second)
+            if (servers.insert(character.resolved.empty() ? character.address : character.resolved).second)
             {
                 const auto found = mPings.find(character.address);
                 if (found != mPings.end() && found->second >= 0)

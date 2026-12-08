@@ -36,7 +36,8 @@ namespace mwmp::gui
         static bool onClick(const std::string& id);
 
         // Characters signed in (CharacterRegistry): one accepted, all forgotten, the newest for Continue
-        static void rememberCharacter(const std::string& address, const std::string& name);
+        static void rememberCharacter(
+            const std::string& address, const std::string& name, const std::string& joined = "");
         static void forgetCharacter();
         static bool lastCharacter(std::string& address, std::string& name);
 

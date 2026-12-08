@@ -342,10 +342,11 @@ namespace mwmp::gui
         return false;
     }
 
-    void MainMenuButtons::rememberCharacter(const std::string& address, const std::string& name)
+    void MainMenuButtons::rememberCharacter(
+        const std::string& address, const std::string& name, const std::string& joined)
     {
         // the hash of this sign-in, kept protected only if the Character window asked for it
-        CharacterRegistry::signedIn(address, name, Main::get().getLocalSystem()->getPasswordHash());
+        CharacterRegistry::signedIn(address, name, Main::get().getLocalSystem()->getPasswordHash(), joined);
     }
 
     void MainMenuButtons::forgetCharacter()

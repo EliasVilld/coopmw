@@ -1313,7 +1313,7 @@ void ServerBrowserWindow::updateCardCharacters(const std::string& addr)
     mCardAccounts.clear();
     if (!addr.empty())
         for (const KnownCharacter& known : CharacterRegistry::list())
-            if (known.address == addr && !known.account.empty())
+            if (known.isOn(addr) && !known.account.empty())
                 mCardAccounts.push_back(known.account);
     std::string names;
     for (size_t i = 0; i < mCardAccounts.size() && i < 3; ++i)
@@ -2069,7 +2069,7 @@ std::string ServerBrowserWindow::serverNameOf(const std::string& addr) const
         if (sd.addr == addr)
             return sd.queryData.GetName();
     for (const KnownCharacter& known : CharacterRegistry::list())
-        if (known.address == addr && !known.server.empty())
+        if (known.isOn(addr) && !known.server.empty())
             return known.server;
     return std::string();
 }
@@ -2115,7 +2115,7 @@ void ServerBrowserWindow::askCharacter(const std::string& addr, const std::strin
     std::vector<gui::CharacterDialog::Known> known;
     if (name.empty() && !newCharacter)
         for (const KnownCharacter& character : CharacterRegistry::list())
-            if (character.address == addr && !character.account.empty())
+            if (character.isOn(addr) && !character.account.empty())
                 known.push_back({ character.account, !CharacterRegistry::keptPasswordHash(character).empty(),
                     character.name, character.level, character.className, character.cell, character.time });
     if (!known.empty())

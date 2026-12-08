@@ -1094,6 +1094,34 @@ logicHandler.UnloadRegionForPlayer = function(pid, regionName)
     end
 end
 
+-- [coop] Erase what the other cells know about the actors that came from this one
+logicHandler.ForgetActorsMovedFrom = function(cell)
+
+    for _, uniqueIndex in pairs(cell.data.packets.cellChangeTo or {}) do
+
+        local movedObject = cell.data.objectData[uniqueIndex]
+        local newCellDescription = movedObject ~= nil and movedObject.cellChangeTo or nil
+
+        if newCellDescription ~= nil and newCellDescription ~= cell.description then
+
+            local useTemporaryLoad = LoadedCells[newCellDescription] == nil
+
+            if useTemporaryLoad then logicHandler.LoadCell(newCellDescription) end
+
+            local newCell = LoadedCells[newCellDescription]
+
+            for _, packetTable in pairs(newCell.data.packets) do
+                tableHelper.removeValue(packetTable, uniqueIndex)
+            end
+
+            newCell.data.objectData[uniqueIndex] = nil
+            newCell:QuicksaveToDrive()
+
+            if useTemporaryLoad then logicHandler.UnloadCell(newCellDescription) end
+        end
+    end
+end
+
 logicHandler.ResetCell = function(pid, cellDescription)
 
     tes3mp.SendMessage(pid, "Resetting cell " .. cellDescription .. "\n")
@@ -1105,6 +1133,9 @@ logicHandler.ResetCell = function(pid, cellDescription)
         logicHandler.LoadCell(cellDescription)
         unloadCellAtEnd = true
     end
+
+    -- [coop] The actors of this cell that moved to another one are forgotten there, or they would be in both
+    logicHandler.ForgetActorsMovedFrom(LoadedCells[cellDescription])
 
     LoadedCells[cellDescription].isResetting = true
     LoadedCells[cellDescription].data.objectData = {}

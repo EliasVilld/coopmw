@@ -72,6 +72,7 @@ void mwmp::CastSync::resetCast(Cast* cast)
 {
     cast->isHit = false;
     cast->success = false;
+    cast->target.isPlayer = false;
     cast->target.guid = RakNet::RakNetGUID();
     cast->target.refId.clear();
     cast->target.refNum = 0;
@@ -165,7 +166,15 @@ void mwmp::CastSync::processCast(Cast cast, const MWWorld::Ptr& caster)
 
         inventoryStore.setSelectedEnchantItem(it);
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- itemId: %s", cast.itemId.c_str());
-        MWBase::Environment::get().getWorld()->castSpell(caster);
+        // The target sent by the caster, as for a spell above
+        if (!victim.isEmpty() && victim != caster)
+        {
+            MWMechanics::CastSpell castSpell(caster, victim, false, false);
+            castSpell.mHitPosition = victim.getRefData().getPosition().asVec3();
+            castSpell.cast(*it);
+        }
+        else
+            MWBase::Environment::get().getWorld()->castSpell(caster);
         inventoryStore.setSelectedEnchantItem(inventoryStore.end());
     }
 }

@@ -28,6 +28,7 @@
 #include "../mwmp/RecordStore.hpp"
 #include "../mwmp/ClientExtension.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/CellController.hpp"
+#include "../mwmp/ActorSync.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/CastSync.hpp"
 #include "../mwmp/WorldSync.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
@@ -3342,6 +3343,7 @@ namespace MWWorld
                     mwmp::CastSync::resetCast(localCast);
                     localCast->type = mwmp::Cast::ITEM;
                     localCast->itemId = itemPtr.getCellRef().getRefId().getRefIdString();
+                    localCast->target = mwmp::ActorSync::getTarget(target); // tes3mp addition (coop 0.52)
                     localCast->shouldSend = true;
                 }
                 /* End of tes3mp addition */

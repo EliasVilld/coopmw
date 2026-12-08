@@ -445,8 +445,6 @@ namespace MWGui
     // server's approval. False when the item is not dragged: the server's reply then moves it to the inventory.
     bool ContainerWindow::dragItemByPtr(const MWWorld::Ptr& itemPtr, int dragCount)
     {
-        if (mwmp::ContainerSync::consumeQuickTransfer()) return false; // tes3mp addition (coop 0.52): a quick transfer is not a drag
-
         ItemModel::ModelIndex newIndex = -1;
         for (unsigned int i = 0; i < mModel->getItemCount(); ++i)
         {

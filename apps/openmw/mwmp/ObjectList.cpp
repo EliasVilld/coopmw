@@ -10,6 +10,7 @@
 #include "DedicatedPlayer.hpp"
 #include "PlayerRegistry.hpp"
 #include "CellController.hpp"
+#include "ContainerSync.hpp"
 #include "RecordStore.hpp"
 #include "GUI/Localization.hpp"
 
@@ -277,6 +278,8 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
             }
 
             bool isLocalDrag = isLocalEvent && containerSubAction == BaseObjectList::DRAG;
+            // A quick transfer is not a drag: it ends with this reply, whatever was left to take
+            const bool isQuickTransfer = isLocalDrag && ContainerSync::consumeQuickTransfer();
             bool isLocalTakeAll = isLocalEvent && containerSubAction == BaseObjectList::TAKE_ALL;
             ESM::RefId takeAllSound{};
 
@@ -355,7 +358,7 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
 
                         bool isDragResolved = false;
 
-                        if (isLocalDrag && isCurrentContainer)
+                        if (isLocalDrag && isCurrentContainer && !isQuickTransfer)
                         {
                             MWGui::ContainerWindow* containerWindow = MWBase::Environment::get().getWindowManager()->getContainerWindow();
 

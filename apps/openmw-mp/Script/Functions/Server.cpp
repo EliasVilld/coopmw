@@ -400,6 +400,18 @@ const char *ServerFunctions::GetSeenContentFileCrc(const char *fileName)
     return result.c_str();
 }
 
+static void addChecksum(mwmp::PacketPreInit::HashList &checksums, const char *checksum)
+{
+    try
+    {
+        checksums.push_back(static_cast<unsigned>(std::stoul(checksum)));
+    }
+    catch (const std::exception &)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Wrong data file checksum %s", checksum);
+    }
+}
+
 void ServerFunctions::AddDataFileRequirement(const char *dataFilename, const char *checksumString)
 {
     auto &samples = mwmp::Networking::getPtr()->getSamples();
@@ -412,19 +424,14 @@ void ServerFunctions::AddDataFileRequirement(const char *dataFilename, const cha
     {
         // If this is a filename we've added before, ensure our new checksumString for it isn't empty
         if (strlen(checksumString) != 0)
-            it->second.push_back((unsigned)std::stoul(checksumString));
+            addChecksum(it->second, checksumString);
     }
     else
     {
         mwmp::PacketPreInit::HashList checksumList;
 
-        unsigned checksum = 0;
-
         if (strlen(checksumString) != 0)
-        {
-            checksum = (unsigned) std::stoul(checksumString);
-            checksumList.push_back(checksum);
-        }
+            addChecksum(checksumList, checksumString);
         samples.emplace_back(dataFilename, checksumList);
 
         auto masterClient = mwmp::Networking::getPtr()->getMasterClient();

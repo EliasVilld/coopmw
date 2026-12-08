@@ -342,6 +342,9 @@ void Networking::processPlayerPacket(RakNet::Packet *packet)
                 myPacket->Send(false);
         }
         myPacket->Send(true);
+        // The others did not know this player yet when their level was loaded
+        playerPacketController->GetPacket(ID_PLAYER_LEVEL)->setPlayer(player);
+        playerPacketController->GetPacket(ID_PLAYER_LEVEL)->Send(true);
     }
 
     if (player->getLoadState() == Player::NOTLOADED)
@@ -570,6 +573,8 @@ void Networking::newPlayer(RakNet::RakNetGUID guid)
             pl->second->exchangeFullInfo = true;
             playerPacketController->GetPacket(ID_PLAYER_BASEINFO)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_STATS_DYNAMIC)->Send(guid);
+            playerPacketController->GetPacket(ID_PLAYER_LEVEL)->setPlayer(pl->second);
+            playerPacketController->GetPacket(ID_PLAYER_LEVEL)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_ATTRIBUTE)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_SKILL)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_POSITION)->Send(guid);

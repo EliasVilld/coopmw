@@ -18,6 +18,10 @@ namespace mwmp
             if (!player.creatureStats.mDead)
             {
                 Script::Call<Script::CallbackIdentity("OnPlayerLevel")>(player.getId());
+
+                // As the scripts left it
+                packet.setPlayer(&player);
+                packet.Send(true);
             }
         }
     };

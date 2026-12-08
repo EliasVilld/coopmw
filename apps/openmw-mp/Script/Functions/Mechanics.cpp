@@ -236,6 +236,22 @@ void MechanicsFunctions::SendAlliedPlayers(unsigned short pid, bool sendToOtherP
     packet->Send(false);
     if (sendToOtherPlayers)
         packet->Send(true);
+
+    // Allies get each other's dynamic stats wherever they are: those they missed until now, being far away
+    mwmp::PlayerPacket *statsPacket = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_PLAYER_STATS_DYNAMIC);
+    const auto sendStats = [statsPacket](Player *about, const RakNet::RakNetGUID& to) {
+        about->exchangeFullInfo = true;
+        statsPacket->setPlayer(about);
+        statsPacket->Send(to);
+        about->exchangeFullInfo = false;
+    };
+    for (const RakNet::RakNetGUID& allyGuid : player->alliedPlayers)
+    {
+        if (!Players::doesPlayerExist(allyGuid))
+            continue;
+        sendStats(player, allyGuid);
+        sendStats(Players::getPlayer(allyGuid), player->guid);
+    }
 }
 
 void MechanicsFunctions::Jail(unsigned short pid, int jailDays, bool ignoreJailTeleportation, bool ignoreJailSkillIncreases,

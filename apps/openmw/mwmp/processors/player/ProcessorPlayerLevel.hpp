@@ -26,6 +26,8 @@ namespace mwmp
             else if (player != nullptr)
             {
                 MWWorld::Ptr ptrPlayer =  static_cast<DedicatedPlayer *>(player)->getPtr();
+                if (ptrPlayer.isEmpty())
+                    return;
                 MWMechanics::CreatureStats *ptrCreatureStats = &ptrPlayer.getClass().getCreatureStats(ptrPlayer);
 
                 ptrCreatureStats->setLevel(player->creatureStats.mLevel);

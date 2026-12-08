@@ -129,13 +129,20 @@ CellController::TContainer *Player::getCells()
     return &cells;
 }
 
-void Player::sendToLoaded(mwmp::PlayerPacket *myPacket)
+void Player::sendToLoaded(mwmp::PlayerPacket *myPacket, bool withAllies)
 {
     std::list <Player*> plList;
 
     for (auto cell : cells)
         for (auto pl : *cell)
             plList.push_back(pl);
+
+    if (withAllies)
+    {
+        for (const RakNet::RakNetGUID& ally : alliedPlayers)
+            if (Players::doesPlayerExist(ally))
+                plList.push_back(Players::getPlayer(ally));
+    }
 
     plList.sort();
     plList.unique();

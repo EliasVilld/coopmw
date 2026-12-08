@@ -81,7 +81,8 @@ public:
     virtual ~Player();
 
     CellController::TContainer *getCells();
-    void sendToLoaded(mwmp::PlayerPacket *myPacket);
+    // To the players who have a cell of this one loaded; withAllies: and to the allies, wherever they are
+    void sendToLoaded(mwmp::PlayerPacket *myPacket, bool withAllies = false);
 
     void forEachLoaded(std::function<void(Player *pl, Player *other)> func);
 

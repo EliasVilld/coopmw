@@ -34,8 +34,7 @@ What works today
 What doesn't work yet
 ---------------------
 
-* **Some quests can get stuck**, and an admin has to step in. The main case known: a wait started in a dialogue, such as the
-  building of a stronghold, is lost if the player who started it disconnects. We are working on it.
+* **Some quests can get stuck**, and an admin has to step in. We are working on it.
 * **Resting doesn't skip time.** The clock is shared, so waiting and sleeping heal you but don't move it forward.
 * **One language per server.** Your Morrowind has to be in the same language as the server's; you are told if it isn't.
 * **Single-player.** Starting a new single-player game with this client crashes. Use OpenMW for that.

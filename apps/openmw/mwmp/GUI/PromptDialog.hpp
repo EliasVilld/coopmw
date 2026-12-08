@@ -38,6 +38,7 @@ namespace mwmp::gui
             bool allowEmpty = true; // false: OK with an empty field keeps the window open
             bool rawInput = false; // answer read with its MyGUI tags (server boxes, hashed as typed), else plain text
             std::string note; // text of the "Note" widget, when the layout has one
+            std::string okCaption; // caption of the OK button; empty: the game's OK
         };
 
         using Accepted = std::function<void(const std::string& text)>;
@@ -87,6 +88,8 @@ namespace mwmp::gui
         MyGUI::EditBox* mInputEdit; // optional
         Tes3mpCheckBox* mCheckBox; // optional
         MyGUI::Button* mOkButton;
+        MyGUI::UString mDefaultOkCaption;
+        int mDefaultOkWidth = 0;
         MyGUI::Button* mCancelButton; // optional
         MyGUI::TextBox* mNote; // optional
 

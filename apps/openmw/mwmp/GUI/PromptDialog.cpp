@@ -19,6 +19,8 @@ namespace mwmp::gui
         mMessageBox = findOptional("MessageBox");
         getWidget(mMessage, "Message");
         getWidget(mOkButton, "OkButton");
+        mDefaultOkCaption = mOkButton->getCaption();
+        mDefaultOkWidth = mOkButton->getWidth();
         MyGUI::Widget* widget = findOptional("InputLabel");
         mInputLabel = widget != nullptr ? widget->castType<MyGUI::TextBox>() : nullptr;
         widget = findOptional("InputEdit");
@@ -69,6 +71,7 @@ namespace mwmp::gui
             mCheckBox->setChecked(options.checked);
             setTextToolTip(mCheckBox, options.checkTip);
         }
+        mOkButton->setCaption(options.okCaption.empty() ? mDefaultOkCaption : MyGUI::UString(options.okCaption));
         if (mCancelButton != nullptr)
             mCancelButton->setVisible(options.cancel);
         if (mNote != nullptr)
@@ -106,6 +109,8 @@ namespace mwmp::gui
             mCheckBox->setPosition(mCheckBox->getLeft(), y);
             y = mCheckBox->getBottom() + WIDGET_SPACING;
         }
+        // A caption of its own may be longer than OK
+        mOkButton->setSize(std::max(mDefaultOkWidth, mOkButton->getTextSize().width + 24), mOkButton->getHeight());
         // Buttons centred, as the game's confirmation windows: OK, then Cancel
         const int buttons = mOkButton->getWidth() + (cancel ? BUTTON_SPACING + mCancelButton->getWidth() : 0);
         const int left = mMessageBox->getLeft() + (mMessageBox->getWidth() - buttons) / 2;

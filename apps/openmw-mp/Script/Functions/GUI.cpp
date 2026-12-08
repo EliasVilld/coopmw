@@ -14,6 +14,7 @@ void GUIFunctions::_MessageBox(unsigned short pid, int id, const char *label)
 
     player->guiMessageBox.id = id;
     player->guiMessageBox.label = label;
+    player->guiMessageBox.data.clear(); // the list of an earlier ListBox
     player->guiMessageBox.type = Player::GUIMessageBox::MessageBox;
 
     mwmp::PlayerPacket *packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_GUI_MESSAGEBOX);
@@ -30,6 +31,7 @@ void GUIFunctions::CustomMessageBox(unsigned short pid, int id, const char *labe
     player->guiMessageBox.id = id;
     player->guiMessageBox.label = label;
     player->guiMessageBox.buttons = buttons;
+    player->guiMessageBox.data.clear(); // the list of an earlier ListBox
     player->guiMessageBox.type = Player::GUIMessageBox::CustomMessageBox;
 
     mwmp::PlayerPacket *packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_GUI_MESSAGEBOX);
@@ -46,6 +48,7 @@ void GUIFunctions::InputDialog(unsigned short pid, int id, const char *label, co
     player->guiMessageBox.id = id;
     player->guiMessageBox.label = label;
     player->guiMessageBox.note = note;
+    player->guiMessageBox.data.clear(); // the list of an earlier ListBox
     player->guiMessageBox.type = Player::GUIMessageBox::InputDialog;
 
     mwmp::PlayerPacket *packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_GUI_MESSAGEBOX);
@@ -62,6 +65,7 @@ void GUIFunctions::PasswordDialog(unsigned short pid, int id, const char *label,
     player->guiMessageBox.id = id;
     player->guiMessageBox.label = label;
     player->guiMessageBox.note = note;
+    player->guiMessageBox.data.clear(); // the list of an earlier ListBox
     player->guiMessageBox.type = Player::GUIMessageBox::PasswordDialog;
 
     mwmp::PlayerPacket *packet = mwmp::Networking::get().getPlayerPacketController()->GetPacket(ID_GUI_MESSAGEBOX);

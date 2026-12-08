@@ -495,6 +495,7 @@ void Main::flushFrameSends()
         return;
     // Formerly a cast (or an attack press) set by the mechanics waited for the next frame's LocalPlayer::update
     get().getLocalPlayer()->updateAttackOrCast();
+    get().getLocalPlayer()->flushStatsDynamic();
 }
 
 void Main::updateWorld(float dt) const

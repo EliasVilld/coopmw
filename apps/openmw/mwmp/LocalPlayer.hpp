@@ -33,6 +33,8 @@ namespace mwmp
         bool isLoggedIn();
 
         void updateStatsDynamic(bool forceUpdate = false);
+        // tes3mp addition (coop 0.52): the dynamic stats due in this frame's update, sent after the mechanics
+        void flushStatsDynamic();
         void updateAttributes(bool forceUpdate = false);
         void updateSkills(bool forceUpdate = false);
         void updateLevel(bool forceUpdate = false);
@@ -135,6 +137,7 @@ namespace mwmp
         Networking *getNetworking();
 
         int knownReputation = 0; // last one sent to or received from the server
+        bool statsDynamicDue = false; // set by update, sent by flushStatsDynamic
     };
 }
 

@@ -127,7 +127,7 @@ void LocalPlayer::update()
         updateAnimFlags();
         updateAttackOrCast();
         updateEquipment();
-        updateStatsDynamic();
+        statsDynamicDue = true; // sent by flushStatsDynamic, after this frame's mechanics
         updateAttributes();
         updateSkills();
         updateLevel();
@@ -304,6 +304,16 @@ void LocalPlayer::updateStatsDynamic(bool forceUpdate)
         getNetworking()->getPlayerPacket(ID_PLAYER_STATS_DYNAMIC)->setPlayer(this);
         getNetworking()->getPlayerPacket(ID_PLAYER_STATS_DYNAMIC)->Send();
     }
+}
+
+// tes3mp addition (coop 0.52): a hit or a heal changes the health in the mechanics, which run after LocalPlayer::update;
+// sent at the end of the same frame, not a frame later, so that allies (a healer) see it sooner
+void LocalPlayer::flushStatsDynamic()
+{
+    if (!statsDynamicDue)
+        return;
+    statsDynamicDue = false;
+    updateStatsDynamic();
 }
 
 void LocalPlayer::updateAttributes(bool forceUpdate)

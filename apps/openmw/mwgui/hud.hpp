@@ -12,6 +12,11 @@ namespace MWWorld
     class Ptr;
 }
 
+namespace mwmp
+{
+    class EnemyHealthSync;
+}
+
 namespace MWGui
 {
     class DragAndDrop;
@@ -20,6 +25,8 @@ namespace MWGui
 
     class HUD : public WindowBase, public LocalMapBase, public StatsListener
     {
+        friend class mwmp::EnemyHealthSync; // tes3mp addition (coop 0.52): the enemies of the other players
+
     public:
         HUD(CustomMarkerCollection& customMarkers, DragAndDrop* dragAndDrop, MWRender::LocalMap* localMapRender);
         virtual ~HUD();

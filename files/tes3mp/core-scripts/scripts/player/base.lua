@@ -1986,6 +1986,8 @@ function BasePlayer:LoadSettings()
         tes3mp.SetGameSettingValue(self.pid, settingPairTable.name, tostring(settingPairTable.value))
     end
 
+    if config.shareEnemyHealth then tes3mp.SetGameSettingValue(self.pid, "share enemy health", "true") end
+
     tes3mp.ClearVRSettingValues(self.pid)
 
     for _, settingPairTable in pairs(config.vrSettings) do

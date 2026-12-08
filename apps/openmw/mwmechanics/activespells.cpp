@@ -20,6 +20,7 @@
 #include "spelleffects.hpp"
 
 #include "../mwmp/ActiveSpellSync.hpp" // tes3mp addition (coop 0.52)
+#include "../mwmp/EnemyHealthSync.hpp" // tes3mp addition (coop 0.52)
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
@@ -409,6 +410,8 @@ namespace MWMechanics
                     MWBase::Environment::get().getWindowManager()->setEnemy(ptr);
                     context.mUpdatedEnemy = true;
                 }
+                else if (!context.mUpdatedEnemy && result.mShowHealth) // tes3mp addition (coop 0.52)
+                    mwmp::EnemyHealthSync::onSpell(caster, ptr);
                 if (!context.mUpdatedHitOverlay && result.mShowHit && ptr == player)
                 {
                     MWBase::Environment::get().getWindowManager()->activateHitOverlay(false);

@@ -20,7 +20,7 @@ using namespace mwmp;
 
 bool mwmp::GameSettingsSync::isCoopSetting(const std::string& name)
 {
-    return name == SETTING_ALLOW_PVP || name == SETTING_ALLOW_PVP_IN_TEAM
+    return name == SETTING_ALLOW_PVP || name == SETTING_ALLOW_PVP_IN_TEAM || name == SETTING_SHARE_ENEMY_HEALTH
         || name == mwmp::Networking::CLIENT_ONLY_MODS_SETTING || name.starts_with(LuaHooks::ACTION_RULE_PREFIX);
 }
 

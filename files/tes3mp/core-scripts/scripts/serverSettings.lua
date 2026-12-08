@@ -272,6 +272,9 @@ function serverSettings.RegisterConfig()
     registerConfig("sharing", false, "shareReputation", "The reputation is shared", bool())
     registerConfig("sharing", false, "shareMapExploration", "The explored map is shared", bool())
     registerConfig("sharing", false, "shareVideos", "A video is played for everyone", bool())
+    if config.shareEnemyHealth == nil then config.shareEnemyHealth = false end -- config.lua of an earlier version
+    registerConfig("sharing", true, "shareEnemyHealth", "The health of an enemy hit by a player is shown to those nearby",
+        bool(serverSettings.SendToPlayers))
 
     registerConfig("world", true, "passTimeWhenEmpty", "Time passes when nobody is in the game", bool())
     registerConfig("world", false, "enablePlayerCollision", "The players can't walk through other characters", bool())

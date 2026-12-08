@@ -4,6 +4,7 @@
 #include "apps/openmw/mwmp/Main.hpp"
 #include "../PlayerProcessor.hpp"
 #include "apps/openmw/mwmp/CombatSync.hpp"
+#include "apps/openmw/mwmp/EnemyHealthSync.hpp"
 
 namespace mwmp
 {
@@ -24,6 +25,7 @@ namespace mwmp
                 MWBase::World* world = MWBase::Environment::get().getWorld();
                 world->moveObject(playerPtr, osg::Vec3f(dedicatedPlayer.position.pos[0], dedicatedPlayer.position.pos[1], dedicatedPlayer.position.pos[2]));
                 world->rotateObject(playerPtr, osg::Vec3f(dedicatedPlayer.position.rot[0], 0, dedicatedPlayer.position.rot[2]));
+                EnemyHealthSync::onAttack(player->attack); // first: it may kill
                 CombatSync::processAttack(player->attack, playerPtr);
             }
         }

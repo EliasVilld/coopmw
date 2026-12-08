@@ -136,6 +136,9 @@ config.shareMapExploration = false
 -- Whether ingame videos should be played for other players when triggered by one player
 config.shareVideos = true
 
+-- Whether the health bar of an enemy is also shown to the players near the one who hits it
+config.shareEnemyHealth = false
+
 -- Which clientside script records should be blanked out so they are not run
 -- Note: By default, the original character generation scripts are included
 --       because they're not suitable for multiplayer

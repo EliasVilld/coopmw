@@ -5,12 +5,13 @@
 
 namespace mwmp
 {
-    // Settings sent by the server in config.gameSettings (ID_GAME_SETTINGS)
+    // Settings sent by the server (ID_GAME_SETTINGS): config.gameSettings, and those that LoadSettings adds
     namespace GameSettingsSync
     {
         // Coop settings, never copied into the player's OpenMW settings
         inline constexpr const char* SETTING_ALLOW_PVP = "allow pvp";
         inline constexpr const char* SETTING_ALLOW_PVP_IN_TEAM = "allow pvp in team";
+        inline constexpr const char* SETTING_SHARE_ENEMY_HEALTH = "share enemy health";
         bool isCoopSetting(const std::string& name);
         // Boolean value of a coop setting ("false"/"0" = false), or defaultValue if the server does not send it
         bool getCoopSetting(const std::string& name, bool defaultValue);

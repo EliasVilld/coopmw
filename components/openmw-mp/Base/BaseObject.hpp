@@ -27,67 +27,67 @@ namespace mwmp
     struct BaseObject
     {
         std::string refId = "";
-        unsigned int refNum;
-        unsigned int mpNum;
-        int count;
-        int charge;
-        double enchantmentCharge;
+        unsigned int refNum = 0;
+        unsigned int mpNum = 0;
+        int count = 0;
+        int charge = 0;
+        double enchantmentCharge = 0;
         std::string soul;
-        int goldValue;
+        int goldValue = 0;
 
-        ESM::Position position;
+        ESM::Position position{};
 
-        bool objectState;
-        int lockLevel;
-        float scale;
+        bool objectState = false;
+        int lockLevel = 0;
+        float scale = 0;
 
-        unsigned char dialogueChoiceType;
+        unsigned char dialogueChoiceType = 0;
         std::string topicId;
-        int guiId;
+        int guiId = 0;
 
         std::string soundId;
-        float volume;
-        float pitch;
+        float volume = 0;
+        float pitch = 0;
 
-        unsigned int goldPool;
-        float lastGoldRestockHour;
-        int lastGoldRestockDay;
+        unsigned int goldPool = 0;
+        float lastGoldRestockHour = 0;
+        int lastGoldRestockDay = 0;
 
 
-        int doorState;
-        bool teleportState;
+        int doorState = 0;
+        bool teleportState = false;
         ESM::Cell destinationCell;
-        ESM::Position destinationPosition;
+        ESM::Position destinationPosition{};
 
         std::string musicFilename;
 
         std::string videoFilename;
-        bool allowSkipping;
+        bool allowSkipping = false;
 
         std::string animGroup;
-        int animMode;
+        int animMode = 0;
 
-        bool isDisarmed;
-        bool droppedByPlayer;
+        bool isDisarmed = false;
+        bool droppedByPlayer = false;
 
         Target activatingActor;
         Target hittingActor;
         Attack hitAttack;
 
-        bool isSummon;
-        int summonEffectId;
+        bool isSummon = false;
+        int summonEffectId = 0;
         std::string summonSpellId;
-        float summonDuration;
+        float summonDuration = 0;
         Target master;
 
-        bool hasContainer;
+        bool hasContainer = false;
 
         std::vector<ClientVariable> clientLocals;
         std::vector<ContainerItem> containerItems;
-        unsigned int containerItemCount;
+        unsigned int containerItemCount = 0;
 
         RakNet::RakNetGUID guid; // only for object lists that can also include players
-        bool isPlayer;
+        bool isPlayer = false;
     };
 
     class BaseObjectList

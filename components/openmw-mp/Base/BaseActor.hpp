@@ -20,42 +20,42 @@ namespace mwmp
         }
 
         std::string refId = "";
-        unsigned int refNum;
-        unsigned int mpNum;
+        unsigned int refNum = 0;
+        unsigned int mpNum = 0;
 
-        ESM::Position position;
-        ESM::Position direction;
+        ESM::Position position{};
+        ESM::Position direction{};
 
         ESM::Cell cell;
 
-        unsigned int movementFlags;
-        char drawState;
-        bool isFlying;
+        unsigned int movementFlags = 0;
+        char drawState = 0;
+        bool isFlying = false;
 
         std::string sound;
 
         SimpleCreatureStats creatureStats;
 
         Animation animation;
-        char deathState;
+        char deathState = 0;
         bool isInstantDeath = false;
         Attack attack;
         Cast cast;
 
         Target killer;
 
-        bool isFollowerCellChange;
+        bool isFollowerCellChange = false;
 
         bool hasAiTarget = false;
         Target aiTarget;
-        unsigned int aiAction;
-        unsigned int aiDistance;
-        unsigned int aiDuration;
-        bool aiShouldRepeat;
-        ESM::Position aiCoordinates;
+        unsigned int aiAction = 0;
+        unsigned int aiDistance = 0;
+        unsigned int aiDuration = 0;
+        bool aiShouldRepeat = false;
+        ESM::Position aiCoordinates{};
 
-        bool hasPositionData;
-        bool hasStatsDynamicData;
+        bool hasPositionData = false;
+        bool hasStatsDynamicData = false;
 
         Item equipmentItems[19];
         SpellsActiveChanges spellsActiveChanges;

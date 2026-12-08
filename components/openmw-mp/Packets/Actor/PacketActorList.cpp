@@ -15,10 +15,9 @@ void PacketActorList::Packet(RakNet::BitStream *newBitstream, bool send)
 
     RW(actorList->action, send);
 
-    BaseActor actor;
-
     for (unsigned int i = 0; i < actorList->count; i++)
     {
+        BaseActor actor;
         if (send)
             actor = actorList->baseActors.at(i);
 

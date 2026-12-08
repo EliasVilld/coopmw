@@ -14,9 +14,9 @@ void PacketObjectHit::Packet(RakNet::BitStream *newBitstream, bool send)
     if (!PacketHeader(newBitstream, send))
         return;
 
-    BaseObject baseObject;
     for (unsigned int i = 0; i < objectList->baseObjectCount; i++)
     {
+        BaseObject baseObject;
         if (send)
             baseObject = objectList->baseObjects.at(i);
 

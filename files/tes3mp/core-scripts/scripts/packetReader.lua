@@ -320,6 +320,13 @@ packetReader.GetActorPacketTables = function(packetType)
             if tes3mp.DoesActorHavePlayerAITarget(packetIndex) then
                 actor.ai.targetPid = tes3mp.GetActorAITargetPid(packetIndex)
             end
+
+            if actor.ai.action == enumerations.ai.ESCORT then
+                actor.ai.posX = tes3mp.GetActorAIPosX(packetIndex)
+                actor.ai.posY = tes3mp.GetActorAIPosY(packetIndex)
+                actor.ai.posZ = tes3mp.GetActorAIPosZ(packetIndex)
+                actor.ai.duration = tes3mp.GetActorAIDuration(packetIndex)
+            end
         elseif packetType == "ActorDeath" then
 
             actor.deathState = tes3mp.GetActorDeathState(packetIndex)

@@ -1589,6 +1589,22 @@ end
 
 eventHandler.OnActorAI = function(pid, cellDescription)
     if Players[pid] ~= nil and Players[pid]:IsLoggedIn() then
+
+        -- [coop] An actor can be told to follow, or to stop, from far away: load its cell for the time it takes to note it
+        local isTemporaryCell = false
+
+        if LoadedCells[cellDescription] == nil then
+            tes3mp.ReadReceivedActorList()
+
+            for _, actor in pairs(packetReader.GetActorPacketTables("ActorAI").actors) do
+                if actor.ai.action == enumerations.ai.FOLLOW or actor.ai.action == enumerations.ai.ESCORT then
+                    logicHandler.LoadCell(cellDescription)
+                    isTemporaryCell = true
+                    break
+                end
+            end
+        end
+
         if LoadedCells[cellDescription] ~= nil then
             local eventStatus = customEventHooks.triggerValidators("OnActorAI", {pid, cellDescription})
             if eventStatus.validDefaultHandler then
@@ -1607,7 +1623,7 @@ eventHandler.OnActorAI = function(pid, cellDescription)
                 -- [coop] A player who has been in this cell keeps its actors as they were, and may run them on
                 -- coming back without hearing of a change of followed player: those are sent to everyone
                 for _, actor in pairs(actors) do
-                    if actor.ai.action == enumerations.ai.FOLLOW then
+                    if actor.ai.action == enumerations.ai.FOLLOW or actor.ai.action == enumerations.ai.ESCORT then
                         for otherPid, player in pairs(Players) do
                             if otherPid ~= pid and player:IsLoggedIn() and
                                 not tableHelper.containsValue(LoadedCells[cellDescription].visitors, otherPid) then
@@ -1620,7 +1636,8 @@ eventHandler.OnActorAI = function(pid, cellDescription)
                 end
             end
             customEventHooks.triggerHandlers("OnActorAI", eventStatus, {pid, cellDescription})
-            
+
+            if isTemporaryCell then logicHandler.UnloadCell(cellDescription) end
         else
             tes3mp.LogMessage(enumerations.log.WARN, "Undefined behavior: " .. logicHandler.GetChatName(pid) ..
                 " sent ActorAI for unloaded " .. cellDescription)

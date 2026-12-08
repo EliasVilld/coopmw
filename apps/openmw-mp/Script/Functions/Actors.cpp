@@ -234,6 +234,26 @@ bool ActorFunctions::DoesActorHavePlayerAITarget(unsigned int index) noexcept
     return actor.hasAiTarget && actor.aiTarget.isPlayer;
 }
 
+double ActorFunctions::GetActorAIPosX(unsigned int index) noexcept
+{
+    return readActorList->baseActors.at(index).aiCoordinates.pos[0];
+}
+
+double ActorFunctions::GetActorAIPosY(unsigned int index) noexcept
+{
+    return readActorList->baseActors.at(index).aiCoordinates.pos[1];
+}
+
+double ActorFunctions::GetActorAIPosZ(unsigned int index) noexcept
+{
+    return readActorList->baseActors.at(index).aiCoordinates.pos[2];
+}
+
+unsigned int ActorFunctions::GetActorAIDuration(unsigned int index) noexcept
+{
+    return readActorList->baseActors.at(index).aiDuration;
+}
+
 int ActorFunctions::GetActorAITargetPid(unsigned int index) noexcept
 {
     Player *player = Players::getPlayer(readActorList->baseActors.at(index).aiTarget.guid);

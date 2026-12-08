@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <chrono>
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -13,6 +12,7 @@
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/aiescort.hpp"
 #include "../mwmechanics/aifollow.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwworld/cellstore.hpp"
@@ -36,8 +36,8 @@ namespace
     // Last "stop combat" sent per copied actor (sendStopCombat, at most one per second)
     std::map<ESM::RefNum, std::chrono::steady_clock::time_point> sStopCombatLastSent;
 
-    // Actors seen following a player (unique index): kept while they change cell or authority
-    std::set<std::string> sFollowers;
+    // Actors seen following or escorting a player (unique index, AI action): kept while they change cell or authority
+    std::map<std::string, unsigned int> sFollowers;
 
     bool isFollow(const MWMechanics::AiPackage& package)
     {
@@ -45,14 +45,51 @@ namespace
             && !static_cast<const MWMechanics::AiFollow&>(package).isCommanded();
     }
 
-    const MWMechanics::AiPackage* findFollow(const MWMechanics::AiSequence& sequence)
+    bool isEscort(const MWMechanics::AiPackage& package)
+    {
+        return package.getTypeId() == MWMechanics::AiPackageTypeId::Escort;
+    }
+
+    // Each of the two replaces the other
+    const MWMechanics::AiPackage* findFollowOrEscort(const MWMechanics::AiSequence& sequence)
     {
         for (const auto& package : sequence)
         {
-            if (isFollow(*package))
+            if (isFollow(*package) || isEscort(*package))
                 return package.get();
         }
         return nullptr;
+    }
+
+    unsigned int getAction(const MWMechanics::AiPackage& package)
+    {
+        return isEscort(package) ? mwmp::BaseActorList::ESCORT : mwmp::BaseActorList::FOLLOW;
+    }
+
+    mwmp::BaseActor makeAiActor(const MWWorld::Ptr& actor, unsigned int action)
+    {
+        mwmp::BaseActor baseActor;
+        baseActor.refNum = actor.getCellRef().getMpRefNum();
+        baseActor.mpNum = actor.getCellRef().getMpNum();
+        baseActor.aiAction = action;
+        baseActor.hasAiTarget = false;
+        baseActor.aiDistance = 0;
+        baseActor.aiDuration = 0;
+        baseActor.aiShouldRepeat = false;
+        baseActor.aiCoordinates = {};
+        return baseActor;
+    }
+
+    mwmp::BaseActor makeEscort(
+        const MWWorld::Ptr& actor, const MWWorld::Ptr& target, float duration, const osg::Vec3f& destination)
+    {
+        mwmp::BaseActor baseActor = makeAiActor(actor, mwmp::BaseActorList::ESCORT);
+        baseActor.hasAiTarget = true;
+        baseActor.aiTarget = mwmp::ActorSync::getTarget(target);
+        baseActor.aiDuration = static_cast<unsigned int>(std::max(duration, 0.f));
+        for (int i = 0; i < 3; ++i)
+            baseActor.aiCoordinates.pos[i] = destination[i];
+        return baseActor;
     }
 }
 
@@ -121,7 +158,7 @@ void mwmp::AiSync::sendOngoingAi(const MWWorld::Ptr& actor)
     if (stats.isDead() || !actor.getRefData().isEnabled())
         return;
     stats.getAiSequence().getCombatTargets(targets);
-    const MWMechanics::AiPackage* follow = findFollow(stats.getAiSequence());
+    const MWMechanics::AiPackage* follow = findFollowOrEscort(stats.getAiSequence());
     const MWWorld::Ptr followed = follow != nullptr ? follow->getTarget() : MWWorld::Ptr();
     const bool followsPlayer = !followed.isEmpty() && ActorSync::getTarget(followed).isPlayer;
     if (targets.empty() && !followsPlayer)
@@ -130,7 +167,9 @@ void mwmp::AiSync::sendOngoingAi(const MWWorld::Ptr& actor)
     actorList->reset();
     actorList->cell = actor.getCell()->getCell()->getEsm3();
     // Before the fights, which a new follow would stop
-    if (followsPlayer)
+    if (followsPlayer && isEscort(*follow))
+        actorList->addAiActor(makeEscort(actor, followed, follow->getDuration().value_or(0.f), follow->getDestination()));
+    else if (followsPlayer)
         actorList->addAiActor(actor, followed, mwmp::BaseActorList::FOLLOW);
     // The receiver puts each fight in front of the previous ones: the current one goes last
     for (auto target = targets.rbegin(); target != targets.rend(); ++target)
@@ -188,12 +227,22 @@ void mwmp::AiSync::stopFollowing(const MWWorld::Ptr& actor)
         [](const auto& package) { return isFollow(*package); });
 }
 
+void mwmp::AiSync::stopEscorting(const MWWorld::Ptr& actor)
+{
+    sFollowers.erase(Main::get().getCellController()->generateMapIndex(actor));
+    const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
+    actor.getClass().getCreatureStats(actor).getAiSequence().erasePackagesIf([&](const auto& package) {
+        constexpr float arrived = 512.f;
+        return isEscort(*package) && (package->getDestination() - position).length2() > arrived * arrived;
+    });
+}
+
 void mwmp::AiSync::updateFollow(const MWWorld::Ptr& actor)
 {
     const MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
     if (stats.isDead())
         return;
-    const MWMechanics::AiPackage* follow = findFollow(stats.getAiSequence());
+    const MWMechanics::AiPackage* follow = findFollowOrEscort(stats.getAiSequence());
     if (follow == nullptr && sFollowers.empty())
         return;
     const std::string index = Main::get().getCellController()->generateMapIndex(actor);
@@ -204,26 +253,75 @@ void mwmp::AiSync::updateFollow(const MWWorld::Ptr& actor)
         if (target.isEmpty())
             return;
         if (ActorSync::getTarget(target).isPlayer)
-            sFollowers.insert(index);
+            sFollowers[index] = getAction(*follow);
         else
             sFollowers.erase(index);
         return;
     }
-    if (sFollowers.erase(index) == 0)
+    const auto known = sFollowers.find(index);
+    if (known == sFollowers.end())
         return;
-
-    mwmp::BaseActor baseActor;
-    baseActor.refNum = actor.getCellRef().getMpRefNum();
-    baseActor.mpNum = actor.getCellRef().getMpNum();
-    baseActor.aiAction = mwmp::BaseActorList::FOLLOW;
-    baseActor.hasAiTarget = false;
+    const mwmp::BaseActor baseActor = makeAiActor(actor, known->second);
+    sFollowers.erase(known);
 
     mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
     actorList->reset();
     actorList->cell = actor.getCell()->getCell()->getEsm3();
     actorList->addAiActor(baseActor);
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI stop following about %s %i-%i",
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI stop %s about %s %i-%i",
+        baseActor.aiAction == mwmp::BaseActorList::ESCORT ? "escorting" : "following",
         actor.getCellRef().getRefId().toDebugString().c_str(), baseActor.refNum, baseActor.mpNum);
+    actorList->sendAiActors();
+}
+
+bool mwmp::AiSync::isEscorting(const MWWorld::Ptr& actor, const osg::Vec3f& destination)
+{
+    for (const auto& package : actor.getClass().getCreatureStats(actor).getAiSequence())
+    {
+        if (isEscort(*package) && (package->getDestination() - destination).length2() < 1.f)
+            return true;
+    }
+    return false;
+}
+
+void mwmp::AiSync::onScriptedEscort(
+    const MWWorld::Ptr& actor, const ESM::RefId& targetId, float duration, const osg::Vec3f& destination)
+{
+    if (!Main::isConnected() || !Main::get().getLocalPlayer()->isLoggedIn() || !actor.isInCell()
+        || isEscorting(actor, destination))
+        return;
+    const MWWorld::Ptr target = MWBase::Environment::get().getWorld()->searchPtr(targetId, true);
+    if (target.isEmpty() || !ActorSync::getTarget(target).isPlayer)
+        return;
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(makeEscort(actor, target, duration, destination));
+    actorList->sendAiActors();
+}
+
+void mwmp::AiSync::onScriptedWander(const MWWorld::Ptr& actor, int distance, int duration, bool repeat)
+{
+    if (!Main::isConnected() || !Main::get().getLocalPlayer()->isLoggedIn() || !actor.isInCell() || isAIRunHere(actor))
+        return;
+    const MWMechanics::AiPackage* follow = findFollowOrEscort(actor.getClass().getCreatureStats(actor).getAiSequence());
+    if (follow == nullptr || follow->getTarget().isEmpty() || !ActorSync::getTarget(follow->getTarget()).isPlayer)
+        return;
+    sFollowers.erase(Main::get().getCellController()->generateMapIndex(actor));
+
+    mwmp::BaseActor wander = makeAiActor(actor, mwmp::BaseActorList::WANDER);
+    wander.aiDistance = static_cast<unsigned int>(std::max(distance, 0));
+    wander.aiDuration = static_cast<unsigned int>(std::max(duration, 0));
+    wander.aiShouldRepeat = repeat;
+
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(wander);
+    // Last: of the packages of an actor, the server script reads the last one
+    actorList->addAiActor(makeAiActor(actor, getAction(*follow)));
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI wait about %s %i-%i",
+        actor.getCellRef().getRefId().toDebugString().c_str(), wander.refNum, wander.mpNum);
     actorList->sendAiActors();
 }
 

@@ -29,6 +29,7 @@
 #include "../mwworld/esmstore.hpp"
 #include "../mwworld/inventorystore.hpp"
 #include "../mwworld/worldimp.hpp"
+#include "../mwworld/worldmodel.hpp"
 
 #include "DedicatedActor.hpp"
 #include "Main.hpp"
@@ -355,6 +356,11 @@ void DedicatedActor::setAi()
         LOG_APPEND(TimedLog::LOG_VERBOSE, "-- No longer following");
         AiSync::stopFollowing(ptr);
     }
+    else if (aiAction == mwmp::BaseActorList::ESCORT && !hasAiTarget)
+    {
+        LOG_APPEND(TimedLog::LOG_VERBOSE, "-- No longer escorting");
+        AiSync::stopEscorting(ptr);
+    }
     else if (hasAiTarget)
     {
         MWWorld::Ptr targetPtr;
@@ -422,9 +428,15 @@ void DedicatedActor::setAi()
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Being escorted by target, for duration %i, to coordinates %f, %f, %f",
                     aiDuration, aiCoordinates.pos[0], aiCoordinates.pos[1], aiCoordinates.pos[2]);
 
-                MWMechanics::AiEscort package(targetPtr.getCellRef().getRefNum(), std::string_view{}, static_cast<int>(aiDuration),
-                    aiCoordinates.pos[0], aiCoordinates.pos[1], aiCoordinates.pos[2], false);
-                ptrCreatureStats->getAiSequence().stack(package, ptr, true);
+                // Already known here when the actor changes cell or authority, or when the script of each client asks for it
+                if (!AiSync::isEscorting(ptr, aiCoordinates.asVec3()))
+                {
+                    // The package finds its target by its reference number: make sure it has one
+                    MWBase::Environment::get().getWorldModel()->registerPtr(targetPtr);
+                    MWMechanics::AiEscort package(targetPtr.getCellRef().getRefNum(), std::string_view{},
+                        static_cast<int>(aiDuration), aiCoordinates.pos[0], aiCoordinates.pos[1], aiCoordinates.pos[2], false);
+                    ptrCreatureStats->getAiSequence().stack(package, ptr, true);
+                }
             }
             else if (aiAction == mwmp::BaseActorList::FOLLOW)
             {

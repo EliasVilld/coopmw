@@ -43,6 +43,10 @@
     {"GetActorAIAction",                       ActorFunctions::GetActorAIAction},\
     {"DoesActorHavePlayerAITarget",            ActorFunctions::DoesActorHavePlayerAITarget},\
     {"GetActorAITargetPid",                    ActorFunctions::GetActorAITargetPid},\
+    {"GetActorAIPosX",                         ActorFunctions::GetActorAIPosX},\
+    {"GetActorAIPosY",                         ActorFunctions::GetActorAIPosY},\
+    {"GetActorAIPosZ",                         ActorFunctions::GetActorAIPosZ},\
+    {"GetActorAIDuration",                     ActorFunctions::GetActorAIDuration},\
     \
     {"DoesActorHavePlayerKiller",              ActorFunctions::DoesActorHavePlayerKiller},\
     {"GetActorKillerPid",                      ActorFunctions::GetActorKillerPid},\
@@ -411,6 +415,38 @@ public:
     * \return The player ID of the AI target, or -1 if that player is not connected.
     */
     static int GetActorAITargetPid(unsigned int index) noexcept;
+
+    /**
+    * \brief Get the X coordinate of the AI destination of the actor at a certain index in the read actor list.
+    *
+    * \param index The index of the actor.
+    * \return The X coordinate.
+    */
+    static double GetActorAIPosX(unsigned int index) noexcept;
+
+    /**
+    * \brief Get the Y coordinate of the AI destination of the actor at a certain index in the read actor list.
+    *
+    * \param index The index of the actor.
+    * \return The Y coordinate.
+    */
+    static double GetActorAIPosY(unsigned int index) noexcept;
+
+    /**
+    * \brief Get the Z coordinate of the AI destination of the actor at a certain index in the read actor list.
+    *
+    * \param index The index of the actor.
+    * \return The Z coordinate.
+    */
+    static double GetActorAIPosZ(unsigned int index) noexcept;
+
+    /**
+    * \brief Get the duration of the AI package of the actor at a certain index in the read actor list.
+    *
+    * \param index The index of the actor.
+    * \return The duration, in hours.
+    */
+    static unsigned int GetActorAIDuration(unsigned int index) noexcept;
 
     /**
     * \brief Check whether the killer of the actor at a certain index in the read actor list is a player.

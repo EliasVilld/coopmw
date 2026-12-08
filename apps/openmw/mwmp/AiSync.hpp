@@ -50,7 +50,24 @@ namespace mwmp
         // End of the following of a player, received as ID_ACTOR_AI "FOLLOW without a target"
         void stopFollowing(const MWWorld::Ptr& actor);
 
-        // Sends that end when the actor has stopped following a player here (script, dialogue, mod, end of the package),
+        // End of the escort of a player, received as ID_ACTOR_AI "ESCORT without a target". An escort about to arrive is left to
+        // end by itself: a script may be waiting for that here (GetAiPackageDone)
+        void stopEscorting(const MWWorld::Ptr& actor);
+
+        // Whether the actor escorts someone to this place
+        bool isEscorting(const MWWorld::Ptr& actor, const osg::Vec3f& destination);
+
+        // A script makes an actor escort a player (called before it does): sent to the others whether we have authority over
+        // the actor or not, as for AiFollow. An escort already under way is not sent again
+        void onScriptedEscort(
+            const MWWorld::Ptr& actor, const ESM::RefId& targetId, float duration, const osg::Vec3f& destination);
+
+        // A script makes an actor wait or wander (called before it does): for one that follows or escorts a player and that
+        // we do not run, possibly in a cell that nobody has loaded, the order is sent to the client that runs it and the
+        // server forgets the following. The idle animations asked are not part of the packet
+        void onScriptedWander(const MWWorld::Ptr& actor, int distance, int duration, bool repeat);
+
+        // Sends that end when the actor has stopped following or escorting a player here (script, dialogue, mod, end of the package),
         // whether we have authority over it or not: the server must not give the follower back at the next connection
         void updateFollow(const MWWorld::Ptr& actor);
 

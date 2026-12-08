@@ -235,11 +235,18 @@ packetBuilder.AddAIActor = function(actorUniqueIndex, targetPid, aiData)
         if targetSplitIndex[2] ~= nil then
             tes3mp.SetActorAITargetToObject(targetSplitIndex[1], targetSplitIndex[2])
         end
-    elseif aiData.posX ~= nil and aiData.posY ~= nil and aiData.posZ ~= nil then
+    end
+
+    -- [coop] An escort has a target, a destination and a duration
+    if aiData.posX ~= nil and aiData.posY ~= nil and aiData.posZ ~= nil then
         tes3mp.SetActorAICoordinates(aiData.posX, aiData.posY, aiData.posZ)
-    elseif aiData.distance ~= nil then
+    end
+
+    if aiData.distance ~= nil then
         tes3mp.SetActorAIDistance(aiData.distance)
-    elseif aiData.duration ~= nil then
+    end
+
+    if aiData.duration ~= nil then
         tes3mp.SetActorAIDuration(aiData.duration)
     end
 

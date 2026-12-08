@@ -136,6 +136,7 @@ namespace MWScript
                 if (!ptr.getClass().isActor() || ptr == MWMechanics::getPlayer())
                     return;
 
+                mwmp::AiSync::onScriptedEscort(ptr, actorID, duration, osg::Vec3f(x, y, z)); // tes3mp addition (coop 0.52)
                 MWMechanics::AiEscort escortPackage(actorID, {}, static_cast<int>(duration), x, y, z, repeat);
                 ptr.getClass().getCreatureStats(ptr).getAiSequence().stack(escortPackage, ptr);
 
@@ -258,6 +259,7 @@ namespace MWScript
                 if (!ptr.getClass().isActor() || ptr == MWMechanics::getPlayer())
                     return;
 
+                mwmp::AiSync::onScriptedWander(ptr, range, duration, repeat); // tes3mp addition (coop 0.52)
                 MWMechanics::AiWander wanderPackage(range, duration, time, idleList, repeat);
                 ptr.getClass().getCreatureStats(ptr).getAiSequence().stack(wanderPackage, ptr);
             }

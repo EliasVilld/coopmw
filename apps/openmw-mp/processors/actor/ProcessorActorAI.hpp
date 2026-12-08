@@ -15,12 +15,8 @@ namespace mwmp
 
         void Do(ActorPacket &packet, Player &player, BaseActorList &actorList) override
         {
-            Cell *serverCell = CellController::get()->getCell(&actorList.cell);
-
-            if (serverCell != nullptr)
-            {
-                Script::Call<Script::CallbackIdentity("OnActorAI")>(player.getId(), actorList.cell.getShortDescription().c_str());
-            }
+            // The cell may not be loaded: a script or a dialogue can give an order to an actor far away
+            Script::Call<Script::CallbackIdentity("OnActorAI")>(player.getId(), actorList.cell.getShortDescription().c_str());
         }
     };
 }

@@ -1879,7 +1879,8 @@ namespace MWMechanics
     {
         actor.getClass().getCreatureStats(actor).notifyDied();
 
-        ++mDeathCount[actor.getCellRef().getRefId()];
+        if (!mwmp::Main::isConnected()) // tes3mp change (coop 0.52): the server counts the deaths and sends the number
+            ++mDeathCount[actor.getCellRef().getRefId()];
 
         MWBase::Environment::get().getLuaManager()->actorDied(actor);
     }

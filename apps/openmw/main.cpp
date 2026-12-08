@@ -290,7 +290,7 @@ extern "C" int SDL_main(int argc, char** argv)
 int main(int argc, char** argv)
 #endif
 {
-    return Debug::wrapApplication(&runApplication, argc, argv, "OpenMW");
+    return Debug::wrapApplication(&runApplication, argc, argv, COOPMW_NAME); // tes3mp change (coop 0.52): names the crash dumps
 }
 
 // Platform specific for Windows when there is no console built into the executable.

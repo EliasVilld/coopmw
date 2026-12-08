@@ -186,6 +186,13 @@ int MasterQuery::waitForPacket(int waitingPacket,
 
 // Ping all servers in parallel: send all pings at once, collect responses for
 // TIMEOUT_MS, return map of "host:port" -> ping_ms (-1 = no response).
+// The IP address of a host name, as RakNet resolves it (blocking); an unknown name is given back as it is
+static std::string resolvedHost(const std::string& host)
+{
+    RakNet::SystemAddress address;
+    return address.SetBinaryAddress(host.c_str()) ? address.ToString(false) : host;
+}
+
 std::map<std::string, int> MasterQuery::pingServers(
     const std::vector<std::pair<std::string, unsigned short>>& targets, std::map<std::string, std::string>* answers)
 {
@@ -195,19 +202,26 @@ std::map<std::string, int> MasterQuery::pingServers(
     if (targets.empty())
         return results;
 
-    for (auto& t : targets)
-        results[t.first + ":" + std::to_string(t.second)] = -1;
-
     RakNet::SocketDescriptor sd{0, ""};
     RakNet::RakPeerInterface* peer = RakNet::RakPeerInterface::GetInstance();
     peer->Startup(1, &sd, 1);
 
-    // Fire all pings
+    // Fire all pings. The answers come from IP addresses: those of the host names are kept to find them back
+    std::map<std::string, std::vector<std::string>> waiting; // address answering -> addresses asked
     for (auto& t : targets)
-        peer->Ping(t.first.c_str(), t.second, false);
+    {
+        const std::string asked = t.first + ":" + std::to_string(t.second);
+        if (!results.emplace(asked, -1).second)
+            continue;
+        const std::string host = resolvedHost(t.first);
+        std::vector<std::string>& sameServer = waiting[host + ":" + std::to_string(t.second)];
+        sameServer.push_back(asked);
+        if (sameServer.size() == 1)
+            peer->Ping(host.c_str(), t.second, false);
+    }
 
     RakNet::TimeMS start = RakNet::GetTimeMS();
-    int remaining = (int)targets.size();
+    std::size_t remaining = waiting.size();
 
     while (remaining > 0)
     {
@@ -233,18 +247,22 @@ std::map<std::string, int> MasterQuery::pingServers(
             unsigned short port = packet->systemAddress.GetPort();
             std::string key = host + ":" + std::to_string(port);
 
-            auto it = results.find(key);
-            if (it != results.end() && it->second == -1)
+            const auto it = waiting.find(key);
+            if (it != waiting.end())
             {
-                it->second = pingMs;
-                --remaining;
-                if (answers != nullptr) // version answer of our servers (Version.hpp, TES3MP_PING_RESPONSE)
+                for (const std::string& asked : it->second)
                 {
-                    const std::string data(reinterpret_cast<const char*>(packet->data), packet->length);
-                    const std::size_t at = data.find("TES3MP|");
-                    if (at != std::string::npos)
-                        (*answers)[key] = data.substr(at);
+                    results[asked] = pingMs;
+                    if (answers != nullptr) // version answer of our servers (Version.hpp, TES3MP_PING_RESPONSE)
+                    {
+                        const std::string data(reinterpret_cast<const char*>(packet->data), packet->length);
+                        const std::size_t at = data.find("TES3MP|");
+                        if (at != std::string::npos)
+                            (*answers)[asked] = data.substr(at);
+                    }
                 }
+                waiting.erase(it);
+                --remaining;
             }
         }
         peer->DeallocatePacket(packet);
@@ -264,7 +282,7 @@ bool MasterQuery::queryDetails(const std::string& host, unsigned short port, Ser
     RakNet::RakPeerInterface* peer = RakNet::RakPeerInterface::GetInstance();
     peer->Startup(1, &sd, 1);
 
-    const std::string key = host + ":" + std::to_string(port);
+    const std::string key = resolvedHost(host) + ":" + std::to_string(port);
     std::vector<std::string> chunks;
     std::vector<bool> received;
     unsigned generation = 0;

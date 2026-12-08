@@ -42,6 +42,7 @@
 #include "CharacterRegistry.hpp"
 #include "LuaHooks.hpp"
 #include "LuaState.hpp"
+#include "MapSync.hpp"
 #include "GlobalScriptSync.hpp"
 #include "WorldStartup.hpp"
 #include "LuaCoop.hpp"
@@ -374,6 +375,7 @@ void Main::leaveServer(MWLua::LuaManager& lua, const char* why)
 {
     assert(pMain);
     const std::string capture = LuaState::finalCapture(lua);
+    MapSync::finalCapture();
     const bool wasConnected = pMain->mNetworking->isConnected();
     // the character as it leaves (name, level, class, place), for My characters
     if (wasConnected && pMain->mNetworking->getSignInState() == Networking::SignInState::Accepted)
@@ -405,6 +407,7 @@ void Main::resetCoopState()
     ActiveSpellSync::reset();
     AiSync::reset();
     RestSync::reset();
+    MapSync::reset();
 }
 
 void Main::postInit()
@@ -483,6 +486,7 @@ void Main::frame(float dt)
     WorldSync::updateScriptedTransforms(dt);
     SkillGain::update();
     RestSync::update();
+    MapSync::update();
     LuaHooks::update(); // objects made by Lua without an echo
 
     ClientExtension::update(dt); // tes3mp addition (coop 0.52): optional client extension, no-op by default

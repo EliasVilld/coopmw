@@ -32,6 +32,7 @@
 #include "../mwmp/LocalPlayer.hpp" // tes3mp addition (coop 0.52)
 #include "../mwmp/GuiController.hpp"
 #include "../mwmp/GUI/Widgets.hpp"
+#include "../mwmp/MapSync.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 
 #include <components/debug/debuglog.hpp>
@@ -2002,6 +2003,7 @@ namespace MWGui
     void WindowManager::addVisitedLocation(const std::string& name, int x, int y)
     {
         mMap->addVisitedLocation(name, x, y);
+        mwmp::MapSync::onPlaceShown(x, y); // tes3mp addition (coop 0.52): places of the world map, kept by the server
     }
 
     const Translation::Storage& WindowManager::getTranslationDataStorage() const

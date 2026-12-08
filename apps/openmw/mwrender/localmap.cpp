@@ -27,6 +27,8 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/windowmanager.hpp"
 
+#include "../mwmp/MapSync.hpp" // tes3mp addition (coop 0.52)
+
 #include "../mwworld/cellstore.hpp"
 
 #include "util.hpp"
@@ -183,6 +185,7 @@ namespace MWRender
         if (!cell->isExterior())
         {
             requestInteriorMap(cell);
+            mwmp::MapSync::onMapRequested(*this, *cell); // tes3mp addition (coop 0.52): what the player explored
             return;
         }
 
@@ -195,6 +198,7 @@ namespace MWRender
             && (segment.mLastRenderNeighbourFlags & neighbourFlags) == neighbourFlags)
             return;
         requestExteriorMap(cell, segment);
+        mwmp::MapSync::onMapRequested(*this, *cell); // tes3mp addition (coop 0.52): what the player explored
         segment.mLastRenderNeighbourFlags = neighbourFlags;
     }
 
@@ -213,6 +217,7 @@ namespace MWRender
     void LocalMap::removeCell(MWWorld::CellStore* cell)
     {
         saveFogOfWar(cell);
+        mwmp::MapSync::onCellRemoved(*this, *cell); // tes3mp addition (coop 0.52): kept by the server
 
         if (!cell->isExterior())
             mInteriorSegments.clear();

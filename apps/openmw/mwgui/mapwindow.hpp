@@ -21,6 +21,7 @@
 namespace mwmp
 {
     class GuiController;
+    class MapSync; // tes3mp addition (coop 0.52)
 }
 /* End of tes3mp addition */
 
@@ -85,6 +86,7 @@ namespace MWGui
 
     class LocalMapBase
     {
+        friend class mwmp::MapSync; // tes3mp addition (coop 0.52): keeps what the player explored and their notes
         /*
             Start of tes3mp addition
 

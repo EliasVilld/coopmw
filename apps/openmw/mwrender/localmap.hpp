@@ -30,6 +30,11 @@ namespace osg
     class Node;
 }
 
+namespace mwmp
+{
+    class MapSync; // tes3mp addition (coop 0.52)
+}
+
 namespace MWRender
 {
     class LocalMapRenderToTexture;
@@ -39,6 +44,8 @@ namespace MWRender
     ///
     class LocalMap
     {
+        friend class mwmp::MapSync; // tes3mp addition (coop 0.52): keeps what the player explored
+
     public:
         LocalMap(osg::Group* root);
         ~LocalMap();

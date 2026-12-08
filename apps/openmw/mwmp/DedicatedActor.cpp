@@ -19,6 +19,7 @@
 #include "../mwmechanics/aiwander.hpp"
 
 #include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/greetingstate.hpp"
 #include "../mwmechanics/mechanicsmanagerimp.hpp"
 #include "../mwmechanics/movement.hpp"
 
@@ -470,6 +471,15 @@ void DedicatedActor::playSound()
 {
     if (!sound.empty())
     {
+        // The copy runs its own greeting to the local player: a voice relayed meanwhile (the greeting of its authority to
+        // another player, a moment later) would cut it and be heard as a second greeting
+        if (MWBase::Environment::get().getSoundManager()->sayActive(ptr)
+            && MWBase::Environment::get().getMechanicsManager()->getGreetingState(ptr) == MWMechanics::GreetingState::InProgress)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Actor %s greets the local player, %s not played", refId.c_str(), sound.c_str());
+            sound.clear();
+            return;
+        }
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Actor %s says %s", refId.c_str(), sound.c_str());
         MWBase::Environment::get().getSoundManager()->say(ptr, Misc::ResourceHelpers::correctSoundPath(VFS::Path::Normalized(sound))); // say() no longer adds "sound/" (as OpCommand Say)
 

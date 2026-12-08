@@ -31,6 +31,11 @@ namespace mwmp
         // only goes into combat on ID_ACTOR_AI (combat music, AI.getTargets of the copy)
         void sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
 
+        // A script has changed the Fight setting of an actor (SetFight, ModFight). In a dialogue, only the client of the
+        // player who talks runs it: when that player does not run the actor, and it would now attack them on sight, the
+        // fight is sent to the client that runs it
+        void onScriptedFight(const MWWorld::Ptr& actor, unsigned short contextType);
+
         // The client that takes over an actor may never have heard of its fights, or of the player it follows (it connected or
         // loaded the cell after they started), and would run the actor without them: the client that stops running it
         // sends them again

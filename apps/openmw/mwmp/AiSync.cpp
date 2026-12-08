@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include <components/interpreter/context.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 #include <components/settings/values.hpp>
@@ -149,6 +150,29 @@ void mwmp::AiSync::sendStartCombat(const MWWorld::Ptr& actor, const MWWorld::Ptr
     actorList->addAiActor(actor, target, mwmp::BaseActorList::COMBAT);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI start combat of %s against %s",
         actor.getCellRef().getRefId().toDebugString().c_str(), target.getCellRef().getRefId().toDebugString().c_str());
+    actorList->sendAiActors();
+}
+
+void mwmp::AiSync::onScriptedFight(const MWWorld::Ptr& actor, unsigned short contextType)
+{
+    if (contextType != Interpreter::Context::DIALOGUE || !mwmp::Main::isConnected() || !actor.isInCell()
+        || isAIRunHere(actor))
+        return;
+    const MWWorld::Ptr player = MWMechanics::getPlayer();
+    const MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+    MWBase::MechanicsManager* mechanicsManager = MWBase::Environment::get().getMechanicsManager();
+    if (actor == player || stats.isDead() || stats.getAiSequence().isInCombat(player)
+        || !mechanicsManager->isAggressive(actor, player)
+        || !MWBase::Environment::get().getWorld()->getLOS(actor, player))
+        return;
+    mechanicsManager->startCombat(actor, player, nullptr);
+
+    mwmp::ActorList* actorList = mwmp::Main::get().getNetworking()->getActorList();
+    actorList->reset();
+    actorList->cell = actor.getCell()->getCell()->getEsm3();
+    actorList->addAiActor(actor, player, mwmp::BaseActorList::COMBAT);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sending ID_ACTOR_AI start combat of %s, made hostile by a dialogue",
+        actor.getCellRef().getRefId().toDebugString().c_str());
     actorList->sendAiActors();
 }
 

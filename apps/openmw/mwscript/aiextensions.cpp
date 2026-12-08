@@ -286,6 +286,12 @@ namespace MWScript
                 runtime.push(value);
             }
         };
+        // tes3mp addition (coop 0.52)
+        unsigned short getContextType(Interpreter::Runtime& runtime)
+        {
+            return static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).getContextType();
+        }
+
         template <class R>
         class OpModAiSetting : public Interpreter::Opcode0
         {
@@ -310,6 +316,9 @@ namespace MWScript
 
                 ptr.getClass().getCreatureStats(ptr).setAiSetting(mIndex, modified);
                 ptr.getClass().setBaseAISetting(ptr.getCellRef().getRefId(), mIndex, modified);
+                // tes3mp addition (coop 0.52)
+                if (mIndex == MWMechanics::AiSetting::Fight)
+                    mwmp::AiSync::onScriptedFight(ptr, getContextType(runtime));
             }
         };
         template <class R>
@@ -330,36 +339,11 @@ namespace MWScript
                 runtime.pop();
                 if (ptr.getClass().isActor())
                 {
-
-                        /*
-                        Start of tes3mp addition
-
-                        Track the original stat value, to ensure we don't send repetitive packets to the server
-                        about its changes
-                    */
-                    MWMechanics::Stat<int> stat = ptr.getClass().getCreatureStats(ptr).getAiSetting(mIndex);
-
-                    int initialValue = stat.getBase();
-                    /* End of tes3mp addition */
                     ptr.getClass().getCreatureStats(ptr).setAiSetting(mIndex, value);
                     ptr.getClass().setBaseAISetting(ptr.getCellRef().getRefId(), mIndex, value);
-
-                    /*
-                        Start of tes3mp addition
-
-                        Setting an actor's AI_Fight to 100 is equivalent to starting combat with the local player,
-                        so send a combat packet regardless of whether we're the cell authority or not; the server
-                        can decide if it wants to comply with them by forwarding them to the cell authority
-                    */
-                    if (stat.getBase() != initialValue && mIndex == MWMechanics::AiSetting::Fight && value == 100)
-                    {
-                        mwmp::ActorList *actorList = mwmp::Main::get().getNetworking()->getActorList();
-                        actorList->reset();
-                        actorList->cell = ptr.getCell()->getCell()->getEsm3();
-                        actorList->addAiActor(ptr, MWBase::Environment::get().getWorld()->getPlayerPtr(), mwmp::BaseActorList::COMBAT);
-                        actorList->sendAiActors();
-                    }
-                    /* End of tes3mp addition */
+                    // tes3mp addition (coop 0.52)
+                    if (mIndex == MWMechanics::AiSetting::Fight)
+                        mwmp::AiSync::onScriptedFight(ptr, getContextType(runtime));
                 }
             }
         };

@@ -26,7 +26,7 @@ local lastNotice = {}
 local lastStatus = nil
 local beginTimer, rollTimer, passTimer = nil, nil, nil
 
-if config.restTogether == nil then config.restTogether = false end -- config.lua of an earlier version
+if config.restTogether == nil then config.restTogether = true end -- config.lua of an earlier version
 
 local function send(pid, message)
     tes3mp.SendCoopChannel(pid, CHANNEL, "", message)

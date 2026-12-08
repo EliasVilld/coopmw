@@ -108,7 +108,7 @@ config.allowWait = true
 
 -- Whether time passes for everyone when every player rests or waits; a player who rests without the others recovers
 -- but time does not pass
-config.restTogether = false
+config.restTogether = true
 
 -- Whether journal entries should be shared across the players on the server or not
 config.shareJournal = true
@@ -132,7 +132,7 @@ config.shareBounty = false
 config.shareReputation = true
 
 -- Whether map exploration should be shared across players on the server or not
-config.shareMapExploration = false
+config.shareMapExploration = true
 
 -- Whether ingame videos should be played for other players when triggered by one player
 config.shareVideos = true

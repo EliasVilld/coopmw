@@ -50,7 +50,7 @@ Cell *CellController::getCellByXY(int x, int y)
 {
     auto it = find_if(cells.begin(), cells.end(), [x, y](const Cell *c)
     {
-        return c->cell.mData.mX == x && c->cell.mData.mY == y;
+        return c->cell.isExterior() && c->cell.mData.mX == x && c->cell.mData.mY == y;
     });
 
     if (it == cells.end())
@@ -64,9 +64,9 @@ Cell *CellController::getCellByXY(int x, int y)
 
 Cell *CellController::getCellByName(std::string cellName)
 {
-    auto it = find_if(cells.begin(), cells.end(), [cellName](const Cell *c)
+    auto it = find_if(cells.begin(), cells.end(), [&cellName](const Cell *c)
     {
-        return c->cell.mName == cellName;
+        return !c->cell.isExterior() && c->cell.mName == cellName;
     });
 
     if (it == cells.end())
@@ -81,18 +81,14 @@ Cell *CellController::getCellByName(std::string cellName)
 Cell *CellController::addCell(ESM::Cell cellData)
 {
     LOG_APPEND(TimedLog::LOG_INFO, "- Loaded cells: %d", cells.size());
-    auto it = find_if(cells.begin(), cells.end(), [cellData](const Cell *c) {
+    auto it = find_if(cells.begin(), cells.end(), [&cellData](const Cell *c) {
         // Currently we cannot compare because plugin lists can be loaded in different order
         //return c->cell.sRecordId == cellData.sRecordId;
-        if (c->cell.isExterior() && cellData.isExterior())
-        {
-            if (c->cell.mData.mX == cellData.mData.mX && c->cell.mData.mY == cellData.mData.mY)
-                return true;
-        }
-        else if (c->cell.mName == cellData.mName)
-            return true;
-
-        return false;
+        if (c->cell.isExterior() != cellData.isExterior())
+            return false;
+        if (cellData.isExterior())
+            return c->cell.mData.mX == cellData.mData.mX && c->cell.mData.mY == cellData.mData.mY;
+        return c->cell.mName == cellData.mName;
     });
 
     Cell *cell;

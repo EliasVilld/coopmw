@@ -208,12 +208,12 @@ Networking::Networking(): peer(RakNet::RakPeerInterface::GetInstance()), systemP
     ProcessorInitializer();
 
     /*
-        Latency: packets of an action the player waits for (spell, active effect, item taken or dropped,
+        Latency: packets of an action the player waits for (spell, active effect, health shown to the allies, item taken or dropped,
         door, activation, container) wake CrabNet's update thread at once instead of waiting up to its 10 ms tick
         (15.6 ms under Windows). Client side only, protocol unchanged; CrabNet keeps the send order (one FIFO of
         buffered commands), IMMEDIATE_PRIORITY only wakes the thread.
     */
-    for (RakNet::MessageID id : { ID_PLAYER_CAST, ID_PLAYER_SPELLS_ACTIVE })
+    for (RakNet::MessageID id : { ID_PLAYER_CAST, ID_PLAYER_SPELLS_ACTIVE, ID_PLAYER_STATS_DYNAMIC })
         playerPacketController.GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
     for (RakNet::MessageID id : { ID_ACTOR_CAST, ID_ACTOR_SPELLS_ACTIVE })
         actorPacketController.GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);

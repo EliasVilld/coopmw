@@ -189,8 +189,8 @@ static const std::vector<Tes3mpRowList::Column> COLUMNS = {
     { "favorite", "", 22, MyGUI::Align::Left, true, false },
     { "name", "BrowserColumnName", 0 },
     { "password", "", 22, MyGUI::Align::Left, true, false },
-    { "version", "BrowserColumnVersion", 72, MyGUI::Align::Left, true, true, true }, // warning icon or its room
-    { "players", "BrowserColumnPlayers", 70, MyGUI::Align::Left, false },
+    { "version", "BrowserColumnVersion", 82, MyGUI::Align::Left, true, true, true }, // warning icon or its room
+    { "players", "BrowserColumnPlayers", 88, MyGUI::Align::Left, false },
     { "ping", "BrowserColumnPing", 78 },
     { "mode", "BrowserColumnMode", 100 },
 };

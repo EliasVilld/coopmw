@@ -116,14 +116,14 @@
                 <Widget type="TextBox" skin="SandBrightText" position="8 6 1033 20" align="Left Top HStretch">
                     <Property key="Caption" value="#{TES3MP:BrowserDirectTitle}"/>
                 </Widget>
-                <Widget type="TextBox" skin="SandText" position="8 38 70 18" align="Left Top">
+                <Widget type="TextBox" skin="SandText" position="8 38 86 18" align="Left Top">
                     <Property key="Caption" value="#{TES3MP:Address}"/>
                 </Widget>
-                <Widget type="EditBox" skin="MW_TextEdit" position="80 34 460 28" align="Left Top" name="EditHost"/>
-                <Widget type="TextBox" skin="SandText" position="548 38 50 18" align="Left Top">
+                <Widget type="EditBox" skin="MW_TextEdit" position="96 34 444 28" align="Left Top" name="EditHost"/>
+                <Widget type="TextBox" skin="SandText" position="548 38 66 18" align="Left Top">
                     <Property key="Caption" value="#{TES3MP:Port}"/>
                 </Widget>
-                <Widget type="EditBox" skin="MW_TextEdit" position="600 34 90 28" align="Left Top" name="EditPort"/>
+                <Widget type="EditBox" skin="MW_TextEdit" position="616 34 90 28" align="Left Top" name="EditPort"/>
                 <Widget type="AutoSizedButton" skin="MW_Button" position="8 76 60 28" align="Left Top" name="ButtonDirectTest">
                     <Property key="ExpandDirection" value="Right"/>
                     <Property key="Caption" value="#{TES3MP:BrowserTest}"/>

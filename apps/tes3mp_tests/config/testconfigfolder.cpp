@@ -170,3 +170,31 @@ namespace
         EXPECT_EQ(read(mOpenMW / "settings.cfg"), sOpenMWSettings);
     }
 }
+
+namespace
+{
+    using std::filesystem::path;
+
+    TEST(ConfigFolderTest, configDirsWithoutRootGiveLocalPathAsRoot)
+    {
+        std::vector<path> active;
+        EXPECT_TRUE(mwmp::readConfigDirsWithoutRoot(true, active, path("server")));
+        ASSERT_EQ(active.size(), 1u);
+        EXPECT_EQ(active.front(), path("server"));
+    }
+
+    TEST(ConfigFolderTest, configDirsWithoutRootKeepExistingRoot)
+    {
+        std::vector<path> active{ path("global") };
+        EXPECT_TRUE(mwmp::readConfigDirsWithoutRoot(true, active, path("server")));
+        ASSERT_EQ(active.size(), 1u);
+        EXPECT_EQ(active.front(), path("global"));
+    }
+
+    TEST(ConfigFolderTest, noConfigDirsWithoutRootChangesNothing)
+    {
+        std::vector<path> active;
+        EXPECT_FALSE(mwmp::readConfigDirsWithoutRoot(false, active, path("server")));
+        EXPECT_TRUE(active.empty());
+    }
+}

@@ -73,6 +73,7 @@ namespace Files
             mActiveConfigPaths.push_back(mFixedPath.getGlobalConfigPath());
             config = loadConfig(mFixedPath.getGlobalConfigPath(), description);
         }
+        if (!config && mwmp::readConfigDirsWithoutRoot(variables.count("config") && !variables["config"].defaulted(), mActiveConfigPaths, mFixedPath.getLocalPath())) config = bpo::variables_map(); // tes3mp addition (coop 0.52)
         if (!config)
         {
             if (!quiet)

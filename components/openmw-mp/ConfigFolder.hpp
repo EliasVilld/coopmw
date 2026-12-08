@@ -54,6 +54,18 @@ namespace mwmp
 
     // Same, with OpenMW's default user folder, and the copied files logged
     void seedConfigFolder(const std::filesystem::path& folder, const std::filesystem::path& ownDefault, bool quiet);
+
+    /*
+        tes3mp addition (coop 0.52): folders given by --config, read even without an openmw.cfg next to the executable
+        (a dedicated server needs none). OpenMW would stop there, with the defaults of its user folder: a server
+        launched that way would start public and without its password.
+
+        Called when neither the local nor the global openmw.cfg was found. With folders given by --config, the local
+        path stands as the root of the active paths when none is there yet, and true is returned: the root is then an
+        empty configuration. Without them, nothing changes.
+    */
+    bool readConfigDirsWithoutRoot(bool hasConfigDirs, std::vector<std::filesystem::path>& activeConfigPaths,
+        const std::filesystem::path& localPath);
 }
 
 #endif

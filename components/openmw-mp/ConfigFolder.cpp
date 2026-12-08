@@ -163,3 +163,13 @@ void mwmp::seedConfigFolder(const std::filesystem::path& folder, const std::file
             Log(Debug::Info) << "Copied " << file << " from " << openmwDefault;
     }
 }
+
+bool mwmp::readConfigDirsWithoutRoot(bool hasConfigDirs, std::vector<std::filesystem::path>& activeConfigPaths,
+    const std::filesystem::path& localPath)
+{
+    if (!hasConfigDirs)
+        return false;
+    if (activeConfigPaths.empty())
+        activeConfigPaths.push_back(localPath);
+    return true;
+}

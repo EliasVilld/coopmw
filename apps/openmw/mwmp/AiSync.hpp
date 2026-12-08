@@ -10,6 +10,7 @@
 namespace MWMechanics
 {
     class Actors;
+    class SidingCache;
 }
 
 namespace mwmp
@@ -59,6 +60,11 @@ namespace mwmp
         // Adds the followers of the remote players present, recursively, as Actors::getEnemiesNearby does for those of the
         // local player: they are not enemies nearby for him
         void addRemotePlayersFollowers(const MWMechanics::Actors& actors, std::set<MWWorld::Ptr>& followers);
+
+        // Whether the actor sides with a remote player present (follows or escorts them, directly or through another
+        // follower). Like the local player's followers, it never starts a fight on its own against a player or a player's
+        // follower: only a real fight (a hit) makes it attack them
+        bool sidesWithRemotePlayer(const MWWorld::Ptr& actor, MWMechanics::SidingCache& cachedAllies);
 
         // Whether the actor follows this target, other than under a Command spell
         bool isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);

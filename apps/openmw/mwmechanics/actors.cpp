@@ -765,7 +765,7 @@ namespace MWMechanics
             {
                 // Player followers and escorters with high fight should not initiate combat with the player or with
                 // other player followers or escorters
-                if (!isPlayerFollowerOrEscorter)
+                if (!isPlayerFollowerOrEscorter && !mwmp::AiSync::sidesWithRemotePlayer(actor1, cachedAllies)) // tes3mp change (coop 0.52)
                     aggressive = isAggressive(actor1, actor2);
             }
             /*
@@ -775,8 +775,8 @@ namespace MWMechanics
             */
             else if (mwmp::PlayerRegistry::isDedicatedPlayer(actor2))
             {
-                // tes3mp change (coop 0.52): not the followers of that player, as for the local player above
-                aggressive = !cachedAllies.getActorsSidingWith(actor2).contains(actor1) && isAggressive(actor1, actor2);
+                // tes3mp change (coop 0.52): not the followers of a player, as for the local player above
+                aggressive = !isPlayerFollowerOrEscorter && !mwmp::AiSync::sidesWithRemotePlayer(actor1, cachedAllies) && isAggressive(actor1, actor2);
             }
             /* End of tes3mp addition */
         }

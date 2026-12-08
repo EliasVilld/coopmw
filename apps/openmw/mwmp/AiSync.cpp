@@ -265,6 +265,16 @@ void mwmp::AiSync::addRemotePlayersFollowers(const MWMechanics::Actors& actors, 
         actors.getActorsFollowing(player, followers);
 }
 
+bool mwmp::AiSync::sidesWithRemotePlayer(const MWWorld::Ptr& actor, MWMechanics::SidingCache& cachedAllies)
+{
+    for (const MWWorld::Ptr& player : getRemotePlayersInScene())
+    {
+        if (cachedAllies.getActorsSidingWith(player).contains(actor))
+            return true;
+    }
+    return false;
+}
+
 bool mwmp::AiSync::isFollowing(const MWWorld::Ptr& actor, const MWWorld::Ptr& target)
 {
     for (const auto& package : actor.getClass().getCreatureStats(actor).getAiSequence())

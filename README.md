@@ -67,7 +67,7 @@ How it works, in short
 * **Single-player OpenMW is the reference.** We want a game rule to behave online as it does in single-player OpenMW 0.52,
   except where several players make that impossible: there is one shared clock and no pause.
 * **Server scripts.** The Lua API of the TES3MP 0.8.1 server (CoreScripts) is kept and extended, so existing server
-  scripts are still the starting point. Our own server scripts are in `files/tes3mp/coop-server-scripts/`.
+  scripts are still the starting point. The coop extras are in `files/tes3mp/coop-server-scripts/`.
 * **Our own protocol.** We don't aim for compatibility with 0.8.1 servers or clients anymore. Client and server from this
   repo talk to each other, and both refuse a mismatched version with a clear message.
 * **Tested by bots.** Changes are checked by scripted clients that play scenarios together on a local server.
@@ -80,7 +80,11 @@ Player builds and install instructions will come with the first beta. The plan:
 * install next to your OpenMW, without touching it;
 * settings and saves in their own folder (`My Games/TES3MP-0.52`, its name since the first test builds), never in OpenMW's.
 
-Want to build it yourself? See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md).
+Want to build it yourself? See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md). Want to host a server? See
+[HOSTING.md](HOSTING.md).
+
+Updating: everyone needs the same release, so the host and the players update together. Your characters live on the server:
+you don't lose them.
 
 Playing with mods
 -----------------
@@ -130,20 +134,21 @@ Controls
 * `Y`: open the chat and start typing.
 * `F2`: cycle or hide the chat window.
 
-You can change them in the `[Chat]` section of `tes3mp-client-default.cfg`. In game, a chat key wins over an OpenMW
+You can change them in the game's options, in the Multiplayer tab. In game, a chat key wins over an OpenMW
 action bound to the same key, so rebind one of them if you need both.
 
 Found a bug?
 ------------
 
-Open an issue with:
+[Open an issue](https://github.com/EliasVilld/coopmw/issues) with:
 
+* what you were doing, and what happened;
+* `openmw.log`, plus `coopmw-crash.dmp` and `coopmw-crash.log` after a crash. Copy them before you start the game again;
 * the version, your OS, and the server scripts you use;
 * your content files, in order;
 * whether it also happens on a local server, and in single-player OpenMW 0.52.
 
-Pull requests are welcome. Keep them focused, keep changes in OpenMW's code to marked one-line hooks, and open an issue
-first for anything big (protocol, game rules).
+Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Credits
 -------

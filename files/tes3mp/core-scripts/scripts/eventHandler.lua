@@ -2107,11 +2107,11 @@ eventHandler.OnRecordDynamic = function(pid)
             end
 
             recordStore:SaveGeneratedRecords(recordTable)
-            recordStore:LoadGeneratedRecords(pid, recordTable, tableHelper.getArrayFromIndexes(recordTable), true)
 
-            for _, player in pairs(Players) do
-                for recordId, record in pairs(recordTable) do
-                    table.insert(player.generatedRecordsReceived, recordId)
+            -- [coop] A record used again may be known to this player, but not to the others
+            for otherPid, player in pairs(Players) do
+                if otherPid == pid or player:IsLoggedIn() then
+                    recordStore:LoadGeneratedRecords(otherPid, recordTable, tableHelper.getArrayFromIndexes(recordTable))
                 end
             end
 

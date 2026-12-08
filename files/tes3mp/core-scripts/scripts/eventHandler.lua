@@ -982,6 +982,7 @@ eventHandler.SaveAll = function()
         try(recordStore.QuicksaveToDrive, recordStore)
     end
 
+    try(playerMaps.SaveAll)
     try(WorldInstance.QuicksaveToDrive, WorldInstance)
     return succeeded and jsonInterface.failedWrites == failedWrites
 end

@@ -230,7 +230,6 @@ local render = renderAlly
 
 local element = nil
 local shown = '' -- what the element shows, to make it again only when that changes
-local nextRefresh = 0
 
 local function describe(allies)
     local parts = {}
@@ -328,12 +327,7 @@ return {
         describe = function() return shown end,
     },
     engineHandlers = {
-        onFrame = function()
-            local now = core.getRealTime()
-            if now < nextRefresh then return end
-            nextRefresh = now + 0.1
-            refresh()
-        end,
+        onFrame = refresh, -- each frame: a healer needs the health of the others at once
         -- The settings of this character
         onSave = function()
             local saved = {}

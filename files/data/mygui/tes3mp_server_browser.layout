@@ -59,10 +59,7 @@
                 <Property key="Caption" value="#{TES3MP:Version}"/>
             </Widget>
             <Widget type="TextBox" skin="SandBrightText" position="96 120 258 18" align="Left Top" name="CardVersion"/>
-            <Widget type="TextBox" skin="SandText" position="8 150 346 18" align="Left Top" name="CardCompat">
-                <Property key="MultiLine" value="true"/>
-                <Property key="WordWrap" value="true"/>
-            </Widget>
+            <Widget type="TextBox" skin="SandText" position="8 150 346 18" align="Left Top" name="CardCompat"/>
             <Widget type="TextBox" skin="SandText" position="8 172 86 18" align="Left Top">
                 <Property key="Caption" value="#{TES3MP:Players}"/>
             </Widget>

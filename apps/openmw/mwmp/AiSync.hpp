@@ -31,6 +31,10 @@ namespace mwmp
         // another player
         float getProcessingDistance2(const MWWorld::Ptr& actor, const osg::Vec3f& playerPos);
 
+        // Whether an actor starting to greet the local player on approach says its greeting voice line. Turned off by the
+        // "NPC greetings" setting, the actor then only turns toward the player. Logged in verbose mode
+        bool canSayGreeting(const MWWorld::Ptr& actor);
+
         // "tai" and debug.toggleAI would turn the AI of every copied actor back on, against
         // the cell authority. True (logged) when the toggle is refused because we are online.
         bool isAIToggleBlocked();

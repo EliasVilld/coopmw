@@ -43,6 +43,10 @@ namespace mwmp
         // Applies the log level of the settings (or one enforced by the server) to the log and to the diagnostic tools
         static void applyLogLevel();
         static void applyLogLevel(int level);
+
+        // NPCs greet the player with a voice line when they come close (Morrowind's behaviour, on by default)
+        static bool npcGreetings();
+        static void setNpcGreetings(bool enabled);
     };
 }
 

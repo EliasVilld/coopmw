@@ -582,7 +582,8 @@ namespace MWMechanics
             if (greetingTimer >= initialDelay)
             {
                 greetingState = GreetingState::InProgress;
-                if (!MWBase::Environment::get().getDialogueManager()->say(actor, ESM::RefId::stringRefId("hello")))
+                if (mwmp::AiSync::canSayGreeting(actor) // tes3mp change (coop 0.52): greeting voice may be turned off
+                    && !MWBase::Environment::get().getDialogueManager()->say(actor, ESM::RefId::stringRefId("hello")))
                     greetingState = GreetingState::Done;
                 greetingTimer = 0;
             }

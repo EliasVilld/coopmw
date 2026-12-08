@@ -24,6 +24,7 @@
 #include "ActorSync.hpp"
 #include "AiSync.hpp"
 #include "CellController.hpp"
+#include "ClientSettings.hpp"
 #include "CoopChannel.hpp"
 #include "DedicatedPlayer.hpp"
 #include "LocalActor.hpp"
@@ -102,6 +103,14 @@ namespace
 bool mwmp::AiSync::isAIEnabled()
 {
     return mwmp::Main::isConnected() || MWBase::Environment::get().getMechanicsManager()->isAIActive();
+}
+
+bool mwmp::AiSync::canSayGreeting(const MWWorld::Ptr& actor)
+{
+    const bool enabled = ClientSettings::npcGreetings();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Greeting of %s to the local player: %s", actor.getCellRef().getRefId().toDebugString().c_str(),
+        enabled ? "voiced" : "silent (setting)");
+    return enabled;
 }
 
 bool mwmp::AiSync::isAIRunHere(const MWWorld::Ptr& ptr)

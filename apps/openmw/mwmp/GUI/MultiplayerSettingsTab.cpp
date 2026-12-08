@@ -41,6 +41,7 @@ namespace
         MyGUI::EditBox* master = nullptr;
         MyGUI::EditBox* port = nullptr;
         Tes3mpCheckBox* verbose = nullptr;
+        Tes3mpCheckBox* greetings = nullptr;
         MyGUI::EditBox* keySay = nullptr;
         MyGUI::EditBox* keyChatMode = nullptr;
         MyGUI::Button* forgetPasswords = nullptr;
@@ -188,6 +189,13 @@ namespace
             if (ClientSettings::logLevel() != before)
                 sTab.changed = true;
         }
+        void onGreetings(Tes3mpCheckBox*, bool checked)
+        {
+            if (ClientSettings::npcGreetings() == checked)
+                return;
+            ClientSettings::setNpcGreetings(checked);
+            sTab.changed = true;
+        }
     };
 
     Handlers sHandlers;
@@ -224,6 +232,13 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     sTab.verbose->setCaption(tr("SettingsVerbose"));
     sTab.verbose->setChecked(ClientSettings::verbose());
     setTextToolTip(sTab.verbose, tr("SettingsVerboseTip"));
+    y += 26;
+
+    sTab.greetings = page->createWidget<Tes3mpCheckBox>(
+        "Tes3mp_CheckBox", MyGUI::IntCoord(4, y, sWidth, 22), MyGUI::Align::Left | MyGUI::Align::Top);
+    sTab.greetings->setCaption(tr("SettingsNpcGreetings"));
+    sTab.greetings->setChecked(ClientSettings::npcGreetings());
+    setTextToolTip(sTab.greetings, tr("SettingsNpcGreetingsTip"));
     y += 34;
 
     addText(page, "NormalText", 4, y, sWidth, tr("SettingsChatKeys"));
@@ -253,6 +268,7 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     sTab.forgetPasswords->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetPasswords);
     sTab.forgetAll->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetAll);
     sTab.verbose->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onVerbose);
+    sTab.greetings->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onGreetings);
 }
 
 void MultiplayerSettingsTab::save()
@@ -280,7 +296,7 @@ std::string MultiplayerSettingsTab::describe()
         << text(sTab.keySay) << "\" chatmode=\"" << text(sTab.keyChatMode) << "\" saved=\""
         << ClientSettings::masterAddress() << ":" << ClientSettings::masterPort()
         << " loglevel=" << ClientSettings::logLevel() << "\" active=" << TimedLog::GetLevel() << " unsaved=" << (sTab.changed ? 1 : 0) << " file=\""
-        << ClientSettings::filePath().string() << "\"";
+        << ClientSettings::filePath().string() << "\" greetings=" << (sTab.greetings->getChecked() ? 1 : 0);
     return out.str();
 }
 
@@ -292,6 +308,12 @@ bool MultiplayerSettingsTab::setField(const std::string& field, const std::strin
     {
         if ((value == "1") != sTab.verbose->getChecked())
             sTab.verbose->toggle();
+        return true;
+    }
+    if (field == "greetings")
+    {
+        if ((value == "1") != sTab.greetings->getChecked())
+            sTab.greetings->toggle();
         return true;
     }
     MyGUI::EditBox* edit = field == "master" ? sTab.master

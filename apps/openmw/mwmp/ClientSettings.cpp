@@ -165,6 +165,16 @@ void ClientSettings::setVerbose(bool verbose)
     applyLogLevel();
 }
 
+bool ClientSettings::npcGreetings()
+{
+    return getString("Gameplay", "npcGreetings", "true") != "false";
+}
+
+void ClientSettings::setNpcGreetings(bool enabled)
+{
+    setString("Gameplay", "npcGreetings", enabled ? "true" : "false");
+}
+
 void ClientSettings::applyLogLevel()
 {
     applyLogLevel(logLevel());

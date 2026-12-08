@@ -1016,7 +1016,9 @@ logicHandler.UnloadCell = function(cellDescription)
 
     if LoadedCells[cellDescription] ~= nil then
 
-        LoadedCells[cellDescription]:SaveToDrive()
+        -- [coop] The indented form of SaveToDrive is slow to write, and the game waits meanwhile
+        tableHelper.cleanNils(LoadedCells[cellDescription].data.packets)
+        LoadedCells[cellDescription]:QuicksaveToDrive()
         LoadedCells[cellDescription] = nil
     end
 end

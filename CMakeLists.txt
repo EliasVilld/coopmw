@@ -614,7 +614,7 @@ if (APPLE)
     configure_file(${OpenMW_SOURCE_DIR}/files/mac/openmw-Info.plist.in
         "${APP_BUNDLE_DIR}/Contents/Info.plist")
 
-    configure_file(${OpenMW_SOURCE_DIR}/files/mac/openmw.icns
+    configure_file(${OpenMW_SOURCE_DIR}/files/tes3mp/coopmw.icns # tes3mp change (coop 0.52)
         "${APP_BUNDLE_DIR}/Contents/Resources/OpenMW.icns" COPYONLY)
 endif (APPLE)
 
@@ -1126,7 +1126,7 @@ elseif(NOT APPLE)
         SET(CPACK_NSIS_MUI_ICON "${OpenMW_SOURCE_DIR}/files/tes3mp/coopmw.ico")
         SET(CPACK_NSIS_MUI_UNIICON "${OpenMW_SOURCE_DIR}/files/tes3mp/coopmw.ico")
         # End of tes3mp change (major)
-        SET(CPACK_PACKAGE_ICON "${OpenMW_SOURCE_DIR}\\\\files\\\\openmw.bmp")
+        SET(CPACK_PACKAGE_ICON "${OpenMW_SOURCE_DIR}\\\\files\\\\tes3mp\\\\coopmw.bmp") # tes3mp change (coop 0.52)
 
         SET(VCREDIST64 "${OpenMW_BINARY_DIR}/vcredist_x64.exe" CACHE FILEPATH "Path to vcredist_x64.exe")
         if(EXISTS ${VCREDIST64})
@@ -1202,7 +1202,7 @@ elseif(NOT APPLE)
 
         # Install icon and desktop file
         INSTALL(FILES "${OpenMW_BINARY_DIR}/org.openmw.launcher.desktop" DESTINATION "${DATAROOTDIR}/applications" COMPONENT "openmw")
-        INSTALL(FILES "${OpenMW_SOURCE_DIR}/files/launcher/images/openmw.png" DESTINATION "${ICONDIR}" COMPONENT "openmw")
+        INSTALL(FILES "${OpenMW_SOURCE_DIR}/files/tes3mp/coopmw.png" DESTINATION "${ICONDIR}" RENAME "openmw.png" COMPONENT "openmw") # tes3mp change (coop 0.52)
         INSTALL(FILES "${OpenMW_BINARY_DIR}/openmw.appdata.xml" DESTINATION "${DATAROOTDIR}/metainfo" COMPONENT "openmw")
         # Start of tes3mp addition
         IF(BUILD_BROWSER)

@@ -1,5 +1,7 @@
 #include "MasterQuery.hpp"
 
+#include "BackgroundTasks.hpp"
+
 #include <GetTime.h>
 #include <RakSleep.h>
 #include <components/openmw-mp/NetworkMessages.hpp>
@@ -34,6 +36,11 @@ void MasterQuery::setServer(const std::string& addr, unsigned short port)
     mMasterAddr = SystemAddress(addr.c_str(), port);
 }
 
+bool MasterQuery::mustGiveUp() const
+{
+    return BackgroundTasks::isStopping() || RakNet::GetTimeMS() - mStart >= TIMEOUT_MS;
+}
+
 bool MasterQuery::answered() const
 {
     return mStatus == ID_MASTER_QUERY;
@@ -46,6 +53,7 @@ std::map<SystemAddress, QueryData> MasterQuery::query()
     bs.Write((unsigned char)ID_MASTER_QUERY);
 
     mStatus = -1;
+    mStart = RakNet::GetTimeMS();
     int attempts = 3;
     do
     {
@@ -59,7 +67,7 @@ std::map<SystemAddress, QueryData> MasterQuery::query()
         mStatus = waitForPacket(ID_MASTER_QUERY, &result, nullptr);
         RakSleep(100);
     }
-    while (mStatus != ID_MASTER_QUERY && --attempts > 0);
+    while (mStatus != ID_MASTER_QUERY && --attempts > 0 && !mustGiveUp());
 
     mPeer->CloseConnection(mMasterAddr, true);
     return result;
@@ -73,6 +81,7 @@ std::pair<SystemAddress, QueryData> MasterQuery::update(const SystemAddress& add
     bs.Write(addr);
 
     mStatus = -1;
+    mStart = RakNet::GetTimeMS();
     int attempts = 3;
     mPmu->SetServer(&server);
     do
@@ -84,7 +93,7 @@ std::pair<SystemAddress, QueryData> MasterQuery::update(const SystemAddress& add
         mStatus = waitForPacket(ID_MASTER_UPDATE, nullptr, &server);
         RakSleep(100);
     }
-    while (mStatus != ID_MASTER_UPDATE && --attempts > 0);
+    while (mStatus != ID_MASTER_UPDATE && --attempts > 0 && !mustGiveUp());
 
     mPeer->CloseConnection(mMasterAddr, true);
     return server;
@@ -130,7 +139,9 @@ ConnectionState MasterQuery::connect()
                     "MasterQuery: cannot connect to master server (state %d)", (int)state);
                 return IS_NOT_CONNECTED;
         }
-        RakSleep(500);
+        if (mustGiveUp())
+            return IS_NOT_CONNECTED;
+        RakSleep(50);
     }
 }
 
@@ -142,7 +153,7 @@ int MasterQuery::waitForPacket(int waitingPacket,
     int id = -1;
     bool done = false;
 
-    while (!done)
+    while (!done && !mustGiveUp())
     {
         for (packet = mPeer->Receive(); packet;
              mPeer->DeallocatePacket(packet), packet = mPeer->Receive())
@@ -179,7 +190,7 @@ int MasterQuery::waitForPacket(int waitingPacket,
             }
         }
         if (!done)
-            RakSleep(500);
+            RakSleep(50);
     }
     return id;
 }
@@ -224,7 +235,7 @@ std::map<std::string, int> MasterQuery::pingServers(
     RakNet::TimeMS start = RakNet::GetTimeMS();
     std::size_t remaining = waiting.size();
 
-    while (remaining > 0)
+    while (remaining > 0 && !BackgroundTasks::isStopping())
     {
         RakNet::TimeMS now = RakNet::GetTimeMS();
         if (now - start >= TIMEOUT_MS)
@@ -310,7 +321,7 @@ bool MasterQuery::queryDetails(const std::string& host, unsigned short port, Ser
     askMissing();
     const RakNet::TimeMS start = RakNet::GetTimeMS();
     RakNet::TimeMS lastAsk = start;
-    while (!ok && !failed && RakNet::GetTimeMS() - start < TIMEOUT_MS)
+    while (!ok && !failed && !BackgroundTasks::isStopping() && RakNet::GetTimeMS() - start < TIMEOUT_MS)
     {
         RakNet::Packet* packet = peer->Receive();
         if (packet == nullptr)

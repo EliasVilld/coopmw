@@ -1,7 +1,6 @@
 #ifndef OPENMW_MWMP_GUI_SERVERBROWSERWINDOW_HPP
 #define OPENMW_MWMP_GUI_SERVERBROWSERWINDOW_HPP
 
-#include <thread>
 #include <atomic>
 #include <map>
 #include <mutex>
@@ -46,7 +45,16 @@ namespace mwmp::gui
         std::string              description; // given by the server (rule "description")
     };
 
-    // state shared with the detached ping thread, which may finish after the browser is destroyed
+    // result shared with the query of the list, which may finish after the browser is destroyed
+    struct ListQuery
+    {
+        std::mutex mutex;
+        std::vector<ServerEntry> servers;
+        bool masterAnswered = true;
+        std::atomic<bool> done { false };
+    };
+
+    // state shared with the ping thread, which may finish after the browser is destroyed
     struct PingState
     {
         std::mutex mutex;
@@ -184,14 +192,10 @@ namespace mwmp::gui
         MyGUI::TextBox*      mStatusLabel;
 
         std::vector<ServerEntry> mServers;       // main-thread only
-        std::vector<ServerEntry> mPendingServers; // written by query thread
-        std::mutex                       mServersMutex;
-        bool                             mPendingMasterAnswered { true }; // written by the query thread
         bool                             mMasterAnswered { true };
         bool                             mMasterConfigured { true }; // a master server address is set
-        std::thread mQueryThread;
-        std::atomic<bool> mQueryDone { false };
-        std::atomic<bool> mQueryRunning { false };
+        std::shared_ptr<ListQuery> mQuery;
+        bool mQueryRunning { false };
         std::shared_ptr<PingState> mPing;
         float mPingTimer { 0.f };
 

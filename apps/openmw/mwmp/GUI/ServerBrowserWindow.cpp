@@ -12,7 +12,6 @@
 #include <numeric>
 #include <set>
 #include <sstream>
-#include <thread>
 
 #include <MyGUI_Gui.h>
 #include <MyGUI_InputManager.h>
@@ -35,6 +34,7 @@
 #include "../ServerPasswords.hpp"
 #include "../GuiController.hpp"
 #include "../Networking.hpp"
+#include "../BackgroundTasks.hpp"
 #include "../MasterQuery.hpp"
 #include "../ClientExtension.hpp"
 #include "../ClientSettings.hpp"
@@ -409,8 +409,6 @@ ServerBrowserWindow::~ServerBrowserWindow()
         mDetailsWindow->close();
     if (mRequiredModsDialog)
         mRequiredModsDialog->close();
-    if (mQueryThread.joinable())
-        mQueryThread.join();
 }
 
 void ServerBrowserWindow::onOpen()
@@ -807,7 +805,7 @@ void ServerBrowserWindow::askModCount(const std::string& addr)
     mModQueries[addr] = query;
     mModCountsAsked.insert(addr);
     const std::string host = addr.substr(0, colon);
-    std::thread([query, host, port]() {
+    BackgroundTasks::run([query, host, port]() {
         ServerDetails details;
         const bool answered = MasterQuery::queryDetails(host, static_cast<unsigned short>(port), details);
         {
@@ -816,7 +814,7 @@ void ServerBrowserWindow::askModCount(const std::string& addr)
         }
         query->answered = answered;
         query->done = true;
-    }).detach();
+    });
 }
 
 void ServerBrowserWindow::pollModQueries()
@@ -1033,12 +1031,8 @@ void ServerBrowserWindow::refresh()
 }
 void ServerBrowserWindow::startQuery()
 {
-    mQueryDone    = false;
     mQueryRunning = true;
     updateStatus(); // wait shown, empty list text hidden at once
-
-    if (mQueryThread.joinable())
-        mQueryThread.join();
 
     const std::vector<std::string> favorites = mFavorites;
     // Master server of the settings; none set: no query, only the servers of this computer and the favourites
@@ -1057,7 +1051,22 @@ void ServerBrowserWindow::startQuery()
             masterAddress.c_str(), static_cast<unsigned>(masterPort));
     else
         LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: no master server set, no master query");
-    mQueryThread = std::thread([this, favorites, masterAddress, masterPort, previous = std::move(previous)]() mutable
+    // servers of this computer (ports 25565 to 25569), listed when they answer with one of our versions; favourites,
+    // always listed. Each with the name it has until it gives its own
+    std::vector<std::pair<std::string, std::string>> extraServers;
+    const auto addExtra = [&](const std::string& addr) {
+        extraServers.emplace_back(addr, tr("BrowserLocalServerName", { { "port", addr.substr(addr.rfind(':') + 1) } }));
+    };
+    for (unsigned short port = 25565; port < 25570; ++port)
+        addExtra("127.0.0.1:" + std::to_string(port));
+    for (const std::string& addr : favorites)
+        if (std::none_of(extraServers.begin(), extraServers.end(), [&](const auto& extra) { return extra.first == addr; }))
+            addExtra(addr);
+
+    // the query owns a share of its result, never the browser, which may be destroyed before it ends
+    std::shared_ptr<ListQuery> query = std::make_shared<ListQuery>();
+    mQuery = query;
+    BackgroundTasks::run([query, favorites, masterAddress, masterPort, extraServers, previous = std::move(previous)]() mutable
     {
         decltype(MasterQuery().query()) result;
         bool masterAnswered = true;
@@ -1098,16 +1107,9 @@ void ServerBrowserWindow::startQuery()
                 tmp.push_back(std::move(entry));
             }
 
-        // servers of this computer (ports 25565 to 25569), listed when they answer with one of our versions;
-        // favourites, always listed
-        std::vector<std::string> extraAddrs;
-        for (unsigned short port = 25565; port < 25570; ++port)
-            extraAddrs.push_back("127.0.0.1:" + std::to_string(port));
-        for (const std::string& addr : favorites)
-            if (std::find(extraAddrs.begin(), extraAddrs.end(), addr) == extraAddrs.end())
-                extraAddrs.push_back(addr);
-        for (const std::string& addr : extraAddrs)
+        for (const auto& extra : extraServers)
         {
+            const std::string& addr = extra.first;
             std::string host;
             unsigned short port;
             if (!splitAddress(addr, host, port))
@@ -1148,8 +1150,9 @@ void ServerBrowserWindow::startQuery()
                                                 : localNames.count({ port, entry.queryData.GetName() }) != 0;
         });
 
-        for (const std::string& addr : extraAddrs)
+        for (const auto& extra : extraServers)
         {
+            const std::string& addr = extra.first;
             if (std::any_of(tmp.begin(), tmp.end(), [&](const ServerEntry& e) { return e.addr == addr; }))
                 continue;
             const bool favorite = std::find(favorites.begin(), favorites.end(), addr) != favorites.end();
@@ -1159,8 +1162,7 @@ void ServerBrowserWindow::startQuery()
             ServerEntry entry;
             entry.addr = addr;
             entry.addrRak.FromString(addr.c_str(), ':');
-            entry.queryData.SetName(answered ? tr("BrowserLocalServerName", { { "port", addr.substr(addr.rfind(':') + 1) } }).c_str()
-                                             : addr.c_str());
+            entry.queryData.SetName(answered ? extra.second.c_str() : addr.c_str());
             entry.offline = !answered;
             entry.queryData.SetGameMode(answered ? "local" : "");
             entry.queryData.SetPlayers(0);
@@ -1204,11 +1206,11 @@ void ServerBrowserWindow::startQuery()
         }
 
         {
-            std::lock_guard<std::mutex> lock(mServersMutex);
-            mPendingServers = std::move(tmp);
-            mPendingMasterAnswered = masterAnswered;
+            std::lock_guard<std::mutex> lock(query->mutex);
+            query->servers = std::move(tmp);
+            query->masterAnswered = masterAnswered;
         }
-        mQueryDone = true; // the main thread takes the list, then ends the query
+        query->done = true;
     });
 }
 
@@ -1731,7 +1733,7 @@ bool ServerBrowserWindow::clickDirectTest()
     state->addr = addr;
     state->running = true;
     LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server browser: testing %s", addr.c_str());
-    std::thread([state, host, port]() {
+    BackgroundTasks::run([state, host, port]() {
         std::map<std::string, std::string> answers;
         const auto pings = MasterQuery::pingServers({ { host, port } }, &answers);
         {
@@ -1743,7 +1745,7 @@ bool ServerBrowserWindow::clickDirectTest()
         }
         state->done = true;
         state->running = false;
-    }).detach();
+    });
     updateDirectTest();
     updateStatus();
     return true;
@@ -2345,7 +2347,7 @@ void ServerBrowserWindow::startPingRefresh()
     std::shared_ptr<PingState> state = mPing;
     state->running = true;
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Server browser: ping refresh of %d server(s)", (int) targets.size());
-    std::thread([state, targets]() {
+    BackgroundTasks::run([state, targets]() {
         auto pings = MasterQuery::pingServers(targets);
         {
             std::lock_guard<std::mutex> lock(state->mutex);
@@ -2355,7 +2357,7 @@ void ServerBrowserWindow::startPingRefresh()
         state->running = false;
         if (state->closed)
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: ping refresh ended after the browser was closed, results dropped");
-    }).detach();
+    });
 }
 
 void ServerBrowserWindow::onFrame(float dt)
@@ -2372,18 +2374,16 @@ void ServerBrowserWindow::onFrame(float dt)
     updateRefreshing(dt);
     pollModQueries();
 
-    if (mQueryDone)
+    if (mQuery && mQuery->done)
     {
-        mQueryThread.join();
-        mQueryDone = false;
         mQueryRunning = false;
         mPingTimer = 0.f;
         {
-            std::lock_guard<std::mutex> lock(mServersMutex);
-            mServers = std::move(mPendingServers);
-            mPendingServers.clear();
-            mMasterAnswered = mPendingMasterAnswered;
+            std::lock_guard<std::mutex> lock(mQuery->mutex);
+            mServers = std::move(mQuery->servers);
+            mMasterAnswered = mQuery->masterAnswered;
         }
+        mQuery.reset();
         if (mMasterAnswered) // else the time of the last list received
             mUpdatedAt = clockText();
         mModCountsAsked.clear(); // asked again for the selected server, the former answer shown until then

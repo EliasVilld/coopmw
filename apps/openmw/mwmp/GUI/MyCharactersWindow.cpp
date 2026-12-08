@@ -15,6 +15,7 @@
 
 #include "../GuiController.hpp"
 #include "../Main.hpp"
+#include "../BackgroundTasks.hpp"
 #include "../MasterQuery.hpp"
 #include "../ServerPasswords.hpp"
 #include "Widgets.hpp"
@@ -171,10 +172,10 @@ namespace mwmp::gui
         // the thread owns a share of the results, never the window
         std::shared_ptr<CharacterServerPings> query = std::make_shared<CharacterServerPings>();
         mPingQuery = query;
-        std::thread([query, targets]() {
+        BackgroundTasks::run([query, targets]() {
             query->results = MasterQuery::pingServers(targets);
             query->done = true;
-        }).detach();
+        });
     }
 
     void MyCharactersWindow::populate()

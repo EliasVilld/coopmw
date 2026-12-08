@@ -36,6 +36,7 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "Main.hpp"
+#include "BackgroundTasks.hpp"
 #include "CharacterRegistry.hpp"
 #include "LuaHooks.hpp"
 #include "LuaState.hpp"
@@ -386,6 +387,7 @@ void Main::destroy()
 {
     assert(pMain);
 
+    BackgroundTasks::stop();
     delete pMain;
     pMain = 0;
 }

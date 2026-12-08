@@ -17,6 +17,7 @@
 #include "apps/openmw/mwbase/windowmanager.hpp"
 
 #include "../ClientExtension.hpp"
+#include "../BackgroundTasks.hpp"
 #include "../MasterQuery.hpp"
 #include "PromptDialog.hpp"
 #include "RequiredModsDialog.hpp"
@@ -157,7 +158,7 @@ namespace mwmp::gui
             mQuery = query;
             const std::string host = addr.substr(0, colon);
             LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Server details: asking %s", addr.c_str());
-            std::thread([query, host, port]() {
+            BackgroundTasks::run([query, host, port]() {
                 ServerDetails details;
                 const bool answered = MasterQuery::queryDetails(host, static_cast<unsigned short>(port), details);
                 {
@@ -166,7 +167,7 @@ namespace mwmp::gui
                 }
                 query->answered = answered;
                 query->done = true;
-            }).detach();
+            });
         }
         else
         {

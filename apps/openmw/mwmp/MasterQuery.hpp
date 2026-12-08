@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include <RakNetTime.h>
 #include <RakPeerInterface.h>
 #include <components/openmw-mp/Master/MasterData.hpp>
 #include <components/openmw-mp/Master/PacketMasterQuery.hpp>
@@ -46,10 +47,14 @@ namespace mwmp
         // Blocking - run from a background thread. False: no answer (not one of ours, offline) or malformed.
         static bool queryDetails(const std::string& host, unsigned short port, ServerDetails& details);
 
+        // Time left to query() and update(), whatever the master server does
+        static constexpr RakNet::TimeMS TIMEOUT_MS = 10000;
+
         int status() const { return mStatus; }
         bool answered() const; // the master server sent its list
 
     private:
+        bool mustGiveUp() const; // out of time, or the game is closing
         RakNet::ConnectionState connect();
         int waitForPacket(int waitingPacket,
                           std::map<RakNet::SystemAddress, QueryData>* servers,
@@ -60,6 +65,7 @@ namespace mwmp
         PacketMasterQuery*        mPmq;
         PacketMasterUpdate*       mPmu;
         int                       mStatus;
+        RakNet::TimeMS            mStart = 0;
     };
 }
 

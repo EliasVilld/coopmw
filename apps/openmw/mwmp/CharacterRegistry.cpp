@@ -24,6 +24,7 @@
 #include "apps/openmw/mwworld/livecellref.hpp"
 
 #include "ClientSettings.hpp"
+#include "BackgroundTasks.hpp"
 #include "MasterQuery.hpp"
 #include "SecretStore.hpp"
 #include "ServerPasswords.hpp"
@@ -57,13 +58,13 @@ namespace mwmp
             if (port <= 0 || port > 65535)
                 return;
             const std::string host = address.substr(0, colon);
-            std::thread([address, host, port]() {
+            BackgroundTasks::run([address, host, port]() {
                 ServerDetails details;
                 if (!MasterQuery::queryDetails(host, static_cast<unsigned short>(port), details) || details.name.empty())
                     return;
                 std::lock_guard<std::mutex> lock(sLearnedMutex);
                 sLearnedNames[address] = details.name;
-            }).detach();
+            });
         }
 
         // Names learned since the last read: true if a line changed

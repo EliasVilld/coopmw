@@ -163,7 +163,7 @@ int LangLua::CreateTimerEx(lua_State *lua)
             default:
             {
                 std::stringstream ssErr;
-                ssErr << "Lua: Unknown argument identifier" << "\"" << types[i] << "\"" << std::endl;
+                ssErr << "Lua: Unknown argument identifier" << "\"" << types[i - 4] << "\"" << std::endl;
                 throw std::runtime_error(ssErr.str());
             }
         }

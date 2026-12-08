@@ -328,7 +328,7 @@ boost::any LangLua::Call(const char *name, const char *argl, int buf, ...)
                 break;
 
             default:
-                throw std::runtime_error("C++ call: Unknown argument identifier " + argl[index]);
+                throw std::runtime_error(std::string("C++ call: Unknown argument identifier ") + argl[index]);
         }
     }
 
@@ -388,7 +388,7 @@ boost::any LangLua::Call(const char *name, const char *argl, const std::vector<b
                 sol::stack::push(lua, (bool)boost::any_cast<int>(args.at(index)));
                 break;
             default:
-                throw std::runtime_error("Lua call: Unknown argument identifier " + argl[index]);
+                throw std::runtime_error(std::string("Lua call: Unknown argument identifier ") + argl[index]);
         }
     }
 

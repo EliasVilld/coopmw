@@ -60,7 +60,7 @@ boost::any ScriptFunction::Call(const std::vector<boost::any> &args)
                 result = boost::any();
                 break;
             default:
-                throw std::runtime_error("Lua call: Unknown return type" + ret_type);
+                throw std::runtime_error(std::string("Lua call: Unknown return type ") + ret_type);
         }
 
         lua_settop(fLua.lua, 0);

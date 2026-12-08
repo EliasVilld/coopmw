@@ -97,7 +97,7 @@ void Utils::getArguments(std::vector<boost::any> &params, va_list args, const st
                 break;
 
             default:
-                throw std::runtime_error("C++ call: Unknown argument identifier " + c);
+                throw std::runtime_error(std::string("C++ call: Unknown argument identifier ") + c);
             }
         }
     }

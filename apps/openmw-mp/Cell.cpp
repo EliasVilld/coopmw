@@ -78,13 +78,10 @@ void Cell::readActorList(unsigned char packetID, const mwmp::BaseActorList *newA
 {
     for (unsigned int i = 0; i < newActorList->count; i++)
     {
-        mwmp::BaseActor newActor = newActorList->baseActors.at(i);
-        mwmp::BaseActor *cellActor;
+        const mwmp::BaseActor &newActor = newActorList->baseActors.at(i);
 
-        if (containsActor(newActor.refNum, newActor.mpNum))
+        if (mwmp::BaseActor *cellActor = getActor(newActor.refNum, newActor.mpNum))
         {
-            cellActor = getActor(newActor.refNum, newActor.mpNum);
-
             switch (packetID)
             {
             case ID_ACTOR_POSITION:
@@ -107,18 +104,6 @@ void Cell::readActorList(unsigned char packetID, const mwmp::BaseActorList *newA
     }
 
     cellActorList.count = cellActorList.baseActors.size();
-}
-
-bool Cell::containsActor(int refNum, int mpNum)
-{
-    for (unsigned int i = 0; i < cellActorList.baseActors.size(); i++)
-    {
-        mwmp::BaseActor actor = cellActorList.baseActors.at(i);
-
-        if (actor.refNum == refNum && actor.mpNum == mpNum)
-            return true;
-    }
-    return false;
 }
 
 mwmp::BaseActor *Cell::getActor(int refNum, int mpNum)
@@ -144,7 +129,7 @@ void Cell::removeActors(const mwmp::BaseActorList *newActorList)
 
         for (unsigned int i = 0; i < newActorList->count; i++)
         {
-            mwmp::BaseActor newActor = newActorList->baseActors.at(i);
+            const mwmp::BaseActor &newActor = newActorList->baseActors.at(i);
 
             if (newActor.refNum == refNum && newActor.mpNum == mpNum)
             {

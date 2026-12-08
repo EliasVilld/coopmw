@@ -78,6 +78,16 @@ Networking::Networking(RakNet::RakPeerInterface *peer) : mclient(nullptr)
     serverPassword = TES3MP_DEFAULT_PASSW;
 
     ProcessorInitializer();
+
+    // The actions a player waits for are relayed at once, as the clients send them, instead of at the next update of
+    // CrabNet (up to 10 ms); their order within a channel stays the same
+    for (RakNet::MessageID id : { ID_PLAYER_CAST, ID_PLAYER_SPELLS_ACTIVE, ID_PLAYER_ATTACK })
+        playerPacketController->GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
+    for (RakNet::MessageID id : { ID_ACTOR_CAST, ID_ACTOR_SPELLS_ACTIVE, ID_ACTOR_ATTACK })
+        actorPacketController->GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
+    for (RakNet::MessageID id : { ID_OBJECT_ACTIVATE, ID_OBJECT_PLACE, ID_OBJECT_SPAWN, ID_OBJECT_DELETE,
+             ID_OBJECT_LOCK, ID_OBJECT_TRAP, ID_DOOR_STATE, ID_CONTAINER, ID_OBJECT_HIT })
+        objectPacketController->GetPacket(id)->setPriority(IMMEDIATE_PRIORITY);
 }
 
 Networking::~Networking()

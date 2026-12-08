@@ -1418,7 +1418,8 @@ function BasePlayer:RemoveWerewolfRobe()
     end
 end
 
--- Subtract the time spent connected from the remaining time of the active spells, at the disconnection
+-- Subtract the time spent connected from the remaining time of the active spells, at the disconnection or to tell it to
+-- another player
 function BasePlayer:UpdateActiveSpellTimes()
 
     if self.data.spellsActive == nil then return end
@@ -1477,28 +1478,17 @@ function BasePlayer:LoadSpellsActive()
     end
 end
 
--- Send this player the permanent active spells (abilities, diseases, curses) of the players already there, gained
--- before this player came. The client must know these players already (OnOtherPlayersSent)
-function BasePlayer:LoadOtherPlayersAbilities()
+-- Send this player the active spells of the players already there, gained before this player came: the permanent ones
+-- (abilities, diseases, curses), and the others for the time they have left. The client must know these players already
+-- (OnOtherPlayersSent)
+function BasePlayer:LoadOtherPlayersSpellsActive()
 
     for otherPid, otherPlayer in pairs(Players) do
         if otherPid ~= self.pid and otherPlayer:IsLoggedIn() then
-            local permanent = {}
+            otherPlayer:UpdateActiveSpellTimes()
 
-            for spellId, spellInstances in pairs(otherPlayer.data.spellsActive or {}) do
-                for spellInstanceIndex, spellInstanceValues in pairs(spellInstances) do
-                    for _, effectTable in pairs(spellInstanceValues.effects or {}) do
-                        if effectTable.duration ~= nil and effectTable.duration < 0 then
-                            if permanent[spellId] == nil then permanent[spellId] = {} end
-                            permanent[spellId][spellInstanceIndex] = spellInstanceValues
-                            break
-                        end
-                    end
-                end
-            end
-
-            if next(permanent) ~= nil then
-                packetBuilder.AddPlayerSpellsActive(otherPid, permanent, enumerations.spellbook.ADD)
+            if otherPlayer.data.spellsActive ~= nil and next(otherPlayer.data.spellsActive) ~= nil then
+                packetBuilder.AddPlayerSpellsActive(otherPid, otherPlayer.data.spellsActive, enumerations.spellbook.ADD)
                 tes3mp.SendSpellsActiveChangesTo(otherPid, self.pid)
             end
         end

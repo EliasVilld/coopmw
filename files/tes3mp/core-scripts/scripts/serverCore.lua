@@ -442,7 +442,7 @@ end
 -- The client of a player that just came was told of the players already there
 function OnOtherPlayersSent(pid)
     if Players[pid] ~= nil and Players[pid]:IsLoggedIn() then
-        Players[pid]:LoadOtherPlayersAbilities()
+        Players[pid]:LoadOtherPlayersSpellsActive()
     end
 end
 

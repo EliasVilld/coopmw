@@ -791,8 +791,10 @@ local function disconnectPlayer(pid)
     pendingSignIns[pid] = nil
     signedIn[pid] = nil
 
-    local message = logicHandler.GetChatName(pid) .. " has left the server.\n"
-    tes3mp.SendMessage(pid, message, true)
+    -- Nobody saw the arrival of a player refused before entering (wrong password...)
+    if Players[pid] ~= nil and Players[pid]:IsLoggedIn() then
+        tes3mp.SendMessage(pid, logicHandler.GetChatName(pid) .. " has left the server.\n", true)
+    end
 
     -- If this player has disconnected before properly logging in, remove their pid
     -- from the table tracking IP addresses

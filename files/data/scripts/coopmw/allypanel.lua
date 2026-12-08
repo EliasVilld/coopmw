@@ -49,6 +49,8 @@ I.Settings.registerGroup {
         select('AllyValues', 'AllyValueMax', { 'AllyHidden', 'AllyValueCurrent', 'AllyValueMax' }),
         select('AllySecondary', 'AllySideBySide', { 'AllyHidden', 'AllySideBySide', 'AllyStacked' }),
         select('AllyEffects', 'AllyBeside', { 'AllyHidden', 'AllyBeside', 'AllyBelow' }),
+        number('AllyEffectSize', 16, 8, 48),
+        number('AllyEffectsPerRow', 6, 1, 20),
         number('AllyLength', 120, 80, 500),
         number('AllyHealthHeight', 14, 5, 40),
         number('AllyMagickaHeight', 10, 5, 40),
@@ -79,7 +81,6 @@ local white = ui.texture { path = 'white' }
 local barTexture = ui.texture { path = 'textures/menu_bar_gray.dds' }
 local black = util.color.rgb(0, 0, 0)
 local DEFAULT_FONT_SIZE = 16
-local ICON = 16
 local BORDER = 2
 
 local function gmstColor(name) return util.color.commaString(core.getGMST('FontColor_color_' .. name)) end
@@ -152,7 +153,7 @@ local function renderAlly(ally, mirrored)
     local nameHeight, gap = round(font * 1.15), px(2)
     local barHeight = px(display:get('AllyHealthHeight'))
     local magickaHeight, fatigueHeight = px(display:get('AllyMagickaHeight')), px(display:get('AllyFatigueHeight'))
-    local icon = px(ICON)
+    local icon = px(display:get('AllyEffectSize'))
 
     local height = nameHeight + barHeight
     local secondaryTop = height + gap
@@ -165,8 +166,10 @@ local function renderAlly(ally, mirrored)
     local content = ui.content {}
 
     local iconsBeside = effects == 'AllyBeside'
-    local perRow = iconsBeside and 6 or math.max(1, math.floor(width / (icon + 1)))
-    local left = iconsBeside and mirrored and perRow * (icon + 1) + px(5) or 0
+    local perRow = display:get('AllyEffectsPerRow')
+    local iconsWidth = effects == 'AllyHidden' and 0 or perRow * (icon + 1)
+    local left = 0 -- of the bars, which stay at the edge of the screen when mirrored
+    if mirrored then left = iconsBeside and iconsWidth + px(5) or math.max(0, iconsWidth - width) end
 
     local x = left + barsLeft
     if levelSize > 0 then
@@ -195,10 +198,10 @@ local function renderAlly(ally, mirrored)
     end
 
     if effects ~= 'AllyHidden' then
-        local rows = iconsBeside and 2 or 1
+        local icons = effectIcons(ally)
+        local rows = math.max(1, math.ceil(#icons / perRow))
         local top = iconsBeside and nameHeight or height + gap
-        for i, texture in ipairs(effectIcons(ally)) do
-            if i > perRow * rows then break end
+        for i, texture in ipairs(icons) do
             local column = (i - 1) % perRow
             local iconX = column * (icon + 1)
             if iconsBeside then
@@ -213,10 +216,12 @@ local function renderAlly(ally, mirrored)
             }
         end
         if iconsBeside then
-            width = width + px(5) + perRow * (icon + 1)
+            width = width + px(5) + iconsWidth
         else
-            height = top + icon
+            width = math.max(width, iconsWidth)
         end
+        -- A frame with many effects is taller: they never cover the next ally
+        height = math.max(height, top + rows * (icon + 1) - 1)
     end
 
     return { props = { size = v2(width, height), alpha = ally.isDead and 0.6 or 1 }, content = content }

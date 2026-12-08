@@ -619,7 +619,8 @@ MWMechanics::Alchemy::Result MWMechanics::Alchemy::create(const std::string& nam
     /*
         Start of tes3mp addition
     */
-    mwmp::Main::get().getNetworking()->getWorldstate()->sendPotionRecord(&mStoredPotion, brewedCount);
+    if (brewedCount > 0) // tes3mp change (coop 0.52): otherwise the stored potion is an earlier one, or none
+        mwmp::Main::get().getNetworking()->getWorldstate()->sendPotionRecord(&mStoredPotion, brewedCount);
     mwmp::Main::get().getLocalPlayer()->avoidSendingInventoryPackets = false;
     mwmp::Main::get().getLocalPlayer()->sendStoredItemRemovals();
     /* End of tes3mp addition */

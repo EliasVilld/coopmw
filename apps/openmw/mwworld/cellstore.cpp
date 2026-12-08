@@ -892,6 +892,10 @@ namespace MWWorld
     */
     std::vector<LiveCellRefBase*> &CellStore::getMergedRefs()
     {
+        // tes3mp change (coop 0.52): the list is only rebuilt on demand, unlike in 0.8.1: without this, an actor moved to
+        // another cell was still listed here
+        if (mMergedRefsNeedsUpdate)
+            updateMergedRefs();
         return mMergedRefs;
     }
     /* End of tes3mp addition */

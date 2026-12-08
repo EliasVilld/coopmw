@@ -32,6 +32,8 @@ local clientVariableScopes = {
             -- Bloodmoon: ritual stones of the Skaal, riddle of Hrothmund's Barrow
             "stoneBeastsScript", "stoneEarthScript", "stoneSunScript", "stoneTreesScript", "stoneWaterScript",
             "stoneWindScript", "WolfDoorScript",
+            -- Bloodmoon: horker that leads to the Stalhrim, stuck without its variables after a reconnection
+            "swimmerScript",
             -- Tribunal: power box of the weather machine
             "powerboxScript",
             -- Morrowind: shrine of Malacath

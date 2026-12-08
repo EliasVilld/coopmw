@@ -113,7 +113,13 @@ namespace
         throw std::runtime_error("openmw.coop._sendHitResult: a game object is expected");
     }
 
-    // The victim key sent with the result: "" for the local player (the sender name identifies it), the key of
+    // The connection of a player, the same for every client: their character's name may differ from their account's
+    std::string playerId(const RakNet::RakNetGUID& guid)
+    {
+        return std::to_string(guid.g);
+    }
+
+    // The victim key sent with the result: "" for the local player (identified by the result's "player"), the key of
     // DispositionSync::keyOf for an actor simulated here ("<mpRefNum>-<mpNum> <refId>"); false for a copy
     bool ownerKey(const MWWorld::Ptr& actor, std::string& key)
     {
@@ -130,12 +136,12 @@ namespace
         return true;
     }
 
-    MWWorld::Ptr findVictim(const std::string& sender, const std::string& key)
+    MWWorld::Ptr findVictim(const std::string& victimPlayer, const std::string& key)
     {
         if (key.empty())
         {
             for (const auto& [guid, player] : mwmp::PlayerRegistry::getPlayers())
-                if (player != nullptr && player->npc.mName == sender)
+                if (player != nullptr && playerId(player->guid) == victimPlayer)
                     return player->getPtr();
             return {};
         }
@@ -244,14 +250,16 @@ void mwmp::HitResult::addToApi(sol::table& api, MWLua::LuaManager* manager)
         if (!ownerKey(ptrOf(actorObject), key))
             return false;
         result["victim"] = key;
-        // name of a player attacker (account name, as the sender of a message): its client predicted the hit sound
+        if (key.empty())
+            result["player"] = playerId(mwmp::Main::get().getLocalPlayer()->guid);
+        // a player attacker: its client predicted the hit sound
         if (attackerObject.valid() && attackerObject != sol::lua_nil)
         {
             const MWWorld::Ptr attacker = ptrOf(attackerObject);
             if (attacker == MWMechanics::getPlayer())
-                result["attacker"] = mwmp::Main::get().getLocalPlayer()->npc.mName;
+                result["attacker"] = playerId(mwmp::Main::get().getLocalPlayer()->guid);
             else if (mwmp::DedicatedPlayer* player = mwmp::PlayerRegistry::getPlayer(attacker))
-                result["attacker"] = player->npc.mName;
+                result["attacker"] = playerId(player->guid);
         }
         const bool successful = result.get_or("successful", false);
         std::string wire = LuaCoop::encode(result);
@@ -305,7 +313,7 @@ void mwmp::HitResult::apply(
     const sol::table result = payload.as<sol::table>();
     const std::string key = result.get_or<std::string>("victim", "");
     const char* kind = result.get_or("successful", false) ? "hit" : "miss";
-    const MWWorld::Ptr victim = findVictim(sender, key);
+    const MWWorld::Ptr victim = findVictim(result.get_or<std::string>("player", ""), key);
     const bool remotePlayer = !victim.isEmpty() && PlayerRegistry::isDedicatedPlayer(victim);
     if (victim.isEmpty() || (!remotePlayer && !::mwmp::ActorSync::isCopy(victim)))
     {
@@ -313,9 +321,10 @@ void mwmp::HitResult::apply(
             kind, sender.c_str(), key.c_str());
         return;
     }
-    // Only the result of the local player's own hit consumes its prediction (attacker: name of a player attacker)
+    // Only the result of the local player's own hit consumes its prediction
     sol::table mutableResult = result;
-    if (result.get_or<std::string>("attacker", "") == mwmp::Main::get().getLocalPlayer()->npc.mName && takePrediction(victim))
+    if (result.get_or<std::string>("attacker", "") == playerId(mwmp::Main::get().getLocalPlayer()->guid)
+        && takePrediction(victim))
     {
         mutableResult["predicted"] = true;
         if (!result.get_or("successful", false) || result.get_or("damage", 0.0) <= 0)

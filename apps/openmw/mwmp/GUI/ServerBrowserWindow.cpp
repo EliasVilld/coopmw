@@ -1293,7 +1293,7 @@ void ServerBrowserWindow::populateList(bool keepScroll)
 
         std::string name = sd.queryData.GetName();
         if (name.empty())
-            name = "(unnamed)";
+            name = tr("BrowserUnnamed");
         Tes3mpRowList::Row row;
         row.key = sd.addr;
         row.dimmed = !sd.compatible && !sd.version.empty();
@@ -1444,7 +1444,7 @@ void ServerBrowserWindow::placeCardButtons()
         const bool fits = mCardCharacters->getBottom() + WIDGET_SPACING <= mButtonJoin->getTop();
         mCardCharacters->setVisible(fits);
         if (!fits)
-            setTextToolTip(mButtonJoin, mCardCharacters->getCaption().asUTF8());
+            setTextToolTip(mButtonJoin, MyGUI::TextIterator::getOnlyText(mCardCharacters->getCaption()).asUTF8());
         else
             top = mCardCharacters->getBottom() + WIDGET_SPACING;
     }
@@ -2059,7 +2059,7 @@ std::string ServerBrowserWindow::describe() const
         << (mCardCompat->getNeedMouseFocus() || mCardLanguage->getNeedMouseFocus() ? 1 : 0);
     // password or error window over the browser
     out << " " << describeConnectDialog() << " " << mDetailsWindow->describe()
-        << " statuscut=" << (mStatusLabel->getCaption().asUTF8() != mStatusText ? 1 : 0) // one line, "..."
+        << " statuscut=" << (MyGUI::TextIterator::getOnlyText(mStatusLabel->getCaption()).asUTF8() != mStatusText ? 1 : 0) // one line, "..."
         << " " << describeDirect();
     // Rows as shown (sorted by the list)
     for (size_t r = 0; r < mServerList->getRowCount(); ++r)

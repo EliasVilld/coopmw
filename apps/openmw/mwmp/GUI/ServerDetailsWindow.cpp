@@ -196,11 +196,11 @@ namespace mwmp::gui
         // text as written by the server (no MyGUI colour tags)
         mDescription->setOnlyText(details.description.empty() ? sorted.description : details.description);
         mDescription->setVScrollPosition(0);
-        mAddress->setCaption(mAddr);
+        mAddress->setCaption(MyGUI::TextIterator::toTagsString(mAddr));
         std::string version = details.version.empty() ? tr("Unknown") : details.version;
         if (details.protocol >= 0 && !details.version.empty())
             version += tr("VersionProtocol", { { "protocol", std::to_string(details.protocol) } });
-        mVersion->setCaption(version);
+        mVersion->setCaption(MyGUI::TextIterator::toTagsString(version));
         mMode->setCaption(MyGUI::TextIterator::toTagsString(details.gameMode));
         mPlayers->setCaption(std::to_string(playerCount) + " / " + std::to_string(details.maxPlayers));
         mPassword->setCaption(details.version.empty() ? tr("Unknown") : (details.passworded ? tr("Yes") : tr("No")));

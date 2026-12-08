@@ -45,10 +45,10 @@ namespace mwmp::gui
 
         void setToolTip(MyGUI::Widget* widget, const std::string& text)
         {
-            // OpenMW's text tool tip (MWGui::ToolTips)
+            // OpenMW's text tool tip (MWGui::ToolTips), as text: no MyGUI tags
             widget->setUserString("ToolTipType", "Layout");
             widget->setUserString("ToolTipLayout", "TextToolTip");
-            widget->setUserString("Caption_Text", text);
+            widget->setUserString("Caption_Text", MyGUI::TextIterator::toTagsString(text).asUTF8());
         }
 
         const int ICON_SIZE = 16;
@@ -59,9 +59,13 @@ namespace mwmp::gui
         const char* CELL_COLUMN = "Tes3mpColumn";
     }
 
-    bool setFittedCaption(MyGUI::TextBox* box, const std::string& text, int width)
+    bool setFittedCaption(MyGUI::TextBox* box, const std::string& wholeText, int width)
     {
-        box->setCaption(text);
+        // one line, as text: a name given by a server has neither line breaks nor MyGUI tags
+        std::string text = wholeText;
+        std::replace_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
+        const auto setCaption = [box](const std::string& shown) { box->setCaption(MyGUI::TextIterator::toTagsString(shown)); };
+        setCaption(text);
         if (width <= 0 || box->getTextSize().width <= width)
             return false;
         // Code point boundaries of the UTF-8 text, then the longest start that fits with "..."
@@ -73,7 +77,7 @@ namespace mwmp::gui
         while (low < high)
         {
             const size_t middle = (low + high + 1) / 2;
-            box->setCaption(text.substr(0, ends[middle - 1]) + "...");
+            setCaption(text.substr(0, ends[middle - 1]) + "...");
             if (box->getTextSize().width <= width)
                 low = middle;
             else
@@ -82,7 +86,7 @@ namespace mwmp::gui
         std::string kept = low ? text.substr(0, ends[low - 1]) : std::string();
         while (!kept.empty() && kept.back() == ' ')
             kept.pop_back();
-        box->setCaption(kept + "...");
+        setCaption(kept + "...");
         return true;
     }
 

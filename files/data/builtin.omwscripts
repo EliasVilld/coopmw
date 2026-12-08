@@ -32,7 +32,10 @@ GLOBAL: scripts/omw/mechanics/projectiles.lua
 
 # User interface
 PLAYER: scripts/omw/ui.lua
+
+# tes3mp addition (coop 0.52): the allies in the HUD
 PLAYER: scripts/coopmw/allypanel.lua
+# End of tes3mp addition
 
 # Lua console
 MENU: scripts/omw/console/menu.lua

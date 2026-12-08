@@ -23,7 +23,7 @@ namespace LuaUi
 
     private:
         bool mAutoSized;
-        bool mSharp; // a font made for the size of the text
+        bool mSharp; // tes3mp addition (coop 0.52): a font made for the size of the text
 
     protected:
         MyGUI::IntSize calculateSize() const override;

@@ -1,7 +1,7 @@
 #ifndef OPENMW_COMPONENTS_FONTLOADER_H
 #define OPENMW_COMPONENTS_FONTLOADER_H
 
-#include <string>
+#include <string> // tes3mp addition (coop 0.52)
 
 #include <MyGUI_Version.h>
 #include <MyGUI_XmlDocument.h>
@@ -30,15 +30,17 @@ namespace Gui
         /// @param exportFonts export the converted fonts (Images and XML with glyph metrics) to files?
         FontLoader(ToUTF8::FromType encoding, const VFS::Manager* vfs, float scalingFactor, bool exportFonts);
 
-        ~FontLoader();
+        ~FontLoader(); // tes3mp addition (coop 0.52)
 
         void overrideLineHeight(MyGUI::xml::ElementPtr node, std::string_view file, MyGUI::Version version);
 
         static std::string_view getFontForFace(std::string_view face);
 
+        /* tes3mp addition (coop 0.52) */
         /// The name of the default font rasterized for this line height on the current GUI scale, so that the text is not
         /// resampled; made at its first use. A bitmap font can't be: MysticCards is used instead.
         static std::string getSharpFont(int height);
+        /* End of tes3mp addition */
 
     private:
         struct FontId
@@ -51,12 +53,12 @@ namespace Gui
         float mScalingFactor;
         bool mExportFonts;
 
-        static FontLoader* sInstance;
+        static FontLoader* sInstance; // tes3mp addition (coop 0.52)
 
         void loadFonts();
         void loadFont(FontId fontId, std::string_view fontName);
 
-        bool makeSharpFont(const std::string& name, int height);
+        bool makeSharpFont(const std::string& name, int height); // tes3mp addition (coop 0.52)
         void loadBitmapFont(FontId fontId, const VFS::Path::Normalized& path, std::istream& stream);
         void loadTrueTypeFont(FontId fontId, const VFS::Path::Normalized& path, std::istream& stream);
 

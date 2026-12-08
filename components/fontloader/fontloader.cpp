@@ -1,13 +1,16 @@
 #include "fontloader.hpp"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
-#include <cstdlib>
 #include <format>
-#include <memory>
 #include <stdexcept>
 #include <string_view>
+
+/* tes3mp addition (coop 0.52): sharp fonts */
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <memory>
+/* End of tes3mp addition */
 
 #include <osg/Image>
 
@@ -246,9 +249,10 @@ namespace Gui
             = MyGUI::newDelegate(this, &FontLoader::overrideLineHeight);
 
         loadFonts();
-        sInstance = this;
+        sInstance = this; // tes3mp addition (coop 0.52)
     }
 
+    /* tes3mp addition (coop 0.52): sharp fonts, made for the size of a text */
     FontLoader::~FontLoader()
     {
         if (sInstance == this)
@@ -331,6 +335,7 @@ namespace Gui
         MyGUI::ResourceManager::getInstance().addResource(best.release());
         return true;
     }
+    /* End of tes3mp addition */
 
     void FontLoader::loadFonts()
     {

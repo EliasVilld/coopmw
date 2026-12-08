@@ -143,7 +143,6 @@ set(BUILTIN_DATA_FILES
     scripts/omw/camera/move360.lua
     scripts/omw/camera/first_person_auto_switch.lua
     scripts/omw/console/global.lua
-    scripts/coopmw/allypanel.lua
     scripts/omw/console/local.lua
     scripts/omw/console/player.lua
     scripts/omw/console/menu.lua
@@ -180,6 +179,10 @@ set(BUILTIN_DATA_FILES
     scripts/omw/input/actionbindings.lua
     scripts/omw/input/smoothmovement.lua
     scripts/omw/input/gamepadcontrols.lua
+
+    # tes3mp addition (coop 0.52): the allies in the HUD
+    scripts/coopmw/allypanel.lua
+    # End of tes3mp addition
     
     shaders/adjustments.omwfx
     shaders/bloomlinear.omwfx

@@ -80,6 +80,8 @@ Properties
     - boolean (false)
     - Whether to draw the text with a font made for this size instead of a scaled one. Small text stays crisp.
 
+.. tes3mp addition (coop 0.52): the textSharp row of the table above
+
 Events
 ------
 

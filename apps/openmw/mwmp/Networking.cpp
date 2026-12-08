@@ -276,18 +276,25 @@ void Networking::update()
             case VersionCheck::ID_MWNET_REFUSED: // why the server closes our connection
             {
                 std::string reason;
-                lastError = VersionCheck::readRefusal(*packet, reason) ? reason : SERVER_REFUSED;
-                LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", lastError.c_str());
+                if (!VersionCheck::readRefusal(*packet, reason))
+                    reason = SERVER_REFUSED;
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "%s", reason.c_str());
+                if (lastError.empty()) // the first one: a ban, then the kick that follows it
+                    lastError = reason;
                 break;
             }
             case ID_DISCONNECTION_NOTIFICATION:
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Disconnected from server.");
+                if (connected && lastError.empty())
+                    lastError = SERVER_CLOSED;
                 connected = false;
                 GameSettingsSync::restorePlayerGameSettings();
                 Main::get().getGuiController()->requestShowBrowser();
                 return;
             case ID_CONNECTION_LOST:
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Connection to server lost.");
+                if (connected && lastError.empty())
+                    lastError = SERVER_LOST;
                 connected = false;
                 GameSettingsSync::restorePlayerGameSettings();
                 Main::get().getGuiController()->requestShowBrowser();
@@ -563,6 +570,7 @@ bool Networking::exchangeSignIn()
             {
                 LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Sign-in accepted");
                 signInState = SignInState::Accepted;
+                lastError.clear(); // of a password asked again
                 // the main menu's Continue
                 mwmp::gui::MainMenuButtons::rememberCharacter(
                     serverAddr.ToString(true, ':'), Main::get().getLocalSystem()->playerName, joinedAddress);

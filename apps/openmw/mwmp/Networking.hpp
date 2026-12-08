@@ -81,6 +81,8 @@ namespace mwmp
         static constexpr const char* NO_SIGN_IN_ANSWER = "No answer from the server to the sign-in.";
         static constexpr const char* DISCONNECTED_WHILE_CONNECTING = "Disconnected during connection attempt.";
         static constexpr const char* SERVER_REFUSED = "The server refused the connection.";
+        static constexpr const char* SERVER_CLOSED = "The server closed the connection.";
+        static constexpr const char* SERVER_LOST = "The connection to the server was lost.";
         // The server's version, VERSION_REFUSAL_CLIENT, the client's version, VERSION_REFUSAL_END
         static constexpr const char* VERSION_REFUSAL = "Version mismatch: the server runs ";
         static constexpr const char* VERSION_REFUSAL_CLIENT = ", your client runs ";

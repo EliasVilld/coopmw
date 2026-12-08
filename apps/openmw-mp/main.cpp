@@ -18,6 +18,7 @@
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/Utils.hpp>
 #include <components/openmw-mp/Version.hpp>
+#include <components/openmw-mp/VersionCheck.hpp>
 
 #include <BitStream.h>
 #include <MessageIdentifiers.h>
@@ -337,6 +338,7 @@ int main(int argc, char *argv[])
         code = networking.mainLoop();
 
         networking.getMasterClient()->Stop();
+        networking.sendRefusalToAll(mwmp::VersionCheck::REFUSAL_STOPPING);
     }
     catch (std::exception &e)
     {

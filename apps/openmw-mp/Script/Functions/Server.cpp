@@ -11,6 +11,7 @@
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Version.hpp>
+#include <components/openmw-mp/VersionCheck.hpp>
 
 #include <apps/openmw-mp/Script/ScriptFunctions.hpp>
 #include <apps/openmw-mp/ControlChannel.hpp>
@@ -55,6 +56,7 @@ void ServerFunctions::Kick(unsigned short pid) noexcept
     GET_PLAYER(pid, player,);
 
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Kicking player %s (%i)", player->npc.mName.c_str(), player->getId());
+    mwmp::Networking::getPtr()->sendRefusal(player, mwmp::VersionCheck::REFUSAL_KICKED);
     mwmp::Networking::getPtr()->kickPlayer(player->guid);
     player->setLoadState(Player::KICKED);
 }

@@ -507,6 +507,11 @@ static const ConnectionErrorKind CONNECTION_ERRORS[] = {
     { 110, "The password could not be read", "ErrorCharacterRefused" },
     { 110, "cannot sign in a character", "ErrorCharacterRefused" },
     { 110, Networking::ACCOUNT_LIMIT_REFUSAL, "ErrorCharacterRefused" },
+    // from the game
+    { 113, VersionCheck::REFUSAL_KICKED, "ErrorDisconnected" },
+    { 113, VersionCheck::REFUSAL_STOPPING, "ErrorDisconnected" },
+    { 113, Networking::SERVER_CLOSED, "ErrorDisconnected" },
+    { 113, Networking::SERVER_LOST, "ErrorDisconnected" },
 };
 
 static const ConnectionErrorKind& connectionErrorKind(const std::string& error)
@@ -597,7 +602,11 @@ static const std::pair<const char*, const char*> FIXED_ERRORS[] = {
     { "Connection refused: this address connected too recently. Try again in a few seconds.", "ErrorTooRecent" },
     { "Connection failed. The server may be offline or a firewall is blocking the connection.", "ErrorConnectionFailed" },
     { "Network protocol mismatch! Make sure your client is on the same version as the server.", "ErrorNetworkProtocol" },
-    { "You have been banned from this server.", "ErrorYouAreBanned" },
+    { VersionCheck::REFUSAL_BANNED, "ErrorYouAreBanned" },
+    { VersionCheck::REFUSAL_KICKED, "ErrorYouAreKicked" },
+    { VersionCheck::REFUSAL_STOPPING, "ErrorServerStopping" },
+    { Networking::SERVER_CLOSED, "ErrorServerClosed" },
+    { Networking::SERVER_LOST, "ErrorServerLost" },
     // the server's own scripts
     { "Wrong password.", "CharacterErrorPassword" },
     { "Wrong password, too many attempts.", "CharacterErrorAttempts" },

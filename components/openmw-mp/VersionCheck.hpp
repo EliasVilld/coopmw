@@ -77,6 +77,11 @@ namespace mwmp
         // refusal text of a wrong server password; the client asks the password again when it reads it
         constexpr const char *REFUSAL_WRONG_PASSWORD = "Connection refused: wrong server password.";
 
+        // why a player in the game is disconnected
+        constexpr const char *REFUSAL_KICKED = "You have been kicked from this server.";
+        constexpr const char *REFUSAL_BANNED = "You have been banned from this server.";
+        constexpr const char *REFUSAL_STOPPING = "The server is stopping or restarting.";
+
         inline void writeRefusal(RakNet::BitStream &bs, const std::string &reason)
         {
             bs.Write(ID_MWNET_REFUSED);

@@ -29,6 +29,9 @@ namespace  mwmp
         void sendSignInChallenge(Player *player, const std::string &salt, const std::string &message);
         void acceptSignIn(Player *player);
         void refuseConnection(Player *player, const std::string &reason);
+        // Tells a player why their connection is about to be closed; the first reason given is the one they see
+        void sendRefusal(Player *player, const std::string &reason);
+        void sendRefusalToAll(const std::string &reason);
         
         void banAddress(const char *ipAddress);
         void unbanAddress(const char *ipAddress);

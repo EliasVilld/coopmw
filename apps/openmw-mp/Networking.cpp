@@ -251,11 +251,23 @@ void Networking::refuseConnection(Player *player, const std::string &reason)
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Connection of player %i refused: %s", player->getId(), reason.c_str());
     // The client is told why before the connection closes
+    sendRefusal(player, reason);
+    kickPlayer(player->guid);
+    player->setLoadState(Player::KICKED);
+}
+
+void Networking::sendRefusal(Player *player, const std::string &reason)
+{
     RakNet::BitStream refusal;
     VersionCheck::writeRefusal(refusal, reason);
     peer->Send(&refusal, HIGH_PRIORITY, RELIABLE_ORDERED, CHANNEL_SYSTEM, player->guid, false);
-    kickPlayer(player->guid);
-    player->setLoadState(Player::KICKED);
+}
+
+void Networking::sendRefusalToAll(const std::string &reason)
+{
+    for (const auto &player : *Players::getPlayers())
+        if (player.second != nullptr)
+            sendRefusal(player.second, reason);
 }
 
 void Networking::processPlayerPacket(RakNet::Packet *packet)
@@ -819,6 +831,15 @@ void Networking::kickPlayer(RakNet::RakNetGUID guid, bool sendNotification)
 void Networking::banAddress(const char *ipAddress)
 {
     peer->AddToBanList(ipAddress);
+
+    // The network no longer hears the players of this address: tell them, instead of letting them wait for an answer
+    for (const auto &player : *Players::getPlayers())
+    {
+        if (player.second == nullptr || !peer->IsBanned(getSystemAddress(player.first).ToString(false)))
+            continue;
+        sendRefusal(player.second, VersionCheck::REFUSAL_BANNED);
+        kickPlayer(player.first);
+    }
 }
 
 void Networking::unbanAddress(const char *ipAddress)

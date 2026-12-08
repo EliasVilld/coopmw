@@ -820,6 +820,7 @@ int Networking::mainLoop()
         TimerAPI::Tick();
         if (controlChannel)
             controlChannel->poll();
+        updateMasterClient();
         updatePingResponse(); // tes3mp change (coop 0.52): players, maximum and password as they are now
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
@@ -874,6 +875,22 @@ int Networking::getAvgPing(RakNet::AddressOrGUID addr) const
 unsigned short Networking::getPort() const
 {
     return peer->GetMyBoundAddress().GetPort();
+}
+
+void Networking::updateMasterClient()
+{
+    // Its thread never reads the players, which change here
+    const auto now = std::chrono::steady_clock::now();
+    if (mclient == nullptr || now < nextMasterUpdate)
+        return;
+    nextMasterUpdate = now + std::chrono::seconds(1);
+
+    std::vector<std::string> names;
+    for (const auto &player : *players)
+        if (!player.second->npc.mName.empty())
+            names.push_back(player.second->npc.mName);
+    mclient->SetPlayers(static_cast<unsigned>(players->size()));
+    mclient->SetPlayerNames(names);
 }
 
 MasterClient *Networking::getMasterClient()

@@ -7,6 +7,7 @@
 #include <string>
 #include <mutex>
 #include <thread>
+#include <vector>
 #include <components/openmw-mp/Master/MasterData.hpp>
 #include <RakString.h>
 #include <components/openmw-mp/Master/PacketMasterAnnounce.hpp>
@@ -20,6 +21,7 @@ public:
 public:
     MasterClient(RakNet::RakPeerInterface *peer, std::string queryAddr, unsigned short queryPort);
     void SetPlayers(unsigned pl);
+    void SetPlayerNames(const std::vector<std::string> &names);
     void SetMaxPlayers(unsigned pl);
     void SetHostname(std::string hostname);
     void SetModname(std::string hostname);
@@ -49,7 +51,7 @@ private:
     std::thread thrQuery;
     mwmp::PacketMasterAnnounce pma;
     RakNet::BitStream writeStream;
-    bool updated;
+    std::atomic<bool> updated;
 };
 
 

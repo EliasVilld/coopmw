@@ -35,6 +35,16 @@ void MasterClient::SetPlayers(unsigned pl)
     mutexData.unlock();
 }
 
+void MasterClient::SetPlayerNames(const std::vector<std::string> &names)
+{
+    std::lock_guard<std::mutex> lock(mutexData);
+    if (queryData.players != names)
+    {
+        queryData.players = names;
+        updated = true;
+    }
+}
+
 void MasterClient::SetMaxPlayers(unsigned pl)
 {
     mutexData.lock();
@@ -178,9 +188,9 @@ void MasterClient::Send(mwmp::PacketMasterAnnounce::Func func)
         if (!wait(std::chrono::milliseconds(500)))
             return;
     }
+    std::lock_guard<std::mutex> lock(mutexData);
     pma.SetFunc(func);
     pma.Send(masterServer);
-    updated = false;
 }
 
 void MasterClient::Thread()
@@ -188,45 +198,9 @@ void MasterClient::Thread()
     queryData.SetPassword((int) Networking::get().isPassworded());
     queryData.SetVersion(TES3MP_VERSION);
 
-    auto *players = Players::getPlayers();
     while (sRun)
     {
-        SetPlayers((int) players->size());
-
-        auto pIt = players->begin();
-        if (queryData.players.size() != players->size())
-        {
-            queryData.players.clear();
-            updated = true;
-        }
-        else
-        {
-            for (int i = 0; pIt != players->end(); i++, pIt++)
-            {
-                if (queryData.players[i] != pIt->second->npc.mName)
-                {
-                    queryData.players.clear();
-                    updated = true;
-                    break;
-                }
-            }
-        }
-
-        if (updated)
-        {
-            updated = false;
-            if (pIt != players->end())
-            {
-                for (auto player : *players)
-                {
-                    if (!player.second->npc.mName.empty())
-                        queryData.players.push_back(player.second->npc.mName);
-                }
-            }
-            Send(PacketMasterAnnounce::FUNCTION_ANNOUNCE);
-        }
-        else
-            Send(PacketMasterAnnounce::FUNCTION_KEEP);
+        Send(updated.exchange(false) ? PacketMasterAnnounce::FUNCTION_ANNOUNCE : PacketMasterAnnounce::FUNCTION_KEEP);
         wait(std::chrono::milliseconds(timeout));
     }
 }

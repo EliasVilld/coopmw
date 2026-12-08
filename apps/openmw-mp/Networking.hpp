@@ -120,6 +120,8 @@ namespace  mwmp
         RakNet::BitStream bsOut;
         TPlayers *players;
         MasterClient *mclient;
+        std::chrono::steady_clock::time_point nextMasterUpdate;
+        void updateMasterClient();
         ControlChannel *controlChannel = nullptr;
 
         BaseSystem baseSystem;

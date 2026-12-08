@@ -76,6 +76,9 @@ Properties
   * - textShadowColor
     - util.color (``rgb(0, 0, 0)``)
     - The color of the text shadow.
+  * - textSharp
+    - boolean (false)
+    - Whether to draw the text with a font made for this size instead of a scaled one. Small text stays crisp.
 
 Events
 ------

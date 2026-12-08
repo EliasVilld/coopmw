@@ -1,11 +1,14 @@
 #include "text.hpp"
 
+#include <components/fontloader/fontloader.hpp>
+
 #include "alignment.hpp"
 
 namespace LuaUi
 {
     LuaText::LuaText()
         : mAutoSized(true)
+        , mSharp(false)
     {
     }
 
@@ -24,7 +27,12 @@ namespace LuaUi
         mAutoSized = propertyValue("autoSize", true);
 
         setCaption(propertyValue("text", std::string()));
-        setFontHeight(propertyValue("textSize", 10));
+        const int textSize = propertyValue("textSize", 10);
+        const bool sharp = propertyValue("textSharp", false);
+        if (sharp || mSharp)
+            setFontName(sharp ? Gui::FontLoader::getSharpFont(textSize) : "DefaultFont");
+        mSharp = sharp;
+        setFontHeight(textSize);
         setTextColour(propertyValue("textColor", MyGUI::Colour(0, 0, 0, 1)));
         setEditMultiLine(propertyValue("multiline", false));
         setEditWordWrap(propertyValue("wordWrap", false));
@@ -50,7 +58,7 @@ namespace LuaUi
     {
         static std::vector<std::string_view> usedProps = std::invoke([this] {
             std::vector<std::string_view> props = { "text", "textSize", "textColor", "wordWrap", "textAlignH",
-                "textAlignV", "multiline", "readOnly", "autoSize", "textShadow", "textShadowColor" };
+                "textAlignV", "multiline", "readOnly", "autoSize", "textShadow", "textShadowColor", "textSharp" };
             auto baseProps = WidgetExtension::allUsedProperties();
             props.insert(props.end(), baseProps.begin(), baseProps.end());
             return props;

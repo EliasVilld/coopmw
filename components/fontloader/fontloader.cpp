@@ -1,7 +1,11 @@
 #include "fontloader.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdlib>
 #include <format>
+#include <memory>
 #include <stdexcept>
 #include <string_view>
 
@@ -242,6 +246,90 @@ namespace Gui
             = MyGUI::newDelegate(this, &FontLoader::overrideLineHeight);
 
         loadFonts();
+        sInstance = this;
+    }
+
+    FontLoader::~FontLoader()
+    {
+        if (sInstance == this)
+            sInstance = nullptr;
+    }
+
+    FontLoader* FontLoader::sInstance = nullptr;
+
+    std::string FontLoader::getSharpFont(int height)
+    {
+        height = std::clamp(height, 6, 64);
+        std::string name = std::format("DefaultFont {}", height);
+        if (MyGUI::ResourceManager::getInstance().isExist(name)
+            || (sInstance != nullptr && sInstance->makeSharpFont(name, height)))
+            return name;
+        return "DefaultFont";
+    }
+
+    bool FontLoader::makeSharpFont(const std::string& name, int height)
+    {
+        constexpr VFS::Path::NormalizedView fonts("fonts");
+        constexpr VFS::Path::ExtensionView fnt("fnt");
+        constexpr VFS::Path::ExtensionView omwfont("omwfont");
+
+        std::string_view file = Fallback::Map::getString("Fonts_Font_0");
+        if (mVFS->exists(VFS::Path::join(fonts, file, fnt)) || !mVFS->exists(VFS::Path::join(fonts, file, omwfont)))
+            file = "MysticCards";
+        const Files::IStreamPtr stream = mVFS->find(VFS::Path::join(fonts, file, omwfont));
+        auto* dataManager = dynamic_cast<MyGUIPlatform::DataManager*>(&MyGUIPlatform::DataManager::getInstance());
+        if (stream == nullptr || dataManager == nullptr)
+            return false;
+
+        MyGUI::DataStream dataStream(stream.get());
+        MyGUI::xml::Document document;
+        if (!document.open(&dataStream))
+            return false;
+        MyGUI::xml::ElementEnumerator node = document.getRoot()->getElementEnumerator();
+        if (!node.next("Resource") || node->findAttribute("type") != "ResourceTrueTypeFont")
+            return false;
+
+        const auto setProperty = [&](std::string_view key, const std::string& value) {
+            MyGUI::xml::ElementPtr property = getProperty(node.current(), key);
+            if (property == nullptr)
+            {
+                property = node->createChild("Property");
+                property->addAttribute("key", key);
+            }
+            property->setAttribute("value", value);
+        };
+        // A size in pixels
+        setProperty("Resolution", "72");
+
+        // The line height of a font is not its size: look for the size that gives this height
+        const int wanted = std::max(1, static_cast<int>(std::lround(height * mScalingFactor)));
+        float size = static_cast<float>(wanted);
+        std::unique_ptr<MyGUI::ResourceTrueTypeFont> best;
+        const VFS::Path::Normalized oldPath(dataManager->getResourcePath());
+        dataManager->setResourcePath(fonts);
+        for (int i = 0; i < 5; ++i)
+        {
+            setProperty("Size", std::format("{:.2f}", size));
+            std::unique_ptr<MyGUI::ResourceTrueTypeFont> font(static_cast<MyGUI::ResourceTrueTypeFont*>(
+                MyGUI::FactoryManager::getInstance().createObject("Resource", "ResourceTrueTypeFont")));
+            font->deserialization(node.current(), MyGUI::Version(3, 2, 0));
+            const int got = font->getDefaultHeight();
+            if (got <= 0)
+                break;
+            if (best == nullptr || std::abs(got - wanted) < std::abs(best->getDefaultHeight() - wanted))
+                best = std::move(font);
+            if (got == wanted)
+                break;
+            size = size * wanted / got;
+        }
+        dataManager->setResourcePath(oldPath);
+        if (best == nullptr)
+            return false;
+
+        Log(Debug::Verbose) << "Font " << name << ": " << best->getDefaultHeight() << " pixels high for " << wanted;
+        best->setResourceName(name);
+        MyGUI::ResourceManager::getInstance().addResource(best.release());
+        return true;
     }
 
     void FontLoader::loadFonts()

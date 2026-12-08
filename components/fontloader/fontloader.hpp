@@ -1,6 +1,8 @@
 #ifndef OPENMW_COMPONENTS_FONTLOADER_H
 #define OPENMW_COMPONENTS_FONTLOADER_H
 
+#include <string>
+
 #include <MyGUI_Version.h>
 #include <MyGUI_XmlDocument.h>
 
@@ -28,9 +30,15 @@ namespace Gui
         /// @param exportFonts export the converted fonts (Images and XML with glyph metrics) to files?
         FontLoader(ToUTF8::FromType encoding, const VFS::Manager* vfs, float scalingFactor, bool exportFonts);
 
+        ~FontLoader();
+
         void overrideLineHeight(MyGUI::xml::ElementPtr node, std::string_view file, MyGUI::Version version);
 
         static std::string_view getFontForFace(std::string_view face);
+
+        /// The name of the default font rasterized for this line height on the current GUI scale, so that the text is not
+        /// resampled; made at its first use. A bitmap font can't be: MysticCards is used instead.
+        static std::string getSharpFont(int height);
 
     private:
         struct FontId
@@ -43,9 +51,12 @@ namespace Gui
         float mScalingFactor;
         bool mExportFonts;
 
+        static FontLoader* sInstance;
+
         void loadFonts();
         void loadFont(FontId fontId, std::string_view fontName);
 
+        bool makeSharpFont(const std::string& name, int height);
         void loadBitmapFont(FontId fontId, const VFS::Path::Normalized& path, std::istream& stream);
         void loadTrueTypeFont(FontId fontId, const VFS::Path::Normalized& path, std::istream& stream);
 

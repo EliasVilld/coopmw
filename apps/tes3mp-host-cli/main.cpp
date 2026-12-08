@@ -27,10 +27,13 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
+
+#include <shellapi.h>
 #endif
 
 namespace
@@ -401,15 +404,22 @@ namespace
     }
 
 #ifdef _WIN32
-    // The arguments are in the code page of the system
-    std::string toUtf8(const std::string& text)
+    // In UTF-8: the ones given to main lose the characters the code page of the system does not have
+    std::vector<std::string> getArguments(int, char**)
     {
-        std::wstring wide(MultiByteToWideChar(CP_ACP, 0, text.data(), static_cast<int>(text.size()), nullptr, 0), L' ');
-        MultiByteToWideChar(CP_ACP, 0, text.data(), static_cast<int>(text.size()), wide.data(), static_cast<int>(wide.size()));
-        const int wideSize = static_cast<int>(wide.size());
-        std::string result(WideCharToMultiByte(CP_UTF8, 0, wide.data(), wideSize, nullptr, 0, nullptr, nullptr), ' ');
-        WideCharToMultiByte(
-            CP_UTF8, 0, wide.data(), wideSize, result.data(), static_cast<int>(result.size()), nullptr, nullptr);
+        int count = 0;
+        wchar_t** const words = CommandLineToArgvW(GetCommandLineW(), &count);
+        std::vector<std::string> result;
+        for (int i = 1; i < count; ++i)
+        {
+            const std::wstring_view word = words[i];
+            const int wideSize = static_cast<int>(word.size());
+            std::string text(WideCharToMultiByte(CP_UTF8, 0, word.data(), wideSize, nullptr, 0, nullptr, nullptr), ' ');
+            WideCharToMultiByte(
+                CP_UTF8, 0, word.data(), wideSize, text.data(), static_cast<int>(text.size()), nullptr, nullptr);
+            result.push_back(std::move(text));
+        }
+        LocalFree(words);
         return result;
     }
 
@@ -422,9 +432,9 @@ namespace
         ~ConsoleCodePage() { SetConsoleOutputCP(mPrevious); }
     };
 #else
-    std::string toUtf8(const std::string& text)
+    std::vector<std::string> getArguments(int argc, char* argv[])
     {
-        return text;
+        return std::vector<std::string>(argv + 1, argv + argc);
     }
 
     struct ConsoleCodePage
@@ -455,7 +465,7 @@ int main(int argc, char* argv[])
         positional.add("command", -1);
 
         bpo::variables_map variables;
-        bpo::store(bpo::command_line_parser(argc, argv).options(all).positional(positional).run(), variables);
+        bpo::store(bpo::command_line_parser(getArguments(argc, argv)).options(all).positional(positional).run(), variables);
         bpo::notify(variables);
 
         const std::vector<std::string> words = variables["command"].as<std::vector<std::string>>();
@@ -472,7 +482,7 @@ int main(int argc, char* argv[])
 
         control::Request request{ 1, command->name, {} };
         for (std::size_t i = 1; i < words.size(); ++i)
-            request.arguments[command->arguments[i - 1]] = toUtf8(words[i]);
+            request.arguments[command->arguments[i - 1]] = words[i];
 
         Files::ConfigurationManager configuration(true);
         configuration.processPaths(variables, std::filesystem::current_path());

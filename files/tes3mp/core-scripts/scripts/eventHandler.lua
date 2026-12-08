@@ -194,13 +194,11 @@ eventHandler.InitializeDefaultHandlers = function()
             WorldInstance.data.kills[actor.refId] = WorldInstance.data.kills[actor.refId] + 1
             WorldInstance:QuicksaveToDrive()
             tes3mp.AddKill(actor.refId, WorldInstance.data.kills[actor.refId])
-
-            table.insert(cell.unusableContainerUniqueIndexes, uniqueIndex)
         end
 
         tes3mp.SendWorldKillCount(pid, true)
 
-        cell:RequestContainers(pid, tableHelper.getArrayFromIndexes(actors))
+        cell:RequestUnusableContainers(pid, tableHelper.getArrayFromIndexes(actors))
     end)
 
     -- Upon accepting an object placement, request its container if it has one

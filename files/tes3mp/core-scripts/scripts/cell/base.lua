@@ -40,6 +40,7 @@ function BaseCell:__init(cellDescription)
     self.isResetting = false
 
     self.unusableContainerUniqueIndexes = {}
+    self.unusableContainerPids = {}
 
     self.isExterior = false
 
@@ -296,12 +297,55 @@ function BaseCell:RemoveVisitor(pid)
         if self.isRequestingContainerData == true and self.containerRequestPid == pid then
             self.isRequestingContainerData = false
             self.containerRequestPid = nil
+
+            -- [coop] Ask someone who is still here
+            local otherPid = tableHelper.getAnyValue(self.visitors)
+            if otherPid ~= nil then self:RequestContainers(otherPid) end
         end
+
+        self:RetryUnusableContainers(pid)
 
         -- Were we waiting on an actorList request from this pid?
         if self.isRequestingActorList == true and self.actorListRequestPid == pid then
             self.isRequestingActorList = false
             self.actorListRequestPid = nil
+        end
+    end
+end
+
+-- [coop] The contents of these containers (bodies of actors who have just died) can't change until this player has sent them
+function BaseCell:RequestUnusableContainers(pid, uniqueIndexes)
+
+    for _, uniqueIndex in pairs(uniqueIndexes) do
+        if not tableHelper.containsValue(self.unusableContainerUniqueIndexes, uniqueIndex) then
+            table.insert(self.unusableContainerUniqueIndexes, uniqueIndex)
+        end
+        self.unusableContainerPids[uniqueIndex] = pid
+    end
+
+    self:RequestContainers(pid, uniqueIndexes)
+end
+
+-- [coop] The player who was asked has left without a reply: ask another one, or else keep what the server knows
+function BaseCell:RetryUnusableContainers(leavingPid)
+
+    local uniqueIndexes = {}
+
+    for _, uniqueIndex in pairs(self.unusableContainerUniqueIndexes) do
+        if self.unusableContainerPids[uniqueIndex] == leavingPid then
+            table.insert(uniqueIndexes, uniqueIndex)
+        end
+    end
+
+    if tableHelper.isEmpty(uniqueIndexes) then return end
+
+    local otherPid = tableHelper.getAnyValue(self.visitors)
+
+    if otherPid ~= nil then
+        self:RequestUnusableContainers(otherPid, uniqueIndexes)
+    else
+        for _, uniqueIndex in pairs(uniqueIndexes) do
+            tableHelper.removeValue(self.unusableContainerUniqueIndexes, uniqueIndex)
         end
     end
 end
@@ -2399,8 +2443,11 @@ end
 
 function BaseCell:RequestContainers(pid, requestUniqueIndexes)
 
-    self.isRequestingContainerData = true
-    self.containerRequestPid = pid
+    -- [coop] The reply about a few containers doesn't tell the contents of the whole cell
+    if requestUniqueIndexes == nil then
+        self.isRequestingContainerData = true
+        self.containerRequestPid = pid
+    end
 
     tes3mp.ClearObjectList()
     tes3mp.SetObjectListPid(pid)

@@ -805,7 +805,7 @@ int Networking::mainLoop()
                     break;
                 default:
                 {
-                    RakNet::BitStream bsIn(&packet->data[1], packet->length, false);
+                    RakNet::BitStream bsIn(&packet->data[1], packet->length - 1, false);
                     bsIn.IgnoreBytes((unsigned int) RakNet::RakNetGUID::size()); // Ignore GUID from received packet
 
 

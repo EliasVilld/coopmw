@@ -1,4 +1,5 @@
 #include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/TimedLog.hpp>
 #include <PacketPriority.h>
 #include <RakPeer.h>
 #include "ObjectPacket.hpp"
@@ -62,6 +63,7 @@ bool ObjectPacket::PacketHeader(RakNet::BitStream *newBitstream, bool send)
 
     if (objectList->baseObjectCount > maxObjects)
     {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Packet %i with %u objects, above the maximum of %i", (int) packetID, objectList->baseObjectCount, maxObjects);
         objectList->isValid = false;
         return false;
     }

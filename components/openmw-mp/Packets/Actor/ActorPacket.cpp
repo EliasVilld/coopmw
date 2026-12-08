@@ -1,4 +1,5 @@
 #include <components/openmw-mp/NetworkMessages.hpp>
+#include <components/openmw-mp/TimedLog.hpp>
 #include <PacketPriority.h>
 #include <RakPeer.h>
 #include "ActorPacket.hpp"
@@ -62,6 +63,7 @@ bool ActorPacket::PacketHeader(RakNet::BitStream *newBitstream, bool send)
 
     if (actorList->count > maxActors)
     {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Packet %i with %u actors, above the maximum of %i", (int) packetID, actorList->count, maxActors);
         actorList->isValid = false;
         return false;
     }

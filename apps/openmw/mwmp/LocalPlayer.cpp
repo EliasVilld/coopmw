@@ -1,4 +1,5 @@
 #include <components/misc/resourcehelpers.hpp>
+#include <components/misc/strings/lower.hpp>
 #include <algorithm>
 #include <components/esm3/esmwriter.hpp>
 #include <components/vfs/pathutil.hpp>
@@ -2015,7 +2016,7 @@ void LocalPlayer::sendFactionExpulsionState(const std::string& factionId, bool i
     factionChanges.action = FactionChanges::EXPULSION;
 
     mwmp::Faction faction;
-    faction.factionId = factionId;
+    faction.factionId = Misc::StringUtils::lowerCase(factionId); // one entry per faction on the server
     faction.isExpelled = isExpelled;
 
     factionChanges.factions.push_back(faction);

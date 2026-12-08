@@ -1089,14 +1089,6 @@ namespace MWScript
                 {
                     factionID = ESM::RefId::stringRefId(runtime.getStringLiteral(runtime[0].mInteger));
                     runtime.pop();
-
-                            /*
-                            Start of tes3mp addition
-
-                            Send an ID_PLAYER_FACTION packet every time a player is expelled from a faction
-                        */
-                        mwmp::Main::get().getLocalPlayer()->sendFactionExpulsionState(factionID.getRefIdString(), true);
-                        /* End of tes3mp addition */
                 }
                 else
                 {
@@ -1106,6 +1098,7 @@ namespace MWScript
                 if (!factionID.empty())
                 {
                     player.getClass().getNpcStats(player).expell(factionID, true);
+                    mwmp::Main::get().getLocalPlayer()->sendFactionExpulsionState(factionID.getRefIdString(), true); // tes3mp addition (coop 0.52)
                 }
             }
         };
@@ -1123,15 +1116,6 @@ namespace MWScript
                 {
                     factionID = ESM::RefId::stringRefId(runtime.getStringLiteral(runtime[0].mInteger));
                     runtime.pop();
-
-                        /*
-                        Start of tes3mp addition
-
-                        Send an ID_PLAYER_FACTION packet every time a player is no longer expelled from a faction
-                    */
-                    if (factionID != "")
-                        mwmp::Main::get().getLocalPlayer()->sendFactionExpulsionState(factionID.getRefIdString(), false);
-                    /* End of tes3mp addition */
                 }
                 else
                 {
@@ -1139,7 +1123,10 @@ namespace MWScript
                 }
                 MWWorld::Ptr player = MWMechanics::getPlayer();
                 if (!factionID.empty())
+                {
                     player.getClass().getNpcStats(player).clearExpelled(factionID);
+                    mwmp::Main::get().getLocalPlayer()->sendFactionExpulsionState(factionID.getRefIdString(), false); // tes3mp addition (coop 0.52)
+                }
             }
         };
 

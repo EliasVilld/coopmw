@@ -1531,7 +1531,7 @@ namespace MWMechanics
 
                         Send an ID_PLAYER_FACTION packet every time a player is expelled from a faction
                     */
-                    mwmp::Main::get().getLocalPlayer()->sendFactionExpulsionState(Misc::StringUtils::lowerCase(factionID.getRefIdString()), true);
+                    mwmp::Main::get().getLocalPlayer()->sendFactionExpulsionState(factionID.getRefIdString(), true);
                     /* End of tes3mp addition */
                 }
             }
@@ -1541,6 +1541,7 @@ namespace MWMechanics
                 if (playerRanks.find(factionId) != playerRanks.end())
                 {
                     player.getClass().getNpcStats(player).expell(factionId, true);
+                    mwmp::Main::get().getLocalPlayer()->sendFactionExpulsionState(factionId.getRefIdString(), true); // tes3mp addition (coop 0.52)
                 }
             }
 

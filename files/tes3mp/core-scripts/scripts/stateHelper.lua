@@ -272,7 +272,13 @@ function StateHelper:SaveFactionExpulsion(pid, stateObject)
 
     for i = 0, tes3mp.GetFactionChangesSize(pid) - 1 do
 
-        local factionId = tes3mp.GetFactionId(pid, i)
+        local factionId = string.lower(tes3mp.GetFactionId(pid, i))
+
+        -- [coop] The same faction written with capitals, by an older client, would contradict this one
+        for otherId in pairs(stateObject.data.factionExpulsion) do
+            if string.lower(otherId) == factionId then stateObject.data.factionExpulsion[otherId] = nil end
+        end
+
         stateObject.data.factionExpulsion[factionId] = tes3mp.GetFactionExpulsionState(pid, i)
     end
 

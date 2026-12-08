@@ -233,6 +233,12 @@ void ObjectList::addEntireContainer(const MWWorld::Ptr& ptr)
     addBaseObject(baseObject);
 }
 
+// An item of a mod or a record this client does not have would stop the reading of the containers that follow
+static bool isKnownItem(const std::string& refId)
+{
+    return MWBase::Environment::get().getWorld()->getStore().find(ESM::RefId::stringRefId(refId)) != 0;
+}
+
 void ObjectList::editContainers(MWWorld::CellStore* cellStore)
 {
     bool isLocalEvent = guid == Main::get().getLocalPlayer()->guid;
@@ -293,6 +299,13 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
 
                 if (containerItem.refId.find("$dynamic") != std::string::npos)
                     continue;
+
+                if ((action == BaseObjectList::SET || action == BaseObjectList::ADD)
+                    && !isKnownItem(containerItem.refId))
+                {
+                    LOG_APPEND(TimedLog::LOG_WARN, "-- Skipped unknown item %s", containerItem.refId.c_str());
+                    continue;
+                }
 
                 if (action == BaseObjectList::SET || action == BaseObjectList::ADD)
                 {

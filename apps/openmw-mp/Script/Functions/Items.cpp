@@ -1,5 +1,9 @@
 #include "Items.hpp"
 
+#include <iterator>
+#include <stdexcept>
+#include <string>
+
 #include <components/misc/stringops.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
 
@@ -8,6 +12,14 @@
 #include <apps/openmw/mwworld/inventorystore.hpp>
 
 using namespace mwmp;
+
+// A wrong slot is an error of the script, not a write out of the array
+static mwmp::Item &getEquipmentItem(Player *player, unsigned short slot)
+{
+    if (slot >= std::size(player->equipmentItems))
+        throw std::out_of_range("there is no equipment slot " + std::to_string(slot));
+    return player->equipmentItems[slot];
+}
 
 void ItemFunctions::ClearInventoryChanges(unsigned short pid)
 {
@@ -60,10 +72,11 @@ void ItemFunctions::EquipItem(unsigned short pid, unsigned short slot, const cha
     Player *player;
     GET_PLAYER(pid, player,);
 
-    player->equipmentItems[slot].refId = refId;
-    player->equipmentItems[slot].count = count;
-    player->equipmentItems[slot].charge = charge;
-    player->equipmentItems[slot].enchantmentCharge = enchantmentCharge;
+    mwmp::Item &item = getEquipmentItem(player, slot);
+    item.refId = refId;
+    item.count = count;
+    item.charge = charge;
+    item.enchantmentCharge = enchantmentCharge;
 
     if (!Utils::vectorContains(player->equipmentIndexChanges, slot))
         player->equipmentIndexChanges.push_back(slot);
@@ -110,7 +123,7 @@ int ItemFunctions::GetEquipmentChangesSlot(unsigned short pid, unsigned int chan
     GET_PLAYER(pid, player, 0);
 
 
-    return player->equipmentIndexChanges[changeIndex];
+    return player->equipmentIndexChanges.at(changeIndex);
 }
 
 const char *ItemFunctions::GetEquipmentItemRefId(unsigned short pid, unsigned short slot)
@@ -118,7 +131,7 @@ const char *ItemFunctions::GetEquipmentItemRefId(unsigned short pid, unsigned sh
     Player *player;
     GET_PLAYER(pid, player, 0);
 
-    return player->equipmentItems[slot].refId.c_str();
+    return getEquipmentItem(player, slot).refId.c_str();
 }
 
 int ItemFunctions::GetEquipmentItemCount(unsigned short pid, unsigned short slot)
@@ -126,7 +139,7 @@ int ItemFunctions::GetEquipmentItemCount(unsigned short pid, unsigned short slot
     Player *player;
     GET_PLAYER(pid, player, 0);
 
-    return player->equipmentItems[slot].count;
+    return getEquipmentItem(player, slot).count;
 }
 
 int ItemFunctions::GetEquipmentItemCharge(unsigned short pid, unsigned short slot)
@@ -134,7 +147,7 @@ int ItemFunctions::GetEquipmentItemCharge(unsigned short pid, unsigned short slo
     Player *player;
     GET_PLAYER(pid, player, 0);
 
-    return player->equipmentItems[slot].charge;
+    return getEquipmentItem(player, slot).charge;
 }
 
 double ItemFunctions::GetEquipmentItemEnchantmentCharge(unsigned short pid, unsigned short slot)
@@ -142,7 +155,7 @@ double ItemFunctions::GetEquipmentItemEnchantmentCharge(unsigned short pid, unsi
     Player *player;
     GET_PLAYER(pid, player, 0);
 
-    return player->equipmentItems[slot].enchantmentCharge;
+    return getEquipmentItem(player, slot).enchantmentCharge;
 }
 
 const char *ItemFunctions::GetInventoryItemRefId(unsigned short pid, unsigned int index)

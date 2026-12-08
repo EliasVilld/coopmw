@@ -11,6 +11,10 @@
 
 #include "Actors.hpp"
 
+#include <iterator>
+#include <stdexcept>
+#include <string>
+
 using namespace mwmp;
 
 BaseActorList *readActorList;
@@ -23,6 +27,15 @@ static int storedActorActiveTimestampDay = 0;
 static double storedActorActiveTimestampHour = 0;
 
 static std::string tempCellDescription;
+
+// A wrong slot is an error of the script, not a write out of the array
+template <class Actor>
+static auto &getEquipmentItem(Actor &actor, unsigned short slot)
+{
+    if (slot >= std::size(actor.equipmentItems))
+        throw std::out_of_range("there is no equipment slot " + std::to_string(slot));
+    return actor.equipmentItems[slot];
+}
 
 void ActorFunctions::ReadReceivedActorList()
 {
@@ -170,22 +183,22 @@ double ActorFunctions::GetActorFatigueModified(unsigned int index)
 
 const char *ActorFunctions::GetActorEquipmentItemRefId(unsigned int index, unsigned short slot)
 {
-    return readActorList->baseActors.at(index).equipmentItems[slot].refId.c_str();
+    return getEquipmentItem(readActorList->baseActors.at(index), slot).refId.c_str();
 }
 
 int ActorFunctions::GetActorEquipmentItemCount(unsigned int index, unsigned short slot)
 {
-    return readActorList->baseActors.at(index).equipmentItems[slot].count;
+    return getEquipmentItem(readActorList->baseActors.at(index), slot).count;
 }
 
 int ActorFunctions::GetActorEquipmentItemCharge(unsigned int index, unsigned short slot)
 {
-    return readActorList->baseActors.at(index).equipmentItems[slot].charge;
+    return getEquipmentItem(readActorList->baseActors.at(index), slot).charge;
 }
 
 double ActorFunctions::GetActorEquipmentItemEnchantmentCharge(unsigned int index, unsigned short slot)
 {
-    return readActorList->baseActors.at(index).equipmentItems[slot].enchantmentCharge;
+    return getEquipmentItem(readActorList->baseActors.at(index), slot).enchantmentCharge;
 }
 
 bool ActorFunctions::DoesActorHavePlayerKiller(unsigned int index)
@@ -544,10 +557,11 @@ void ActorFunctions::SetActorAIRepetition(bool shouldRepeat)
 
 void ActorFunctions::EquipActorItem(unsigned short slot, const char *refId, unsigned int count, int charge, double enchantmentCharge)
 {
-    tempActor.equipmentItems[slot].refId = refId;
-    tempActor.equipmentItems[slot].count = count;
-    tempActor.equipmentItems[slot].charge = charge;
-    tempActor.equipmentItems[slot].enchantmentCharge = enchantmentCharge;
+    auto &item = getEquipmentItem(tempActor, slot);
+    item.refId = refId;
+    item.count = count;
+    item.charge = charge;
+    item.enchantmentCharge = enchantmentCharge;
 }
 
 void ActorFunctions::UnequipActorItem(unsigned short slot)

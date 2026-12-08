@@ -448,6 +448,26 @@ logicHandler.SendClientScriptSettings = function(pid, forEveryone)
     tes3mp.SendClientScriptSettings(pid, forEveryone)
 end
 
+-- [coop] The script globals with a single value for all players, as a list for their clients: when an actor dies, only
+-- the client that runs it changes them, otherwise each client that sees the death would count it
+logicHandler.GetSharedGlobals = function()
+
+    local categories = {"kills", "worldwide"}
+    if config.shareJournal == true then table.insert(categories, "quest") end
+    if config.shareFactionRanks == true then table.insert(categories, "factionRanks") end
+    if config.shareFactionExpulsion == true then table.insert(categories, "factionExpulsion") end
+
+    local globalIds = {}
+
+    for _, category in ipairs(categories) do
+        for _, globalId in pairs(clientVariableScopes.globals[category]) do
+            table.insert(globalIds, string.lower(globalId))
+        end
+    end
+
+    return table.concat(globalIds, ",")
+end
+
 logicHandler.SendConfigCollisionOverrides = function(pid, forEveryone)
 
     tes3mp.ClearEnforcedCollisionRefIds()

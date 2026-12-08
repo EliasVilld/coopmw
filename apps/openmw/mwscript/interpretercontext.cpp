@@ -1,5 +1,7 @@
 #include "interpretercontext.hpp"
 
+#include "../mwmp/GameSettingsSync.hpp" // tes3mp addition (coop 0.52)
+
 #include <cmath>
 #include <sstream>
 
@@ -319,6 +321,7 @@ namespace MWScript
 
     void InterpreterContext::setGlobalShort(std::string_view name, int value)
     {
+        if (isDeathRunElsewhere && mwmp::GameSettingsSync::isSharedGlobal(name)) return; // tes3mp addition (coop 0.52)
             /*
             Start of tes3mp addition
 
@@ -346,6 +349,7 @@ namespace MWScript
 
     void InterpreterContext::setGlobalLong(std::string_view name, int value)
     {
+        if (isDeathRunElsewhere && mwmp::GameSettingsSync::isSharedGlobal(name)) return; // tes3mp addition (coop 0.52)
             /*
             Start of tes3mp addition
 
@@ -373,6 +377,7 @@ namespace MWScript
 
     void InterpreterContext::setGlobalFloat(std::string_view name, float value)
     {
+        if (isDeathRunElsewhere && mwmp::GameSettingsSync::isSharedGlobal(name)) return; // tes3mp addition (coop 0.52)
             /*
             Start of tes3mp addition
 

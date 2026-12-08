@@ -58,6 +58,9 @@ namespace MWScript
                 to avoid massive packet spam
             */
             bool sendPackets = false;
+            // tes3mp addition (coop 0.52): this script has just learned (OnDeath) that its actor, run by another client, has
+            // died. What it does to the world is done by that client, where the same script runs
+            bool isDeathRunElsewhere = false;
             mwmp::ScriptLocalSync mLocalSync; // tes3mp addition (coop 0.52)
             void sendLocalChanges(); // tes3mp addition (coop 0.52)
             /* End of tes3mp addition */

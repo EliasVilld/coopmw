@@ -15,6 +15,7 @@
 #include "../mwmp/PlayerRegistry.hpp"
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/ScriptOrigin.hpp"
+#include "../mwmp/ActorSync.hpp" // tes3mp addition (coop 0.52)
 #include <components/interpreter/context.hpp>
 /* End of tes3mp addition */
 
@@ -120,6 +121,11 @@ namespace MWScript
 
                 // no-op
                 if (count == 0)
+                    return;
+
+                // tes3mp addition (coop 0.52)
+                if (static_cast<const MWScript::InterpreterContext&>(runtime.getContext()).isDeathRunElsewhere
+                    && ptr.getClass().isActor() && mwmp::ActorSync::isCopy(ptr))
                     return;
 
                 if (item == "gold_005" || item == "gold_010" || item == "gold_025" || item == "gold_100")

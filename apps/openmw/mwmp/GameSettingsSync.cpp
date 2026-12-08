@@ -21,6 +21,7 @@ using namespace mwmp;
 bool mwmp::GameSettingsSync::isCoopSetting(const std::string& name)
 {
     return name == SETTING_ALLOW_PVP || name == SETTING_ALLOW_PVP_IN_TEAM || name == SETTING_SHARE_ENEMY_HEALTH
+        || name == SETTING_SHARED_GLOBALS
         || name == mwmp::Networking::CLIENT_ONLY_MODS_SETTING || name.starts_with(LuaHooks::ACTION_RULE_PREFIX);
 }
 
@@ -31,6 +32,14 @@ bool mwmp::GameSettingsSync::getCoopSetting(const std::string& name, bool defaul
     if (it == settings.end())
         return defaultValue;
     return it->second != "false" && it->second != "0";
+}
+
+bool mwmp::GameSettingsSync::isSharedGlobal(std::string_view name)
+{
+    const auto& settings = mwmp::Main::get().getLocalPlayer()->gameSettings;
+    const auto it = settings.find(SETTING_SHARED_GLOBALS);
+    return it != settings.end()
+        && ("," + it->second + ",").find("," + Misc::StringUtils::lowerCase(name) + ",") != std::string::npos;
 }
 
 namespace

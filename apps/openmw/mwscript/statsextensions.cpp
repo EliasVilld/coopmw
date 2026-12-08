@@ -13,6 +13,8 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/DispositionSync.hpp"
+#include "../mwmp/ActorSync.hpp" // tes3mp addition (coop 0.52)
+#include "interpretercontext.hpp" // tes3mp addition (coop 0.52)
 /* End of tes3mp addition */
 #include "../mwworld/esmstore.hpp"
 
@@ -1212,6 +1214,10 @@ namespace MWScript
 
                     if (value)
                         stats.clearHasDied();
+
+                    // tes3mp addition (coop 0.52)
+                    if (value && mwmp::ActorSync::isCopy(ptr))
+                        static_cast<MWScript::InterpreterContext&>(runtime.getContext()).isDeathRunElsewhere = true;
                 }
 
                 runtime.push(value);

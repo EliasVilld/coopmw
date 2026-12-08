@@ -265,6 +265,7 @@ endif()
 if(MSVC)
     add_compile_options("/utf-8")
 endif()
+include(cmake/TrimBuildPaths.cmake) # tes3mp addition (coop 0.52)
 
 set(CRABNET_ENABLE_DLL OFF CACHE BOOL "" FORCE)
 set(CRABNET_ENABLE_SAMPLES OFF CACHE BOOL "" FORCE)

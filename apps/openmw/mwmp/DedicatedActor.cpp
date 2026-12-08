@@ -369,8 +369,8 @@ void DedicatedActor::setAi()
         {
             targetPtr = ActorSync::getPlayerPtr(aiTarget);
 
-            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Has player target %s",
-                std::string(targetPtr.getClass().getName(targetPtr)).c_str());
+            LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Has player target %s", targetPtr.isEmpty() ? "unknown here"
+                : std::string(targetPtr.getClass().getName(targetPtr)).c_str());
         }
         else
         {

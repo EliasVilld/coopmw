@@ -512,23 +512,7 @@ void mwmp::CombatSync::processAttack(Attack attack, const MWWorld::Ptr& attacker
     if (attack.type != attack.MELEE || !mwmp::Main::get().getCellController()->isDedicatedActor(attacker))
         MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(attacker, attack.pressed);
 
-    MWWorld::Ptr victim;
-
-    if (attack.target.isPlayer)
-    {
-        if (attack.target.guid == mwmp::Main::get().getLocalPlayer()->guid)
-            victim = MWMechanics::getPlayer();
-        else if (PlayerRegistry::getPlayer(attack.target.guid) != nullptr)
-            victim = PlayerRegistry::getPlayer(attack.target.guid)->getPtr();
-    }
-    else
-    {
-        auto controller = mwmp::Main::get().getCellController();
-        if (controller->isLocalActor(attack.target.refNum, attack.target.mpNum))
-            victim = controller->getLocalActor(attack.target.refNum, attack.target.mpNum)->getPtr();
-        else if (controller->isDedicatedActor(attack.target.refNum, attack.target.mpNum))
-            victim = controller->getDedicatedActor(attack.target.refNum, attack.target.mpNum)->getPtr();
-    }
+    const MWWorld::Ptr victim = ActorSync::getTargetActorPtr(attack.target);
 
     // Hit of a player on a player forbidden by the server's settings: neither damage nor enchantment
     if (attack.isHit && isPvpBlocked(attacker, victim))

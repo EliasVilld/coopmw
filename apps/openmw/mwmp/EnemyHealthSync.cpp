@@ -16,6 +16,7 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/worldmodel.hpp"
 
+#include "ActorSync.hpp"
 #include "CellController.hpp"
 #include "DedicatedActor.hpp"
 #include "GameSettingsSync.hpp"
@@ -33,11 +34,9 @@ void mwmp::EnemyHealthSync::onAttack(const Attack& attack)
     if (!attack.isHit || attack.target.isPlayer || !isEnabled())
         return;
 
-    CellController* controller = Main::get().getCellController();
-    if (controller->isLocalActor(attack.target.refNum, attack.target.mpNum))
-        show(controller->getLocalActor(attack.target.refNum, attack.target.mpNum)->getPtr());
-    else if (controller->isDedicatedActor(attack.target.refNum, attack.target.mpNum))
-        show(controller->getDedicatedActor(attack.target.refNum, attack.target.mpNum)->getPtr());
+    const MWWorld::Ptr victim = ActorSync::getTargetActorPtr(attack.target);
+    if (!victim.isEmpty())
+        show(victim);
 }
 
 void mwmp::EnemyHealthSync::onSpell(const MWWorld::Ptr& caster, const MWWorld::Ptr& victim)

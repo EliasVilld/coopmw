@@ -352,6 +352,8 @@ bool mwmp::ActorSync::isCopy(const MWWorld::Ptr& actor)
 void mwmp::ActorSync::onCopyCellChange(const MWWorld::Ptr& actor, MWWorld::CellStore* cell)
 {
     mwmp::CellController* cellController = mwmp::Main::get().getCellController();
-    if (cellController->isDedicatedActor(actor))
-        cellController->getDedicatedActor(actor)->cell = cell->getCell()->getEsm3();
+    if (!cellController->isDedicatedActor(actor))
+        return;
+    if (mwmp::DedicatedActor* copy = cellController->getDedicatedActor(actor))
+        copy->cell = cell->getCell()->getEsm3();
 }

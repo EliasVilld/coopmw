@@ -105,23 +105,7 @@ void mwmp::CastSync::processCast(Cast cast, const MWWorld::Ptr& caster)
     MWBase::Environment::get().getMechanicsManager()->setAttackingOrSpell(caster, cast.pressed);
     MWMechanics::CreatureStats &casterStats = caster.getClass().getCreatureStats(caster);
 
-    MWWorld::Ptr victim;
-
-    if (cast.target.isPlayer)
-    {
-        if (cast.target.guid == mwmp::Main::get().getLocalPlayer()->guid)
-            victim = MWMechanics::getPlayer();
-        else if (PlayerRegistry::getPlayer(cast.target.guid) != nullptr)
-            victim = PlayerRegistry::getPlayer(cast.target.guid)->getPtr();
-    }
-    else
-    {
-        auto controller = mwmp::Main::get().getCellController();
-        if (controller->isLocalActor(cast.target.refNum, cast.target.mpNum))
-            victim = controller->getLocalActor(cast.target.refNum, cast.target.mpNum)->getPtr();
-        else if (controller->isDedicatedActor(cast.target.refNum, cast.target.mpNum))
-            victim = controller->getDedicatedActor(cast.target.refNum, cast.target.mpNum)->getPtr();
-    }
+    const MWWorld::Ptr victim = ActorSync::getTargetActorPtr(cast.target);
 
     if (!cast.pressed)
         LOG_APPEND(TimedLog::LOG_INFO, "- target: %s", victim.isEmpty() ? "none" : victim.getCellRef().getRefId().toDebugString().c_str());

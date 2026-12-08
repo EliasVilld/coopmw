@@ -461,14 +461,18 @@ void ObjectList::activateObjects(MWWorld::CellStore* cellStore)
             if (baseObject.activatingActor.isPlayer)
             {
                 activatingActorPtr = ActorSync::getPlayerPtr(baseObject.activatingActor);
-                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object has been activated by player %s",
-                    activatingActorPtr.getClass().getName(activatingActorPtr).data());
+                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object has been activated by player %s", activatingActorPtr.isEmpty()
+                    ? "unknown here" : std::string(activatingActorPtr.getClass().getName(activatingActorPtr)).c_str());
             }
             else
             {
                 activatingActorPtr = cellStore->searchExact(baseObject.activatingActor.refNum, baseObject.activatingActor.mpNum, ESM::RefId::stringRefId(baseObject.activatingActor.refId));
-                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object has been activated by actor %s %i-%i", activatingActorPtr.getCellRef().getRefId().toDebugString().c_str(),
-                    activatingActorPtr.getCellRef().getMpRefNum(), activatingActorPtr.getCellRef().getMpNum());
+                // The actor may stand on the other side of a cell border
+                if (activatingActorPtr.isEmpty())
+                    activatingActorPtr = MWBase::Environment::get().getWorld()->searchPtrViaUniqueIndex(
+                        baseObject.activatingActor.refNum, baseObject.activatingActor.mpNum);
+                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Object has been activated by actor %s %i-%i%s", baseObject.activatingActor.refId.c_str(),
+                    baseObject.activatingActor.refNum, baseObject.activatingActor.mpNum, activatingActorPtr.isEmpty() ? ", unknown here" : "");
             }
 
             if (!activatingActorPtr.isEmpty())

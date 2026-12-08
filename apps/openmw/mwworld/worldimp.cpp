@@ -3453,8 +3453,8 @@ namespace MWWorld
         }
         else
         {
-            const ESM::Cell& cellVariant = cell->getCell()->getEsm3();
-            uint32_t ambient = cellVariant.mAmbi.mAmbient;
+            const MWWorld::Cell& cellVariant = *cell->getCell();
+            uint32_t ambient = cellVariant.getMood().mAmbiantColor;
             int ambientTotal = (ambient & 0xff) + ((ambient >> 8) & 0xff) + ((ambient >> 16) & 0xff);
             return !cell->getCell()->noSleep() && ambientTotal <= 201;
         }

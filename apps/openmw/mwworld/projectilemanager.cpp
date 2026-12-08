@@ -608,6 +608,7 @@ namespace MWWorld
                 if (invIt != inv.end() && invIt->getCellRef().getRefId() == projectileState.mBowId)
                     bow = *invIt;
             }
+
             const auto hitPosition = Misc::Convert::toOsg(projectile->getHitPosition());
 
             if (projectile->getHitWater())

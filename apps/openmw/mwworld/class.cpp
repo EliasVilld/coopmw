@@ -81,9 +81,7 @@ namespace MWWorld
 
     MWMechanics::CreatureStats& Class::getCreatureStats(const Ptr& ptr) const
     {
-        throw std::runtime_error("class does not have creature stats");
-
-            /*
+        /*
             Start of tes3mp addition
 
             This is a common error in multiplayer, so additional logging has been added for it
@@ -92,6 +90,7 @@ namespace MWWorld
             ptr.getCellRef().getRefId().toDebugString().c_str(), ptr.getCellRef().getMpRefNum(), ptr.getCellRef().getMpNum(),
             ptr.getClass().getType());
         /* End of tes3mp addition */
+        throw std::runtime_error("class does not have creature stats");
     }
 
     MWMechanics::NpcStats& Class::getNpcStats(const Ptr& ptr) const

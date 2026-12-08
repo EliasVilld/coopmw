@@ -15,7 +15,7 @@ WorldstateProcessor::~WorldstateProcessor()
 
 bool WorldstateProcessor::Process(RakNet::Packet &packet, Worldstate &worldstate)
 {
-    RakNet::BitStream bsIn(&packet.data[1], packet.length, false);
+    RakNet::BitStream bsIn(&packet.data[1], packet.length - 1, false);
     bsIn.Read(guid);
     worldstate.guid = guid;
 

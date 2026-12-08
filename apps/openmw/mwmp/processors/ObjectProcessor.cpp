@@ -15,7 +15,7 @@ ObjectProcessor::~ObjectProcessor()
 
 bool ObjectProcessor::Process(RakNet::Packet &packet, ObjectList &objectList)
 {
-    RakNet::BitStream bsIn(&packet.data[1], packet.length, false);
+    RakNet::BitStream bsIn(&packet.data[1], packet.length - 1, false);
     bsIn.Read(guid);
     objectList.guid = guid;
 

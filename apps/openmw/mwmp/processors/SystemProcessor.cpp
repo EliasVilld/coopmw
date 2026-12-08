@@ -14,7 +14,7 @@ SystemProcessor::~SystemProcessor()
 
 bool SystemProcessor::Process(RakNet::Packet &packet)
 {
-    RakNet::BitStream bsIn(&packet.data[1], packet.length, false);
+    RakNet::BitStream bsIn(&packet.data[1], packet.length - 1, false);
     bsIn.Read(guid);
 
     SystemPacket *myPacket = Main::get().getNetworking()->getSystemPacket(packet.data[0]);

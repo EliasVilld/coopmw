@@ -90,11 +90,15 @@ void PacketRecordDynamic::Packet(RakNet::BitStream *newBitstream, bool send)
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Processed invalid ID_RECORD_DYNAMIC packet with %i records, above the maximum of %i",
             worldstate->recordsCount, maxRecords);
         LOG_APPEND(TimedLog::LOG_ERROR, "- The packet was ignored after that point");
+        worldstate->recordsCount = 0; // the scripts read that many records
+        packetValid = false;
         return;
     }
 
     if (!send)
     {
+        boundCount(worldstate->recordsCount);
+
         if (worldstate->recordsType == mwmp::RECORD_TYPE::SPELL)
             Utils::resetVector(worldstate->spellRecords, worldstate->recordsCount);
         else if (worldstate->recordsType == mwmp::RECORD_TYPE::POTION)
@@ -944,6 +948,7 @@ void PacketRecordDynamic::ProcessEffects(ESM::EffectList &effectList, bool send)
 
     if (effectCount > maxEffects)
     {
+        packetValid = false;
         return;
     }
 
@@ -977,6 +982,7 @@ void PacketRecordDynamic::ProcessBodyParts(ESM::PartReferenceList &partList, boo
 
     if (partCount > maxParts)
     {
+        packetValid = false;
         return;
     }
 
@@ -1007,6 +1013,7 @@ void PacketRecordDynamic::ProcessInventoryList(std::vector<mwmp::Item> &inventor
 
     if (itemCount > maxItems)
     {
+        packetValid = false;
         return;
     }
 

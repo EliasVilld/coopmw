@@ -43,6 +43,9 @@ void PacketContainer::Packet(RakNet::BitStream *newBitstream, bool send)
             return;
         }
 
+        if (!send)
+            boundCount(baseObject.containerItemCount);
+
         ContainerItem containerItem;
 
         for (unsigned int j = 0; j < baseObject.containerItemCount; j++)

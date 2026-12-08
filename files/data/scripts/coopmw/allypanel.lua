@@ -54,19 +54,32 @@ local function restore(saved)
         local values = {}
         for name, default in pairs(defaults[key]) do values[name] = default end
         for name, value in pairs(saved and saved[key] or {}) do values[name] = value end
+        if values.AllySecondary == 'AllyHidden' then -- saved before each bar could be hidden
+            values.AllySecondary, values.AllyMagickaBar, values.AllyFatigueBar = 'AllySideBySide', false, false
+        end
         section:reset(values)
     end
 end
 
 I.Settings.registerPage { key = PAGE, l10n = L10N, name = 'AllyPage', description = 'AllyPageDescription' }
+local VALUES = { 'AllyHidden', 'AllyValueCurrent', 'AllyValueMax' }
+
+-- In proportion to the font size of the interface
+local function fontSize(size) return math.floor(ui._getDefaultFontSize() * size / 16 + 0.5) end
+
 registerGroup {
     key = DISPLAY, page = PAGE, l10n = L10N, name = 'AllyDisplay', order = 0, permanentStorage = true,
     settings = {
         check('AllyShow', true),
         check('AllyInMenus', false),
         check('AllyLevel', false),
-        select('AllyValues', 'AllyValueMax', { 'AllyHidden', 'AllyValueCurrent', 'AllyValueMax' }),
-        select('AllySecondary', 'AllySideBySide', { 'AllyHidden', 'AllySideBySide', 'AllyStacked' }),
+        check('AllyHealthBar', true),
+        check('AllyMagickaBar', true),
+        check('AllyFatigueBar', true),
+        select('AllySecondary', 'AllySideBySide', { 'AllySideBySide', 'AllyStacked' }),
+        select('AllyValues', 'AllyValueMax', VALUES),
+        select('AllyMagickaValues', 'AllyHidden', VALUES),
+        select('AllyFatigueValues', 'AllyHidden', VALUES),
         select('AllyEffects', 'AllyBeside', { 'AllyHidden', 'AllyBeside', 'AllyBelow' }),
         number('AllyEffectSize', 16, 8, 48),
         number('AllyEffectsPerRow', 6, 1, 20),
@@ -74,8 +87,12 @@ registerGroup {
         number('AllyHealthHeight', 14, 5, 40),
         number('AllyMagickaHeight', 10, 5, 40),
         number('AllyFatigueHeight', 10, 5, 40),
+        number('AllyBarSpacing', 2, 0, 40),
         number('AllySize', 100, 50, 200),
-        number('AllyTextSize', math.floor(ui._getDefaultFontSize() * 14 / 16 + 0.5), 8, 32),
+        number('AllyTextSize', fontSize(14), 8, 32),
+        number('AllyHealthTextSize', math.max(fontSize(14) - 2, 8), 6, 32),
+        number('AllyMagickaTextSize', fontSize(10), 6, 32),
+        number('AllyFatigueTextSize', fontSize(10), 6, 32),
         number('AllyOpacity', 90, 20, 100),
     },
 }
@@ -145,6 +162,11 @@ local function bar(stat, color, position, size)
     return { props = { position = position, size = size }, content = content }
 end
 
+local function valueText(stat, mode)
+    local current = ('%d'):format(math.floor(stat.current))
+    return mode == 'AllyValueMax' and ('%s/%d'):format(current, math.floor(stat.max)) or current
+end
+
 local iconTextures = {}
 -- The permanent effects (abilities, worn items), which come last, only fill what the others leave of two rows
 local function effectIcons(ally, perRow)
@@ -161,23 +183,50 @@ local function effectIcons(ally, perRow)
 end
 
 -- Widget of an ally; mirrored: on the right side of the screen, the effects are on the left of the bars
+local BARS = {
+    { stat = 'health', shown = 'AllyHealthBar', height = 'AllyHealthHeight', values = 'AllyValues',
+        textSize = 'AllyHealthTextSize' },
+    { stat = 'magicka', shown = 'AllyMagickaBar', height = 'AllyMagickaHeight', values = 'AllyMagickaValues',
+        textSize = 'AllyMagickaTextSize' },
+    { stat = 'fatigue', shown = 'AllyFatigueBar', height = 'AllyFatigueHeight', values = 'AllyFatigueValues',
+        textSize = 'AllyFatigueTextSize' },
+}
+
+-- The bars to show, from top to bottom: magicka and fatigue may share a row
+local function barRows()
+    local rows = {}
+    for _, spec in ipairs(BARS) do
+        if display:get(spec.shown) then
+            local last = rows[#rows]
+            if spec.stat == 'fatigue' and last and last[1].stat == 'magicka'
+                and display:get('AllySecondary') == 'AllySideBySide' then
+                last[2] = spec
+            else
+                rows[#rows + 1] = { spec }
+            end
+        end
+    end
+    return rows
+end
+
 local function renderAlly(ally, mirrored)
     local unit = ui._getDefaultFontSize() * display:get('AllySize') / 100 / DEFAULT_FONT_SIZE
     local font = display:get('AllyTextSize') -- not scaled by the size of the frames
-    local valueFont = math.max(font - 2, 8)
     local function px(value) return round(value * unit) end
 
-    local secondary, effects, values = display:get('AllySecondary'), display:get('AllyEffects'), display:get('AllyValues')
+    local effects = display:get('AllyEffects')
     local length = px(display:get('AllyLength'))
-    local nameHeight, gap = round(font * 1.15), px(2)
-    local barHeight = px(display:get('AllyHealthHeight'))
-    local magickaHeight, fatigueHeight = px(display:get('AllyMagickaHeight')), px(display:get('AllyFatigueHeight'))
+    local nameHeight, gap, barGap = round(font * 1.15), px(2), px(display:get('AllyBarSpacing'))
     local icon = px(display:get('AllyEffectSize'))
 
-    local height = nameHeight + barHeight
-    local secondaryTop = height + gap
-    if secondary == 'AllySideBySide' then height = height + gap + math.max(magickaHeight, fatigueHeight) end
-    if secondary == 'AllyStacked' then height = height + 2 * gap + magickaHeight + fatigueHeight end
+    local rows = barRows()
+    local height = nameHeight
+    for i, row in ipairs(rows) do
+        row.top = height + (i > 1 and barGap or 0)
+        height = row.top
+        for _, spec in ipairs(row) do height = math.max(height, row.top + px(display:get(spec.height))) end
+    end
+    if #rows == 0 and effects == 'AllyBeside' then effects = 'AllyBelow' end -- no bar to be beside
 
     local levelSize = display:get('AllyLevel') and math.max(height - nameHeight, font + px(4)) or 0
     local barsLeft = levelSize > 0 and levelSize + px(3) or 0
@@ -201,24 +250,23 @@ local function renderAlly(ally, mirrored)
         height = math.max(height, nameHeight + levelSize)
     end
     content:add(text(ally.name, font, ally.isDead and colors.dead or colors.text, v2(x, 0)))
-    content:add(bar(ally.health, colors.health, v2(x, nameHeight), v2(length, barHeight)))
-    if values ~= 'AllyHidden' then
-        local label = ('%d'):format(math.floor(ally.health.current))
-        if values == 'AllyValueMax' then label = ('%s/%d'):format(label, math.floor(ally.health.max)) end
-        content:add(text(label, valueFont, colors.header, v2(x + length / 2, nameHeight + barHeight / 2), v2(0.5, 0.5)))
-    end
-    if secondary == 'AllySideBySide' then
-        local half = math.floor((length - gap) / 2)
-        content:add(bar(ally.magicka, colors.magicka, v2(x, secondaryTop), v2(half, magickaHeight)))
-        content:add(bar(ally.fatigue, colors.fatigue, v2(x + length - half, secondaryTop), v2(half, fatigueHeight)))
-    elseif secondary == 'AllyStacked' then
-        content:add(bar(ally.magicka, colors.magicka, v2(x, secondaryTop), v2(length, magickaHeight)))
-        content:add(bar(ally.fatigue, colors.fatigue, v2(x, secondaryTop + magickaHeight + gap), v2(length, fatigueHeight)))
+    for _, row in ipairs(rows) do
+        local barLength = #row == 1 and length or math.floor((length - barGap) / 2)
+        for i, spec in ipairs(row) do
+            local position = v2(i == 1 and x or x + length - barLength, row.top)
+            local size = v2(barLength, px(display:get(spec.height)))
+            local stat, mode = ally[spec.stat], display:get(spec.values)
+            content:add(bar(stat, colors[spec.stat], position, size))
+            if mode ~= 'AllyHidden' then
+                content:add(text(valueText(stat, mode), display:get(spec.textSize), colors.header,
+                    position + size / 2, v2(0.5, 0.5)))
+            end
+        end
     end
 
     if effects ~= 'AllyHidden' then
         local icons = effectIcons(ally, perRow)
-        local rows = math.max(1, math.ceil(#icons / perRow))
+        local iconRows = math.max(1, math.ceil(#icons / perRow))
         local top = iconsBeside and nameHeight or height + gap
         for i, texture in ipairs(icons) do
             local column = (i - 1) % perRow
@@ -240,7 +288,7 @@ local function renderAlly(ally, mirrored)
             width = math.max(width, iconsWidth)
         end
         -- A frame with many effects is taller: they never cover the next ally
-        height = math.max(height, top + rows * (icon + 1) - 1)
+        height = math.max(height, top + iconRows * (icon + 1) - 1)
     end
 
     return { props = { size = v2(width, height), alpha = ally.isDead and 0.6 or 1 }, content = content }

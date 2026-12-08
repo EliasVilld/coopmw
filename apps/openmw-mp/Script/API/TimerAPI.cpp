@@ -36,7 +36,6 @@ void Timer::Tick()
     {
         isEnded = true;
 
-        // The script may free this timer: its name is kept for an error
         std::string context = "a timer";
 #if defined(ENABLE_LUA)
         if (script_type == SCRIPT_LUA)
@@ -82,70 +81,27 @@ void Timer::Start()
 }
 
 int TimerAPI::pointer = 0;
-std::unordered_map<int, Timer* > TimerAPI::timers;
+std::map<int, std::shared_ptr<Timer>> TimerAPI::timers;
 
 #if defined(ENABLE_LUA)
 int TimerAPI::CreateTimerLua(lua_State *lua, ScriptFuncLua callback, long msec, const std::string& def, std::vector<boost::any> args)
 {
-    int id = -1;
-
-    for (auto timer : timers)
-    {
-        if (timer.second != nullptr)
-            continue;
-        timer.second = new Timer(lua, callback, msec, def, args);
-        id = timer.first;
-    }
-
-    if (id == -1)
-    {
-        timers[pointer] = new Timer(lua, callback, msec, def, args);
-        id = pointer;
-        pointer++;
-    }
-
-    return id;
+    timers[pointer] = std::make_shared<Timer>(lua, callback, msec, def, args);
+    return pointer++;
 }
 #endif
 
 
 int TimerAPI::CreateTimer(ScriptFunc callback, long msec, const std::string &def, std::vector<boost::any> args)
 {
-    int id = -1;
-
-    for (auto timer : timers)
-    {
-        if (timer.second != nullptr)
-            continue;
-        timer.second = new Timer(callback, msec, def, args);
-        id = timer.first;
-    }
-
-    if (id == -1)
-    {
-        timers[pointer] = new Timer(callback, msec, def, args);
-        id = pointer;
-        pointer++;
-    }
-
-    return id;
+    timers[pointer] = std::make_shared<Timer>(callback, msec, def, args);
+    return pointer++;
 }
 
 void TimerAPI::FreeTimer(int timerid)
 {
-
-    try
-    {
-        if (timers.at(timerid) != nullptr)
-        {
-            delete timers[timerid];
-            timers[timerid] = nullptr;
-        }
-    }
-    catch(...)
-    {
+    if (timers.erase(timerid) == 0)
         std::cerr << "Timer " << timerid << " not found!" << std::endl;
-    }
 }
 
 void TimerAPI::ResetTimer(int timerid, long msec)
@@ -164,10 +120,7 @@ void TimerAPI::StartTimer(int timerid)
 {
     try
     {
-        Timer *timer = timers.at(timerid);
-        if (timer == nullptr)
-            throw 1;
-        timer->Start();
+        timers.at(timerid)->Start();
     }
     catch(...)
     {
@@ -203,19 +156,16 @@ bool TimerAPI::IsTimerElapsed(int timerid)
 
 void TimerAPI::Terminate()
 {
-    for (auto timer : timers)
-    {
-        if (timer.second != nullptr)
-            delete timer.second;
-    }
     timers.clear();
 }
 
 void TimerAPI::Tick()
 {
-    for (auto timer : timers)
+    // The scripts create and free timers meanwhile, even the one that runs
+    std::vector<std::pair<int, std::weak_ptr<Timer>>> current(timers.begin(), timers.end());
+    for (const auto &[id, weak] : current)
     {
-        if (timer.second != nullptr)
-            timer.second->Tick();
+        if (const std::shared_ptr<Timer> timer = weak.lock())
+            timer->Tick();
     }
 }

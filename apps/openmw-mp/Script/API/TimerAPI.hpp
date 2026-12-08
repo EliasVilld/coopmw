@@ -1,7 +1,10 @@
 #ifndef OPENMW_TIMERAPI_HPP
 #define OPENMW_TIMERAPI_HPP
 
+#include <map>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include <Script/Script.hpp>
 #include <Script/ScriptFunction.hpp>
@@ -52,7 +55,7 @@ namespace mwmp
 
         static void Tick();
     private:
-        static std::unordered_map<int, Timer* > timers;
+        static std::map<int, std::shared_ptr<Timer>> timers;
         static int pointer;
     };
 }

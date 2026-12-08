@@ -1,7 +1,7 @@
-1.0.0 (unreleased)
+0.9.0 (unreleased)
 ------------------
 
-This is a major compatibility and maintenance release. It brings TES3MP forward from its OpenMW 0.47 base to OpenMW 0.52 and includes all fork changes since 0.8.1. Clients and servers must both use TES3MP 1.0.0.
+This is a major compatibility and maintenance release. It brings TES3MP forward from its OpenMW 0.47 base to OpenMW 0.52 and includes all fork changes since 0.8.1. Clients and servers must both use the same release.
 
 ### Engine and build modernization
 
@@ -9,7 +9,7 @@ This is a major compatibility and maintenance release. It brings TES3MP forward 
 * Port TES3MP-specific code to C++20, Qt 6 and the current `ESM::RefId`, settings, resource and world APIs
 * Vendor CrabNet in `extern/crabnet` so client and server builds no longer depend on a separately cloned networking repository
 * Replace the server's LuaBridge binding layer with sol2 and retain the existing TES3MP Lua API surface
-* Bundle the TES3MP CoreScripts with the source tree and update their server-version requirement to 1.0.0
+* Bundle the TES3MP CoreScripts with the source tree and update their server-version requirement
 * Add build, Docker, quick-start and OpenMW porting documentation plus convenience launch scripts
 
 ### Multiplayer and user interface

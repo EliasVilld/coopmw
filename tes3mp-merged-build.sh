@@ -2,11 +2,8 @@
 
 set -e
 
-VERSION="1.0.0"
-
 HELP_TEXT_HEADER="\
-TES3MP Merged Branch Build Script ($VERSION)
-Custom build script for TES3MP 1.0.0 based on OpenMW 0.52
+CoopMW build script (OpenMW 0.52)
 Based on TES3MP-deploy by Grim Kriegor
 "
 
@@ -146,9 +143,10 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         git \
         libboost-all-dev \
         libsdl2-dev \
-        qtbase5-dev \
-        qttools5-dev \
-        libqt5opengl5-dev \
+        qt6-base-dev \
+        qt6-tools-dev \
+        libqt6opengl6-dev \
+        qt6-l10n-tools \
         libopenscenegraph-dev \
         libavcodec-dev \
         libavformat-dev \
@@ -167,7 +165,7 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         libyaml-cpp-dev \
         libcollada-dom-dev \
         libsqlite3-dev \
-        libqt5svg5-dev
+        libqt6svg6-dev
       ;;
     
     arch|manjaro)
@@ -178,7 +176,7 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         git \
         boost \
         sdl2 \
-        qt5-base \
+        qt6-base \
         openscenegraph \
         ffmpeg \
         mygui \
@@ -199,7 +197,7 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         git \
         boost-devel \
         SDL2-devel \
-        qt5-qtbase-devel \
+        qt6-qtbase-devel \
         OpenSceneGraph-devel \
         ffmpeg-devel \
         mygui-devel \
@@ -228,7 +226,7 @@ if [ $INSTALL == true ] || [ $REBUILD == true ]; then
   mkdir -p "$BUILD_DIR"
   cd "$BUILD_DIR"
   
-  # CMake parameters for TES3MP 1.0.0 (OpenMW 0.52 base)
+  # CMake parameters
   CMAKE_PARAMS="-Wno-dev \
       -DCMAKE_BUILD_TYPE=RelWithDebInfo \
       -DCMAKE_CXX_STANDARD=20 \
@@ -253,7 +251,7 @@ if [ $INSTALL == true ] || [ $REBUILD == true ]; then
     CMAKE_PARAMS="$CMAKE_PARAMS \
       -DBUILD_OPENMW=ON \
       -DBUILD_OPENMW_MP=ON \
-      -DBUILD_BROWSER=ON \
+      -DBUILD_BROWSER=OFF \
       -DBUILD_LAUNCHER=ON"
   fi
   
@@ -280,7 +278,6 @@ if [ $INSTALL == true ] || [ $REBUILD == true ]; then
   echo -e "\nAvailable executables:"
   [ -f "$BUILD_DIR/tes3mp" ] && echo -e "  - tes3mp (client)"
   [ -f "$BUILD_DIR/tes3mp-server" ] && echo -e "  - tes3mp-server"
-  [ -f "$BUILD_DIR/tes3mp-browser" ] && echo -e "  - tes3mp-browser"
   [ -f "$BUILD_DIR/openmw-launcher" ] && echo -e "  - openmw-launcher"
   [ -f "$BUILD_DIR/openmw-cs" ] && echo -e "  - openmw-cs (Construction Set)"
   

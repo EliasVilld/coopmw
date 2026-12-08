@@ -129,8 +129,11 @@ namespace mwmp
         ObjectPacketController objectPacketController;
         WorldstatePacketController worldstatePacketController;
 
+        // The lists a packet is sent from. A received packet has lists of its own: applying it can send others.
         ActorList actorList;
         ObjectList objectList;
+        ActorList receivedActorList;
+        ObjectList receivedObjectList;
         Worldstate worldstate;
 
         void receiveMessage(RakNet::Packet *packet);

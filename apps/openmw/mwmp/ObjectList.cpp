@@ -839,7 +839,10 @@ void ObjectList::moveObjects(MWWorld::CellStore* cellStore)
 
 void ObjectList::restockObjects(MWWorld::CellStore* cellStore)
 {
-    for (const auto &baseObject : baseObjects)
+    // Each result is sent from this list, which empties it
+    const std::vector<BaseObject> restockedObjects = baseObjects;
+
+    for (const auto &baseObject : restockedObjects)
     {
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- cellRef: %s %i-%i", baseObject.refId.c_str(), baseObject.refNum, baseObject.mpNum);
 

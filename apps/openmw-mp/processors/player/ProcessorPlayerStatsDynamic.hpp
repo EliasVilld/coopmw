@@ -17,6 +17,9 @@ namespace mwmp
         {
             DEBUG_PRINTF(strPacketID.c_str());
 
+            // tes3mp change (coop 0.52): relayed at once, not at the next CrabNet update (10 ms, 15.6 under
+            // Windows), so that a healer sees an ally's health change in time
+            packet.setPriority(IMMEDIATE_PRIORITY);
             player.sendToLoaded(&packet, true);
         }
     };

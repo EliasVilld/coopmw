@@ -97,21 +97,20 @@ void Cell::updateLocal(bool forceUpdate)
         {
             if (actor->getPtr().getRefData().isEnabled())
             {
-                if (actor->getPtr().getRefData().isDeletedByContentFile())
+                if (actor->getPtr().mRef->isDeleted())
                 {
                     std::string mapIndex = it->first;
                     LOG_APPEND(TimedLog::LOG_VERBOSE, "- Deleting LocalActor %s whose reference has been deleted",
-                        mapIndex.c_str(), getShortDescription().c_str());
+                        mapIndex.c_str());
                     cellController->removeLocalActorRecord(mapIndex);
                     delete actor;
                     localActors.erase(it++);
+                    continue;
                 }
-                else
-                {
-                    // Forcibly update this local actor if its data has never been sent before;
-                    // otherwise, use the current forceUpdate value
-                    actor->update(actor->hasSentData ? forceUpdate : true);
-                }
+
+                // Forcibly update this local actor if its data has never been sent before;
+                // otherwise, use the current forceUpdate value
+                actor->update(actor->hasSentData ? forceUpdate : true);
             }
 
             ++it;

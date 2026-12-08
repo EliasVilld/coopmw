@@ -2926,6 +2926,7 @@ namespace MWMechanics
         if (!cStats.isDeathAnimationFinished())
         {
             cStats.setDeathAnimationFinished(true);
+            mwmp::ActorSync::onDeathAnimationFinished(mPtr); // tes3mp addition (coop 0.52)
             return Result_DeathAnimJustFinished;
         }
         return Result_DeathAnimFinished;
@@ -2956,15 +2957,6 @@ namespace MWMechanics
             refreshCurrentAnims(idle, CharState_None, JumpState_None, true);
             mAnimation->runAnimation(0.f);
         }
-
-        /* Start of tes3mp addition */
-        if (mwmp::Main::get().getCellController()->isLocalActor(mPtr))
-        {
-            mwmp::LocalActor *deathActor = mwmp::Main::get().getCellController()->getLocalActor(mPtr);
-            if (deathActor) deathActor->creatureStats.mDeathAnimationFinished = true;
-            else Log(Debug::Warning) << "character::deathAnimation: getLocalActor returned nullptr for " << mPtr.getCellRef().getRefId();
-        }
-        /* End of tes3mp addition */
     }
 
     void CharacterController::updateContinuousVfx() const

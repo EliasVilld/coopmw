@@ -34,6 +34,9 @@ namespace mwmp
 
         void spawnLeveledCreatures(MWWorld::CellStore* cellStore);
 
+        // An actor run here lies dead for good: what its body no longer does is no longer sent
+        void onDeathAnimationFinished(const MWWorld::Ptr& actor);
+
         // A copy of an actor whose authority is another client (DedicatedActor)
         bool isCopy(const MWWorld::Ptr& actor);
         // A copy teleported to another cell records it on its DedicatedActor (cell change approved)

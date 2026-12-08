@@ -335,6 +335,15 @@ bool mwmp::ActorSync::isEmptyTarget(const mwmp::Target& target)
     return false;
 }
 
+void mwmp::ActorSync::onDeathAnimationFinished(const MWWorld::Ptr& actor)
+{
+    mwmp::CellController* cellController = mwmp::Main::get().getCellController();
+    if (!cellController->isLocalActor(actor))
+        return;
+    if (LocalActor* localActor = cellController->getLocalActor(actor))
+        localActor->creatureStats.mDeathAnimationFinished = true;
+}
+
 bool mwmp::ActorSync::isCopy(const MWWorld::Ptr& actor)
 {
     return mwmp::Main::get().getCellController()->isDedicatedActor(actor);

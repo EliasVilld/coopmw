@@ -9,8 +9,9 @@ config.gameMode = "Default"
 -- Time to login, in seconds
 config.loginTime = 60
 
--- How many clients are allowed to connect from the same IP address
-config.maxClientsPerIP = 3
+-- How many clients are allowed to connect from the same IP address: the players of one household, or behind one
+-- VPN, share an address
+config.maxClientsPerIP = 8
 
 -- How many accounts may be created from the same IP address (one account has one character), 0 for no limit.
 -- Players of one household or behind one VPN share an address.

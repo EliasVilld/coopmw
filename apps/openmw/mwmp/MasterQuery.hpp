@@ -1,6 +1,7 @@
 #ifndef OPENMW_MASTERQUERY_HPP
 #define OPENMW_MASTERQUERY_HPP
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <utility>
@@ -32,9 +33,11 @@ namespace mwmp
 
         // Ping all servers in parallel. Returns map of "host:port" -> ms (-1 = no response).
         // answers, when given, receives the "TES3MP|<version>|<protocol>" answer of each server that sent one
+        // identities, when given, receives the number each server running gave itself: two addresses, one server
         static std::map<std::string, int> pingServers(
             const std::vector<std::pair<std::string, unsigned short>>& targets,
-            std::map<std::string, std::string>* answers = nullptr);
+            std::map<std::string, std::string>* answers = nullptr,
+            std::map<std::string, uint64_t>* identities = nullptr);
 
         // Details of one of our servers, asked without a connection (ServerDetails), every page within 2 s.
         // Blocking - run from a background thread. False: no answer (not one of ours, offline) or malformed.

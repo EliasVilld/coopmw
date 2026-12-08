@@ -1059,7 +1059,36 @@ void ServerBrowserWindow::startQuery()
 
         // Ping all servers in parallel (single 2s wait for all)
         std::map<std::string, std::string> answers;
-        auto pings = MasterQuery::pingServers(pingTargets, &answers);
+        std::map<std::string, uint64_t> identities;
+        auto pings = MasterQuery::pingServers(pingTargets, &answers, &identities);
+
+        // a server of this computer also announced to the master server: once in the list, by its local address, unless
+        // the other is a favourite. Many routers do not let its public address be reached from here: silent, it is
+        // known by its port and its name
+        std::set<uint64_t> localServers;
+        std::set<std::pair<unsigned short, std::string>> localNames;
+        for (const auto& [addr, answerText] : answers)
+        {
+            std::string host;
+            unsigned short port;
+            PingAnswer answer;
+            if (!splitAddress(addr, host, port) || host != "127.0.0.1")
+                continue;
+            localServers.insert(identities[addr]);
+            if (parsePingAnswer(answerText, answer) && !answer.name.empty())
+                localNames.emplace(port, answer.name);
+        }
+        std::erase_if(tmp, [&](const ServerEntry& entry) {
+            std::string host;
+            unsigned short port;
+            if (!splitAddress(entry.addr, host, port) || host == "127.0.0.1"
+                || std::find(favorites.begin(), favorites.end(), entry.addr) != favorites.end())
+                return false;
+            const auto identity = identities.find(entry.addr);
+            return identity != identities.end() ? localServers.count(identity->second) != 0
+                                                : localNames.count({ port, entry.queryData.GetName() }) != 0;
+        });
+
         for (const std::string& addr : extraAddrs)
         {
             if (std::any_of(tmp.begin(), tmp.end(), [&](const ServerEntry& e) { return e.addr == addr; }))

@@ -339,7 +339,8 @@ bool Networking::startAttempt()
         || result == RakNet::ALREADY_CONNECTED_TO_ENDPOINT;
 }
 
-void Networking::startConnect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections)
+void Networking::startConnect(const std::string &ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections,
+    const std::string &resolvedIp)
 {
     cancelConnect(); // one connection at a time
     lastError.clear(); // the reason shown is the one of this attempt
@@ -348,7 +349,7 @@ void Networking::startConnect(const std::string &ip, unsigned short port, std::v
     GameSettingsSync::restorePlayerGameSettings();
 
     connectTarget = RakNet::SystemAddress();
-    connectTarget.SetBinaryAddress(ip.c_str());
+    connectTarget.SetBinaryAddress(resolvedIp.empty() ? ip.c_str() : resolvedIp.c_str());
     connectTarget.SetPortHostOrder(port);
     connectContent = &content;
     connectCollections = &collections;

@@ -49,7 +49,9 @@ namespace mwmp
         // Joined: in the game; Retry: the password is asked again (retrySignIn or startRetrySignIn); Failed: the
         // error is the networking's last one (none when cancelled)
         enum class ConnectProgress { Pending, Joined, Retry, Failed };
-        static void startConnectTo(const std::string &host, unsigned short port, const std::string &password = "");
+        // resolvedIp: the IP address of the host, when already looked up
+        static void startConnectTo(const std::string &host, unsigned short port, const std::string &password = "",
+            const std::string &resolvedIp = "");
         static ConnectProgress stepConnecting();
         static void cancelConnecting();
         static bool isConnecting();

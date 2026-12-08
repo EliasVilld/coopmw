@@ -36,8 +36,10 @@ namespace mwmp
         // Connection in steps (connection, data files, sign-in): startConnect, then stepConnect at each frame until
         // isConnecting() is false; the result is read as after connect(). connect() waits for the end (--connect).
         // content and collections are kept until the end
+        // ip: a host name or an IP address; resolvedIp: the IP address of that name, else looked up, which waits
         void connect(const std::string& ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections);
-        void startConnect(const std::string& ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections);
+        void startConnect(const std::string& ip, unsigned short port, std::vector<std::string> &content, Files::Collections &collections,
+            const std::string& resolvedIp = "");
         void stepConnect(); // never waits
         void cancelConnect(); // the connection under way is closed, without error
         bool isConnecting() const { return connectStep != ConnectStep::Idle; }

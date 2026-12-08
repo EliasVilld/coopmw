@@ -2,6 +2,7 @@
 #define OPENMW_MWMP_GUI_SERVERBROWSERWINDOW_HPP
 
 #include <atomic>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -240,6 +241,20 @@ namespace mwmp::gui
         std::string mJoiningAddr;
         std::string mJoiningPassword;
         void startJoining(const std::string& addr, const std::string& password);
+        void showConnecting(const std::string& addr);
+        // The IP address of a server's host name, looked up in the background behind the Connecting window, then found
+        // is called with it; an unknown name is reported. At once for an IP address
+        struct HostLookup
+        {
+            std::mutex mutex;
+            std::string ip; // empty: unknown name
+            std::atomic<bool> done { false };
+        };
+        std::shared_ptr<HostLookup> mHostLookup;
+        std::function<void(const std::string&)> mHostFound;
+        void lookUpHost(const std::string& addr, std::function<void(const std::string& ip)> found);
+        void stepHostLookup();
+        void signInCharacter(const std::string& addr, const std::string& account, const std::string& serverPassword);
         void stepJoining();
         std::unique_ptr<gui::ServerDetailsWindow> mDetailsWindow;
         // Refusal for missing required mods: the mods, their links (instead of the connection error window)

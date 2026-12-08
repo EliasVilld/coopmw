@@ -263,7 +263,8 @@ bool Main::isConnecting()
     return pMain != nullptr && pMain->mNetworking->isConnecting();
 }
 
-void Main::startConnectTo(const std::string &host, unsigned short port, const std::string &password)
+void Main::startConnectTo(const std::string &host, unsigned short port, const std::string &password,
+    const std::string &resolvedIp)
 {
     assert(pMain);
     pMain->server = host;
@@ -277,7 +278,7 @@ void Main::startConnectTo(const std::string &host, unsigned short port, const st
     pMain->mLocalPlayer->charGenState.currentStage = 0;
     pMain->mLocalPlayer->charGenState.endStage = 1;
     pMain->mLocalPlayer->charGenState.isFinished = false;
-    pMain->mNetworking->startConnect(host, port, sContentFiles, sFileCollections);
+    pMain->mNetworking->startConnect(host, port, sContentFiles, sFileCollections, resolvedIp);
 }
 
 bool Main::hasServerPassword()

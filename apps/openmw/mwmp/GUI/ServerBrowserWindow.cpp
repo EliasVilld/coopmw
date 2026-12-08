@@ -22,6 +22,7 @@
 
 #include <RakSleep.h>
 
+#include <components/misc/strings/algorithm.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Version.hpp>
 #include <components/openmw-mp/VersionCheck.hpp>
@@ -148,15 +149,17 @@ static bool splitAddress(const std::string& addr, std::string& host, unsigned sh
 }
 
 
+// the same server by the IP address of its host name
+static std::string resolvedAddress(const std::string& addr, const std::string& ip)
+{
+    return ip + addr.substr(addr.rfind(':'));
+}
+
 // the password known for this server, also when it was joined by its IP address and now by its name
-static std::string knownServerPassword(const std::string& addr)
+static std::string knownServerPassword(const std::string& addr, const std::string& ip)
 {
     const std::string password = ServerPasswords::find(addr);
-    std::string host;
-    unsigned short port;
-    if (!password.empty() || !splitAddress(addr, host, port))
-        return password;
-    return ServerPasswords::find(MasterQuery::resolvedHost(host) + ":" + std::to_string(port));
+    return password.empty() ? ServerPasswords::find(resolvedAddress(addr, ip)) : password;
 }
 
 // colours of the compatibility (version cell of the list, line of the card)
@@ -2106,9 +2109,14 @@ void ServerBrowserWindow::doConnect(const std::string& addr)
         return;
     }
 
-    if (needsPassword(addr) && knownServerPassword(addr).empty())
+    if (needsPassword(addr) && ServerPasswords::find(addr).empty())
     {
-        askPassword(addr);
+        lookUpHost(addr, [this, addr](const std::string& ip) {
+            if (knownServerPassword(addr, ip).empty())
+                askPassword(addr);
+            else
+                connectWith(addr, "");
+        });
         return;
     }
     connectWith(addr, "");
@@ -2141,12 +2149,25 @@ void ServerBrowserWindow::askCharacterAt(const std::string& addr, const std::str
 void ServerBrowserWindow::playCharacter(
     const std::string& addr, const std::string& account, const std::string& serverPassword)
 {
-    if (serverPassword.empty() && needsPassword(addr) && knownServerPassword(addr).empty()
-        && !Main::hasServerPassword())
+    std::string host;
+    unsigned short port;
+    if (serverPassword.empty() && needsPassword(addr) && ServerPasswords::find(addr).empty()
+        && !Main::hasServerPassword() && splitAddress(addr, host, port))
     {
-        askPassword(addr, account);
+        lookUpHost(addr, [this, addr, account](const std::string& ip) {
+            if (knownServerPassword(addr, ip).empty())
+                askPassword(addr, account);
+            else
+                signInCharacter(addr, account, "");
+        });
         return;
     }
+    signInCharacter(addr, account, serverPassword);
+}
+
+void ServerBrowserWindow::signInCharacter(
+    const std::string& addr, const std::string& account, const std::string& serverPassword)
+{
     KnownCharacter character;
     const std::string hash = CharacterRegistry::find(addr, account, character)
         ? CharacterRegistry::keptPasswordHash(character) : std::string();
@@ -2298,13 +2319,68 @@ void ServerBrowserWindow::connectNow(
     sLastJoinAddr = addr;
     sLastPlayedAccount = playedAccount;
     ServerPasswords::setPending(addr, typedPassword, sRememberPasswordAddr == addr); // once accepted
-    const std::string password = typedPassword.empty() ? knownServerPassword(addr) : typedPassword;
-    if (typedPassword.empty() && !password.empty())
-        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s joined with its %s server password", addr.c_str(),
-            ServerPasswords::isKept(addr) || ServerPasswords::isKept(MasterQuery::resolvedHost(host) + ":" + std::to_string(port))
-                ? "kept" : "last typed");
-    Main::startConnectTo(host, port, password);
-    startJoining(addr, password);
+    lookUpHost(addr, [this, addr, host, port, typedPassword](const std::string& ip) {
+        const std::string password = typedPassword.empty() ? knownServerPassword(addr, ip) : typedPassword;
+        if (typedPassword.empty() && !password.empty())
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s joined with its %s server password", addr.c_str(),
+                ServerPasswords::isKept(addr) || ServerPasswords::isKept(resolvedAddress(addr, ip)) ? "kept" : "last typed");
+        Main::startConnectTo(host, port, password, ip);
+        startJoining(addr, password);
+    });
+}
+
+void ServerBrowserWindow::lookUpHost(const std::string& addr, std::function<void(const std::string& ip)> found)
+{
+    std::string host;
+    unsigned short port;
+    if (!splitAddress(addr, host, port))
+        return;
+    mHostLookup.reset(); // one at a time
+    // no name to look up: an IP address, or localhost as RakNet knows it
+    if (!RakNet::NonNumericHostString(host.c_str()) || Misc::StringUtils::ciStartsWith(host, "localhost"))
+    {
+        found(MasterQuery::resolvedHost(host));
+        return;
+    }
+    // the thread owns a share of the state, never the window
+    std::shared_ptr<HostLookup> lookup = std::make_shared<HostLookup>();
+    mHostLookup = lookup;
+    mHostFound = std::move(found);
+    mJoining = true;
+    mJoiningAddr = addr;
+    mJoiningPassword.clear();
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: looking up %s", host.c_str());
+    showConnecting(addr);
+    BackgroundTasks::run([lookup, host]() {
+        std::string ip = MasterQuery::resolvedHost(host);
+        if (ip == host) // unknown
+            ip.clear();
+        {
+            std::lock_guard<std::mutex> lock(lookup->mutex);
+            lookup->ip = std::move(ip);
+        }
+        lookup->done = true;
+    });
+}
+
+void ServerBrowserWindow::stepHostLookup()
+{
+    if (!mHostLookup->done)
+        return;
+    std::string ip;
+    {
+        std::lock_guard<std::mutex> lock(mHostLookup->mutex);
+        ip = mHostLookup->ip;
+    }
+    mHostLookup.reset();
+    const std::function<void(const std::string&)> found = std::move(mHostFound);
+    mHostFound = nullptr;
+    mJoining = false;
+    mConnectDialog->close();
+    if (ip.empty())
+        reportError("Connection failed. The server may be offline or a firewall is blocking the connection."); // English: read for its code
+    else
+        found(ip);
 }
 
 // The connection goes on at each frame behind the Connecting window, whose button cancels it
@@ -2314,6 +2390,12 @@ void ServerBrowserWindow::startJoining(const std::string& addr, const std::strin
     mJoiningAddr = addr;
     mJoiningPassword = password;
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: connecting to %s", addr.c_str());
+    showConnecting(addr);
+    stepJoining();
+}
+
+void ServerBrowserWindow::showConnecting(const std::string& addr)
+{
     const std::string name = serverNameOf(addr);
     gui::PromptDialog::Options options;
     options.title = tr("ConnectingTitle");
@@ -2321,7 +2403,6 @@ void ServerBrowserWindow::startJoining(const std::string& addr, const std::strin
     options.okCaption = tr("ConnectingCancel");
     mConnectErrorCode.clear();
     mConnectDialog->open(options, nullptr, [this]() { cancelJoining(); });
-    stepJoining();
 }
 
 void ServerBrowserWindow::cancelJoining()
@@ -2329,6 +2410,8 @@ void ServerBrowserWindow::cancelJoining()
     if (!mJoining)
         return;
     mJoining = false;
+    mHostLookup.reset(); // its thread ends alone
+    mHostFound = nullptr;
     mConnectDialog->close();
     Main::cancelConnecting();
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: connection to %s cancelled", mJoiningAddr.c_str());
@@ -2348,6 +2431,11 @@ void ServerBrowserWindow::stepJoining()
 {
     if (!mJoining)
         return;
+    if (mHostLookup)
+    {
+        stepHostLookup();
+        return;
+    }
     const Main::ConnectProgress progress = Main::stepConnecting();
     if (progress == Main::ConnectProgress::Pending)
         return;

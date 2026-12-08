@@ -22,6 +22,7 @@
 #include "ActorSync.hpp"
 #include "AiSync.hpp"
 #include "CellController.hpp"
+#include "CoopChannel.hpp"
 #include "DedicatedPlayer.hpp"
 #include "LocalActor.hpp"
 #include "LocalPlayer.hpp"
@@ -38,6 +39,9 @@ namespace
 
     // Actors seen following or escorting a player (unique index, AI action): kept while they change cell or authority
     std::map<std::string, unsigned int> sFollowers;
+
+    // Player fought by each actor run here (unique index)
+    std::map<std::string, RakNet::RakNetGUID> sFights;
 
     bool isFollow(const MWMechanics::AiPackage& package)
     {
@@ -325,8 +329,42 @@ void mwmp::AiSync::onScriptedWander(const MWWorld::Ptr& actor, int distance, int
     actorList->sendAiActors();
 }
 
+void mwmp::AiSync::updateFight(const MWWorld::Ptr& actor)
+{
+    const MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+    const bool inCombat = !stats.isDead() && stats.getAiSequence().isInCombat();
+    if (!inCombat && sFights.empty())
+        return;
+    const std::string index = Main::get().getCellController()->generateMapIndex(actor);
+    if (inCombat)
+    {
+        std::vector<MWWorld::Ptr> targets;
+        stats.getAiSequence().getCombatTargets(targets);
+        for (const MWWorld::Ptr& target : targets)
+        {
+            if (!target.isEmpty() && ActorSync::getTarget(target).isPlayer)
+            {
+                sFights[index] = ActorSync::getTarget(target).guid;
+                return;
+            }
+        }
+    }
+    const auto known = sFights.find(index);
+    if (known == sFights.end())
+        return;
+    const RakNet::RakNetGUID guid = known->second;
+    sFights.erase(known);
+    // A player out of the cells loaded here has not ended the fight: their client takes it over
+    Target target;
+    target.guid = guid;
+    const MWWorld::Ptr player = ActorSync::getPlayerPtr(target);
+    if (!player.isEmpty() && player.getRefData().getBaseNode() != nullptr)
+        CoopChannel::send("coop.fightended", index);
+}
+
 void mwmp::AiSync::reset()
 {
+    sFights.clear();
     sFollowers.clear();
     sStopCombatLastSent.clear();
 }

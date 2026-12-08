@@ -863,6 +863,65 @@ logicHandler.SetCellAuthority = function(pid, cellDescription)
     LoadedCells[cellDescription]:SetAuthority(pid)
 end
 
+-- [coop] The player each actor was last sent to fight, by unique index, with the cell of the actor. Only to hand over the
+-- fights below: it is not saved. The client that runs the actor says when the fight ends (actorFights.lua)
+logicHandler.actorFights = {}
+
+logicHandler.RecordActorFights = function(cellDescription, actors)
+
+    for uniqueIndex, actor in pairs(actors) do
+        if actor.ai.action == enumerations.ai.COMBAT then
+            if Players[actor.ai.targetPid] ~= nil then
+                logicHandler.actorFights[uniqueIndex] = { pid = actor.ai.targetPid, cell = cellDescription }
+            else
+                logicHandler.actorFights[uniqueIndex] = nil
+            end
+        end
+    end
+end
+
+-- [coop] A client drops the fight of an actor it runs when the player fought leaves the cells it has loaded. That player runs
+-- the actor's cell from then on, if they have it loaded and if its authority isn't in a fight of its own there
+logicHandler.HandOverFights = function()
+
+    local cellsFought = {}
+
+    for uniqueIndex, fight in pairs(logicHandler.actorFights) do
+
+        local cell = LoadedCells[fight.cell]
+        local object = cell ~= nil and cell.data.objectData[uniqueIndex] or nil
+
+        if object == nil or object.deathState ~= nil or Players[fight.pid] == nil or
+            not Players[fight.pid]:IsLoggedIn() then
+            logicHandler.actorFights[uniqueIndex] = nil
+        else
+            if cellsFought[fight.cell] == nil then cellsFought[fight.cell] = {} end
+            cellsFought[fight.cell][fight.pid] = true
+        end
+    end
+
+    for cellDescription, foughtPids in pairs(cellsFought) do
+
+        local cell = LoadedCells[cellDescription]
+        local authPid = cell:GetAuthority()
+
+        if authPid ~= nil and not foughtPids[authPid] and not cell.isResetting then
+            for pid, _ in pairs(foughtPids) do
+
+                local playerCell = LoadedCells[Players[pid].data.location.cell]
+
+                if playerCell ~= nil and tableHelper.containsValue(cell.visitors, pid) and
+                    not tableHelper.containsValue(playerCell.visitors, authPid) then
+                    tes3mp.LogMessage(enumerations.log.INFO, "Handing over the fights of " .. cellDescription ..
+                        " to " .. logicHandler.GetChatName(pid))
+                    logicHandler.SetCellAuthority(pid, cellDescription)
+                    break
+                end
+            end
+        end
+    end
+end
+
 logicHandler.LoadRecordStore = function(storeType)
 
     if RecordStores[storeType] == nil then

@@ -135,7 +135,10 @@ void Cell::updateLocal(bool forceUpdate)
 
     // Last: it uses the same actor list
     for (const auto& actor : localActors)
+    {
         AiSync::updateFollow(actor.second->getPtr());
+        AiSync::updateFight(actor.second->getPtr());
+    }
 }
 
 void Cell::updateDedicated(float dt)

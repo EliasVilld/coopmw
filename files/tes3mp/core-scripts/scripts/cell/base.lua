@@ -1384,6 +1384,11 @@ function BaseCell:SaveActorCellChanges(pid)
 
             local newCell = LoadedCells[newCellDescription]
 
+            -- [coop] See logicHandler.HandOverFights
+            if logicHandler.actorFights[uniqueIndex] ~= nil then
+                logicHandler.actorFights[uniqueIndex].cell = newCellDescription
+            end
+
             -- [coop] A quest may move an actor from a cell that no player has visited yet
             self:InitializeUnvisitedActor(uniqueIndex)
 

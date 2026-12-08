@@ -71,7 +71,11 @@ namespace mwmp
         // whether we have authority over it or not: the server must not give the follower back at the next connection
         void updateFollow(const MWWorld::Ptr& actor);
 
-        // Forgets the followers known and the stops sent on the previous server (return to the server browser)
+        // Tells the server that an actor run here no longer fights a player, so that it stops following that fight
+        // (actorFights.lua)
+        void updateFight(const MWWorld::Ptr& actor);
+
+        // Forgets the fights and the followers known and the stops sent on the previous server (return to the server browser)
         void reset();
     }
 }

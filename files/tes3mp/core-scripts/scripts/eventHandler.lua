@@ -1300,6 +1300,9 @@ eventHandler.OnPlayerCellChange = function(pid)
                 Players[pid]:SaveStatsDynamic(packetReader.GetPlayerPacketTables(pid, "PlayerStatsDynamic"))
                 Players[pid]:QuicksaveToDrive()
 
+                -- [coop] Before the other players learn of the cell change, which ends the fights their clients run
+                logicHandler.HandOverFights()
+
                 -- Exchange generated records with the other players who have this cell loaded
                 if LoadedCells[currentCellDescription] ~= nil then
                     logicHandler.ExchangeGeneratedRecords(pid, LoadedCells[currentCellDescription].visitors)
@@ -1611,6 +1614,7 @@ eventHandler.OnActorAI = function(pid, cellDescription)
                 tes3mp.ReadReceivedActorList()
                 local actors = packetReader.GetActorPacketTables("ActorAI").actors
                 LoadedCells[cellDescription]:SaveActorFollows(actors)
+                logicHandler.RecordActorFights(cellDescription, actors)
 
                 tes3mp.CopyReceivedActorListToStore()
 

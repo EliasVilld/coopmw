@@ -539,6 +539,8 @@ void Networking::newPlayer(RakNet::RakNetGUID guid)
             playerPacketController->GetPacket(ID_PLAYER_CELL_CHANGE)->setPlayer(pl->second);
             playerPacketController->GetPacket(ID_PLAYER_EQUIPMENT)->setPlayer(pl->second);
 
+            // Everything, not only what changed in the last packet of that player
+            pl->second->exchangeFullInfo = true;
             playerPacketController->GetPacket(ID_PLAYER_BASEINFO)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_STATS_DYNAMIC)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_ATTRIBUTE)->Send(guid);
@@ -546,6 +548,7 @@ void Networking::newPlayer(RakNet::RakNetGUID guid)
             playerPacketController->GetPacket(ID_PLAYER_POSITION)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_CELL_CHANGE)->Send(guid);
             playerPacketController->GetPacket(ID_PLAYER_EQUIPMENT)->Send(guid);
+            pl->second->exchangeFullInfo = false;
             // tes3mp change (coop 0.52): class of each player already there
             if (!pl->second->charClass.mId.empty() || !pl->second->charClass.mName.empty())
             {

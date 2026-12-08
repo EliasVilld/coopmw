@@ -68,6 +68,11 @@ Cast *mwmp::CastSync::getDedicatedCast(const MWWorld::Ptr& ptr)
     return nullptr;
 }
 
+bool mwmp::CastSync::isCopy(const MWWorld::Ptr& caster)
+{
+    return !caster.isEmpty() && (PlayerRegistry::isDedicatedPlayer(caster) || ActorSync::isCopy(caster));
+}
+
 void mwmp::CastSync::resetCast(Cast* cast)
 {
     cast->isHit = false;

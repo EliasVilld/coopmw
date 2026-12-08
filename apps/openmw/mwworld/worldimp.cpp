@@ -3348,7 +3348,9 @@ namespace MWWorld
                 }
                 /* End of tes3mp addition */
 
-                cast.cast(itemPtr);
+                // tes3mp change (coop 0.52): an item without enough charge casts nothing for the other players either
+                if (!cast.cast(itemPtr) && localCast)
+                    localCast->shouldSend = false;
             }
         }
     }

@@ -19,6 +19,10 @@ namespace mwmp
         // success, with its target) so that the copy casts the spell, as for a regular one
         void prepareScriptedCastRelease(const MWWorld::Ptr& caster, const MWWorld::Ptr& target);
 
+        // Whether another client runs the caster, and keeps the charge of its enchanted items: here they cast what that
+        // client says they cast
+        bool isCopy(const MWWorld::Ptr& caster);
+
         void resetCast(mwmp::Cast* cast);
 
         bool getSpellSuccess(std::string spellId, const MWWorld::Ptr& caster);

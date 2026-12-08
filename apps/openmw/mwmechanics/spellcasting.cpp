@@ -290,7 +290,7 @@ namespace MWMechanics
         int type = enchantment->mData.mType;
 
         // Check if there's enough charge left
-        if (!godmode
+        if (!godmode && !mwmp::CastSync::isCopy(mCaster) // tes3mp change (coop 0.52)
             && (type == ESM::Enchantment::WhenUsed || (!isProjectile && type == ESM::Enchantment::WhenStrikes)))
         {
             int castCost = getEffectiveEnchantmentCastCost(*enchantment, mCaster);

@@ -333,16 +333,19 @@ return {
     },
     engineHandlers = {
         onFrame = refresh, -- each frame: a healer needs the health of the others at once
-        -- The settings of this character
+        -- The settings of this character. The sections are permanent storage, shared by every character of the
+        -- profile: a character without saved settings (a new one) starts from the defaults, not from the last one.
+        onInit = function()
+            for _, section in pairs(sections) do section:reset() end
+        end,
         onSave = function()
             local saved = {}
             for key, section in pairs(sections) do saved[key] = section:asTable() end
             return saved
         end,
         onLoad = function(saved)
-            for key, values in pairs(saved or {}) do
-                for name, value in pairs(sections[key] and values or {}) do sections[key]:set(name, value) end
-            end
+            saved = saved or {}
+            for key, section in pairs(sections) do section:reset(saved[key]) end
         end,
     },
 }

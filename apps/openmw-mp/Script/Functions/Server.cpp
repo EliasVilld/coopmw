@@ -437,7 +437,7 @@ void ServerFunctions::AddDataFileRequirement(const char *dataFilename, const cha
         auto masterClient = mwmp::Networking::getPtr()->getMasterClient();
         
         if (masterClient)
-            masterClient->PushPlugin({dataFilename, checksum});
+            masterClient->PushPlugin({dataFilename, checksumList.empty() ? 0 : checksumList.front()});
     }
 }
 

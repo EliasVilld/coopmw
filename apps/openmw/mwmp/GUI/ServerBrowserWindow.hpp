@@ -221,7 +221,9 @@ namespace mwmp::gui
         ServerEntry mTestEntry; // the server as its answer gives it
         bool mShowIncompatible { false };
         bool mRefreshPending { false };
-        std::string mError; // last refusal or failure, shown until the next refresh or connection
+        // last refusal or failure, shown until its window is closed, the next refresh or the next connection
+        std::string mError;
+        bool mErrorInWindow = false; // shown in full in mConnectDialog
         // Small modal window over the browser: the server password (masked, OK / Cancel) or a connection error (OK)
         std::unique_ptr<gui::PromptDialog> mConnectDialog;
         std::unique_ptr<gui::PromptDialog> mLinkDialog; // before a link of the card is opened

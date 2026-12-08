@@ -763,6 +763,7 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
             if (!retryAddr.empty() && isVisible())
                 askPassword(retryAddr, retryAccount, sRememberPasswordAddr == retryAddr);
         });
+    mErrorInWindow = !wrongPassword; // else still to be read while the password is asked again
 }
 
 // The server refused this client for its required mods: one row per missing file or other version, with the link
@@ -2291,6 +2292,7 @@ void ServerBrowserWindow::connectNow(
     if (!splitAddress(addr, host, port))
         return;
     mError.clear();
+    mErrorInWindow = false;
     mConnectDialog->close();
     mDetailsWindow->close();
     sLastJoinAddr = addr;
@@ -2428,6 +2430,13 @@ void ServerBrowserWindow::onFrame(float dt)
         updateStatus(); // cut again at the new width
     }
     stepJoining();
+    // an error read and closed no longer hides the state of the list
+    if (mErrorInWindow && !mConnectDialog->isOpen())
+    {
+        mErrorInWindow = false;
+        mError.clear();
+        updateStatus();
+    }
     updateRefreshing(dt);
     pollModQueries();
 

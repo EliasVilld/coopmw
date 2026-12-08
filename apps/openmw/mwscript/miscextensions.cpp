@@ -510,7 +510,7 @@ namespace MWScript
                     Send an ID_OBJECT_LOCK packet every time an object is unlocked
                     through a script, as long as it's not already unlocked
                 */
-                if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.getCellRef().getLockLevel() > 0)
+                if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.getCellRef().isLocked())
                 {
                     mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
                     objectList->reset();

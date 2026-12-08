@@ -769,7 +769,7 @@ void ObjectList::lockObjects(MWWorld::CellStore* cellStore)
 
             if (baseObject.lockLevel > 0)
                 ptrFound.getCellRef().lock(baseObject.lockLevel);
-            else
+            else if (ptrFound.getCellRef().isLocked()) // unlock() changes the sign of the level each time
                 ptrFound.getCellRef().unlock();
         }
     }

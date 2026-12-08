@@ -420,6 +420,33 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
     }
 }
 
+void ObjectList::receiveTakenItems()
+{
+    if (guid != Main::get().getLocalPlayer()->guid || action != BaseObjectList::REMOVE
+        || (containerSubAction != BaseObjectList::DRAG && containerSubAction != BaseObjectList::TAKE_ALL))
+        return;
+
+    const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+    for (const BaseObject& baseObject : baseObjects)
+        for (const ContainerItem& item : baseObject.containerItems)
+        {
+            const ESM::RefId id = ESM::RefId::stringRefId(item.refId);
+            if (item.actionCount <= 0 || MWBase::Environment::get().getESMStore()->find(id) == 0)
+                continue;
+
+            MWWorld::ManualRef ref(*MWBase::Environment::get().getESMStore(), id, 1);
+            const MWWorld::Ptr itemPtr = ref.getPtr();
+            if (item.charge > -1)
+                itemPtr.getCellRef().setCharge(item.charge);
+            if (item.enchantmentCharge > -1)
+                itemPtr.getCellRef().setEnchantmentCharge(item.enchantmentCharge);
+            if (!item.soul.empty())
+                itemPtr.getCellRef().setSoul(ESM::RefId::stringRefId(item.soul));
+            player.getClass().getContainerStore(player).add(itemPtr, item.actionCount);
+            LOG_APPEND(TimedLog::LOG_INFO, "- Received %i %s, taken before leaving the cell", item.actionCount, item.refId.c_str());
+        }
+}
+
 void ObjectList::activateObjects(MWWorld::CellStore* cellStore)
 {
     for (const auto &baseObject : baseObjects)

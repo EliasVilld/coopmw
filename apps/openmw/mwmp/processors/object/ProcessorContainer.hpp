@@ -31,6 +31,7 @@ namespace mwmp
                 !MWBase::Environment::get().getWorld()->isCellActive(objectList.cell))
             {
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "- Ignored: cell %s is not active", objectList.cell.getDescription().c_str());
+                objectList.receiveTakenItems();
                 return;
             }
 

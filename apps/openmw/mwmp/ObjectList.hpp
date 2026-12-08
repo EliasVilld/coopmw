@@ -25,6 +25,8 @@ namespace mwmp
         void addEntireContainer(const MWWorld::Ptr& ptr);
 
         void editContainers(MWWorld::CellStore* cellStore);
+        // The items the local player took, when they left the cell before the server's reply
+        void receiveTakenItems();
 
         void activateObjects(MWWorld::CellStore* cellStore);
         void placeObjects(MWWorld::CellStore* cellStore);

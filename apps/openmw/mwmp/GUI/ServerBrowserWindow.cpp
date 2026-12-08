@@ -135,6 +135,17 @@ static bool splitAddress(const std::string& addr, std::string& host, unsigned sh
 }
 
 
+// the password known for this server, also when it was joined by its IP address and now by its name
+static std::string knownServerPassword(const std::string& addr)
+{
+    const std::string password = ServerPasswords::find(addr);
+    std::string host;
+    unsigned short port;
+    if (!password.empty() || !splitAddress(addr, host, port))
+        return password;
+    return ServerPasswords::find(MasterQuery::resolvedHost(host) + ":" + std::to_string(port));
+}
+
 // colours of the compatibility (version cell of the list, line of the card)
 // local time "HH:MM" of the last list received
 static std::string clockText()
@@ -2034,7 +2045,7 @@ void ServerBrowserWindow::doConnect(const std::string& addr)
         return;
     }
 
-    if (needsPassword(addr) && ServerPasswords::find(addr).empty())
+    if (needsPassword(addr) && knownServerPassword(addr).empty())
     {
         askPassword(addr);
         return;
@@ -2069,7 +2080,7 @@ void ServerBrowserWindow::askCharacterAt(const std::string& addr, const std::str
 void ServerBrowserWindow::playCharacter(
     const std::string& addr, const std::string& account, const std::string& serverPassword)
 {
-    if (serverPassword.empty() && needsPassword(addr) && ServerPasswords::find(addr).empty()
+    if (serverPassword.empty() && needsPassword(addr) && knownServerPassword(addr).empty()
         && !Main::hasServerPassword())
     {
         askPassword(addr, account);
@@ -2227,10 +2238,11 @@ void ServerBrowserWindow::connectNow(
     sLastJoinAddr = addr;
     sLastPlayedAccount = playedAccount;
     ServerPasswords::setPending(addr, typedPassword, sRememberPasswordAddr == addr); // once accepted
-    const std::string password = typedPassword.empty() ? ServerPasswords::find(addr) : typedPassword;
+    const std::string password = typedPassword.empty() ? knownServerPassword(addr) : typedPassword;
     if (typedPassword.empty() && !password.empty())
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s joined with its %s server password", addr.c_str(),
-            ServerPasswords::isKept(addr) ? "kept" : "last typed");
+            ServerPasswords::isKept(addr) || ServerPasswords::isKept(MasterQuery::resolvedHost(host) + ":" + std::to_string(port))
+                ? "kept" : "last typed");
     if (Main::connectTo(host, port, password))
         onConnected(addr, password);
     else if (Main::isSignInRetry())

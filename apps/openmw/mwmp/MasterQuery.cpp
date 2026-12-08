@@ -185,7 +185,7 @@ int MasterQuery::waitForPacket(int waitingPacket,
 }
 
 // The IP address of a host name, as RakNet resolves it (blocking); an unknown name is given back as it is
-static std::string resolvedHost(const std::string& host)
+std::string MasterQuery::resolvedHost(const std::string& host)
 {
     RakNet::SystemAddress address;
     return address.SetBinaryAddress(host.c_str()) ? address.ToString(false) : host;

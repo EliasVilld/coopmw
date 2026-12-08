@@ -31,6 +31,9 @@ namespace mwmp
         // Fetch updated details for a single server (player list etc.).
         std::pair<RakNet::SystemAddress, QueryData> update(const RakNet::SystemAddress& addr);
 
+        // The IP address of a host name (blocking); an unknown name is given back as it is
+        static std::string resolvedHost(const std::string& host);
+
         // Ping all servers in parallel. Returns map of "host:port" -> ms (-1 = no response).
         // answers, when given, receives the "TES3MP|<version>|<protocol>" answer of each server that sent one
         // identities, when given, receives the number each server running gave itself: two addresses, one server

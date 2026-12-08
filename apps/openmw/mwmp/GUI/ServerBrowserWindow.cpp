@@ -928,6 +928,12 @@ void ServerBrowserWindow::updateStatus()
         setStatus(tr("BrowserStatusDirect"));
     else if (mQueryRunning) // the wait is shown, a dot more every 0.4 s
         setStatus(tr("BrowserRefreshing") + std::string(mRefreshDots, '.'));
+    else if (mTab == Tab::Internet && isRefreshFailed()) // until the next refresh that succeeds
+    {
+        mStatusLabel->setTextColour(COLOUR_INCOMPATIBLE);
+        setStatus(tr("BrowserStatusRefreshFailed")
+            + (mUpdatedAt.empty() ? std::string() : tr("BrowserStatusListOf", { { "time", mUpdatedAt } })));
+    }
     else
     {
         size_t total = 0;
@@ -944,8 +950,6 @@ void ServerBrowserWindow::updateStatus()
             status = tr("BrowserStatusNoServer");
         if (mTab == Tab::Internet && !mMasterConfigured)
             status += tr("BrowserStatusNoMaster");
-        else if (mTab == Tab::Internet && !mMasterAnswered)
-            status += tr("BrowserStatusMasterSilent");
         status += ".";
         if (!mUpdatedAt.empty())
             status += tr("BrowserStatusUpdatedAt", { { "time", mUpdatedAt } });
@@ -2059,6 +2063,7 @@ std::string ServerBrowserWindow::describe() const
         << (mCardCompat->getNeedMouseFocus() || mCardLanguage->getNeedMouseFocus() ? 1 : 0);
     // password or error window over the browser
     out << " " << describeConnectDialog() << " " << mDetailsWindow->describe()
+        << " statusred=" << (!mError.empty() || (mTab == Tab::Internet && !mQueryRunning && isRefreshFailed()) ? 1 : 0)
         << " statuscut=" << (MyGUI::TextIterator::getOnlyText(mStatusLabel->getCaption()).asUTF8() != mStatusText ? 1 : 0) // one line, "..."
         << " " << describeDirect();
     // Rows as shown (sorted by the list)

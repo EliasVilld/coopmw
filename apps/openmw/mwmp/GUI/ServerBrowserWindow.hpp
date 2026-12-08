@@ -250,6 +250,7 @@ namespace mwmp::gui
         void connectWith(const std::string& addr, const std::string& password);
         bool needsPassword(const std::string& addr) const;
         void updateStatus();
+        bool isRefreshFailed() const { return mMasterConfigured && !mMasterAnswered; }
         void setStatus(const std::string& text); // one line, "..." when longer
         void updateRefreshing(float dt); // dots and greyed Refresh while a query runs
         void fitToScreen(); // drawn at 1089x642, made smaller on a smaller screen, then centred

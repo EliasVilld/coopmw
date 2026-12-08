@@ -1,12 +1,14 @@
 #ifndef OPENMW_BASEPACKET_HPP
 #define OPENMW_BASEPACKET_HPP
 
+#include <cmath>
 #include <string>
 #include <type_traits>
 #include <RakNetTypes.h>
 #include <BitStream.h>
 #include <PacketPriority.h>
 #include <components/esm/path.hpp>
+#include <components/esm/position.hpp>
 #include <components/esm/refid.hpp>
 
 
@@ -87,6 +89,23 @@ namespace mwmp
             return count;
         }
 
+        // A position that is not a number would spread to the physics and to the files of the world
+        template<class templateType>
+        static bool isFinite(const templateType &data)
+        {
+            if constexpr (std::is_same_v<templateType, ESM::Position>)
+                return isFinite(data.pos) && isFinite(data.rot);
+            else if constexpr (std::is_array_v<templateType>)
+            {
+                for (const auto &value : data)
+                    if (!isFinite(value))
+                        return false;
+            }
+            else if constexpr (std::is_floating_point_v<templateType>)
+                return std::isfinite(data);
+            return true;
+        }
+
         template<class templateType>
         bool RW(templateType &data, uint32_t size, bool write)
         {
@@ -114,10 +133,7 @@ namespace mwmp
             }
             else
             {
-                if (compress)
-                    return checkRead(bs->ReadCompressed(data));
-                else
-                    return checkRead(bs->Read(data));
+                return checkRead((compress ? bs->ReadCompressed(data) : bs->Read(data)) && isFinite(data));
             }
         }
 

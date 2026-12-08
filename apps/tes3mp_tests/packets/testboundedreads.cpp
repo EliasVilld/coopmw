@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
 #include <string>
 
 namespace
@@ -49,6 +50,19 @@ namespace
 
         BoundedReader reader(stream);
         uint32_t value = 0;
+        EXPECT_FALSE(reader.read(value));
+        EXPECT_FALSE(reader.isPacketValid());
+    }
+
+    TEST(TES3MPBoundedReadsTest, positionThatIsNotANumberMakesPacketInvalid)
+    {
+        ESM::Position position{};
+        position.rot[2] = std::numeric_limits<float>::quiet_NaN();
+        RakNet::BitStream stream;
+        stream.Write(position);
+
+        BoundedReader reader(stream);
+        ESM::Position value{};
         EXPECT_FALSE(reader.read(value));
         EXPECT_FALSE(reader.isPacketValid());
     }

@@ -79,14 +79,28 @@ void mwmp::GuiController::setupChat()
     assert(mChat == nullptr);
 
     float chatDelay = ClientSettings::getFloat("Chat", "delay", 5.f);
-    int chatY = ClientSettings::getInt("Chat", "y", 0);
-    int chatX = ClientSettings::getInt("Chat", "x", 0);
+    int chatY = ClientSettings::getInt("Chat", "y", 10);
+    int chatX = ClientSettings::getInt("Chat", "x", -10);
     int chatW = ClientSettings::getInt("Chat", "w", 390);
     int chatH = ClientSettings::getInt("Chat", "h", 250);
 
+    // 0, 0 is the former default, kept in the file of many players: the chat would cover the ally frames
+    if (chatX == 0 && chatY == 0)
+    {
+        chatX = -10;
+        chatY = 10;
+    }
+
     reloadChatKeys();
 
+    // A negative x counts from the right edge of the screen
+    const bool fromRight = chatX < 0;
+    if (fromRight)
+        chatX = MyGUI::RenderManager::getInstance().getViewSize().width - chatW + chatX;
+
     mChat = new gui::ChatWindow(chatX, chatY, chatW, chatH);
+    if (fromRight)
+        mChat->mMainWidget->setAlign(MyGUI::Align::Right | MyGUI::Align::Top);
     mChat->setDelay(chatDelay);
 }
 

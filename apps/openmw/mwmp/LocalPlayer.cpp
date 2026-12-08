@@ -1,3 +1,4 @@
+#include <components/settings/values.hpp>
 #include <components/misc/resourcehelpers.hpp>
 #include <components/misc/strings/lower.hpp>
 #include <algorithm>
@@ -2205,6 +2206,6 @@ void LocalPlayer::playSpeech()
 
     MWBase::WindowManager *winMgr = MWBase::Environment::get().getWindowManager();
     ESM::RefId caption = MWBase::Environment::get().getDialogueManager()->getVoiceCaption(ESM::RefId::stringRefId(sound));
-    if (!caption.empty())
+    if (!caption.empty() && Settings::gui().mSubtitles)
         winMgr->messageBox(caption.getRefIdString(), MWGui::ShowInDialogueMode_Never);
 }

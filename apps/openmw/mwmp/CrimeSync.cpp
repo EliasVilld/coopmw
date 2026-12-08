@@ -194,6 +194,17 @@ void mwmp::CrimeSync::onSpellHitCopy(const MWWorld::Ptr& caster, const MWWorld::
         stats.setHitAttemptActor(caster.getCellRef().getRefNum());
 }
 
+void mwmp::CrimeSync::onHitCopy(
+    const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, MWMechanics::DamageSourceType sourceType)
+{
+    if (!isOnline() || attacker.isEmpty() || attacker != MWMechanics::getPlayer() || !mwmp::ActorSync::isCopy(victim)
+        || victim.getClass().getCreatureStats(victim).isDead())
+        return;
+    // A missed hit does all of this and nothing else. The weapon is left out: the scripts that wait for it
+    // (HitAttemptOnMe) already run on the authority, which knows it
+    victim.getClass().onHit(victim, {}, ESM::RefId(), attacker, false, sourceType);
+}
+
 void mwmp::CrimeSync::onCopyDeath(const MWWorld::Ptr& victim, const Target& killer)
 {
     if (!isOnline() || victim.isEmpty() || !killer.isPlayer

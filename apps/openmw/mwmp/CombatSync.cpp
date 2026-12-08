@@ -36,6 +36,7 @@
 #include "AiSync.hpp"
 #include "CellController.hpp"
 #include "CombatSync.hpp"
+#include "CrimeSync.hpp"
 #include "DedicatedActor.hpp"
 #include "DedicatedPlayer.hpp"
 #include "GameSettingsSync.hpp"
@@ -249,6 +250,8 @@ bool mwmp::CombatSync::redirectHitToVictimOwner(const MWWorld::Ptr& attacker, co
         return false;
     if (!mwmp::PlayerRegistry::isDedicatedPlayer(victim) && !mwmp::Main::get().getCellController()->isDedicatedActor(victim))
         return false;
+
+    CrimeSync::onHitCopy(attacker, victim, sourceType); // assault, on the client of the player who hits
 
     mwmp::Attack* localAttack = getLocalAttack(attacker);
     // A copy attacking a copy: the hit is computed by the attacker's owner, nothing to send from here

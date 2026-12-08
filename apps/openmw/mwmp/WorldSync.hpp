@@ -7,6 +7,7 @@
 
 #include <osg/Quat>
 
+#include "../mwworld/doorstate.hpp"
 #include "../mwworld/ptr.hpp"
 
 namespace MWPhysics
@@ -35,6 +36,10 @@ namespace mwmp
         // Destination of a teleport door, replaced if the server sent an override for it
         // (ID_WORLD_DESTINATION_OVERRIDE), as Door::activate did in 0.8.1
         ESM::RefId getDoorDestinationCell(const ESM::RefId& destCell);
+
+        // Puts a door at once where this state leads it, without animation nor sound: one that moved before the player
+        // came, or that the player left while it moved. Nothing when offline
+        void settleDoor(const MWWorld::Ptr& door, MWWorld::DoorState state);
 
         // Move or rotation of an object (not an actor) by a script, sent to the other players at most every 0.25 s
         // per object, always with the latest value (a mod that animates an object every frame does not flood the

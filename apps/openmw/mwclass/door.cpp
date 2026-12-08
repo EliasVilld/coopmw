@@ -85,7 +85,7 @@ namespace MWClass
             const DoorCustomData& customData = ptr.getRefData().getCustomData()->asDoorCustomData();
             if (customData.mDoorState != MWWorld::DoorState::Idle)
             {
-                MWBase::Environment::get().getWorld()->activateDoor(ptr, customData.mDoorState);
+                MWBase::Environment::get().getWorld()->saveDoorState(ptr, customData.mDoorState); // tes3mp change (coop 0.52): was activateDoor, which tells the server that the player uses the door
             }
         }
     }

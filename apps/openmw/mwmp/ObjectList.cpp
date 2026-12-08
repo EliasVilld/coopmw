@@ -11,6 +11,7 @@
 #include "PlayerRegistry.hpp"
 #include "CellController.hpp"
 #include "ContainerSync.hpp"
+#include "WorldSync.hpp"
 #include "RecordStore.hpp"
 #include "GUI/Localization.hpp"
 
@@ -1048,6 +1049,15 @@ void ObjectList::activateDoors(MWWorld::CellStore* cellStore)
                                ptrFound.getCellRef().getRefNum(), ptrFound.getCellRef().getMpNum());
 
             MWWorld::DoorState doorState = static_cast<MWWorld::DoorState>(baseObject.doorState);
+
+            // Sent to us alone when we enter its cell: the door moved before that. Our own use of a door is also sent
+            // back to us, while it moves here
+            if (packetOrigin == SERVER_SCRIPT && guid == Main::get().getLocalPlayer()->guid
+                && ptrFound.getClass().getDoorState(ptrFound) == MWWorld::DoorState::Idle)
+            {
+                WorldSync::settleDoor(ptrFound, doorState);
+                continue;
+            }
 
             ptrFound.getClass().setDoorState(ptrFound, doorState);
             MWBase::Environment::get().getWorld()->saveDoorState(ptrFound, doorState);

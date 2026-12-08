@@ -218,6 +218,18 @@ void mwmp::WorldSync::followInteriorWeather(MWWorld::WeatherManager& weatherMana
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Weather of region %s followed indoors", name.c_str());
 }
 
+void mwmp::WorldSync::settleDoor(const MWWorld::Ptr& door, MWWorld::DoorState state)
+{
+    if (!mwmp::Main::isConnected())
+        return;
+    osg::Vec3f rotation = door.getRefData().getPosition().asRotationVec3();
+    rotation.z() = door.getCellRef().getPosition().rot[2];
+    if (state == MWWorld::DoorState::Opening) // as World::rotateDoor
+        rotation.z() += osg::DegreesToRadians(90.f);
+    MWBase::Environment::get().getWorld()->rotateObject(door, rotation, MWBase::RotationFlag_none);
+    door.getClass().setDoorState(door, MWWorld::DoorState::Idle);
+}
+
 void mwmp::WorldSync::reset()
 {
     sPendingTransforms.clear();

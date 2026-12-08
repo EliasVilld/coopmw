@@ -1701,6 +1701,7 @@ namespace MWWorld
                 // Erase from mDoorStates, since we no longer need to move it.
                 // Once we load the door's cell again (or re-enable the door), Door::insertObject will reinsert to
                 // mDoorStates.
+                mwmp::WorldSync::settleDoor(it->first, it->second); // tes3mp addition (coop 0.52): the server may move it meanwhile
                 mDoorStates.erase(it++);
             }
             else

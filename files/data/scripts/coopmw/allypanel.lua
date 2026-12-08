@@ -39,8 +39,27 @@ local ANCHORS = {
     AllyBottomLeft = v2(0, 1), AllyBottom = v2(0.5, 1), AllyBottomRight = v2(1, 1),
 }
 
+local sections, defaults = {}, {}
+
+local function registerGroup(group)
+    I.Settings.registerGroup(group)
+    sections[group.key] = storage.playerSection(group.key)
+    defaults[group.key] = {}
+    for _, setting in ipairs(group.settings) do defaults[group.key][setting.key] = setting.default end
+end
+
+-- The saved settings of a character, and the defaults of those it doesn't have (reset alone would leave them nil)
+local function restore(saved)
+    for key, section in pairs(sections) do
+        local values = {}
+        for name, default in pairs(defaults[key]) do values[name] = default end
+        for name, value in pairs(saved and saved[key] or {}) do values[name] = value end
+        section:reset(values)
+    end
+end
+
 I.Settings.registerPage { key = PAGE, l10n = L10N, name = 'AllyPage', description = 'AllyPageDescription' }
-I.Settings.registerGroup {
+registerGroup {
     key = DISPLAY, page = PAGE, l10n = L10N, name = 'AllyDisplay', order = 0, permanentStorage = true,
     settings = {
         check('AllyShow', true),
@@ -60,7 +79,7 @@ I.Settings.registerGroup {
         number('AllyOpacity', 90, 20, 100),
     },
 }
-I.Settings.registerGroup {
+registerGroup {
     key = LAYOUT, page = PAGE, l10n = L10N, name = 'AllyLayout', order = 1, permanentStorage = true,
     settings = {
         select('AllyAnchor', 'AllyTopLeft', { 'AllyTopLeft', 'AllyTop', 'AllyTopRight', 'AllyRight', 'AllyBottomRight',
@@ -72,7 +91,6 @@ I.Settings.registerGroup {
     },
 }
 
-local sections = { [DISPLAY] = storage.playerSection(DISPLAY), [LAYOUT] = storage.playerSection(LAYOUT) }
 local display, layout = sections[DISPLAY], sections[LAYOUT]
 
 -- Drawing of an ally
@@ -335,17 +353,12 @@ return {
         onFrame = refresh, -- each frame: a healer needs the health of the others at once
         -- The settings of this character. The sections are permanent storage, shared by every character of the
         -- profile: a character without saved settings (a new one) starts from the defaults, not from the last one.
-        onInit = function()
-            for _, section in pairs(sections) do section:reset() end
-        end,
+        onInit = function() restore(nil) end,
         onSave = function()
             local saved = {}
             for key, section in pairs(sections) do saved[key] = section:asTable() end
             return saved
         end,
-        onLoad = function(saved)
-            saved = saved or {}
-            for key, section in pairs(sections) do section:reset(saved[key]) end
-        end,
+        onLoad = restore,
     },
 }

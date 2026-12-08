@@ -3,6 +3,7 @@
 #define _WIN32_WINNT 0x0A00
 #endif
 #endif
+#include <utility> // Boost 1.74's asio uses std::exchange without including it
 #include <boost/asio.hpp>
 
 #include <components/openmw-mp/Control/ControlProtocol.hpp>

@@ -118,6 +118,9 @@ namespace mwmp
         bool clientOnlyModsPolicyApplied = false;
         bool clientOnlyModsRefusalShown = false;
         std::vector<std::vector<unsigned char>> pendingPackets;
+        // Received while the ones above, older, are still replayed
+        std::vector<std::vector<unsigned char>> heldPackets;
+        void receiveMessage(std::vector<unsigned char>& data);
         RakNet::RakPeerInterface *peer;
         RakNet::SystemAddress serverAddr;
         std::string joinedAddress; // host:port as the player gave it (serverAddr: its IP address)

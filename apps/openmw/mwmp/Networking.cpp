@@ -240,11 +240,15 @@ void Networking::update()
     {
         std::vector<unsigned char> data = std::move(pendingPackets.front());
         pendingPackets.erase(pendingPackets.begin());
-        RakNet::Packet fake;
-        fake.data = data.data();
-        fake.length = (unsigned int)data.size();
-        fake.systemAddress = serverAddr;
-        receiveMessage(&fake);
+        receiveMessage(data);
+    }
+
+    if (pendingPackets.empty())
+    {
+        std::vector<std::vector<unsigned char>> held;
+        held.swap(heldPackets);
+        for (std::vector<unsigned char>& data : held)
+            receiveMessage(data);
     }
 
     for (packet=peer->Receive(); packet; peer->DeallocatePacket(packet), packet=peer->Receive())
@@ -289,7 +293,11 @@ void Networking::update()
                 Main::get().getGuiController()->requestShowBrowser();
                 return;
             default:
-                receiveMessage(packet);
+                // Not before the older packets still to be replayed
+                if (!pendingPackets.empty())
+                    heldPackets.emplace_back(packet->data, packet->data + packet->length);
+                else
+                    receiveMessage(packet);
                 break;
         }
     }
@@ -453,6 +461,7 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
         preInit(content, collections);
         getLocalPlayer()->guid = getLocalSystem()->guid = peer->GetMyGUID();
         pendingPackets.clear();
+        heldPackets.clear();
         signInState = SignInState::None;
 
         if (connected && !exchangeSignIn())
@@ -801,6 +810,15 @@ void Networking::findLanguageMismatch(const PacketPreInit::PluginContainer &serv
         return;
     dataFilesRefusal.serverLanguage = serverLanguage;
     dataFilesRefusal.clientLanguage = clientLanguage;
+}
+
+void Networking::receiveMessage(std::vector<unsigned char>& data)
+{
+    RakNet::Packet packet;
+    packet.data = data.data();
+    packet.length = static_cast<unsigned int>(data.size());
+    packet.systemAddress = serverAddr;
+    receiveMessage(&packet);
 }
 
 void Networking::receiveMessage(RakNet::Packet *packet)

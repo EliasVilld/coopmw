@@ -462,7 +462,7 @@ void Worldstate::setMapExplored()
 {
     for (const auto &mapTile : mapTiles)
     {
-        const MWWorld::CellStore *cellStore = &MWBase::Environment::get().getWorldModel()->getExterior(ESM::ExteriorCellLocation(mapTile.x, mapTile.y, ESM::Cell::sDefaultWorldspaceId));
+        const MWWorld::CellStore *cellStore = &MWBase::Environment::get().getWorldModel()->getExterior(ESM::ExteriorCellLocation(mapTile.x, mapTile.y, ESM::Cell::sDefaultWorldspaceId), false);
 
         if (!cellStore->getCell()->getNameId().empty())
             MWBase::Environment::get().getWindowManager()->addVisitedLocation(std::string(cellStore->getCell()->getNameId()), mapTile.x, mapTile.y);

@@ -20,6 +20,7 @@
 #include <components/files/conversion.hpp>
 #include <components/misc/strings/conversion.hpp>
 #include <components/misc/strings/lower.hpp>
+#include <components/openmw-mp/LogArchive.hpp> // tes3mp addition (coop 0.52)
 
 #ifdef _WIN32
 #include <components/crashcatcher/windowscrashcatcher.hpp>
@@ -411,6 +412,7 @@ namespace Debug
 
 #if !(defined(_WIN32) && defined(_DEBUG))
         const std::string logName = Misc::StringUtils::lowerCase(appName) + ".log";
+        mwmp::LogArchive::archivePreviousRun(logDir, logName); // tes3mp addition (coop 0.52): keeps the previous log
         logfile.open(logDir / logName, std::ios::out);
 
         Identity log(logfile);

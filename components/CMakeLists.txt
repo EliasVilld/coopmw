@@ -446,7 +446,7 @@ add_component_dir (version
     )
 
 add_component_dir (openmw-mp
-        TimedLog Utils ErrorMessages NetworkMessages Version ConfigFolder RequiredMods
+        TimedLog Utils ErrorMessages NetworkMessages Version ConfigFolder RequiredMods LogArchive
         )
 
 add_component_dir (openmw-mp/Base

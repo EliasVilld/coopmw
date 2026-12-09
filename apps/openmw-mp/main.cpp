@@ -14,6 +14,7 @@
 
 #include <components/openmw-mp/Control/Backup.hpp>
 #include <components/openmw-mp/ErrorMessages.hpp>
+#include <components/openmw-mp/LogArchive.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/NetworkMessages.hpp>
 #include <components/openmw-mp/Utils.hpp>
@@ -182,6 +183,9 @@ int main(int argc, char *argv[])
     if (!variables["no-logs"].as<bool>())
     {
         // Redirect cout and cerr to tes3mp server log
+
+        // The logs and crash dumps of the previous runs go to the logs folder, the newest ones kept
+        mwmp::LogArchive::archiveServerRuns(cfgMgr.getLogPath());
 
         // No leading slash: on Windows, path / "/name" restarts at the drive root
         logfile.open(boost::filesystem::path(cfgMgr.getLogPath()

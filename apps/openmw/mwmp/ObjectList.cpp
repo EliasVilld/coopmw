@@ -716,6 +716,8 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
 
 void ObjectList::deleteObjects(MWWorld::CellStore* cellStore)
 {
+    const bool isLocalEvent = guid == Main::get().getLocalPlayer()->guid;
+
     for (const auto &baseObject : baseObjects)
     {
         LOG_APPEND(TimedLog::LOG_VERBOSE, "- cellRef: %s %i-%i", baseObject.refId.c_str(), baseObject.refNum, baseObject.mpNum);
@@ -760,6 +762,20 @@ void ObjectList::deleteObjects(MWWorld::CellStore* cellStore)
                         MWBase::Environment::get().getScriptManager()->run(script, interpreterContext);
                     }
                 }
+            }
+
+            // Coop: the server accepted the local player's pickup of this item, which goes into the
+            // inventory now (ActionTake only sent the request)
+            if (ContainerSync::consumeWorldTake(ptrFound, isLocalEvent))
+            {
+                const MWWorld::Ptr player = MWMechanics::getPlayer();
+                int count = ptrFound.getCellRef().getCount();
+                if (ptrFound.getClass().isGold(ptrFound))
+                    count *= ptrFound.getClass().getValue(ptrFound);
+
+                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Taken by the local player, count %i", count);
+                MWBase::Environment::get().getMechanicsManager()->itemTaken(player, ptrFound, MWWorld::Ptr(), count);
+                player.getClass().getContainerStore(player).add(ptrFound, count);
             }
 
             MWBase::Environment::get().getWorld()->deleteObject(ptrFound);

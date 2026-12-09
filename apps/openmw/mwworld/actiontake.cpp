@@ -5,9 +5,8 @@
 
     Include additional headers for multiplayer purposes
 */
+#include "../mwmp/ContainerSync.hpp"
 #include "../mwmp/Main.hpp"
-#include "../mwmp/Networking.hpp"
-#include "../mwmp/ObjectList.hpp"
 /* End of tes3mp addition */
 
 #include "../mwbase/environment.hpp"
@@ -40,6 +39,20 @@ namespace MWWorld
             }
         }
 
+        /*
+            Start of tes3mp addition
+
+            The local player only asks the server to take the item (ID_OBJECT_DELETE): it goes into the inventory
+            when the server sends the deletion back (ObjectList::deleteObjects), and the server refuses a second
+            taker, so two players picking up the same item at once cannot both get it
+        */
+        if (mwmp::Main::isConnected() && actor == MWBase::Environment::get().getWorld()->getPlayerPtr())
+        {
+            mwmp::ContainerSync::requestWorldTake(getTarget());
+            return;
+        }
+        /* End of tes3mp addition */
+
         int count = getTarget().getCellRef().getCount();
         if (getTarget().getClass().isGold(getTarget()))
             count *= getTarget().getClass().getValue(getTarget());
@@ -47,18 +60,6 @@ namespace MWWorld
         MWBase::Environment::get().getMechanicsManager()->itemTaken(actor, getTarget(), MWWorld::Ptr(), count);
         MWWorld::Ptr newitem = *actor.getClass().getContainerStore(actor).add(getTarget(), count);
 
-        /*
-            Start of tes3mp addition
-
-            Send an ID_OBJECT_DELETE packet every time an item is taken from the world
-            by the player outside of the inventory screen
-        */
-        mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
-        objectList->reset();
-        objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;
-        objectList->addObjectGeneric(getTarget());
-        objectList->sendObjectDelete();
-        /* End of tes3mp addition */
         MWBase::Environment::get().getWorld()->deleteObject(getTarget());
         setTarget(newitem);
     }

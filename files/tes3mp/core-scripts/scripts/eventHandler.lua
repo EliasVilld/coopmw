@@ -27,6 +27,41 @@ eventHandler.InitializeDefaultValidators = function()
         end
     end)
 
+    -- Coop: a player's gameplay deletion of an object that is already deleted is refused, so
+    -- two players picking up the same item at the same time cannot both get it. The client adds a
+    -- picked up item only when the server sends its deletion back, so the second taker gets nothing.
+    -- Already deleted: an object of the game's data files in the cell's delete packets, or a placed
+    -- or spawned object (mpNum other than 0) whose data is gone
+    customEventHooks.registerValidator("OnObjectDelete", function(eventStatus, pid, cellDescription, objects)
+
+        if tes3mp.GetObjectListOrigin() ~= enumerations.packetOrigin.CLIENT_GAMEPLAY then return end
+
+        local cell = LoadedCells[cellDescription]
+        if cell == nil then return end
+
+        local anyObject = false
+
+        for uniqueIndex, object in pairs(objects) do
+            anyObject = true
+            local mpNum = tonumber(string.match(uniqueIndex, "%-(%d+)$")) or 0
+            local alreadyDeleted
+
+            if mpNum == 0 then
+                alreadyDeleted = tableHelper.containsValue(cell.data.packets.delete, uniqueIndex)
+            else
+                alreadyDeleted = cell.data.objectData[uniqueIndex] == nil
+            end
+
+            if not alreadyDeleted then return end
+        end
+
+        if anyObject then
+            tes3mp.LogAppend(enumerations.log.INFO, "- Rejected deletion from " .. logicHandler.GetChatName(pid) ..
+                " in " .. cellDescription .. ": object already deleted")
+            return customEventHooks.makeEventStatus(false, false)
+        end
+    end)
+
     -- Don't create objects mentioned in config.disallowedCreateRefIds
     local defaultCreationValidator = function(eventStatus, pid, cellDescription, objects)
 

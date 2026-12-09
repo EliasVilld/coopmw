@@ -1,6 +1,7 @@
 #ifndef OPENMW_MWMP_CONTAINERSYNC_HPP
 #define OPENMW_MWMP_CONTAINERSYNC_HPP
 
+#include <chrono>
 #include <vector>
 
 #include "../mwworld/ptr.hpp"
@@ -47,6 +48,15 @@ namespace mwmp
         // An object leaves the world through a window (item picked up or bought, corpse disposed of):
         // ID_OBJECT_DELETE, the server deletes it for everyone
         static void requestDelete(const MWWorld::Ptr& object);
+        // An item picked up from the world outside the inventory window (activation, Take button of a book or
+        // scroll): ID_OBJECT_DELETE only. The item goes into the inventory when the server sends the deletion back
+        // to its author (consumeWorldTake), so two players taking the same item at once cannot both get it: the
+        // server refuses the second deletion. Nothing is sent while a request for this item is pending.
+        static void requestWorldTake(const MWWorld::Ptr& object);
+        // ObjectList::deleteObjects, before the object leaves the world: true when this deletion is the server's
+        // answer to the local player's own pending pickup of it (the caller gives the item). Any pending pickup of
+        // this object ends here.
+        static bool consumeWorldTake(const MWWorld::Ptr& object, bool ownDeletion);
         // An item dropped from the inventory into the world: ID_OBJECT_PLACE. The caller deletes the local copy,
         // the server sends the object back to everyone with a unique mpNum of its own.
         static void requestPlace(const MWWorld::Ptr& dropped);
@@ -69,6 +79,14 @@ namespace mwmp
         static MWWorld::Ptr withCell(const MWWorld::Ptr& container, const char* what);
 
         static int sPendingQuickTransfers;
+
+        struct PendingTake
+        {
+            unsigned int refNum;
+            unsigned int mpNum;
+            std::chrono::steady_clock::time_point sent;
+        };
+        static std::vector<PendingTake> sPendingTakes;
     };
 }
 

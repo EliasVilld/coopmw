@@ -1,5 +1,7 @@
 #include "ContainerSync.hpp"
 
+#include <algorithm>
+
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
@@ -22,6 +24,10 @@
 namespace mwmp
 {
     int ContainerSync::sPendingQuickTransfers = 0;
+    std::vector<ContainerSync::PendingTake> ContainerSync::sPendingTakes;
+
+    // A pickup the server never answered (deletion refused for another reason) no longer blocks a new attempt
+    static constexpr std::chrono::seconds sPendingTakeTimeout{ 2 };
 
     void ContainerSync::onOpen(const MWWorld::Ptr& container)
     {
@@ -118,6 +124,37 @@ namespace mwmp
         objectList->packetOrigin = CLIENT_GAMEPLAY;
         objectList->addObjectGeneric(object);
         objectList->sendObjectDelete();
+    }
+
+    void ContainerSync::requestWorldTake(const MWWorld::Ptr& object)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        const unsigned int refNum = object.getCellRef().getMpRefNum();
+        const unsigned int mpNum = object.getCellRef().getMpNum();
+
+        std::erase_if(sPendingTakes, [&](const PendingTake& take) { return now - take.sent > sPendingTakeTimeout; });
+        for (const PendingTake& take : sPendingTakes)
+        {
+            if (take.refNum == refNum && take.mpNum == mpNum)
+                return;
+        }
+
+        sPendingTakes.push_back({ refNum, mpNum, now });
+        LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Asking the server to take %s %u-%u",
+            object.getCellRef().getRefId().toDebugString().c_str(), refNum, mpNum);
+        requestDelete(object);
+    }
+
+    bool ContainerSync::consumeWorldTake(const MWWorld::Ptr& object, bool ownDeletion)
+    {
+        const unsigned int refNum = object.getCellRef().getMpRefNum();
+        const unsigned int mpNum = object.getCellRef().getMpNum();
+        const auto found = std::find_if(sPendingTakes.begin(), sPendingTakes.end(),
+            [&](const PendingTake& take) { return take.refNum == refNum && take.mpNum == mpNum; });
+        if (found == sPendingTakes.end())
+            return false;
+        sPendingTakes.erase(found);
+        return ownDeletion;
     }
 
     void ContainerSync::requestPlace(const MWWorld::Ptr& dropped)

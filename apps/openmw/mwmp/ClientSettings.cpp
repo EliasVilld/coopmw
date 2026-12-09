@@ -146,7 +146,7 @@ unsigned short ClientSettings::masterPort()
 
 int ClientSettings::logLevel()
 {
-    return std::clamp(getInt("General", "logLevel", TimedLog::LOG_INFO), static_cast<int>(TimedLog::LOG_VERBOSE),
+    return std::clamp(getInt("General", "logLevel", TimedLog::LOG_VERBOSE), static_cast<int>(TimedLog::LOG_VERBOSE),
         static_cast<int>(TimedLog::LOG_FATAL));
 }
 

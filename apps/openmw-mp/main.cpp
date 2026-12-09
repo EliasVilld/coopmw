@@ -213,6 +213,7 @@ int main(int argc, char *argv[])
 
     std::string versionInfo = Utils::getVersionInfo(COOPMW_NAME " dedicated server", TES3MP_VERSION, commitHash, TES3MP_PROTO_VERSION);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "%s", versionInfo.c_str());
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Log level: %d (0 - verbose, 1 - info)", logLevel);
     
     Script::SetModDir(dataDirectory);
 

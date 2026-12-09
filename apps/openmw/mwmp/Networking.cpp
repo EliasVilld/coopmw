@@ -345,6 +345,8 @@ void Networking::startConnect(const std::string &ip, unsigned short port, std::v
     cancelConnect(); // one connection at a time
     lastError.clear(); // the reason shown is the one of this attempt
     joinedAddress = ip + ":" + std::to_string(port);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Connecting to %s%s%s", joinedAddress.c_str(), resolvedIp.empty() ? "" : " at ",
+        resolvedIp.c_str());
     // Settings enforced by a previous server do not follow the player to this one
     GameSettingsSync::restorePlayerGameSettings();
 

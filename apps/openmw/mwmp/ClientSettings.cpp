@@ -193,6 +193,7 @@ void ClientSettings::applyLogLevel()
 void ClientSettings::applyLogLevel(int level)
 {
     TimedLog::SetLevel(level);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Log level: %d (0 - verbose, 1 - info)", level);
     // Diagnostic traces are written when their level passes the log level: always under a client extension that
     // asks for them, otherwise in verbose mode only
     setRefIdStackTraces(ClientExtension::traceLevel() >= level);

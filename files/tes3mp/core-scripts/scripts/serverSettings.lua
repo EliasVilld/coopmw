@@ -245,6 +245,8 @@ function serverSettings.RegisterConfig()
     registerConfig("accounts", true, "maxClientsPerIP", "Players in the game from one IP address, at most", int(1, 64))
     registerConfig("accounts", true, "maxAccountsPerAddress",
         "Accounts created from one IP address, at most (0: no limit)", int(0, 1000))
+    if config.useAllowList == nil then config.useAllowList = false end -- config.lua of an earlier version
+    registerConfig("accounts", true, "useAllowList", "Only the accounts of the allow list may sign in", bool())
 
     registerConfig("players", true, "difficulty", "Difficulty of the game", int(-100, 100, applyPlayerSetting))
     registerConfig("players", true, "allowConsole", "The players may open the console", bool(applyPlayerSetting))

@@ -235,6 +235,40 @@ controlCommands.Register("banlist", function()
     return { accounts = banList.playerNames, ips = banList.ipAddresses }
 end)
 
+-- The allow list: an account may be added before it exists, so that its player can create it
+controlCommands.Register("allow", function(arguments)
+
+    local name = getText(arguments, "account")
+    if name == nil then return nil, "no account given" end
+
+    local succeeded, message = accessLists.Allow(name)
+    if not succeeded then return nil, message end
+end)
+
+controlCommands.Register("disallow", function(arguments)
+
+    local name = getText(arguments, "account")
+    if name == nil then return nil, "no account given" end
+
+    local succeeded, message = accessLists.Disallow(name)
+    if not succeeded then return nil, message end
+
+    -- The same as a ban while the list is used: a player in the game leaves it
+    local player = accessLists.IsAllowListUsed() and logicHandler.GetPlayerByName(name)
+
+    if player and isOnline(player) then
+        tes3mp.SendMessage(player.pid, logicHandler.GetChatName(player.pid) ..
+            " was removed from the players of the server by its host.\n", true)
+        player:Kick()
+    end
+end)
+
+controlCommands.Register("allowlist", function()
+    local accounts = accessLists.GetAllowList()
+    if accounts == nil then return nil, "allowlist.json cannot be read: repair it first" end
+    return { used = accessLists.IsAllowListUsed(), accounts = accounts }
+end)
+
 controlCommands.Register("setrank", function(arguments)
 
     local rank = ranks[arguments.rank or ""]

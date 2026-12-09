@@ -17,6 +17,9 @@ config.maxClientsPerIP = 8
 -- Players of one household or behind one VPN share an address.
 config.maxAccountsPerAddress = 0
 
+-- Whether only the accounts of data/allowlist.json may sign in (the host adds them with tes3mp-host-cli allow)
+config.useAllowList = false
+
 -- The difficulty level used by default
 -- Note: In OpenMW, the difficulty slider goes between -100 and 100, with 0 as the default,
 --       though you can use any integer value here

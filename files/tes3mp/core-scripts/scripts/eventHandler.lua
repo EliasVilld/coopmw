@@ -505,6 +505,8 @@ eventHandler.OnPlayerSignInRequest = function(pid)
         return refuseSignIn(pid, "The name " .. name .. " is not allowed on this server.")
     elseif logicHandler.IsPlayerNameBanned(name) then
         return refuseSignIn(pid, name .. " is banned from this server.")
+    elseif not accessLists.MaySignIn(name) then
+        return refuseSignIn(pid, accessLists.GetSignInRefusal(name))
     elseif logicHandler.IsPlayerNameLoggedIn(name) then
         return refuseSignIn(pid, name .. " is already in the game.")
     end

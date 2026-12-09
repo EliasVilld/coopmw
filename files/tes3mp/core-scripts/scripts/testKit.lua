@@ -120,4 +120,20 @@ customCommandHooks.registerCommand("testkit", function(pid, cmd)
         color.Default, false)
 end)
 
+-- [coop] On a test server, each player is told once per connection, once in the game (after the sign-in of a known
+-- character, or at the end of a new character's generation), that /testkit equips the character.
+local invited = {}
+
+customEventHooks.registerHandler("OnPlayerAuthentified", function(eventStatus, pid)
+    if not config.testKit or invited[pid] then return end
+
+    invited[pid] = true
+    tes3mp.SendMessage(pid, color.Gold .. "Test server: type /testkit to equip your character for testing.\n" ..
+        color.Default, false)
+end)
+
+customEventHooks.registerHandler("OnPlayerDisconnect", function(eventStatus, pid)
+    invited[pid] = nil
+end)
+
 return testKit

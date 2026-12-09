@@ -110,6 +110,10 @@ config.allowWait = true
 -- but time does not pass
 config.restTogether = true
 
+-- Whether the players may type /testkit to bring their character to a state in which everything can be tested
+-- (high stats, gold, equipment, spells), for a server run to test the game
+config.testKit = false
+
 -- Whether journal entries should be shared across the players on the server or not
 config.shareJournal = true
 

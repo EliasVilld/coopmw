@@ -73,7 +73,8 @@ Join once with your character, then, in another window:
 tes3mp-host-cli --replace=config --config config --user-data config setrank YourAccount owner
 ```
 
-You then have the admin commands in the chat: `/help` lists them.
+You then have the admin commands in the chat: `/help` lists them. The rank is kept by the server in `data/ranks.json`
+and given again at each sign-in: it wins over the character's own file.
 
 ## Running it
 
@@ -87,8 +88,35 @@ All of these are `tes3mp-host-cli`, then the same three options as above, then:
 | `kick`, `ban`, `unban` + an account | what you'd expect |
 | `resetpassword` + an account | for a friend who forgot theirs: gives a code to pick a new one |
 | `settings`, `set` + name and value | see and change the settings |
+| `setrank` + an account and `player`, `moderator`, `admin` or `owner` | the rank of a player, kept in `data/ranks.json` |
+| `ranks` | the ranks the server gives |
+| `allow`, `disallow` + an account | add to or remove from the list of the players of the server |
+| `allowlist` | that list, and whether it's used |
 
 Run it without a command for the whole list. Stop the server with `stop` or `shutdown`, rather than by closing its window.
+
+### Only your friends
+
+By default anyone with the password can join. To let in only the accounts you chose:
+
+```
+tes3mp-host-cli --replace=config --config config --user-data config allow YourAccount
+tes3mp-host-cli --replace=config --config config --user-data config allow FriendsAccount
+tes3mp-host-cli --replace=config --config config --user-data config set useAllowList true
+```
+
+Add yourself first. Any other account is refused when it signs in, with a message telling it to ask you. `disallow`
+removes an account and, while the list is used, puts it out of the game. `set useAllowList false` lets everyone in again.
+
+The list is `data/allowlist.json`, and the ranks are `data/ranks.json`: both are read again at each sign-in, so you can
+also edit them by hand while the server runs:
+
+```
+{ "accounts": [ "YourAccount", "FriendsAccount" ] }
+{ "accounts": { "YourAccount": "owner", "FriendsAccount": "moderator" } }
+```
+
+Banned accounts stay in `data/banlist.json`, changed with `ban` and `unban`; a hand edit of that file needs a restart.
 
 ## Backups
 

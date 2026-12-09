@@ -966,6 +966,8 @@ logicHandler.LoadCell = function(cellDescription)
         -- Otherwise, create a data file for it
         else
             cell:CreateEntry()
+            -- [coop] AI settings set by a script before anyone loaded this cell
+            if actorAiSettings ~= nil then actorAiSettings.OnCellCreated(cell, cellDescription) end
         end
 
         -- Only once it is complete: an error above must not leave an empty cell in use

@@ -652,6 +652,8 @@ eventHandler.FinishSignIn = function(pid)
             return "refused"
         end
 
+        -- The rank the host declared wins over the one of the file
+        accessLists.ApplyRank(Players[pid])
         -- The character's own name (files of older servers: the account's name), sent with the base info
         Players[pid]:ApplyCharacterName(Players[pid].data.character.name or Players[pid].accountName)
         Players[pid]:FinishLogin()
@@ -659,6 +661,7 @@ eventHandler.FinishSignIn = function(pid)
         if signIn.usesCode then passwordReset.Ask(pid) end
     else
         Players[pid]:RegisterSignedIn(signIn.passwordHash, signIn.salt)
+        accessLists.ApplyRank(Players[pid])
         accountAddresses.Record(Players[pid], signIn.address)
         -- The name chosen in the name dialog, sent with the base info before the world loaded: checked now
         local accountName = Players[pid].accountName

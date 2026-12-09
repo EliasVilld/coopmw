@@ -11,9 +11,8 @@ local controlCommands = {}
 
 local commands = {}
 
-local ranks = { player = 0, moderator = 1, admin = 2, owner = 3 }
-local rankNames = {}
-for name, rank in pairs(ranks) do rankNames[rank] = name end
+local ranks = accessLists.ranks
+local rankNames = accessLists.rankNames
 
 function controlCommands.Register(name, callback)
     commands[name] = callback
@@ -269,6 +268,15 @@ controlCommands.Register("allowlist", function()
     return { used = accessLists.IsAllowListUsed(), accounts = accounts }
 end)
 
+controlCommands.Register("ranks", function()
+    local declared = accessLists.GetRanks()
+    if declared == nil then return nil, "ranks.json cannot be read: repair it first" end
+    local result = {}
+    for account, rank in pairs(declared) do table.insert(result, { account = account, rank = rank }) end
+    table.sort(result, function(left, right) return string.lower(left.account) < string.lower(right.account) end)
+    return result
+end)
+
 controlCommands.Register("setrank", function(arguments)
 
     local rank = ranks[arguments.rank or ""]
@@ -276,6 +284,10 @@ controlCommands.Register("setrank", function(arguments)
 
     local player, refusal = getPlayer(arguments)
     if player == nil then return nil, refusal end
+
+    -- Declared in ranks.json, which wins over the file of the player at each sign-in
+    local declared, problem = accessLists.DeclareRank(player.accountName, arguments.rank)
+    if not declared then return nil, problem end
 
     player.data.settings.staffRank = rank
     player:QuicksaveToDrive()

@@ -89,6 +89,7 @@ function commandHandler.ProcessCommand(pid, cmd)
                 message = targetName .. " was promoted to Admin!\n"
                 tes3mp.SendMessage(pid, message, true)
                 Players[targetPid].data.settings.staffRank = 2
+                accessLists.DeclareRank(Players[targetPid].accountName, "admin")
                 Players[targetPid]:QuicksaveToDrive()
             end
         end
@@ -106,6 +107,7 @@ function commandHandler.ProcessCommand(pid, cmd)
                 message = targetName .. " was demoted from Admin to Moderator!\n"
                 tes3mp.SendMessage(pid, message, true)
                 Players[targetPid].data.settings.staffRank = 1
+                accessLists.DeclareRank(Players[targetPid].accountName, "moderator")
                 Players[targetPid]:QuicksaveToDrive()
             else
                 message = targetName .. " is not an Admin.\n"
@@ -129,6 +131,7 @@ function commandHandler.ProcessCommand(pid, cmd)
                 message = targetName .. " was promoted to Moderator!\n"
                 tes3mp.SendMessage(pid, message, true)
                 Players[targetPid].data.settings.staffRank = 1
+                accessLists.DeclareRank(Players[targetPid].accountName, "moderator")
                 Players[targetPid]:QuicksaveToDrive()
             end
         end
@@ -146,6 +149,7 @@ function commandHandler.ProcessCommand(pid, cmd)
                 message = targetName .. " was demoted from Moderator!\n"
                 tes3mp.SendMessage(pid, message, true)
                 Players[targetPid].data.settings.staffRank = 0
+                accessLists.DeclareRank(Players[targetPid].accountName, "player")
                 Players[targetPid]:QuicksaveToDrive()
             else
                 message = targetName .. " is not a Moderator.\n"

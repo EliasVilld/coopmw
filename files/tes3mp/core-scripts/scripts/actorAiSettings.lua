@@ -9,8 +9,17 @@ local CHUNK = 40 -- lines per message
 
 local SETTING_NAMES = { [0] = "hello", [1] = "fight", [2] = "flee", [3] = "alarm" }
 
--- Runs a function on a cell, loaded for the time of the call when it is not yet
+-- [coop] Whether a cell exists on the server: loaded, or with a data file. The name comes from a client, so a cell
+-- unknown to the server is never loaded (loading it would create its data file)
+local function cellExists(cellDescription)
+    return LoadedCells[cellDescription] ~= nil or Cell(cellDescription):HasEntry()
+end
+
+-- Runs a function on an existing cell, loaded for the time of the call when it is not yet (never for a
+-- cell unknown to the server)
 local function withCell(cellDescription, callback)
+
+    if not cellExists(cellDescription) then return end
 
     local useTemporaryLoad = LoadedCells[cellDescription] == nil
 
@@ -44,6 +53,15 @@ CoopChannel.registerHandler(CHANNEL, function(pid, payload)
     if SETTING_NAMES[setting] == nil then
         CoopChannel.warn(pid, "aisetting", "[ActorAiSettings] malformed message from " ..
             logicHandler.GetChatName(pid) .. " ignored")
+        return
+    end
+
+    -- [coop] A setting for a cell unknown to the server is refused, neither relayed nor kept
+    if not cellExists(cellDescription) then
+        CoopChannel.warn(pid, "aisetting-cell", "[ActorAiSettings] setting for an unknown cell from " ..
+            logicHandler.GetChatName(pid) .. " refused")
+        tes3mp.LogMessage(enumerations.log.VERBOSE, "[ActorAiSettings] unknown cell: " ..
+            string.sub(cellDescription, 1, 100))
         return
     end
 

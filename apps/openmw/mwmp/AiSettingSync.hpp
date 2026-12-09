@@ -4,6 +4,11 @@
 #include "../mwmechanics/aisetting.hpp"
 #include "../mwworld/ptr.hpp"
 
+namespace Interpreter
+{
+    class Context;
+}
+
 namespace mwmp
 {
     // AI settings (hello, fight, flee, alarm) of an actor changed by a script, carried by the coop channel
@@ -15,10 +20,12 @@ namespace mwmp
     // without the cell.
     namespace AiSettingSync
     {
-        // Engine hook: a script run in this context (Interpreter::Context types) has set this AI setting.
-        // Sent by the client that runs the AI of the actor (scripts and console), or by the one whose dialogue did
-        // it, when the value differs from the last one sent or received
-        void onScripted(const MWWorld::Ptr& actor, MWMechanics::AiSetting setting, unsigned short contextType);
+        // Engine hook: a script run in this context has set this AI setting.
+        // Sent, when the value differs from the last one sent or received, by the client that runs the AI of the
+        // actor (scripts and console), or by the one whose dialogue did it. For an actor that no client runs (its
+        // cell is loaded by nobody), by the client whose global script or console did it: the server keeps the
+        // value until a player loads the cell
+        void onScripted(const MWWorld::Ptr& actor, MWMechanics::AiSetting setting, const Interpreter::Context& context);
 
         // This actor is now tracked in one of the loaded cells: applies the values received before that
         void onActorLoaded(const MWWorld::Ptr& actor);

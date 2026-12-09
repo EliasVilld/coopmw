@@ -438,6 +438,15 @@ bool mwmp::GlobalScriptSync::runsHere(const ESM::RefId& script)
     return it->second.mRunsHere && (it->second.mHeldUntil == Clock::time_point() || Clock::now() >= it->second.mHeldUntil);
 }
 
+bool mwmp::GlobalScriptSync::isShared(const Interpreter::Context& context)
+{
+    const auto* scriptContext = dynamic_cast<const MWScript::InterpreterContext*>(&context);
+    if (scriptContext == nullptr || scriptContext->getContextType() != Interpreter::Context::SCRIPT_GLOBAL)
+        return false;
+    const auto it = sEntries.find(ESM::RefId::stringRefId(scriptContext->getCurrentScriptName()));
+    return it != sEntries.end() && !it->second.mPersonal && it->second.mRunsHere;
+}
+
 void mwmp::GlobalScriptSync::onGlobalScriptsRun()
 {
     if (!CoopChannel::isOpen())

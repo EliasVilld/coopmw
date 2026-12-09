@@ -318,7 +318,7 @@ namespace MWScript
                 ptr.getClass().getCreatureStats(ptr).setAiSetting(mIndex, modified);
                 ptr.getClass().setBaseAISetting(ptr.getCellRef().getRefId(), mIndex, modified);
                 // tes3mp addition (coop 0.52)
-                mwmp::AiSettingSync::onScripted(ptr, mIndex, getContextType(runtime));
+                mwmp::AiSettingSync::onScripted(ptr, mIndex, runtime.getContext());
                 if (mIndex == MWMechanics::AiSetting::Fight)
                     mwmp::AiSync::onScriptedFight(ptr, getContextType(runtime));
             }
@@ -344,7 +344,7 @@ namespace MWScript
                     ptr.getClass().getCreatureStats(ptr).setAiSetting(mIndex, value);
                     ptr.getClass().setBaseAISetting(ptr.getCellRef().getRefId(), mIndex, value);
                     // tes3mp addition (coop 0.52)
-                    mwmp::AiSettingSync::onScripted(ptr, mIndex, getContextType(runtime));
+                    mwmp::AiSettingSync::onScripted(ptr, mIndex, runtime.getContext());
                     if (mIndex == MWMechanics::AiSetting::Fight)
                         mwmp::AiSync::onScriptedFight(ptr, getContextType(runtime));
                 }

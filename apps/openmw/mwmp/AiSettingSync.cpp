@@ -1,6 +1,7 @@
 #include "AiSettingSync.hpp"
 
 #include <array>
+#include <cstdlib>
 #include <map>
 #include <optional>
 #include <sstream>
@@ -12,12 +13,16 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwmechanics/creaturestats.hpp"
+#include "../mwscript/interpretercontext.hpp"
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/scene.hpp"
 
 #include "AiSync.hpp"
+#include "CellController.hpp"
 #include "CoopChannel.hpp"
+#include "DedicatedPlayer.hpp"
+#include "GlobalScriptSync.hpp"
 #include "Main.hpp"
 #include "NetId.hpp"
 #include "PlayerRegistry.hpp"
@@ -80,6 +85,41 @@ namespace
         return {};
     }
 
+    // Whether a player other than the local one has this cell loaded, so that their client runs its actors
+    bool isLoadedByOtherPlayer(const ESM::Cell& cell)
+    {
+        for (const auto& [guid, player] : mwmp::PlayerRegistry::getPlayers())
+        {
+            if (player == nullptr || player->getPtr().isEmpty()) // not in the game yet
+                continue;
+            if (cell.isExterior() && player->cell.isExterior())
+            {
+                if (std::abs(cell.getGridX() - player->cell.getGridX()) <= 1
+                    && std::abs(cell.getGridY() - player->cell.getGridY()) <= 1)
+                    return true;
+            }
+            else if (mwmp::Main::get().getCellController()->isSameCell(cell, player->cell))
+                return true;
+        }
+        return false;
+    }
+
+    // For an actor whose AI this client does not run: whether the change made by this context is still sent from here.
+    // Only when no client has the actor loaded here as a copy of another one's (its cell is not active here), and then
+    // for the console or a shared global script, which run on this client alone, or for a script that every client
+    // runs (startup scripts) when no other player has the cell loaded: otherwise the client that runs the actor
+    // sends it, from its own run of that script
+    bool sendsForUnrunActor(const MWWorld::Ptr& actor, unsigned short contextType, const Interpreter::Context& context)
+    {
+        if (contextType != Interpreter::Context::SCRIPT_GLOBAL && contextType != Interpreter::Context::CONSOLE)
+            return false;
+        if (MWBase::Environment::get().getWorldScene()->isCellActive(*actor.getCell()))
+            return false;
+        if (contextType == Interpreter::Context::CONSOLE || mwmp::GlobalScriptSync::isShared(context))
+            return true;
+        return !isLoadedByOtherPlayer(actor.getCell()->getCell()->getEsm3());
+    }
+
     void onReceived(const std::string&, const std::string& payload)
     {
         std::istringstream lines(payload);
@@ -114,12 +154,17 @@ namespace
 }
 
 void mwmp::AiSettingSync::onScripted(
-    const MWWorld::Ptr& actor, MWMechanics::AiSetting setting, unsigned short contextType)
+    const MWWorld::Ptr& actor, MWMechanics::AiSetting setting, const Interpreter::Context& context)
 {
     if (!CoopChannel::isOpen() || !isSynced(actor))
         return;
-    // A console order stays on the client that types it, as for ModFight/SetFight (see onScriptedFight)
-    if (contextType != Interpreter::Context::DIALOGUE && !AiSync::isAIRunHere(actor))
+    const auto* scriptContext = dynamic_cast<const MWScript::InterpreterContext*>(&context);
+    const unsigned short contextType
+        = scriptContext != nullptr ? scriptContext->getContextType() : Interpreter::Context::SCRIPT_LOCAL;
+    // A console order on an actor run by another client stays on the client that types it, as for ModFight/SetFight
+    // (see onScriptedFight)
+    if (contextType != Interpreter::Context::DIALOGUE && !AiSync::isAIRunHere(actor)
+        && !sendsForUnrunActor(actor, contextType, context))
         return;
 
     const int index = static_cast<int>(setting);

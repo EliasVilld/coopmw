@@ -35,6 +35,10 @@ namespace mwmp
         // False for the copy of a script that another client runs
         bool runsHere(const ESM::RefId& script);
 
+        // Whether this context is a shared script run here, by this client alone (not a startup or personal script,
+        // which every client runs)
+        bool isShared(const Interpreter::Context& context);
+
         // After each run of the global scripts: applies what the server sent, then sends what changed
         void onGlobalScriptsRun();
 

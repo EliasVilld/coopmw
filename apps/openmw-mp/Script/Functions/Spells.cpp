@@ -12,6 +12,7 @@ using namespace mwmp;
 std::vector<ESM::ActiveEffect> storedActiveEffects;
 static int storedActiveTimestampDay = 0;
 static double storedActiveTimestampHour = 0;
+static int storedActiveEquipmentSlot = -1;
 
 void SpellFunctions::ClearSpellbookChanges(unsigned short pid)
 {
@@ -116,12 +117,15 @@ void SpellFunctions::AddSpellActive(unsigned short pid, const char* spellId, con
     spell.params.mEffects = storedActiveEffects;
     spell.timestampDay = storedActiveTimestampDay;
     spell.timestampHour = storedActiveTimestampHour;
+    spell.isEquipmentSpell = storedActiveEquipmentSlot >= 0;
+    spell.equipmentSlot = storedActiveEquipmentSlot;
 
     player->spellsActiveChanges.activeSpells.push_back(spell);
 
     storedActiveEffects.clear();
     storedActiveTimestampDay = 0;
     storedActiveTimestampHour = 0;
+    storedActiveEquipmentSlot = -1;
 }
 
 void SpellFunctions::SetSpellActiveTimestamp(unsigned short pid, int day, double hour)
@@ -207,6 +211,26 @@ bool SpellFunctions::GetSpellsActiveStackingState(unsigned short pid, unsigned i
         return false;
 
     return player->spellsActiveChanges.activeSpells.at(index).isStackingSpell;
+}
+
+void SpellFunctions::SetSpellActiveEquipmentSlot(unsigned short pid, int slot)
+{
+    Player* player;
+    GET_PLAYER(pid, player, );
+
+    storedActiveEquipmentSlot = slot < 0 ? -1 : slot;
+}
+
+int SpellFunctions::GetSpellsActiveEquipmentSlot(unsigned short pid, unsigned int index)
+{
+    Player* player;
+    GET_PLAYER(pid, player, -1);
+
+    if (index >= player->spellsActiveChanges.activeSpells.size())
+        return -1;
+
+    const mwmp::ActiveSpell& spell = player->spellsActiveChanges.activeSpells.at(index);
+    return spell.isEquipmentSpell ? spell.equipmentSlot : -1;
 }
 
 int SpellFunctions::GetSpellsActiveTimestampDay(unsigned short pid, unsigned int index)

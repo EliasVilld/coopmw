@@ -40,6 +40,9 @@ packetBuilder.AddPlayerSpellsActive = function(pid, spellsActive, action)
             end
 
             tes3mp.SetSpellActiveTimestamp(pid, getSpellActiveTimestamp(spellInstanceIndex, spellInstanceValues))
+            if spellInstanceValues.equipmentSlot ~= nil then
+                tes3mp.SetSpellActiveEquipmentSlot(pid, spellInstanceValues.equipmentSlot)
+            end
             tes3mp.AddSpellActive(pid, spellId, spellInstanceValues.displayName,
                 spellInstanceValues.stackingState)
         end

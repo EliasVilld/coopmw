@@ -19,6 +19,7 @@
     {"AddSpellActive",                   SpellFunctions::AddSpellActive},\
     {"AddSpellActiveEffect",             SpellFunctions::AddSpellActiveEffect},\
     {"SetSpellActiveTimestamp",          SpellFunctions::SetSpellActiveTimestamp},\
+    {"SetSpellActiveEquipmentSlot",      SpellFunctions::SetSpellActiveEquipmentSlot},\
     {"AddCooldownSpell",                 SpellFunctions::AddCooldownSpell},\
     \
     {"GetSpellId",                       SpellFunctions::GetSpellId},\
@@ -27,6 +28,7 @@
     {"GetSpellsActiveStackingState",     SpellFunctions::GetSpellsActiveStackingState},\
     {"GetSpellsActiveTimestampDay",      SpellFunctions::GetSpellsActiveTimestampDay},\
     {"GetSpellsActiveTimestampHour",     SpellFunctions::GetSpellsActiveTimestampHour},\
+    {"GetSpellsActiveEquipmentSlot",     SpellFunctions::GetSpellsActiveEquipmentSlot},\
     {"GetSpellsActiveEffectCount",       SpellFunctions::GetSpellsActiveEffectCount},\
     {"GetSpellsActiveEffectId",          SpellFunctions::GetSpellsActiveEffectId},\
     {"GetSpellsActiveEffectArg",         SpellFunctions::GetSpellsActiveEffectArg},\
@@ -191,6 +193,18 @@ public:
     static void SetSpellActiveTimestamp(unsigned short pid, int day, double hour);
 
     /**
+    * \brief Set the equipment slot of the next active spell that will be added to a player: the constant effect of
+    *        the item equipped in that slot (the spell id is the item's id). The player's client then keeps the
+    *        magnitudes of these effects for that item instead of rolling them again. Without it, or with -1, the
+    *        active spell does not come from an item.
+    *
+    * \param pid The player ID whose spells active changes should be used.
+    * \param slot The equipment slot, -1 for none.
+    * \return void
+    */
+    static void SetSpellActiveEquipmentSlot(unsigned short pid, int slot);
+
+    /**
     * \brief Add a new cooldown spell to the cooldown changes for a player.
     *
     * \param pid The player ID whose cooldown changes should be used.
@@ -256,6 +270,16 @@ public:
     * \return The timestamp hour.
     */
     static double GetSpellsActiveTimestampHour(unsigned short pid, unsigned int index);
+
+    /**
+    * \brief Get the equipment slot of the spell at a certain index in a player's latest spells active changes: the
+    *        slot of the equipped item whose constant effect it is (see SetSpellActiveEquipmentSlot).
+    *
+    * \param pid The player ID whose spells active changes should be used.
+    * \param index The index of the spell.
+    * \return The equipment slot, -1 if the spell does not come from an equipped item.
+    */
+    static int GetSpellsActiveEquipmentSlot(unsigned short pid, unsigned int index);
 
     /**
     * \brief Get the number of effects at an index in a player's latest spells active changes.

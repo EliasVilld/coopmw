@@ -194,6 +194,10 @@ namespace mwmp
         double timestampHour = 0;
         Target caster;
         ESM::ActiveSpells::ActiveSpellParams params;
+        // Constant effect of an equipped item (Flag_Equipment), and the inventory slot of that item (-1 otherwise):
+        // the item's id is the spell id. It lets a reconnecting player keep the magnitudes rolled when equipping
+        bool isEquipmentSpell = false;
+        int equipmentSlot = -1;
     };
 
     struct SpellsActiveChanges

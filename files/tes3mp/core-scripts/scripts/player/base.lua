@@ -1476,8 +1476,24 @@ function BasePlayer:LoadSpellsActive()
         end
     end
 
-    if tableHelper.getCount(self.data.spellsActive) > 0 then
-        packetBuilder.AddPlayerSpellsActive(self.pid, self.data.spellsActive, enumerations.spellbook.SET)
+    -- Constant effects of the equipped items (custom/coopsettings.lua, CoopSettings.keepConstantEffectRolls): kept by
+    -- default, so that the client keeps their magnitudes as a saved game does; left out otherwise, the client then
+    -- rolls them again when it equips the items
+    local spellsActive = self.data.spellsActive
+    if CoopSettings ~= nil and CoopSettings.keepConstantEffectRolls == false then
+        spellsActive = {}
+        for spellId, spellInstances in pairs(self.data.spellsActive) do
+            for spellInstanceIndex, spellInstanceValues in pairs(spellInstances) do
+                if spellInstanceValues.equipmentSlot == nil then
+                    spellsActive[spellId] = spellsActive[spellId] or {}
+                    spellsActive[spellId][spellInstanceIndex] = spellInstanceValues
+                end
+            end
+        end
+    end
+
+    if tableHelper.getCount(spellsActive) > 0 then
+        packetBuilder.AddPlayerSpellsActive(self.pid, spellsActive, enumerations.spellbook.SET)
 
         -- Send this to all players, or they'll only know about active spells added afterwards
         tes3mp.SendSpellsActiveChanges(self.pid, true)
@@ -1549,6 +1565,21 @@ function BasePlayer:SaveSpellsActive(playerPacket)
 
                 local spellInstanceIndex
 
+                -- Constant effect of an equipped item: a single one per equipment slot, the latest (the item in that
+                -- slot was replaced, or this client rolled it again before the record came back to it)
+                if spellInstanceValues.equipmentSlot ~= nil then
+                    for otherSpellId, otherInstances in pairs(self.data.spellsActive) do
+                        for otherIndex, otherInstance in pairs(otherInstances) do
+                            if otherInstance.equipmentSlot == spellInstanceValues.equipmentSlot then
+                                otherInstances[otherIndex] = nil
+                            end
+                        end
+                        if next(otherInstances) == nil and otherSpellId ~= spellId then
+                            self.data.spellsActive[otherSpellId] = nil
+                        end
+                    end
+                end
+
                 -- Get an unused spellInstanceIndex if this is a spell with stacking effects
                 if spellInstanceValues.stackingState then
                     spellInstanceIndex = tableHelper.getUnusedNumericalIndex(self.data.spellsActive[spellId])
@@ -1563,6 +1594,7 @@ function BasePlayer:SaveSpellsActive(playerPacket)
                     timestampDay = spellInstanceValues.timestampDay,
                     timestampHour = spellInstanceValues.timestampHour,
                     effects = tableHelper.deepCopy(spellInstanceValues.effects),
+                    equipmentSlot = spellInstanceValues.equipmentSlot,
                     startTime = os.time()
                 }
 

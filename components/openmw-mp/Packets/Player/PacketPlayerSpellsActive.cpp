@@ -36,6 +36,12 @@ void PacketPlayerSpellsActive::Packet(RakNet::BitStream *newBitstream, bool send
         RW(activeSpell.timestampHour, send);
         RW(activeSpell.params.mDisplayName, send, true);
 
+        RW(activeSpell.isEquipmentSpell, send);
+        if (activeSpell.isEquipmentSpell)
+            RW(activeSpell.equipmentSlot, send);
+        else
+            activeSpell.equipmentSlot = -1;
+
         RW(activeSpell.caster.isPlayer, send);
 
         if (activeSpell.caster.isPlayer)

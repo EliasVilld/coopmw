@@ -48,6 +48,11 @@ CoopSettings.npcDisposition = "player"
 -- (rent_* globals become worldwide: every player may sleep in the bed until the rent ends).
 CoopSettings.innRent = "player"
 
+-- Constant effects of equipped items with a range of magnitudes (player/base.lua, LoadSpellsActive): true = the
+-- magnitudes rolled when an item was equipped are kept when the player reconnects (default, as a saved game keeps them
+-- in single player); false = they are rolled again at every connection. Equipping an item again always rolls them.
+CoopSettings.keepConstantEffectRolls = true
+
 -- Rules per category of action (custom/cooprules.lua): what a mod may change. Categories: "acquired" (a spell,
 -- ability or power added or removed), "innateRemoval" (a race or birthsign ability removed), "stats" (attributes
 -- and skills; health, magicka and fatigue are never ruled), "level", "birthsign" (no effect yet: a sign changed

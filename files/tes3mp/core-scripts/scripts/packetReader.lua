@@ -146,6 +146,12 @@ packetReader.GetPlayerPacketTables = function(pid, packetType)
                 caster = {}
             }
 
+            -- Constant effect of the item equipped in this slot (the spell id is the item's id)
+            local equipmentSlot = tes3mp.GetSpellsActiveEquipmentSlot(pid, changesIndex)
+            if equipmentSlot >= 0 then
+                spellInstance.equipmentSlot = equipmentSlot
+            end
+
             spellInstance.hasPlayerCaster = tes3mp.DoesSpellsActiveHavePlayerCaster(pid, changesIndex)
 
             if spellInstance.hasPlayerCaster == true then

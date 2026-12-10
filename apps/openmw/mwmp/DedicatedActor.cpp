@@ -574,6 +574,11 @@ void DedicatedActor::setPtr(const MWWorld::Ptr& newPtr)
 
     position = ptr.getRefData().getPosition();
     drawState = static_cast<char>(ptr.getClass().getCreatureStats(ptr).getDrawState());
+
+    // The received press drives the copy's attack flag alone: drop the flag left by the actor's former controller
+    // (an authority that left the cell in the middle of an attack), or the copy winds up on its own before any press,
+    // that wind up is not counted, and every later press is held forever without being released
+    setAttacking(false);
 }
 
 void DedicatedActor::reloadPtr()

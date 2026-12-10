@@ -14,11 +14,15 @@ Everyone needs the same version, and Morrowind in the same language. The server 
 ### 1. Get the server
 
 There is no server package on the [Releases](https://github.com/EliasVilld/coopmw/releases) page yet: it comes in a later
-release. It is a folder you unzip (`.zip` on Windows, `.tar.gz` on Linux), with everything below already in place. Until
-then, [build CoopMW](BUILD_INSTRUCTIONS.md), then make that folder yourself:
+release. It is a folder you unzip (`.zip` on Windows, `.tar.gz` on Linux), with everything below already in place. The Linux
+AppImage on the Releases page is the game only: it has no server. Until then, [build CoopMW](BUILD_INSTRUCTIONS.md), then
+make that folder yourself:
 
-1. Make a folder for the server. Copy into it `tes3mp-server`, `tes3mp-host-cli` and the libraries next to them in your
-   build, and `files/tes3mp/tes3mp-server-default.cfg`.
+1. Make a folder for the server. Copy into it `tes3mp-server`, `tes3mp-host-cli` and `files/tes3mp/tes3mp-server-default.cfg`.
+   On Windows, also copy every `.dll` next to them in your build (the server only loads those it needs), and install the
+   [Microsoft Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). On Linux, the server needs
+   Boost.ProgramOptions and LuaJIT from your system (on Debian or Ubuntu:
+   `sudo apt install libboost-program-options1.74.0 libluajit-5.1-2`).
 2. In it, create `openmw.cfg`, so that the server keeps its settings and logs in `config`:
    ```text
    config=./config
@@ -26,7 +30,8 @@ then, [build CoopMW](BUILD_INSTRUCTIONS.md), then make that folder yourself:
    ```
 3. Copy `tes3mp-server-default.cfg` to `config/tes3mp-server.cfg`.
 4. Copy what's in `files/tes3mp/core-scripts` into a `server` folder.
-5. Add the compiled Lua modules `cjson` and (on Windows) `io2` to `server/lib`. They are in the TES3MP 0.8.1 server.
+5. Add the compiled Lua modules `cjson` and (on Windows) `io2` to `server/lib`. They are in the TES3MP 0.8.1 server for your
+   system (the Windows one has `.dll` files, the Linux one `.so` files).
 6. Create `server/data`, with these empty folders in it: `cell`, `custom`, `map`, `player`, `recordstore`, `world`.
 7. In `server/data`, create `banlist.json`:
    ```json
@@ -37,7 +42,7 @@ then, [build CoopMW](BUILD_INSTRUCTIONS.md), then make that folder yourself:
    [ { "Morrowind.esm": [] }, { "Tribunal.esm": [] }, { "Bloodmoon.esm": [] } ]
    ```
 8. For the coop extras (required mods, Lua mods remembered by the server, rules against some changes, shared inn rooms):
-   copy `files/tes3mp/coop-server-scripts/*.lua` into `server/scripts/custom`, then add to
+   copy `files/tes3mp/coop-server-scripts/*.lua` into `server/scripts/custom` (create that folder), then add to
    `server/scripts/customScripts.lua`:
    ```lua
    require("custom/coopsettings")
@@ -66,7 +71,7 @@ Open `config/tes3mp-server.cfg` and fill it in:
 | `password` | Password to join | Empty: anyone can join |
 | `port` | Port players connect to | `25565` |
 | `maximumPlayers` | Most players at once | `8` |
-| `enabled`, in `[MasterServer]` | `true`: your server is in the public Internet list. `false`: your friends type your address | `false` |
+| `enabled`, in `[MasterServer]` | `true`: your server is in the public Internet list. `false`: your friends type your address. Set it to `false` unless you want strangers to find your server | `true` |
 
 If the server is already running, restart it.
 
@@ -182,7 +187,8 @@ an hour. The old password stops working right away.
 ### Update the server
 
 1. Tell your players: they need the same new version. Nobody loses their character.
-2. Stop the server and make a backup: `.\tes3mp-host-cli backup`.
+2. Stop the server (`.\tes3mp-host-cli stop`), wait for its window to close, then make a backup:
+   `.\tes3mp-host-cli backup`.
 3. Put the new version in a **new** folder, and keep the old one in case something goes wrong.
 4. Copy `config`, `server/data` and `server/backups` from the old folder to the new one, replacing what is there.
 5. If you added scripts or changed files in `server/scripts`, do it again in the new folder.
@@ -255,7 +261,7 @@ In the tables, **Restart** means the change waits for `.\tes3mp-host-cli restart
 
 | Setting | What it does | Default | When it applies |
 |---|---|---|---|
-| `difficulty` | Difficulty, from -100 to 100. Below 0, type `.\tes3mp-host-cli set -- difficulty -20` | `0` | Now |
+| `difficulty` | Difficulty, from -100 to 100. For example `.\tes3mp-host-cli set difficulty -20` | `0` | Now |
 | `restTogether` | Time passes when every player rests or waits, for the shortest time chosen. Otherwise, resting heals you but time doesn't pass | `true` | Now |
 | `shareEnemyHealth` | Players nearby also see the health bar of the enemy you hit | `false` | Now |
 | `shareMapExploration` | Everyone shares the explored world map | `true` | Restart |

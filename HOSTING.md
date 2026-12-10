@@ -182,9 +182,9 @@ an hour. The old password stops working right away.
 ### Update the server
 
 1. Tell your players: they need the same new version. Nobody loses their character.
-2. Stop the server.
+2. Stop the server and make a backup: `.\tes3mp-host-cli backup`.
 3. Put the new version in a **new** folder, and keep the old one in case something goes wrong.
-4. Copy `config`, `server/data` and `server/backups` from the old folder to the new one.
+4. Copy `config`, `server/data` and `server/backups` from the old folder to the new one, replacing what is there.
 5. If you added scripts or changed files in `server/scripts`, do it again in the new folder.
 6. Start the new one.
 

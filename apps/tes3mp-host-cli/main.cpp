@@ -82,7 +82,7 @@ namespace
         { "accounts", {}, 0, "list the accounts of the server" },
         { "say", { "text" }, 1, "send a message to the players" },
         { "kick", { "account" }, 1, "disconnect a player" },
-        { "ban", { "account" }, 1, "ban an account and the IP addresses it used" },
+        { "ban", { "account" }, 1, "ban an account (its IP addresses stay allowed: see banip)" },
         { "unban", { "account" }, 1, "cancel the ban of an account" },
         { "banip", { "ip" }, 1, "ban an IP address" },
         { "unbanip", { "ip" }, 1, "cancel the ban of an IP address" },

@@ -98,7 +98,9 @@ namespace mwmp
         void sendSpellbook();
         void sendSpellChange(std::string id, unsigned int action);
         void sendSpellsActive();
-        void sendSpellsActiveAddition(const std::string id, bool isStackingSpell, const MWMechanics::ActiveSpells::ActiveSpellParams& params);
+        // equipmentSlot: inventory slot of the item of a constant effect, -1 otherwise
+        void sendSpellsActiveAddition(const std::string id, bool isStackingSpell,
+            const MWMechanics::ActiveSpells::ActiveSpellParams& params, int equipmentSlot = -1);
         void sendSpellsActiveRemoval(const std::string id, bool isStackingSpell, MWWorld::TimeStamp timestamp);
         void sendCooldownChange(std::string id, int startTimestampDay, float startTimestampHour);
         void sendQuickKey(unsigned short slot, int type, const std::string& itemId = "");

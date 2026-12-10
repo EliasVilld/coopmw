@@ -5,7 +5,9 @@
 #include <cstdio>
 #include <map>
 #include <string>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include <components/esm3/loadmgef.hpp>
 #include <components/esm3/loadspel.hpp>
@@ -20,6 +22,7 @@
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
+#include "../mwworld/inventorystore.hpp"
 
 #include "CellController.hpp"
 #include "ClientExtension.hpp"
@@ -39,6 +42,23 @@ namespace
     std::map<ESM::RefId, MWWorld::TimeStamp> sSentStamps;
     bool sRemovalMuted = false;
     unsigned int sCopyCounter = 0;
+    // Constant effects of the local player's equipped items, restored by the server and not active again yet
+    std::vector<mwmp::ActiveSpell> sRestoredEquipment;
+    // Constant effects of the local player's equipped items not applied yet (no magnitude rolled), by active spell id:
+    // sent at the next update, once applied
+    std::vector<std::pair<ESM::RefId, int>> sUnsentEquipment;
+
+    bool isApplied(const Params& spell)
+    {
+        return std::all_of(spell.getEffects().begin(), spell.getEffects().end(),
+            [](const ESM::ActiveEffect& effect) { return (effect.mFlags & ESM::ActiveEffect::Flag_Applied) != 0; });
+    }
+
+    void sendEquipment(const Params& spell, int slot)
+    {
+        mwmp::Main::get().getLocalPlayer()->sendSpellsActiveAddition(
+            mwmp::netId(spell.getSourceSpellId()), true, spell, slot);
+    }
 
     // Start of the active spell id of a copy received from the network. Six decimals: the hour read back from it is
     // the sender's to about 1e-6, well within the comparison tolerance (sameStamp, and the server's)
@@ -117,6 +137,17 @@ namespace mwmp::ActiveSpellSync
     QueueSnapshot prepareQueue(const MWWorld::Ptr& actor, std::vector<Params>& queue, const Collection& spells)
     {
         QueueSnapshot snapshot;
+        if (!sUnsentEquipment.empty() && actor == MWMechanics::getPlayer())
+        {
+            for (const auto& [activeSpellId, slot] : sUnsentEquipment)
+            {
+                auto found = std::find_if(spells.begin(), spells.end(),
+                    [&](const Params& spell) { return spell.getActiveSpellId() == activeSpellId; });
+                if (found != spells.end())
+                    sendEquipment(*found, slot);
+            }
+            sUnsentEquipment.clear();
+        }
         if (queue.empty())
             return snapshot;
         const Owner owner = ownerOf(actor);
@@ -166,6 +197,83 @@ namespace mwmp::ActiveSpellSync
             Main::get().getLocalPlayer()->sendSpellsActiveAddition(netId(spell.getSourceSpellId()), false, spell);
     }
 
+    Params equipmentParams(const MWWorld::Ptr& actor, int slot, Params params)
+    {
+        if (sRestoredEquipment.empty() || actor != MWMechanics::getPlayer())
+            return params;
+        auto restored = std::find_if(sRestoredEquipment.begin(), sRestoredEquipment.end(),
+            [&](const ActiveSpell& spell) { return spell.equipmentSlot == slot; });
+        if (restored == sRestoredEquipment.end())
+            return params;
+        // Another item in this slot now: its own roll
+        if (restored->id == netId(params.getSourceSpellId()))
+        {
+            for (ESM::ActiveEffect& effect : params.getEffects())
+            {
+                auto received = std::find_if(restored->params.mEffects.begin(), restored->params.mEffects.end(),
+                    [&](const ESM::ActiveEffect& candidate) {
+                        return candidate.mEffectId == effect.mEffectId && candidate.mArg == effect.mArg;
+                    });
+                if (received == restored->params.mEffects.end())
+                    continue;
+                // The magnitude rolled at the time, resistances included: not rolled nor scaled again
+                effect.mMinMagnitude = received->mMagnitude;
+                effect.mMaxMagnitude = received->mMagnitude;
+                effect.mFlags |= ESM::ActiveEffect::Flag_Ignore_Resistances | ESM::ActiveEffect::Flag_Ignore_Reflect
+                    | ESM::ActiveEffect::Flag_Ignore_SpellAbsorption;
+                // Used once: the next effect of the same kind has its own magnitude
+                restored->params.mEffects.erase(received);
+            }
+            LOG_APPEND(ClientExtension::traceLevel(), "- Restored the magnitudes of %s in equipment slot %d",
+                restored->id.c_str(), slot);
+        }
+        sRestoredEquipment.erase(restored);
+        return params;
+    }
+
+    void onEquipmentAdded(const MWWorld::Ptr& actor, const Params& spell, int slot)
+    {
+        if (ownerOf(actor) != Owner::Player)
+            return;
+        // Not applied yet when the game is paused: the magnitude sent must be the one rolled
+        if (isApplied(spell))
+            sendEquipment(spell, slot);
+        else
+            sUnsentEquipment.emplace_back(spell.getActiveSpellId(), slot);
+    }
+
+    void onEquipmentRemoved(const MWWorld::Ptr& actor, const Params& spell)
+    {
+        if (ownerOf(actor) != Owner::Player)
+            return;
+        // Never sent: nothing to remove on the server
+        if (std::erase_if(
+                sUnsentEquipment, [&](const auto& unsent) { return unsent.first == spell.getActiveSpellId(); })
+            > 0)
+            return;
+        onSpellRemoved(actor, spell);
+    }
+
+    int equipmentSlotOf(const MWWorld::Ptr& actor, const Params& spell)
+    {
+        if (!spell.hasFlag(ESM::ActiveSpells::Flag_Equipment) || !actor.getClass().hasInventoryStore(actor))
+            return -1;
+        const MWWorld::InventoryStore& store = actor.getClass().getInventoryStore(actor);
+        for (int slot = 0; slot < MWWorld::InventoryStore::Slots; ++slot)
+        {
+            const auto item = store.getSlot(slot);
+            if (item != store.end() && item->getCellRef().getRefNum().isSet()
+                && item->getCellRef().getRefNum() == spell.getItem())
+                return slot;
+        }
+        return -1;
+    }
+
+    void clearRestoredEquipment()
+    {
+        sRestoredEquipment.clear();
+    }
+
     void onEffectRemoved(const MWWorld::Ptr& actor, const Params& spell)
     {
         if (spell.getEffects().empty())
@@ -205,6 +313,17 @@ namespace mwmp::ActiveSpellSync
     {
         if (actor.isEmpty())
             return;
+        if (spell.isEquipmentSpell)
+        {
+            if (actor == MWMechanics::getPlayer() && spell.equipmentSlot >= 0
+                && spell.equipmentSlot < MWWorld::InventoryStore::Slots)
+            {
+                std::erase_if(sRestoredEquipment,
+                    [&](const ActiveSpell& kept) { return kept.equipmentSlot == spell.equipmentSlot; });
+                sRestoredEquipment.push_back(spell);
+            }
+            return;
+        }
         const ESM::RefId spellId = ESM::RefId::stringRefId(spell.id);
         const ESM::Spell* permanent = searchPermanentSpell(spellId);
         if (permanent != nullptr && actor == MWMechanics::getPlayer())
@@ -386,5 +505,7 @@ namespace mwmp::ActiveSpellSync
     void reset()
     {
         sSentStamps.clear();
+        sRestoredEquipment.clear();
+        sUnsentEquipment.clear();
     }
 }

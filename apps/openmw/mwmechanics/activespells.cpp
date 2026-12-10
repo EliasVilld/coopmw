@@ -347,9 +347,12 @@ namespace MWMechanics
                     // invisibility manually
                     purgeEffect(ptr, ESM::MagicEffect::Invisibility);
                     applyPurges(ptr);
-                    const bool added = initParams(ptr, ActiveSpellParams{ *slot, enchantment, ptr }, context);
+                    const bool added = initParams(ptr, // tes3mp change (coop 0.52): magnitudes restored by the server
+                        mwmp::ActiveSpellSync::equipmentParams(ptr, slotIndex, ActiveSpellParams{ *slot, enchantment, ptr }), context);
                     if (added)
                         context.mUpdateSpellWindow = true;
+                    if (added)
+                        mwmp::ActiveSpellSync::onEquipmentAdded(ptr, mSpells.back(), slotIndex); // tes3mp addition (coop 0.52)
                 }
             }
         }
@@ -463,6 +466,7 @@ namespace MWMechanics
             {
                 auto params = *spellIt;
                 spellIt = mSpells.erase(spellIt);
+                mwmp::ActiveSpellSync::onEquipmentRemoved(ptr, params); // tes3mp addition (coop 0.52)
                 for (const auto& effect : params.mEffects)
                     onMagicEffectRemoved(ptr, params, effect);
                 applyPurges(ptr, &spellIt);

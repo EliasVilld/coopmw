@@ -42,6 +42,19 @@ namespace mwmp
         // Sends the addition of a permanent effect (ability, disease, curse) that the local player's spellbook made active
         void onAbilityAdded(const MWWorld::Ptr& actor, const Params& spell);
 
+        // Constant effect of the item that the local player has in this slot, about to become active: with the
+        // magnitudes that the server restored at the connection for this item and slot, if any (rolled when the item
+        // was equipped, kept as a saved game keeps them in single player), instead of a new roll. Used once
+        Params equipmentParams(const MWWorld::Ptr& actor, int slot, Params params);
+        // Sends the addition of the constant effect of an item that the local player has equipped (restored or not)
+        void onEquipmentAdded(const MWWorld::Ptr& actor, const Params& spell, int slot);
+        // Sends the removal of the constant effect of an item that the local player no longer has equipped
+        void onEquipmentRemoved(const MWWorld::Ptr& actor, const Params& spell);
+        // Inventory slot of the item of a constant effect of this actor, -1 if it is not one
+        int equipmentSlotOf(const MWWorld::Ptr& actor, const Params& spell);
+        // Forgets the restored magnitudes not used yet (before the server restores the active spells again)
+        void clearRestoredEquipment();
+
         // Sends the removal of an instance once its last effect is gone (the others remove the whole instance)
         void onEffectRemoved(const MWWorld::Ptr& actor, const Params& spell);
         // Sends the removal of an instance removed as a whole
@@ -55,7 +68,9 @@ namespace mwmp
             bool mPrevious;
         };
 
-        // Applies an addition (ADD, or SET when the server restores active spells) received from the server
+        // Applies an addition (ADD, or SET when the server restores active spells) received from the server. The
+        // constant effect of an item is not added as it is: the local player's own is kept for equipmentParams, and
+        // another player's reaches this client through that player's stats
         void addReceived(const MWWorld::Ptr& actor, const ActiveSpell& spell);
         // Applies a removal received from the server. localPlayer: also look among the instances added here
         void removeReceived(const MWWorld::Ptr& actor, const ActiveSpell& spell, bool localPlayer);

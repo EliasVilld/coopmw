@@ -1502,6 +1502,8 @@ void LocalPlayer::setSpellsActive()
     MWWorld::Ptr ptrPlayer = getPlayerPtr();
     MWMechanics::ActiveSpells& activeSpells = ptrPlayer.getClass().getCreatureStats(ptrPlayer).getActiveSpells();
     activeSpells.clear(ptrPlayer);
+    // The constant effects of the equipped items come back with the magnitudes of the record (equipmentParams)
+    ActiveSpellSync::clearRestoredEquipment();
 
     // Proceed by adding spells active
     addSpellsActive();
@@ -1863,6 +1865,11 @@ void LocalPlayer::sendSpellsActive()
         packetSpell.params.mDisplayName = ptrSpell.getDisplayName();
         packetSpell.params.mEffects = ptrSpell.getEffects();
         packetSpell.isStackingSpell = ptrSpell.hasFlag(ESM::ActiveSpells::Flag_Stackable);
+        packetSpell.equipmentSlot = ActiveSpellSync::equipmentSlotOf(ptrPlayer, ptrSpell);
+        packetSpell.isEquipmentSpell = packetSpell.equipmentSlot >= 0;
+        // Each equipped item has its own instance (two identical rings), the server keeps one per slot
+        if (packetSpell.isEquipmentSpell)
+            packetSpell.isStackingSpell = true;
         // Timestamp identifying this instance (unchanged if it already has one), kept by the server and sent back
         // with its removal
         const MWWorld::TimeStamp stamp = ActiveSpellSync::stampOf(ptrSpell.getActiveSpellId());
@@ -1876,7 +1883,8 @@ void LocalPlayer::sendSpellsActive()
     getNetworking()->getPlayerPacket(ID_PLAYER_SPELLS_ACTIVE)->Send();
 }
 
-void LocalPlayer::sendSpellsActiveAddition(const std::string id, bool isStackingSpell, const MWMechanics::ActiveSpells::ActiveSpellParams& params)
+void LocalPlayer::sendSpellsActiveAddition(const std::string id, bool isStackingSpell,
+    const MWMechanics::ActiveSpells::ActiveSpellParams& params, int equipmentSlot)
 {
     // Skip any bugged spells that somehow have clientside-only dynamic IDs
     if (id.find("$dynamic") != std::string::npos)
@@ -1898,6 +1906,8 @@ void LocalPlayer::sendSpellsActiveAddition(const std::string id, bool isStacking
             effect.mMagnitude = (effect.mMinMagnitude + effect.mMaxMagnitude) / 2.f;
     }
     spell.params.mDisplayName = params.getDisplayName();
+    spell.isEquipmentSpell = equipmentSlot >= 0;
+    spell.equipmentSlot = equipmentSlot;
     // Timestamp identifying this instance, sent back with its removal
     const MWWorld::TimeStamp stamp = ActiveSpellSync::stampAddition(params.getActiveSpellId());
     spell.timestampDay = stamp.getDay();

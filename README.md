@@ -12,8 +12,8 @@ way from there: client, server and network protocol, all updated together.
 
 You need your own copy of Morrowind to play.
 
-> **Status: work in progress.** No beta yet. It runs, people can play together, but expect rough edges and things
-> that change between builds.
+> **Status: beta.** It is playable, and it has bugs. Builds for Windows and Linux are on the
+> [Releases](https://github.com/EliasVilld/coopmw/releases) page.
 
 What works today
 ----------------
@@ -28,6 +28,8 @@ What works today
   is sent to the other players, and their saved state survives a reconnection. Many TES3MP server scripts still work too. See
   [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
 * **Made for friends.** The server does little against cheating: play with people you trust.
+* **Resting together.** The clock is shared: time passes when every player rests or waits, for the shortest time chosen.
+  The host can turn this off with `restTogether`; resting then heals you without moving the clock.
 * **A friendlier way in.** Server browser with favourites, details and a direct connect tab, your characters listed per
   server, a remembered password if you want one, and menus in eight [languages](#languages).
 
@@ -35,8 +37,6 @@ What doesn't work yet
 ---------------------
 
 * **Some quests can get stuck**, and an admin has to step in. We are working on it.
-* **Resting doesn't skip time by default.** The clock is shared, so waiting and sleeping heal you but don't move it
-  forward. The host can turn on `restTogether`: time then passes when every player rests or waits.
 * **One language per server.** Your Morrowind has to be in the same language as the server's; you are told if it isn't.
   See [Languages](#languages).
 * **Single-player.** Starting a new single-player game with this client crashes. Use OpenMW for that.
@@ -46,9 +46,9 @@ Where it's going
 
 Not there yet:
 
-* **A first beta**, with player builds for Windows and Linux. It comes before everything else below.
-* **A tool for hosts**, to run and set up a server without editing its files.
-* **A mod list per server**, right after the beta: switched on when you join, with your other mods switched off for that
+* **Server packages** for hosts, so that hosting no longer needs a build of your own.
+* **A tool for hosts**, to set up a server without editing its files. Running it already goes through `tes3mp-host-cli`.
+* **A mod list per server**: switched on when you join, with your other mods switched off for that
   server, instead of a refusal when your mods differ.
 * **Single-player with the same client.**
 * **Players in different languages** on the same server.
@@ -75,13 +75,13 @@ How it works, in short
 Getting started
 ---------------
 
-Player builds and install instructions will come with the first beta. The plan:
+Player builds are on the [Releases](https://github.com/EliasVilld/coopmw/releases) page: a setup for Windows, an
+AppImage for Linux. CoopMW installs next to your OpenMW without touching it, and keeps its settings in a folder of its own
+(`My Games/TES3MP-0.52`, its name since the first test builds), never in OpenMW's.
 
-* install next to your OpenMW, without touching it;
-* settings and saves in their own folder (`My Games/TES3MP-0.52`, its name since the first test builds), never in OpenMW's.
-
-Want to build it yourself? See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md). Want to host a server? See
-[HOSTING.md](HOSTING.md).
+* Want to play? See [PLAYING.md](PLAYING.md).
+* Want to host a server? See [HOSTING.md](HOSTING.md).
+* Want to build it yourself? See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md).
 
 Updating: everyone needs the same release, so the host and the players update together. Your characters live on the server:
 you don't lose them.
@@ -113,6 +113,12 @@ TES3MP server scripts are for the host only: most of those we tried work, at lea
 
 Details, server scripts and what's left to do: [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
 
+Our own server mods, for hosts:
+
+* [CoopMW Regrowth](https://github.com/EliasVilld/CoopMW-Regrowth): harvested plants grow back after a few in-game days.
+* [CoopMW Record Overrider](https://github.com/EliasVilld/CoopMW-RecordOverrider): changes a few fields of the game's
+  records for everyone on the server, such as lighter ingredients or arrows. Players install nothing.
+
 Languages
 ---------
 
@@ -143,7 +149,11 @@ Found a bug?
 [Open an issue](https://github.com/EliasVilld/coopmw/issues) with:
 
 * what you were doing, and what happened;
-* `openmw.log`, plus `coopmw-crash.dmp` and `coopmw-crash.log` after a crash. Copy them before you start the game again;
+* `openmw.log`, in `My Games/TES3MP-0.52` (on Linux, usually `~/.config/tes3mp-0.52`). The logs of your previous games
+  are kept in its `logs` folder, and they are detailed by default during the beta;
+* after a crash or a freeze, `coopmw-crash.dmp` or `coopmw-freeze.dmp` from your user folder on Windows, or
+  `coopmw-crash.log` from the temporary folder on Linux. They can hold personal data: send them privately if that worries
+  you;
 * the version, your OS, and the server scripts you use;
 * your content files, in order;
 * whether it also happens on a local server, and in single-player OpenMW 0.52.

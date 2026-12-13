@@ -13,6 +13,7 @@ set(TES3MP_TESTS_SRC_FILES
     packets/packettestutil.hpp
     packets/testboundedreads.cpp
     packets/testchangesource.cpp
+    packets/testdatafilescomparison.cpp
     packets/testcoopchannel.cpp
     packets/testlistpackets.cpp
     packets/testserverdetails.cpp

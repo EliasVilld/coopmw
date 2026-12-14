@@ -41,7 +41,7 @@ What doesn't work yet
 * **Some quests can get stuck**, and an admin has to step in. We are working on it.
 * **One language per server.** Your Morrowind has to be in the same language as the server's; you are told if it isn't.
   See [Languages](#languages).
-* **Single-player.** Starting a new single-player game with this client crashes. Use OpenMW for that.
+* **Single-player.** *New Game* and *Load Game* are disabled for now: use OpenMW for single-player.
 
 Where it's going
 ----------------

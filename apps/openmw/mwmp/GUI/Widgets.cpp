@@ -483,6 +483,27 @@ namespace mwmp::gui
         return mRowWidgets.empty() ? 0 : mRowWidgets.front().widget->getAbsoluteLeft() - mScrollView->getAbsoluteLeft();
     }
 
+    int Tes3mpRowList::measureText(const std::string& text) const
+    {
+        if (mMeasure == nullptr)
+        {
+            mMeasure = const_cast<Tes3mpRowList*>(this)->createWidget<MyGUI::TextBox>(
+                "SandText", MyGUI::IntCoord(0, 0, 10, 10), MyGUI::Align::Default);
+            mMeasure->setVisible(false);
+        }
+        mMeasure->setCaption(MyGUI::TextIterator::toTagsString(text));
+        return mMeasure->getTextSize().width;
+    }
+
+    MyGUI::IntSize Tes3mpRowList::sizeFor(int growingWidth, int rows) const
+    {
+        int width = ROW_MARGIN + COLUMN_GAP * static_cast<int>(mColumns.size());
+        for (const Column& column : mColumns)
+            width += column.width > 0 ? column.width : growingWidth;
+        const MyGUI::IntCoord view = mScrollView->getViewCoord();
+        return { width + getWidth() - view.width, rows * mRowHeight + getHeight() - view.height };
+    }
+
     int Tes3mpRowList::contentWidth() const
     {
         // Room of the rows: the client of the scroll view, its scroll bar left out

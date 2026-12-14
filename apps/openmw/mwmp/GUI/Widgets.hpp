@@ -268,6 +268,11 @@ namespace mwmp::gui
         // Left of a cell's text in its row (row as shown, -1: none), for the test client
         int getCellTextLeft(size_t row, size_t column) const;
 
+        // Width of a text as a cell shows it, to size a column to its content
+        int measureText(const std::string& text) const;
+        // Size of the list that shows its columns whole (the growing ones at this width) and this many rows
+        MyGUI::IntSize sizeFor(int growingWidth, int rows) const;
+
         // Columns and rows laid out again when the width changes
         void setSize(const MyGUI::IntSize& size) override;
         void setCoord(const MyGUI::IntCoord& coord) override;
@@ -306,6 +311,7 @@ namespace mwmp::gui
         int mRowHeight { 20 };
         int mStripeCount { 0 };
         int mLaidOutWidth { -1 };
+        mutable MyGUI::TextBox* mMeasure { nullptr }; // hidden, for measureText()
 
         int contentWidth() const;
         void layoutColumns();

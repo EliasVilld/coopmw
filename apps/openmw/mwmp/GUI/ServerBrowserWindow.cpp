@@ -937,18 +937,16 @@ static bool needsInstall(const gui::DataFileRow& row)
     return row.tone == gui::RowTone::Download || row.tone == gui::RowTone::Problem;
 }
 
-// Shows a file of a mod in the row of another one, when it asks more of the player
+// Shows a file of a mod in the row of another one: its state too, when it asks more of the player
 static void mergeModRow(gui::DataFileRow& row, const gui::DataFileRow& other)
 {
+    row.otherFiles.push_back(other.file);
     if (needsInstall(row) || other.tone <= row.tone)
         return;
-    if (row.place == 0)
-    {
-        row = other;
-        return;
-    }
-    // a plugin keeps its place in the load order
-    row.state = other.state + " (" + other.file + ")";
+    row.state = other.state;
+    const std::string type = contentFileType(other.file);
+    if (type != contentFileType(row.file))
+        row.state += " (" + type + ")";
     row.action = other.action;
     row.tone = other.tone;
     row.problem = true;

@@ -149,6 +149,7 @@ DataFilesRefusal: "Dina datafiler (moddar eller spelversion) är inte desamma so
 DataFilesColumnPlace: "#"
 DataFilesColumnFile: "Fil"
 DataFilesColumnState: "Status"
+DataFilesColumnType: "Typ"
 DataFileStateLoaded: "OK"
 DataFileStateMissing: "saknas"
 DataFileStateInstalled: "installerad"

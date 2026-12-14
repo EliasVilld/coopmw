@@ -1,8 +1,9 @@
 #include "RequiredMods.hpp"
 
-#include <cstdio>
-
 #include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <set>
 
 #include <components/misc/strings/algorithm.hpp>
 
@@ -61,6 +62,30 @@ namespace mwmp
             else
                 text += modName + ": different version of " + problem.file;
         }
+        return text;
+    }
+
+    std::string contentFileType(const std::string& file)
+    {
+        const std::size_t dot = file.rfind('.');
+        if (dot == std::string::npos)
+            return std::string();
+        std::string type = file.substr(dot + 1);
+        if (Misc::StringUtils::ciEqual(type, "omwscripts"))
+            return "Lua";
+        std::transform(type.begin(), type.end(), type.begin(), [](unsigned char c) { return std::toupper(c); });
+        return type;
+    }
+
+    std::string contentFileTypes(const std::vector<std::string>& files)
+    {
+        std::set<std::string> types; // sorted: the same text whatever the order of the files
+        for (const std::string& file : files)
+            types.insert(contentFileType(file));
+        types.erase(std::string());
+        std::string text;
+        for (const std::string& type : types)
+            text += (text.empty() ? "" : " + ") + type;
         return text;
     }
 

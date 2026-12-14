@@ -149,6 +149,7 @@ DataFilesRefusal: "Ваши файлы данных (моды или верси�
 DataFilesColumnPlace: "#"
 DataFilesColumnFile: "Файл"
 DataFilesColumnState: "Состояние"
+DataFilesColumnType: "Тип"
 DataFileStateLoaded: "OK"
 DataFileStateMissing: "нет файла"
 DataFileStateInstalled: "установлен"

@@ -149,6 +149,7 @@ DataFilesRefusal: "Twoje pliki danych (mody lub wersja gry) różnią się od pl
 DataFilesColumnPlace: "#"
 DataFilesColumnFile: "Plik"
 DataFilesColumnState: "Stan"
+DataFilesColumnType: "Typ"
 DataFileStateLoaded: "OK"
 DataFileStateMissing: "brak"
 DataFileStateInstalled: "zainstalowany"

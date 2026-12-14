@@ -149,4 +149,13 @@ namespace
         EXPECT_TRUE(mwmp::isRequiredModFile(required, "TAMRIEL_DATA.omwscripts"));
         EXPECT_FALSE(mwmp::isRequiredModFile(required, "Extra.omwscripts"));
     }
+
+    TEST(TES3MPRequiredModsTest, typesOfAModComeFromItsFiles)
+    {
+        EXPECT_EQ(mwmp::contentFileType("Tamriel_Data.esm"), "ESM");
+        EXPECT_EQ(mwmp::contentFileType("My.Mod.OMWScripts"), "Lua");
+        EXPECT_EQ(mwmp::contentFileType("noextension"), "");
+        EXPECT_EQ(mwmp::contentFileTypes({ "b.omwscripts", "a.esp", "c.ESP" }), "ESP + Lua");
+        EXPECT_EQ(mwmp::contentFileTypes({}), "");
+    }
 }

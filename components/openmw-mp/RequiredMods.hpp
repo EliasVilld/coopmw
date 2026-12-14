@@ -30,6 +30,12 @@ namespace mwmp
     // hashes), else empty (any version)
     std::string requiredModVersion(const RequiredMod& mod);
 
+    // "ESM", "ESP", "Lua"... from the extension
+    std::string contentFileType(const std::string& file);
+
+    // The types of a mod's files, each once: "ESP + Lua"
+    std::string contentFileTypes(const std::vector<std::string>& files);
+
     using RequiredModList = std::vector<RequiredMod>;
 
     // A content file loaded by a player and its CRC32 (an .omwscripts: the file and the scripts it declares)

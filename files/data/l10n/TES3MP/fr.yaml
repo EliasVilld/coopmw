@@ -149,6 +149,7 @@ DataFilesRefusal: "Vos fichiers de données (mods ou version du jeu) ne sont pas
 DataFilesColumnPlace: "#"
 DataFilesColumnFile: "Fichier"
 DataFilesColumnState: "État"
+DataFilesColumnType: "Type"
 DataFileStateLoaded: "OK"
 DataFileStateMissing: "manquant"
 DataFileStateInstalled: "installé"

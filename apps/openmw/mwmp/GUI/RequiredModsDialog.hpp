@@ -45,6 +45,7 @@ namespace mwmp::gui
     {
         std::size_t place = 0; // in the server's load order, 0: none (extra file, Lua mod)
         std::string file;
+        std::vector<std::string> otherFiles; // of the same mod, shown in this row
         std::string state;    // in the player's language
         bool problem = false; // the player's file differs from the server's
         bool change = false;  // "Adjust" changes it

@@ -149,6 +149,7 @@ DataFilesRefusal: "Ihre Spieldateien (Mods oder Spielversion) stimmen nicht mit 
 DataFilesColumnPlace: "#"
 DataFilesColumnFile: "Datei"
 DataFilesColumnState: "Status"
+DataFilesColumnType: "Typ"
 DataFileStateLoaded: "OK"
 DataFileStateMissing: "fehlt"
 DataFileStateInstalled: "installiert"

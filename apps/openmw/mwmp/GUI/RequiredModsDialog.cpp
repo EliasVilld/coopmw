@@ -3,6 +3,7 @@
 #include "Localization.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <optional>
 #include <regex>
 #include <sstream>
@@ -78,6 +79,18 @@ namespace mwmp::gui
 
     namespace
     {
+        std::string shownFile(const DataFileRow& row)
+        {
+            return row.file.substr(0, row.file.rfind('.'));
+        }
+
+        std::string shownType(const DataFileRow& row)
+        {
+            std::vector<std::string> files = row.otherFiles;
+            files.push_back(row.file);
+            return contentFileTypes(files);
+        }
+
         std::optional<MyGUI::Colour> toneColour(RowTone tone)
         {
             switch (tone)
@@ -103,12 +116,13 @@ namespace mwmp::gui
         const int MAX_FILE_WIDTH = 260;
 
         // Width of a column that shows its header and each of its texts whole
-        int columnWidth(const Tes3mpRowList& list, const std::string& header, const std::vector<DataFileRow>& rows,
-            std::string DataFileRow::*text)
+        template <class Text>
+        int columnWidth(
+            const Tes3mpRowList& list, const std::string& header, const std::vector<DataFileRow>& rows, Text text)
         {
             int width = list.measureText(tr(header)) + 20; // room for the sort arrow
             for (const DataFileRow& row : rows)
-                width = std::max(width, list.measureText(row.*text) + 8);
+                width = std::max(width, list.measureText(std::invoke(text, row)) + 8);
             return width;
         }
 
@@ -118,12 +132,13 @@ namespace mwmp::gui
             const int placeWidth
                 = std::max(list.measureText(tr("DataFilesColumnPlace")) + 20, list.measureText("888") + 8);
             const int fileWidth
-                = std::min(MAX_FILE_WIDTH, columnWidth(list, "DataFilesColumnFile", rows, &DataFileRow::file));
+                = std::min(MAX_FILE_WIDTH, columnWidth(list, "DataFilesColumnFile", rows, shownFile));
             const int linkWidth = std::max(
                 list.measureText(tr("ModsColumnLink")) + 8, list.measureText(tr("ModsLinkButton")) + 24);
             std::vector<Tes3mpRowList::Column> columns{
                 { "place", "DataFilesColumnPlace", placeWidth, MyGUI::Align::Right },
                 { "file", "DataFilesColumnFile", fileWidth },
+                { "type", "DataFilesColumnType", columnWidth(list, "DataFilesColumnType", rows, shownType) },
                 { "mod", "ModsColumnName", 0 },
                 { "state", stateHeader, columnWidth(list, stateHeader, rows, &DataFileRow::state) },
             };
@@ -146,9 +161,12 @@ namespace mwmp::gui
             Tes3mpRowList::Cell place = textCell(row.place > 0 ? std::to_string(row.place) : std::string());
             if (row.place > 0)
                 place.sortNumber = static_cast<double>(row.place);
-            Tes3mpRowList::Cell file{ row.file };
+            Tes3mpRowList::Cell file{ shownFile(row) };
             file.toolTip = row.file;
-            std::vector<Tes3mpRowList::Cell> cells{ place, file, textCell(row.mod), { row.state } };
+            for (const std::string& other : row.otherFiles)
+                file.toolTip += "\n" + other;
+            std::vector<Tes3mpRowList::Cell> cells{ place, file, textCell(shownType(row)), textCell(row.mod),
+                { row.state } };
             if (actions)
                 cells.push_back(textCell(row.action));
             if (const auto colour = toneColour(row.tone))

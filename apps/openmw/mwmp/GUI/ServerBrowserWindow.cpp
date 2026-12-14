@@ -1339,7 +1339,7 @@ void ServerBrowserWindow::askPassword(const std::string& addr, const std::string
     {
         options.check = tr("PasswordRemember");
         options.checkTip = tr("CharacterRememberTip");
-        options.checked = remember;
+        options.checked = remember || ServerPasswords::isPending(addr, true); // asked again after a failed join
     }
     options.cancel = true;
     mConnectErrorCode.clear();
@@ -2721,6 +2721,8 @@ void ServerBrowserWindow::askCharacter(const std::string& addr, const std::strin
         message.empty() ? tr(newCharacter ? "CharacterNewMessage" : "CharacterMessage") : message, name, false,
         newCharacter ? gui::CharacterDialog::Choice::Create : gui::CharacterDialog::Choice::Resume, std::move(chosen),
         std::move(cancelled), newCharacter);
+    if (CharacterRegistry::isPendingKept(addr))
+        mCharacterDialog->setRemember(true); // asked again after a failed join
 }
 
 // the server asks the password again (wrong password): its reason in a window, then the password alone, sent on

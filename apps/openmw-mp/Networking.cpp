@@ -994,7 +994,12 @@ void Networking::answerDetailsRequest(RakNet::Packet *packet)
             details.players.push_back(player.second->npc.mName);
     details.rules = rules;
     for (const RequiredMod &mod : requiredMods)
-        details.mods.push_back({ mod.name, requiredModVersion(mod), mod.link });
+    {
+        std::vector<std::string> files;
+        for (const RequiredModFile &file : mod.files)
+            files.push_back(file.name);
+        details.mods.push_back({ mod.name, requiredModVersion(mod), mod.link, contentFileTypes(files) });
+    }
 
     const std::string answer = ServerDetails::page(details.write(), page);
     if (answer.empty())

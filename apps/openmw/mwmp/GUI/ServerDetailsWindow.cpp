@@ -219,7 +219,7 @@ namespace mwmp::gui
         mMods = modsKnown || contentFiles ? details.mods : std::vector<ServerDetails::Mod>();
         std::vector<ModRow> rows;
         for (const ServerDetails::Mod& mod : mMods)
-            rows.push_back({ mod.name, mod.version, std::string(), mod.link });
+            rows.push_back({ mod.name, mod.version, std::string(), mod.link, mod.type });
         setModRows(*mModList, rows, false);
         placeLists();
     }
@@ -299,7 +299,7 @@ namespace mwmp::gui
             const Tes3mpRowList::Row& row = mModList->getRow(i);
             const size_t index = static_cast<size_t>(std::atoi(row.key.c_str()));
             out << (i ? ";" : "") << (row.cells.empty() ? "" : row.cells[0].text) << "/"
-                << (row.cells.size() > 1 ? row.cells[1].text : "") << "/"
+                << (row.cells.size() > 2 ? row.cells[2].text : "") << "/"
                 << (index < mMods.size() && !mMods[index].link.empty() ? mMods[index].link : "-");
         }
         out << "\" detailsmodheaders=\"" << mModList->describeHeaders() << "\"";
@@ -318,7 +318,10 @@ namespace mwmp::gui
         out << " detailsmodlabel=\"" << mModLabel->getCaption().asUTF8() << "\" detailslinks=" << mLinks->describe()
             << " detailslinksclear=" << (mLinks->bottom() <= mPlayerLabel->getTop() ? 1 : 0)
             << " detailsmodsclear=" << (mModList->getBottom() <= mCloseButton->getTop() ? 1 : 0)
-            << " detailslanguage=\"" << mLanguage->getCaption().asUTF8() << "\"";
+            << " detailslanguage=\"" << mLanguage->getCaption().asUTF8() << "\" detailsmodtypes=\"";
+        for (size_t i = 0; i < mModList->getRowCount(); ++i)
+            out << (i ? ";" : "") << mModList->getRow(i).cells[1].text;
+        out << "\"";
         return out.str();
     }
 }

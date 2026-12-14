@@ -30,6 +30,7 @@ namespace mwmp
         static constexpr std::size_t MOD_NAME_MAX = 64;
         static constexpr std::size_t MOD_VERSION_MAX = 32;
         static constexpr std::size_t MOD_LINK_MAX = 256;
+        static constexpr std::size_t MOD_TYPE_MAX = 48;
         static constexpr std::size_t MODS_MAX = 32; // all maximums together stay under PAGES_MAX * CHUNK_MAX
 
         static constexpr std::size_t CHUNK_MAX = 300;
@@ -41,9 +42,10 @@ namespace mwmp
             std::string name;
             std::string version;
             std::string link;
+            std::string type; // of its files: "ESP + Lua"
             bool operator==(const Mod& other) const
             {
-                return name == other.name && version == other.version && link == other.link;
+                return name == other.name && version == other.version && link == other.link && type == other.type;
             }
         };
 

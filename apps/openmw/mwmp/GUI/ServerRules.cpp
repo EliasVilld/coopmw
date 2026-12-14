@@ -12,6 +12,7 @@
 
 #include <components/misc/strings/algorithm.hpp>
 #include <components/openmw-mp/GameLanguage.hpp>
+#include <components/openmw-mp/RequiredMods.hpp>
 
 #include "../DataFilesCheck.hpp"
 #include "Localization.hpp"
@@ -153,9 +154,9 @@ namespace mwmp::gui
         for (const Plugin& plugin : plugins)
         {
             ServerDetails::Mod mod;
-            mod.name = plugin.name;
-            const std::size_t dot = plugin.name.rfind('.');
-            const std::string key = matchKey(dot == std::string::npos ? plugin.name : plugin.name.substr(0, dot));
+            mod.name = plugin.name.substr(0, plugin.name.rfind('.'));
+            mod.type = contentFileType(plugin.name);
+            const std::string key = matchKey(mod.name);
             for (std::size_t i = 0; i < rules.size() && !key.empty(); ++i)
             {
                 if (!used[i] && matchKey(trimmed(rules[i].first)) == key)

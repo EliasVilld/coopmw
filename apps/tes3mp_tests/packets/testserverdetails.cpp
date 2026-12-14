@@ -21,7 +21,8 @@ namespace
         details.passworded = true;
         details.players = { "Robot", "Second player" };
         details.rules = { { "difficulty", "0" }, { "pvp", "off" } };
-        details.mods = { { "Tamriel Data", "9.0", "https://example.invalid/td" }, { "Example Lua", "", "" } };
+        details.mods = { { "Tamriel Data", "9.0", "https://example.invalid/td", "ESM" },
+            { "Example Lua", "", "", "ESP + Lua" } };
         return details;
     }
 
@@ -75,7 +76,7 @@ namespace
             { std::string(ServerDetails::RULE_KEY_MAX + 1, 'k'), std::string(ServerDetails::RULE_VALUE_MAX + 1, 'v') });
         details.mods.assign(ServerDetails::MODS_MAX + 2,
             { std::string(ServerDetails::MOD_NAME_MAX + 1, 'n'), std::string(ServerDetails::MOD_VERSION_MAX + 1, 'v'),
-                std::string(ServerDetails::MOD_LINK_MAX + 1, 'l') });
+                std::string(ServerDetails::MOD_LINK_MAX + 1, 'l'), std::string(ServerDetails::MOD_TYPE_MAX + 1, 't') });
         const std::string data = details.write();
         ASSERT_LE(data.size(), static_cast<std::size_t>(ServerDetails::PAGES_MAX) * ServerDetails::CHUNK_MAX);
         for (unsigned i = 0; i < ServerDetails::pageCount(data); ++i)
@@ -89,6 +90,7 @@ namespace
         EXPECT_EQ(read.rules.size(), ServerDetails::RULES_MAX);
         EXPECT_EQ(read.mods.size(), ServerDetails::MODS_MAX);
         EXPECT_EQ(read.mods[0].link.size(), ServerDetails::MOD_LINK_MAX);
+        EXPECT_EQ(read.mods[0].type.size(), ServerDetails::MOD_TYPE_MAX);
     }
 
     TEST(TES3MPServerDetailsTest, utf8IsCutOnACharacterBoundary)
@@ -110,7 +112,12 @@ namespace
         EXPECT_FALSE(read.read("5:0.9.0" "2:14" "0:" "0:" "0:" "1:8" "1:7" "1:0" "1:0")); // passworded not 0 or 1
         EXPECT_FALSE(read.read("33:" + std::string(33, 'v'))); // version too long
         EXPECT_FALSE(read.read(std::string(ServerDetails::PAGES_MAX * ServerDetails::CHUNK_MAX + 1, '1')));
+        const std::string head = "5:0.9.0" "2:14" "0:" "0:" "0:" "1:8" "1:0" "1:0" "1:0";
+        EXPECT_FALSE(read.read(head + "1:1" "3:Mod" "0:" "0:")); // a server that gives no type
+        EXPECT_FALSE(read.read(head + "1:1" "3:Mod" "0:" "0:" "49:" + std::string(49, 't'))); // type too long
         EXPECT_EQ(read.name, "kept");
+        EXPECT_TRUE(read.read(head + "1:1" "3:Mod" "0:" "0:" "3:Lua"));
+        EXPECT_EQ(read.mods[0].type, "Lua");
         EXPECT_TRUE(read.read("5:0.9.0" "2:14" "0:" "0:" "0:" "1:8" "1:0" "1:0" "1:0" "1:0"));
         EXPECT_EQ(read.name, "");
     }

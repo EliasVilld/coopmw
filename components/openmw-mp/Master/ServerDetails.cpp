@@ -108,6 +108,7 @@ namespace mwmp
             writeField(out, cutUtf8(mods[i].name, MOD_NAME_MAX));
             writeField(out, cutUtf8(mods[i].version, MOD_VERSION_MAX));
             writeField(out, cutUtf8(mods[i].link, MOD_LINK_MAX));
+            writeField(out, cutUtf8(mods[i].type, MOD_TYPE_MAX));
         }
         return out;
     }
@@ -151,7 +152,7 @@ namespace mwmp
         {
             Mod mod;
             if (!reader.field(mod.name, MOD_NAME_MAX) || !reader.field(mod.version, MOD_VERSION_MAX)
-                || !reader.field(mod.link, MOD_LINK_MAX))
+                || !reader.field(mod.link, MOD_LINK_MAX) || !reader.field(mod.type, MOD_TYPE_MAX))
                 return false;
             details.mods.push_back(mod);
         }

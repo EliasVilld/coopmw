@@ -27,6 +27,7 @@ namespace mwmp::gui
         std::string version; // empty: any version
         std::string problem; // what the player lacks (refusal window only)
         std::string link;    // empty: the server gave none
+        std::string type;    // "ESP + Lua", empty: unknown
     };
 
     // Colour of a data file row
@@ -55,8 +56,8 @@ namespace mwmp::gui
         std::string link;   // empty: the server gave none
     };
 
-    // Mods in a list sorted by its headers (by name at first): Mod, Version, [Problem], and a "Link" button on each
-    // row with a link
+    // Mods in a list sorted by its headers (by name at first): Mod, then Version and Problem, or Type and Version, and
+    // a "Link" button on each row with a link
     void setModRows(Tes3mpRowList& list, const std::vector<ModRow>& rows, bool problems);
     // "Yes (<count>)" or "No", for the line "Modded" of a server
     std::string moddedText(std::size_t count);

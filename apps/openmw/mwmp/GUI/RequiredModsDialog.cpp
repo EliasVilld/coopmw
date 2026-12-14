@@ -33,6 +33,13 @@ namespace mwmp::gui
         {
             return std::to_string(index);
         }
+
+        Tes3mpRowList::Cell textCell(const std::string& text)
+        {
+            Tes3mpRowList::Cell cell{ text.empty() ? "-" : text };
+            cell.unknown = text.empty();
+            return cell;
+        }
     }
 
     void setModLinkOpener(std::function<void(const std::string&)> opener)
@@ -43,12 +50,14 @@ namespace mwmp::gui
     void setModRows(Tes3mpRowList& list, const std::vector<ModRow>& rows, bool problems)
     {
         // the problem (file names) takes the room left when shown, else the mod's name
-        std::vector<Tes3mpRowList::Column> columns = { { "name", "ModsColumnName", problems ? 170 : 0 },
-            { "version", "ModsColumnVersion", 140 } }; // room for a checksum ("CRC 7B6AF5B9")
+        std::vector<Tes3mpRowList::Column> columns = { { "name", "ModsColumnName", problems ? 170 : 0 } };
+        if (!problems)
+            columns.push_back({ "type", "DataFilesColumnType", 130 }); // "ESM + ESP + Lua"
+        columns.push_back({ "version", "ModsColumnVersion", 140 }); // room for a checksum ("CRC 7B6AF5B9")
         if (problems)
             columns.push_back({ "problem", "ModsColumnProblem", 0 });
         columns.push_back({ "link", "ModsColumnLink", 70, MyGUI::Align::Left, true, false });
-        if (list.getColumns().size() != columns.size() || list.getColumns()[0].key != columns[0].key)
+        if (list.getColumns().size() != columns.size() || list.getColumns()[1].key != columns[1].key)
         {
             list.setDefaultSort("name", true); // alphabetical at first
             list.setColumns(columns);
@@ -60,6 +69,8 @@ namespace mwmp::gui
             Tes3mpRowList::Row row;
             row.key = rowKey(i);
             row.cells.push_back({ rows[i].name });
+            if (!problems)
+                row.cells.push_back(textCell(rows[i].type));
             Tes3mpRowList::Cell version{ rows[i].version.empty() ? tr("ModVersionAny") : rows[i].version };
             version.unknown = rows[i].version.empty();
             row.cells.push_back(version);
@@ -147,13 +158,6 @@ namespace mwmp::gui
                     columnWidth(list, "DataFilesColumnAction", rows, &DataFileRow::action) });
             columns.push_back({ "link", "ModsColumnLink", linkWidth, MyGUI::Align::Left, true, false });
             return columns;
-        }
-
-        Tes3mpRowList::Cell textCell(const std::string& text)
-        {
-            Tes3mpRowList::Cell cell{ text.empty() ? "-" : text };
-            cell.unknown = text.empty();
-            return cell;
         }
 
         std::vector<Tes3mpRowList::Cell> dataFileCells(const DataFileRow& row, bool actions)

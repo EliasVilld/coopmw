@@ -8,7 +8,7 @@ wanted ourselves.
 
 **Working on OpenMW?** The first section is for you.
 
-This page covers the `dev` branch up to the fifth beta, 0.9.0-beta.5 (December 14, 2026). Keep the client,
+This page covers the `dev` branch up to the fifth beta, 0.9.0-beta.5 (December 15, 2026). Keep the client,
 the server and its scripts on the same version.
 
 The first commits are big, so several lines can share the same link.
@@ -216,6 +216,7 @@ These are not ours. The OpenMW team fixed them after the port, and we took them 
 | Custom classes weren't shown to the other players. | TES3MP 0.8.1 | [`a37728be3c`](https://github.com/EliasVilld/coopmw/commit/a37728be3cb6c1975155262b4afeb2cdf3bd7fbc) |
 | On Windows, a new account whose name only differed by an accented capital could replace an existing one. | TES3MP 0.8.1 | [`e72d1837d8`](https://github.com/EliasVilld/coopmw/commit/e72d1837d89e8fa19f1fb681ca9e034cab5a4a2e) |
 | A new character was offered the name of the last one you made. | MWNet | [`53f98b9dc1`](https://github.com/EliasVilld/coopmw/commit/53f98b9dc12a295df821b33f49b9d9ca683e621c) |
+| On a server with the default settings, new characters fell into the void unless Morrowind was in English. | - | [`3d01a83580`](https://github.com/EliasVilld/coopmw/commit/3d01a83580a736cbd6a310ad4fe36eecf4667dc1), [`e267f0d891`](https://github.com/EliasVilld/coopmw/commit/e267f0d89166daf1fc68e1f882f2449b375e1852), [`43c162e0dd`](https://github.com/EliasVilld/coopmw/commit/43c162e0dd6f38e3438bd248d11797574f0aec6b) |
 | Giving up on a new character could block the chat in your next game. | MWNet | [`6e4879a78c`](https://github.com/EliasVilld/coopmw/commit/6e4879a78c7ad5b8053955a7b1ee19c3e34fa0b4) |
 | You fell out of the air when joining. | - | [`14f5851b24`](https://github.com/EliasVilld/coopmw/commit/14f5851b24a149fed7ce949be520cd8695593df8) |
 | An ally who had reconnected couldn't be invited again. | TES3MP 0.8.1 | [`433ccc4288`](https://github.com/EliasVilld/coopmw/commit/433ccc42882604b6eab6c79d9b6cd998ebe3cd7f) |
@@ -225,6 +226,8 @@ These are not ours. The OpenMW team fixed them after the port, and we took them 
 | Packets of the sign-in could be applied after newer ones. | - | [`739ce10f75`](https://github.com/EliasVilld/coopmw/commit/739ce10f75f79b3a3a0ace9139a3c26f1948b687) |
 | Banning a player also banned their IP addresses, which put out other players of the same home a moment later without a word. The ban now holds the account, and the banned player is told so. | TES3MP 0.8.1 | [`652e39bc1a`](https://github.com/EliasVilld/coopmw/commit/652e39bc1af1f43c94d88f08e87e1264e18d4d60), [`960f470ba5`](https://github.com/EliasVilld/coopmw/commit/960f470ba577fbba1811ef988fe4d743b6732b0a) |
 | Joining a server by its name froze the game while the name was looked up. | CoopMW | [`0ca5cf7774`](https://github.com/EliasVilld/coopmw/commit/0ca5cf77748efd719e315cc6b012c970654b8450) |
+| Passwords to remember were forgotten when **Adjust** started the game again. | CoopMW | [`c0a4a51999`](https://github.com/EliasVilld/coopmw/commit/c0a4a51999203bb67f2feaa5df5bc79409fdc95c) |
+| The box to remember a password came back unticked after a failed join. | CoopMW | [`be5c73e1ad`](https://github.com/EliasVilld/coopmw/commit/be5c73e1ad4d3c6a96a68a4c4c0f76462f9d2ee0) |
 | Quitting could hang while the server list waited for a master server that didn't answer. | CoopMW | [`b477fa72b8`](https://github.com/EliasVilld/coopmw/commit/b477fa72b838609f49dd3f86e11b620ba1cac474) |
 | The server was announced to the master server from another thread, and the checksums of data files were not given to it. | TES3MP 0.8.1 | [`ffdccedc1e`](https://github.com/EliasVilld/coopmw/commit/ffdccedc1ee37326125bbc29efa3d827ea21ea38), [`2c80a155c3`](https://github.com/EliasVilld/coopmw/commit/2c80a155c391198bbe49185e578739961b1e0f66) |
 

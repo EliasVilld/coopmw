@@ -8,7 +8,7 @@ wanted ourselves.
 
 **Working on OpenMW?** The first section is for you.
 
-This page covers the `dev` branch up to the third beta, 0.9.0-beta.3 (December 10, 2026). Keep the client,
+This page covers the `dev` branch up to the fourth beta, 0.9.0-beta.4 (December 14, 2026). Keep the client,
 the server and its scripts on the same version.
 
 The first commits are big, so several lines can share the same link.
@@ -179,6 +179,7 @@ These are not ours. The OpenMW team fixed them after the port, and we took them 
 | A quick transfer was not ended by its reply, so a later drag did nothing. | TES3MP 0.8.1 | [`414d466eb1`](https://github.com/EliasVilld/coopmw/commit/414d466eb1c43a5f32fc14d859f6e741687776f8) |
 | A body stayed locked when the player who asked for its contents left, and a reply about one body was taken for the whole cell. | - | [`5d1f580a14`](https://github.com/EliasVilld/coopmw/commit/5d1f580a14ed5f0e9a065cb399af76e215c867a7) |
 | An armour record without body parts was refused. | TES3MP 0.8.1 | [`da7ea85cee`](https://github.com/EliasVilld/coopmw/commit/da7ea85cee72eeb95ae83a0edcece2fb56bfed36) |
+| Two players who clicked the same item on the ground at once, with the inventory open, both got it. | - | [`406777f1ed`](https://github.com/EliasVilld/coopmw/commit/406777f1eda9554f372691d2d1626152ba5c55e5) |
 
 ### The shared world
 
@@ -312,6 +313,11 @@ These are not ours. The OpenMW team fixed them after the port, and we took them 
 | Joining a server no longer freezes the game, and can be cancelled. | [`0a67da14dd`](https://github.com/EliasVilld/coopmw/commit/0a67da14ddb4facf376aa5298fbccd379a929b70), [`759f5dbfcc`](https://github.com/EliasVilld/coopmw/commit/759f5dbfcc824c6e4f59c38c286d76e2ce887c19) |
 | The server list stays shown while it refreshes, and says in red when it couldn't. | [`20430f2764`](https://github.com/EliasVilld/coopmw/commit/20430f2764940891b18f95ab1759ced050a2a111), [`843aeca44c`](https://github.com/EliasVilld/coopmw/commit/843aeca44cad2766b195f125cc385ddf8b1d0599) |
 | A disconnected player is told why. | [`4aea91dd31`](https://github.com/EliasVilld/coopmw/commit/4aea91dd3189a72c1ba8f30ec0befd7f8681f4ca) |
+| If your mods differ from the server's, the game lists the server's files in order, with what to do for each and where to get it. | [`a24ac75b12`](https://github.com/EliasVilld/coopmw/commit/a24ac75b12456308d85824037a1eedaa0f365430), [`46259c48d9`](https://github.com/EliasVilld/coopmw/commit/46259c48d909a8e1f930f92c97050233fc1e473a) |
+| **Adjust** starts the game again with the server's list, for that server only. Your own list doesn't change. | [`39f2fb379d`](https://github.com/EliasVilld/coopmw/commit/39f2fb379df5fdb5681e746101b13a3d3f6dede0) |
+| That list follows the mods you install while it is open. | [`997cb74d7a`](https://github.com/EliasVilld/coopmw/commit/997cb74d7ad52550f0cb9e0476357c2ed6e93afa) |
+| It also shows the Lua mods the server requires, and the type of each file. The details of a server show these types too. | [`70aebc8351`](https://github.com/EliasVilld/coopmw/commit/70aebc8351de9bc8ad9682a5db1a0db9d53d3e2e), [`ce2e4b9e27`](https://github.com/EliasVilld/coopmw/commit/ce2e4b9e27e185dea25b2d1731c08f74dc966b6b), [`3d6eee24ad`](https://github.com/EliasVilld/coopmw/commit/3d6eee24adab2b90e15b235032d3477babb67e26) |
+| Links to mods can open without asking again, site by site. | [`478505e2fa`](https://github.com/EliasVilld/coopmw/commit/478505e2fa035282c58e64a68b6c7d693af1f69b) |
 
 ### New: menus and languages
 

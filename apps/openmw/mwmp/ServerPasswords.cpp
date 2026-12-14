@@ -115,6 +115,11 @@ namespace mwmp
         sPendingKeep = keep && canKeep();
     }
 
+    bool ServerPasswords::isPending(const std::string& address, bool toKeep)
+    {
+        return !sPendingPassword.empty() && sPendingAddress == address && (sPendingKeep || !toKeep);
+    }
+
     void ServerPasswords::accepted(const std::string& resolvedAddress)
     {
         const std::string address = sPendingAddress;

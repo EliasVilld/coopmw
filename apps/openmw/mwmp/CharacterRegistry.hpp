@@ -38,6 +38,8 @@ namespace mwmp
         // The Character window's choice for the next sign-in on this server: the server's name, and whether the
         // password is kept (true) or dropped (false). Without it (command line), a kept password stays as it is
         static void setPending(const std::string& address, const std::string& server, bool keepPassword);
+        // Chosen for this server with its password to be kept, not signed in yet
+        static bool isPendingKept(const std::string& address);
         // A sign-in accepted: the character becomes the newest; passwordHash kept or dropped as asked. joined: the
         // server's address as the player gave it, kept rather than the one connected to (a host name's IP may change)
         static void signedIn(const std::string& address, const std::string& account, const std::string& passwordHash,

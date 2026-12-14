@@ -5,6 +5,7 @@
 #include <boost/program_options.hpp>
 #include <filesystem>
 #include <components/files/collections.hpp>
+#include "ContentAdjust.hpp"
 
 namespace MWLua
 {
@@ -112,6 +113,7 @@ namespace mwmp
         static bool sServerPasswordGiven;
         static std::string sStartupAddress;
         static std::string sStartupMessage;
+        static ContentAdjust::SignIn sRelaunchSignIn; // of the game that started this one, for the first join
         static void openStartupCharacterWindow();
         Main (const Main&);
         ///< not implemented

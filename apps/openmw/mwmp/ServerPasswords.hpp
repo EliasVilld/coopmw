@@ -15,6 +15,8 @@ namespace mwmp
         // The password typed for the next connection (empty: none typed); keep: written once the server accepts it,
         // else only used until the client closes
         static void setPending(const std::string& address, const std::string& password, bool keep);
+        // Typed for this address, not accepted yet; with toKeep, only if it is to be kept
+        static bool isPending(const std::string& address, bool toKeep = false);
         // A sign-in accepted at this resolved address: the pending password, if any, is kept; not to be kept, one
         // written earlier for this server is forgotten
         static void accepted(const std::string& resolvedAddress);

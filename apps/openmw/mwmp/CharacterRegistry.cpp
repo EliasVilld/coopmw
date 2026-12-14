@@ -267,6 +267,11 @@ namespace mwmp
         sPending = Pending{ address, server, keepPassword && canKeepPasswords() };
     }
 
+    bool CharacterRegistry::isPendingKept(const std::string& address)
+    {
+        return sPending.keepPassword && sPending.address == address;
+    }
+
     void CharacterRegistry::signedIn(
         const std::string& address, const std::string& account, const std::string& passwordHash, const std::string& joined)
     {

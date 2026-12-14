@@ -149,6 +149,12 @@ void mwmp::GuiController::openCharacterWindow(const std::string& addr, const std
         mServerBrowser->askCharacterAt(addr, name, message);
 }
 
+void mwmp::GuiController::rejoin(const std::string& addr, const ContentAdjust::SignIn& signIn)
+{
+    showServerBrowser();
+    mServerBrowser->rejoin(addr, signIn);
+}
+
 void mwmp::GuiController::playCharacter(const std::string& addr, const std::string& account)
 {
     showServerBrowser();

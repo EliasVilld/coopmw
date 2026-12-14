@@ -1207,10 +1207,18 @@ bool ServerBrowserWindow::relaunchAdjusted(const ContentAdjust::Plan& plan, cons
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Adjust: restarting with %d content files: %s", (int)plan.content.size(),
         joinNames(plan.content).c_str());
-    const std::string password = Main::get().getLocalSystem()->serverPassword;
+    const LocalSystem* system = Main::get().getLocalSystem();
+    ContentAdjust::SignIn signIn;
+    if (system->serverPassword != TES3MP_DEFAULT_PASSW)
+        signIn.serverPassword = system->serverPassword;
+    signIn.serverPasswordTyped = ServerPasswords::isPending(addr);
+    signIn.keepServerPassword = ServerPasswords::isPending(addr, true);
+    signIn.character = system->playerName;
+    signIn.newCharacter = system->connectIntent == BaseSystem::IntentCreate;
+    if (CharacterRegistry::isPendingKept(addr))
+        signIn.passwordHash = system->getPasswordHash();
     const std::string server = serverNameOf(addr);
-    if (!ContentAdjust::relaunch(plan.content, addr, password == TES3MP_DEFAULT_PASSW ? "" : password,
-            server.empty() ? addr : server, changes))
+    if (!ContentAdjust::relaunch(plan.content, addr, signIn, server.empty() ? addr : server, changes))
         return false;
     MWBase::Environment::get().getStateManager()->requestQuit();
     return true;
@@ -2628,6 +2636,24 @@ void ServerBrowserWindow::signInCharacter(
     mCharacterDialog->setRemember(true); // asked again (password changed on the server): still offered to keep
     Main::setSignInHash(account, BaseSystem::IntentResume, hash);
     connectNow(addr, serverPassword, account);
+}
+
+void ServerBrowserWindow::rejoin(const std::string& addr, const ContentAdjust::SignIn& signIn)
+{
+    const std::string typedPassword = signIn.serverPasswordTyped ? signIn.serverPassword : std::string();
+    sRememberPasswordAddr = signIn.keepServerPassword ? addr : std::string();
+    if (signIn.passwordHash.empty())
+    {
+        askCharacter(addr, typedPassword, signIn.character, "", signIn.newCharacter);
+        return;
+    }
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: %s on %s signed in as before the restart",
+        signIn.character.c_str(), addr.c_str());
+    CharacterRegistry::setPending(addr, serverNameOf(addr), true);
+    mCharacterDialog->setRemember(true); // asked again: still offered to keep
+    Main::setSignInHash(signIn.character, signIn.newCharacter ? BaseSystem::IntentCreate : BaseSystem::IntentResume,
+        signIn.passwordHash);
+    connectNow(addr, typedPassword, signIn.newCharacter ? std::string() : signIn.character);
 }
 
 std::string ServerBrowserWindow::serverNameOf(const std::string& addr) const

@@ -64,12 +64,23 @@ namespace mwmp::ContentAdjust
     // The adjusted list in its order, then the player's files left out
     std::vector<Change> changes(const Plan& plan, const std::vector<std::string>& own);
 
-    // The password and the server's name go through the environment: a command line can be read by other programs
-    bool relaunch(const std::vector<std::string>& content, const std::string& address, const std::string& password,
+    // What the player typed for the join that the new game goes on with
+    struct SignIn
+    {
+        std::string serverPassword; // empty: none
+        bool serverPasswordTyped = false; // else a kept one, or the one of the settings
+        bool keepServerPassword = false;
+        std::string character; // empty: not chosen
+        bool newCharacter = false;
+        std::string passwordHash; // only when it is to be kept, else the player types it again
+    };
+
+    // The sign-in and the server's name go through the environment: a command line can be read by other programs
+    bool relaunch(const std::vector<std::string>& content, const std::string& address, const SignIn& signIn,
         const std::string& server, int changes);
 
-    // At start: the server password given by relaunch(), empty: none. The environment is cleared
-    std::string takeRelaunchPassword();
+    // At start: the sign-in given by relaunch(). The environment is cleared
+    SignIn takeRelaunchSignIn();
     // Each frame: after a relaunch, tells the player once in the chat
     void update();
 }

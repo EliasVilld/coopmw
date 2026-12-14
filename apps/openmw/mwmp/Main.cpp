@@ -59,6 +59,7 @@
 #include "WorldSync.hpp"
 #include "RecordStore.hpp"
 #include "RestSync.hpp"
+#include "ServerPasswords.hpp"
 #include "SkillGain.hpp"
 #include "ClientExtension.hpp"
 #include "ClientSettings.hpp"
@@ -83,6 +84,7 @@ bool Main::sNewCharacter = false;
 bool Main::sServerPasswordGiven = false;
 std::string Main::sStartupAddress;
 std::string Main::sStartupMessage;
+ContentAdjust::SignIn Main::sRelaunchSignIn;
 
 std::string Main::getResDir()
 {
@@ -162,10 +164,10 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
     sContentFiles    = content;
     sFileCollections = collections;
 
-    const std::string relaunchPassword = ContentAdjust::takeRelaunchPassword();
-    if (!relaunchPassword.empty() && !sServerPasswordGiven)
+    sRelaunchSignIn = ContentAdjust::takeRelaunchSignIn();
+    if (!sRelaunchSignIn.serverPassword.empty() && !sServerPasswordGiven)
     {
-        serverPassword = relaunchPassword;
+        serverPassword = sRelaunchSignIn.serverPassword;
         sServerPasswordGiven = true;
         LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Adjust: server password given by the relaunch");
     }
@@ -203,6 +205,8 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
     pMain->mLocalSystem->setSignIn(sCharacterName,
         sNewCharacter ? BaseSystem::IntentCreate : BaseSystem::IntentResume, sCharacterPassword);
     sCharacterPassword.clear(); // only its hash is kept
+    if (sRelaunchSignIn.serverPasswordTyped)
+        ServerPasswords::setPending(address, sRelaunchSignIn.serverPassword, sRelaunchSignIn.keepServerPassword);
 
     pMain->mNetworking->connect(pMain->server, pMain->port, content, collections);
 
@@ -230,8 +234,12 @@ void Main::openStartupCharacterWindow()
         return;
     const std::string addr = sStartupAddress;
     sStartupAddress.clear();
-    pMain->mGuiController->openCharacterWindow(addr, sCharacterName, sStartupMessage);
+    if (sStartupMessage.empty() && !sRelaunchSignIn.character.empty())
+        pMain->mGuiController->rejoin(addr, sRelaunchSignIn);
+    else
+        pMain->mGuiController->openCharacterWindow(addr, sCharacterName, sStartupMessage);
     sStartupMessage.clear();
+    sRelaunchSignIn = {};
 }
 
 bool Main::connectTo(const std::string &host, unsigned short port, const std::string &password)

@@ -108,6 +108,8 @@ namespace mwmp::gui
         // serverPassword: just typed; empty, the kept one
         void playCharacter(
             const std::string& addr, const std::string& account, const std::string& serverPassword = "");
+        // After "Restart and join": signed in at once if the password is to be kept, else the Character window
+        void rejoin(const std::string& addr, const ContentAdjust::SignIn& signIn);
         std::string serverNameOf(const std::string& addr) const; // from the list, else as kept
         bool isAskingPassword() const { return mConnectDialog->isOpen() && mConnectDialog->getOptions().input; } // test hooks
         void clickJoin() { onJoinClicked(nullptr); } // same path as the Join button (test hooks)

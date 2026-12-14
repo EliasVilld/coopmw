@@ -15,6 +15,7 @@
 #include "LocalPlayer.hpp"
 #include "Main.hpp"
 #include "Networking.hpp"
+#include "SecretStore.hpp"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -237,6 +238,10 @@ namespace mwmp::ContentAdjust
     namespace
     {
         constexpr const char* PASSWORD_VARIABLE = "TES3MP_RELAUNCH_PASSWORD";
+        constexpr const char* PASSWORD_CHOICE_VARIABLE = "TES3MP_RELAUNCH_PASSWORD_CHOICE"; // typed: "keep" or "once"
+        constexpr const char* CHARACTER_VARIABLE = "TES3MP_RELAUNCH_CHARACTER"; // "<new|known> <name>"
+        constexpr const char* HASH_VARIABLE = "TES3MP_RELAUNCH_CHARACTER_HASH"; // protected (SecretStore)
+        constexpr const char* HASH_ENTROPY = "tes3mp-relaunch";
         constexpr const char* ADJUSTED_VARIABLE = "TES3MP_RELAUNCH_ADJUSTED"; // "<changes> <server name>"
 
         std::string sAdjustedServer; // after a relaunch, until announced
@@ -266,7 +271,7 @@ namespace mwmp::ContentAdjust
         }
     }
 
-    std::string takeRelaunchPassword()
+    SignIn takeRelaunchSignIn()
     {
         const std::string adjusted = takeVariable(ADJUSTED_VARIABLE);
         const std::size_t space = adjusted.find(' ');
@@ -275,7 +280,22 @@ namespace mwmp::ContentAdjust
             sAdjustedChanges = std::atoi(adjusted.c_str());
             sAdjustedServer = adjusted.substr(space + 1);
         }
-        return takeVariable(PASSWORD_VARIABLE);
+        SignIn signIn;
+        signIn.serverPassword = takeVariable(PASSWORD_VARIABLE);
+        const std::string choice = takeVariable(PASSWORD_CHOICE_VARIABLE);
+        signIn.serverPasswordTyped = !choice.empty();
+        signIn.keepServerPassword = choice == "keep";
+        const std::string character = takeVariable(CHARACTER_VARIABLE);
+        const std::size_t nameStart = character.find(' ');
+        if (nameStart != std::string::npos)
+        {
+            signIn.newCharacter = character.compare(0, nameStart, "new") == 0;
+            signIn.character = character.substr(nameStart + 1);
+        }
+        const std::string hash = takeVariable(HASH_VARIABLE);
+        if (!hash.empty())
+            signIn.passwordHash = SecretStore::unprotect(hash, HASH_ENTROPY);
+        return signIn;
     }
 
     void update()
@@ -421,18 +441,29 @@ namespace mwmp::ContentAdjust
         }
     }
 
-    bool relaunch(const std::vector<std::string>& content, const std::string& address, const std::string& password,
+    bool relaunch(const std::vector<std::string>& content, const std::string& address, const SignIn& signIn,
         const std::string& server, int changes)
     {
-        std::vector<std::string> args = keptArguments(!password.empty());
+        std::vector<std::string> args = keptArguments(!signIn.serverPassword.empty());
         if (args.empty())
             return false;
         args.push_back("--replace=content");
         for (const std::string& file : content)
             args.push_back("--content=" + file);
         args.push_back("--connect=" + address);
-        setVariable(PASSWORD_VARIABLE, password);
+        setVariable(PASSWORD_VARIABLE, signIn.serverPassword);
+        setVariable(PASSWORD_CHOICE_VARIABLE,
+            signIn.serverPasswordTyped ? (signIn.keepServerPassword ? "keep" : "once") : "");
+        setVariable(CHARACTER_VARIABLE,
+            signIn.character.empty() ? "" : (signIn.newCharacter ? "new " : "known ") + signIn.character);
+        setVariable(HASH_VARIABLE,
+            signIn.passwordHash.empty() ? "" : SecretStore::protect(signIn.passwordHash, HASH_ENTROPY));
         setVariable(ADJUSTED_VARIABLE, std::to_string(changes) + " " + server);
-        return startGame(args);
+        const bool started = startGame(args);
+        // The new game has its own copy: nothing else started from this one gets the passwords
+        for (const char* name : { PASSWORD_VARIABLE, PASSWORD_CHOICE_VARIABLE, CHARACTER_VARIABLE, HASH_VARIABLE,
+                 ADJUSTED_VARIABLE })
+            takeVariable(name);
+        return started;
     }
 }

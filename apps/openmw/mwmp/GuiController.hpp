@@ -11,6 +11,7 @@
 #include "GUI/PlayerMarkerCollection.hpp"
 #include "GUI/PromptDialog.hpp"
 #include "GUI/ServerBrowserWindow.hpp"
+#include "ContentAdjust.hpp"
 
 namespace MWGui
 {
@@ -67,6 +68,8 @@ namespace mwmp
         /// with newCharacter, the window to create one (New character... of My characters)
         void openCharacterWindow(const std::string& addr, const std::string& name, const std::string& message,
             bool newCharacter = false);
+        /// Started again by "Adjust": goes on with the join of the game before
+        void rejoin(const std::string& addr, const ContentAdjust::SignIn& signIn);
         /// A known character signed in again (Continue, My characters): at once with its kept password, else
         /// through its Character window
         void playCharacter(const std::string& addr, const std::string& account);

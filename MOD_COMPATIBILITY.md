@@ -12,6 +12,7 @@ code, or never tried, is said to be.
 - **Installing a mod for multiplayer**: content files (`.esm`, `.esp`, `.omwaddon`) must be identical, in the same order, on
   the server and on every client. Lua-only mods (`.omwscripts`) can run on a client alone, unless the server refuses
   client-only mods. The server can also require some mods: a player without them is refused and shown where to get them.
+  A player whose files differ sees the server's list, and **Adjust** loads it for that server once the files are installed.
 - **Give gameplay mods to everyone.** An interface mod is fine on one client. A Lua mod that moves NPCs or changes the world by
   itself is best installed by every player: from reading the code, what it does on its own is shared only while its owner's
   client runs the area, so with one owner it would work only some of the time.

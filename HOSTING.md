@@ -198,7 +198,8 @@ an hour. The old password stops working right away.
 
 Many mods already work, others only partly. Look yours up in [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md) first.
 
-Nothing is downloaded for you: each player installs the mods, as they would for OpenMW.
+Nothing is downloaded for you: each player installs the mods, as they would for OpenMW. When theirs differ from yours, the game
+shows them your list and can [put their files in your order](PLAYING.md#your-mods-are-not-the-servers) for your server only.
 
 | Kind of mod | Who installs it | Does the server check it? |
 |---|---|---|
@@ -223,6 +224,7 @@ Nothing is downloaded for you: each player installs the mods, as they would for 
   With `[]`, any version of the file is accepted. To accept only yours, put its checksum (CRC32) there:
   `["0x1234ABCD"]`. The server's log shows those of each player who connects. With `[]` on Morrowind's own files, the
   server can't spot a player whose game is in another language.
+  To give players a link to a mod, list its content files in `CoopSettings.requiredMods` too, just below.
 - **Lua mods everyone must have:** in `server/scripts/custom/coopsettings.lua`, fill in `CoopSettings.requiredMods`, then
   restart. A player without one is shown its name and link:
 

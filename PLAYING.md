@@ -48,15 +48,28 @@ it needs to test everything.
 | The game says | What to do |
 |---|---|
 | Version mismatch | Get the same CoopMW version as the server |
-| Your data files are not the server's | Use the same mods, in the same order |
+| Your mods differ from this server's, your data files are not the server's, or required mods are missing | See [Your mods are not the server's](#your-mods-are-not-the-servers) |
 | This server uses Morrowind in another language | Install Morrowind in that language |
 | You are not on the list of the players of this server | Ask the host to let you in |
 | Wrong password, for your character | Ask the host for a [new password code](HOSTING.md#lost-password) |
 | No answer | Check the address and port, and that the server is running |
 
+### Your mods are not the server's
+
+The game shows the server's files in its order, and what to do with each: enable, disable, move, download or replace.
+
+1. Install what you have to download or replace. If the server's host gave a link, it is in the list. The list follows what
+   you install, so you can leave the window open. To replace a file the game is using, quit the game first.
+2. Choose **Adjust**. The game checks the files and shows the changes.
+3. Choose **Restart and join**. The game starts again with the server's list and joins.
+
+This is for that server and that run only: your own mod list doesn't change, and the next normal start uses it again. Before
+you go to another server, quit and start the game normally.
+
 ## Mods
 
-Nothing is downloaded for you: install the server's mods yourself, as you would for OpenMW.
+Nothing is downloaded for you: install the server's mods yourself, as you would for OpenMW. You don't have to put them in the
+right order: [Adjust](#your-mods-are-not-the-servers) does it when you join.
 
 | Kind of mod | Do you need the server's? | Can you add your own? |
 |---|---|---|

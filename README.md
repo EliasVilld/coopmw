@@ -32,6 +32,8 @@ What works today
   The host can turn this off with `restTogether`; resting then heals you without moving the clock.
 * **A friendlier way in.** Server browser with favourites, details and a direct connect tab, your characters listed per
   server, a remembered password if you want one, and menus in eight [languages](#languages).
+* **Your mods fitted to the server.** If they differ from the server's, the game shows what differs. With **Adjust**, it starts
+  again with the server's list, for that server only. You install the missing ones yourself.
 
 What doesn't work yet
 ---------------------
@@ -48,8 +50,6 @@ Not there yet:
 
 * **Server packages** for hosts, so that hosting no longer needs a build of your own.
 * **A tool for hosts**, to set up a server without editing its files. Running it already goes through `tes3mp-host-cli`.
-* **A mod list per server**: switched on when you join, with your other mods switched off for that
-  server, instead of a refusal when your mods differ.
 * **Single-player with the same client.**
 * **Players in different languages** on the same server.
 * **Following OpenMW**, with fewer and smaller changes in its code.
@@ -90,7 +90,8 @@ Playing with mods
 -----------------
 
 * Content files (`.esm`, `.esp`, `.omwaddon`) have to be the same, in the same order, on the server and on every client.
-  The server checks this when you connect and tells you what's missing.
+  The server checks this when you connect, and the game shows what differs. Once the server's mods are installed, **Adjust**
+  puts them in the right order for that server, without changing your own list.
 * Lua-only mods (`.omwscripts`) can run on a single client, unless the server refuses it. Mods that change the game itself
   are best installed by everyone.
 * Textures, models and sounds are up to you: they aren't checked.

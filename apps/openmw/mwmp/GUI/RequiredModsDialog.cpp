@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <optional>
+#include <regex>
+#include <sstream>
 
 #include <SDL_misc.h>
 
@@ -12,8 +14,10 @@
 #include <MyGUI_TextIterator.h>
 #include <MyGUI_Window.h>
 
+#include <components/misc/strings/lower.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
+#include "../ClientSettings.hpp"
 #include "PromptDialog.hpp"
 #include "Widgets.hpp"
 
@@ -205,21 +209,96 @@ namespace mwmp::gui
         return text;
     }
 
+    namespace
+    {
+        // in the client's settings: "nexusmods.com,moddb.com"
+        const char* LINK_SITES_CATEGORY = "General";
+        const char* LINK_SITES_KEY = "linkSitesRemembered";
+
+        std::vector<std::string> rememberedLinkSites()
+        {
+            std::vector<std::string> sites;
+            std::stringstream list(ClientSettings::getString(LINK_SITES_CATEGORY, LINK_SITES_KEY));
+            for (std::string site; std::getline(list, site, ',');)
+                if (!site.empty())
+                    sites.push_back(site);
+            return sites;
+        }
+
+        void rememberLinkSite(const std::string& site)
+        {
+            std::vector<std::string> sites = rememberedLinkSites();
+            if (std::find(sites.begin(), sites.end(), site) != sites.end())
+                return;
+            sites.push_back(site);
+            std::string list;
+            for (const std::string& known : sites)
+                list += (list.empty() ? "" : ",") + known;
+            ClientSettings::setString(LINK_SITES_CATEGORY, LINK_SITES_KEY, list);
+            ClientSettings::save();
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Required mods: links of %s open without asking", site.c_str());
+        }
+
+        void openModLink(const std::string& link)
+        {
+            LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Required mods: opening link %s", link.c_str());
+            if (sLinkOpener)
+                sLinkOpener(link);
+            else if (SDL_OpenURL(link.c_str()) != 0)
+                LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Required mods: the link could not be opened: %s", SDL_GetError());
+        }
+    }
+
+    std::string linkSite(const std::string& link)
+    {
+        static const std::regex address(R"(^https?://([^/:?#@]+))", std::regex::icase);
+        std::smatch match;
+        if (!std::regex_search(link, match, address))
+            return std::string();
+        std::string host = Misc::StringUtils::lowerCase(match[1].str());
+        if (host.rfind("www.", 0) == 0)
+            host.erase(0, 4);
+        return host;
+    }
+
+    bool isLinkSiteRemembered(const std::string& site)
+    {
+        const std::vector<std::string> sites = rememberedLinkSites();
+        return !site.empty() && std::find(sites.begin(), sites.end(), site) != sites.end();
+    }
+
+    std::size_t rememberedLinkSiteCount()
+    {
+        return rememberedLinkSites().size();
+    }
+
+    bool forgetLinkSites()
+    {
+        ClientSettings::setString(LINK_SITES_CATEGORY, LINK_SITES_KEY, std::string());
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Required mods: remembered link sites forgotten");
+        return ClientSettings::save();
+    }
+
     void confirmModLink(PromptDialog& confirm, const std::string& link)
     {
+        const std::string site = linkSite(link);
+        if (isLinkSiteRemembered(site))
+        {
+            openModLink(link);
+            return;
+        }
         PromptDialog::Options options;
         options.title = tr("RequiredModsOpenLink");
         options.message = tr("RequiredModsOpenLinkMessage", { { "link", link } });
         options.cancel = true;
+        if (!site.empty())
+            options.check = tr("RequiredModsRememberSite", { { "site", site } });
         confirm.open(options,
-            [link](const std::string&)
+            [link, site, &confirm](const std::string&)
             {
-                LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Required mods: opening link %s", link.c_str());
-                if (sLinkOpener)
-                    sLinkOpener(link);
-                else if (SDL_OpenURL(link.c_str()) != 0)
-                    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Required mods: the link could not be opened: %s",
-                        SDL_GetError());
+                if (!site.empty() && confirm.getChecked())
+                    rememberLinkSite(site);
+                openModLink(link);
             },
             []() {});
     }

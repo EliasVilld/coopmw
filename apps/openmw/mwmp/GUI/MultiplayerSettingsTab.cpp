@@ -24,6 +24,7 @@
 #include "../GuiController.hpp"
 #include "../Main.hpp"
 #include "MainMenuButtons.hpp"
+#include "RequiredModsDialog.hpp"
 #include "Widgets.hpp"
 
 using namespace mwmp;
@@ -47,6 +48,7 @@ namespace
         MyGUI::EditBox* keyChatMode = nullptr;
         MyGUI::Button* forgetPasswords = nullptr;
         MyGUI::Button* forgetAll = nullptr;
+        MyGUI::Button* forgetLinkSites = nullptr;
         bool changed = false;
     };
 
@@ -153,6 +155,13 @@ namespace
             tr(done ? "SettingsForgetAllDone" : "SettingsForgetFailed"));
     }
 
+    void onForgetLinkSitesConfirmed()
+    {
+        const bool done = gui::forgetLinkSites();
+        MWBase::Environment::get().getWindowManager()->messageBox(
+            tr(done ? "SettingsForgetLinkSitesDone" : "SettingsForgetFailed"));
+    }
+
     void ask(const std::string& question, void (*confirmed)())
     {
         MWGui::ConfirmationDialog* dialog = MWBase::Environment::get().getWindowManager()->getConfirmationDialog();
@@ -183,6 +192,12 @@ namespace
             ask(tr("SettingsForgetPasswordsConfirm"), &onForgetPasswordsConfirmed);
         }
         void onForgetAll(MyGUI::Widget*) { ask(tr("SettingsForgetAllConfirm"), &onForgetAllConfirmed); }
+        void onForgetLinkSites(MyGUI::Widget*)
+        {
+            ask(tr("SettingsForgetLinkSitesConfirm",
+                    { { "count", static_cast<int>(gui::rememberedLinkSiteCount()) } }),
+                &onForgetLinkSitesConfirmed);
+        }
         void onVerbose(Tes3mpCheckBox*, bool checked)
         {
             const int before = ClientSettings::logLevel();
@@ -275,6 +290,7 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     int x = 4;
     sTab.forgetPasswords = addButton(page, x, y, tr("SettingsForgetPasswords"), tr("SettingsForgetPasswordsTip"));
     sTab.forgetAll = addButton(page, x, y, tr("SettingsForgetAll"), tr("SettingsForgetAllTip"));
+    sTab.forgetLinkSites = addButton(page, x, y, tr("SettingsForgetLinkSites"), tr("SettingsForgetLinkSitesTip"));
 
     listen(sTab.master);
     listen(sTab.port);
@@ -282,6 +298,7 @@ void MultiplayerSettingsTab::attach(MyGUI::TabControl* tabs)
     listen(sTab.keyChatMode);
     sTab.forgetPasswords->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetPasswords);
     sTab.forgetAll->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetAll);
+    sTab.forgetLinkSites->eventMouseButtonClick += MyGUI::newDelegate(&sHandlers, &Handlers::onForgetLinkSites);
     sTab.verbose->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onVerbose);
     sTab.greetings->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onGreetings);
     sTab.allyEffects->eventCheckChanged += MyGUI::newDelegate(&sHandlers, &Handlers::onAllyEffects);
@@ -355,6 +372,7 @@ bool MultiplayerSettingsTab::press(const std::string& name)
 {
     MyGUI::Button* button = name == "forgetpasswords" ? sTab.forgetPasswords
         : name == "forgetall"                         ? sTab.forgetAll
+        : name == "forgetlinksites"                   ? sTab.forgetLinkSites
                                                       : nullptr;
     if (button == nullptr || !button->getInheritedVisible())
         return false;

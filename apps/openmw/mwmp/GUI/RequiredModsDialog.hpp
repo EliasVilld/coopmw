@@ -68,6 +68,12 @@ namespace mwmp::gui
     std::string describeRequiredModsRefusal(const RequiredModList& mods, const std::vector<RequiredModProblem>& problems);
     // The address comes from the server: shown and confirmed before the web browser opens it
     void confirmModLink(PromptDialog& confirm, const std::string& link);
+    // "https://www.nexusmods.com/..." gives "nexusmods.com"; empty for anything but http and https
+    std::string linkSite(const std::string& link);
+    // Sites whose links open without asking, as the player chose
+    bool isLinkSiteRemembered(const std::string& site);
+    std::size_t rememberedLinkSiteCount();
+    bool forgetLinkSites(); // false: the settings could not be saved
     // Replacement of the web browser (test client)
     void setModLinkOpener(std::function<void(const std::string&)> opener);
 

@@ -13,6 +13,8 @@ fixesByCell["-2, -10"] = { disable = { 297463, 297464, 297465, 297466 }}
 
 -- Delete the census papers and unlock the doors
 fixesByCell["Seyda Neen, Census and Excise Office"] = { disable = { 172859 }, unlock = { 119513, 172860 }}
+-- The French version has other reference numbers for the same objects
+fixesByCell["Seyda Nihyn, Bureau des Taxes et du Recensement"] = { disable = { 871643 }, unlock = { 871641, 871645 }}
 
 function contentFixer.FixCell(pid, cellDescription)
 

@@ -1,6 +1,7 @@
 local eventHandler = {}
 
 commandHandler = require("commandHandler")
+local cellTranslations = require("cellTranslations")
 
 local consoleKickMessage = " has been kicked for using the console despite not having the permission to do so.\n"
 
@@ -743,7 +744,8 @@ eventHandler.OnPlayerConnect = function(pid, playerName)
 
             tes3mp.ClearRecords()
             tes3mp.SetRecordType(enumerations.recordType["CELL"])
-            packetBuilder.AddCellRecord(spawnUsed.cellDescription, {baseId = originalCellDescription})
+            packetBuilder.AddCellRecord(spawnUsed.cellDescription,
+                {baseId = cellTranslations.GetName(originalCellDescription, tes3mp.GetGameLanguage(pid))})
             tes3mp.SendRecordDynamic(pid, false, false)
         end
 

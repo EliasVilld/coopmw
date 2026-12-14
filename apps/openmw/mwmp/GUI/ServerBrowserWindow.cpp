@@ -8,6 +8,7 @@
 #include <ctime>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <mutex>
 #include <numeric>
 #include <set>
@@ -931,6 +932,67 @@ static void setAdjustAction(gui::DataFileRow& row, const DataFileLine& line, con
     }
 }
 
+static bool needsInstall(const gui::DataFileRow& row)
+{
+    return row.tone == gui::RowTone::Download || row.tone == gui::RowTone::Problem;
+}
+
+// Shows a file of a mod in the row of another one, when it asks more of the player
+static void mergeModRow(gui::DataFileRow& row, const gui::DataFileRow& other)
+{
+    if (needsInstall(row) || other.tone <= row.tone)
+        return;
+    if (row.place == 0)
+    {
+        row = other;
+        return;
+    }
+    // a plugin keeps its place in the load order
+    row.state = other.state + " (" + other.file + ")";
+    row.action = other.action;
+    row.tone = other.tone;
+    row.problem = true;
+}
+
+// For each mod, the row of its plugin: of several, the one that asks the most of the player
+static std::map<std::size_t, std::size_t> findPluginRows(
+    const std::vector<gui::DataFileRow>& rows, const std::vector<DataFileLine>& lines)
+{
+    std::map<std::size_t, std::size_t> modRows;
+    for (std::size_t i = 0; i < lines.size(); ++i)
+    {
+        if (lines[i].mod == SIZE_MAX || lines[i].serverPlace == 0)
+            continue;
+        const auto [it, added] = modRows.emplace(lines[i].mod, i);
+        if (!added && rows[i].tone > rows[it->second].tone)
+            it->second = i;
+    }
+    return modRows;
+}
+
+// A required file out of the load order (Lua mod) joins the row of its mod: its plugin, else its first file.
+// "rows" has one row per line
+static std::vector<gui::DataFileRow> mergeModRows(
+    std::vector<gui::DataFileRow> rows, const std::vector<DataFileLine>& lines)
+{
+    std::map<std::size_t, std::size_t> modRows = findPluginRows(rows, lines);
+    std::vector<bool> merged(rows.size(), false);
+    for (std::size_t i = 0; i < lines.size(); ++i)
+    {
+        if (lines[i].mod == SIZE_MAX || lines[i].serverPlace != 0 || lines[i].state == DataFileLine::State::Extra)
+            continue;
+        const auto [it, added] = modRows.emplace(lines[i].mod, i);
+        merged[i] = !added;
+        if (merged[i])
+            mergeModRow(rows[it->second], rows[i]);
+    }
+    std::vector<gui::DataFileRow> result;
+    for (std::size_t i = 0; i < rows.size(); ++i)
+        if (!merged[i])
+            result.push_back(std::move(rows[i]));
+    return result;
+}
+
 // What the player has to do, when "Adjust" is not offered
 static std::string dataFilesMessage(const std::vector<DataFileLine>& lines)
 {
@@ -942,8 +1004,10 @@ static std::string dataFilesMessage(const std::vector<DataFileLine>& lines)
 }
 
 // What "Adjust" does, or what the player has to install first
-static std::string adjustMessage(const std::vector<gui::DataFileRow>& rows, bool possible)
+static std::string adjustMessage(const std::vector<gui::DataFileRow>& rows, bool possible, int planChanges)
 {
+    if (possible)
+        return tr("AdjustMessage") + "\n" + tr("AdjustAutomatic", { { "changes", planChanges } });
     int changes = 0, downloads = 0, versions = 0;
     for (const gui::DataFileRow& row : rows)
     {
@@ -954,15 +1018,12 @@ static std::string adjustMessage(const std::vector<gui::DataFileRow>& rows, bool
         else if (row.problem)
             ++changes;
     }
-    const std::string message = tr("AdjustMessage") + "\n";
-    if (possible)
-        return message + tr("AdjustAutomatic", { { "changes", changes + versions } });
     std::string tasks;
     if (downloads > 0)
         tasks = tr("AdjustDownloads", { { "count", downloads } });
     if (versions > 0)
         tasks += (tasks.empty() ? "" : ", ") + tr("AdjustVersions", { { "count", versions } });
-    return message + tr("AdjustManual", { { "tasks", tasks } })
+    return tr("AdjustMessage") + "\n" + tr("AdjustManual", { { "tasks", tasks } })
         + (versions > 0 ? "\n" + tr("AdjustReplaceHint") : std::string())
         + (changes > 0 ? "\n" + tr("AdjustRest", { { "changes", changes } }) : std::string());
 }
@@ -985,18 +1046,19 @@ void ServerBrowserWindow::fillDataFiles(bool opening, const std::string& title)
     const std::vector<DataFileLine>& lines = networking->getDataFilesRefusal().lines;
     ContentAdjust::Plan plan;
     const bool adjustable = makeAdjustPlan(false, plan);
-    bool toInstall = false;
     std::vector<gui::DataFileRow> rows;
     for (const DataFileLine& line : lines)
     {
         gui::DataFileRow row = dataFileRow(line, networking->getRequiredMods());
         if (adjustable)
             setAdjustAction(row, line, plan);
-        toInstall = toInstall || row.tone == gui::RowTone::Download || row.tone == gui::RowTone::Problem;
         rows.push_back(std::move(row));
     }
-    const std::string message = adjustable && (plan.possible() || toInstall) ? adjustMessage(rows, plan.possible())
-                                                                             : dataFilesMessage(lines);
+    rows = mergeModRows(std::move(rows), lines);
+    const bool toInstall = std::any_of(rows.begin(), rows.end(), needsInstall);
+    const std::string message = adjustable && (plan.possible() || toInstall)
+        ? adjustMessage(rows, plan.possible(), countChanges(plan, *networking->getConnectContent()))
+        : dataFilesMessage(lines);
     if (opening)
     {
         mRequiredModsDialog->setMaxSize(mMainWidget->getSize());

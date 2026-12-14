@@ -25,6 +25,15 @@ namespace mwmp
                         return i;
             return SIZE_MAX;
         }
+
+        DataFileLine::State requiredFileState(const RequiredModFile& file, const std::vector<LoadedFile>& loaded)
+        {
+            const std::vector<RequiredModProblem> problems = checkRequiredMods({ { "", "", { file }, "" } }, loaded);
+            if (problems.empty())
+                return DataFileLine::State::Loaded;
+            return problems[0].kind == RequiredModProblem::Missing ? DataFileLine::State::Missing
+                                                                   : DataFileLine::State::Different;
+        }
     }
 
     std::vector<bool> longestIncreasing(const std::vector<std::size_t>& places)
@@ -49,8 +58,8 @@ namespace mwmp
         return kept;
     }
 
-    std::vector<DataFileLine> compareDataFiles(
-        const DataFileHashes& own, const DataFileHashes& server, const RequiredModList& requiredMods)
+    std::vector<DataFileLine> compareDataFiles(const DataFileHashes& own, const DataFileHashes& server,
+        const RequiredModList& requiredMods, const std::vector<LoadedFile>& ownLuaFiles)
     {
         std::vector<DataFileLine> lines;
         std::vector<std::size_t> present; // lines loaded by both, in the server's order
@@ -79,6 +88,10 @@ namespace mwmp
         for (std::size_t i = 0; i < own.size(); ++i)
             if (placeOf(server, own[i].first) == 0)
                 lines.push_back({ DataFileLine::State::Extra, own[i].first, 0, i + 1, modOf(requiredMods, own[i].first) });
+        for (std::size_t i = 0; i < requiredMods.size(); ++i)
+            for (const RequiredModFile& file : requiredMods[i].files)
+                if (placeOf(server, file.name) == 0 && placeOf(own, file.name) == 0)
+                    lines.push_back({ requiredFileState(file, ownLuaFiles), file.name, 0, 0, i });
         return lines;
     }
 

@@ -56,7 +56,8 @@ it needs to test everything.
 
 ### Your mods are not the server's
 
-The game shows the server's files in its order, and what to do with each: enable, disable, move, download or replace.
+The game shows the server's files in its order, then the Lua mods it requires, and what to do with each: enable, disable,
+move, download or replace.
 
 1. Install what you have to download or replace. If the server's host gave a link, it is in the list. The list follows what
    you install, so you can leave the window open. To replace a file the game is using, quit the game first.

@@ -30,6 +30,7 @@ namespace mwmp::gui
     };
 
     // Colour of a data file row
+    // From Plain to Problem, each asks more of the player: compared when rows are merged
     enum class RowTone
     {
         Plain,
@@ -42,7 +43,7 @@ namespace mwmp::gui
 
     struct DataFileRow
     {
-        std::size_t place = 0; // in the server's load order, 0: not used by the server
+        std::size_t place = 0; // in the server's load order, 0: none (extra file, Lua mod)
         std::string file;
         std::string state;    // in the player's language
         bool problem = false; // the player's file differs from the server's

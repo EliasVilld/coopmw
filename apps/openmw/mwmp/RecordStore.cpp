@@ -333,6 +333,16 @@ void mwmp::RecordStore::overrideRecord(const mwmp::CellRecord& record)
         return;
     }
 
+    // Checked before the player is moved out of an active cell, to never leave them in the holding cell
+    const ESM::Cell* baseData = record.baseId.empty()
+        ? nullptr
+        : world->getStore().get<ESM::Cell>().search(ESM::RefId::stringRefId(record.baseId));
+    if (!record.baseId.empty() && baseData == nullptr)
+    {
+        LOG_APPEND(TimedLog::LOG_INFO, "-- Ignoring record override with invalid baseId %s", record.baseId.c_str());
+        return;
+    }
+
     MWWorld::Ptr playerPtr = world->getPlayerPtr();
     ESM::Cell playerCell = playerPtr.getCell()->getCell()->getEsm3();
     ESM::Position playerPos = playerPtr.getRefData().getPosition();
@@ -355,9 +365,8 @@ void mwmp::RecordStore::overrideRecord(const mwmp::CellRecord& record)
         world->clearCellStore(recordData);
         world->getModifiableStore().overrideRecord(recordData);
     }
-    else if (doesRecordIdExist<ESM::Cell>(ESM::RefId::stringRefId(record.baseId)))
+    else
     {
-        const ESM::Cell *baseData = world->getStore().get<ESM::Cell>().search(ESM::RefId::stringRefId(record.baseId));
         ESM::Cell finalData = *baseData;
         finalData.mName = recordData.mName;
         finalData.mId = ESM::RefId::stringRefId(finalData.mName);
@@ -366,11 +375,6 @@ void mwmp::RecordStore::overrideRecord(const mwmp::CellRecord& record)
         world->clearCellStore(finalData);
         world->getModifiableStore().overrideRecord(finalData);
         // The pathgrid of the base cell isn't copied
-    }
-    else
-    {
-        LOG_APPEND(TimedLog::LOG_INFO, "-- Ignoring record override with invalid baseId %s", record.baseId.c_str());
-        return;
     }
 
     // Move the player back to the cell they were in

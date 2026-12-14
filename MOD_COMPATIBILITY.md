@@ -275,8 +275,8 @@ Made for CoopMW servers, by us. Only the host installs them, as server scripts.
 
 | Mod | What it does | Players install |
 |---|---|---|
-| [CoopMW Regrowth](https://github.com/EliasVilld/CoopMW-Regrowth) | Harvested plants grow back after a few in-game days, as containers flagged "Respawns" do in single-player | A small client part, needed by at least one player |
-| [CoopMW Record Overrider](https://github.com/EliasVilld/CoopMW-RecordOverrider) | Changes a few fields of existing records for everyone, from packs: lighter ingredients, lighter arrows and bolts, or your own | Nothing |
+| [CoopMW Regrowth](https://www.nexusmods.com/morrowind/mods/61203) | Harvested plants grow back after a few in-game days, as containers flagged "Respawns" do in single-player | A small client part, needed by at least one player |
+| [CoopMW Record Overrider](https://www.nexusmods.com/morrowind/mods/61198) | Changes a few fields of existing records for everyone, from packs: lighter ingredients, lighter arrows and bolts, or your own | Nothing |
 
 ## Still to complete on our side
 

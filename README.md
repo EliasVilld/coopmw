@@ -116,8 +116,8 @@ Details, server scripts and what's left to do: [MOD_COMPATIBILITY.md](MOD_COMPAT
 
 Our own server mods, for hosts:
 
-* [CoopMW Regrowth](https://github.com/EliasVilld/CoopMW-Regrowth): harvested plants grow back after a few in-game days.
-* [CoopMW Record Overrider](https://github.com/EliasVilld/CoopMW-RecordOverrider): changes a few fields of the game's
+* [CoopMW Regrowth](https://www.nexusmods.com/morrowind/mods/61203): harvested plants grow back after a few in-game days.
+* [CoopMW Record Overrider](https://www.nexusmods.com/morrowind/mods/61198): changes a few fields of the game's
   records for everyone on the server, such as lighter ingredients or arrows. Players install nothing.
 
 Languages

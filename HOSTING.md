@@ -238,8 +238,8 @@ shows them your list and can [put their files in your order](PLAYING.md#your-mod
 - **Lua mods only some players have:** accepted by default. To refuse them:
   `.\tes3mp-host-cli set allowClientOnlyMods false`.
 - **Server scripts:** put them in `server/scripts/custom` and add their `require` line to `customScripts.lua`. Our own:
-  [CoopMW Regrowth](https://github.com/EliasVilld/CoopMW-Regrowth) (harvested plants grow back) and
-  [CoopMW Record Overrider](https://github.com/EliasVilld/CoopMW-RecordOverrider) (lighter ingredients or arrows, and
+  [CoopMW Regrowth](https://www.nexusmods.com/morrowind/mods/61203) (harvested plants grow back) and
+  [CoopMW Record Overrider](https://www.nexusmods.com/morrowind/mods/61198) (lighter ingredients or arrows, and
   other record changes, for everyone).
 
 Make a backup before changing the mods of a world you care about.

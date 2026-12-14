@@ -18,6 +18,7 @@
     \
     {"GetHandshakeName",                ServerFunctions::GetHandshakeName},\
     {"GetAccountName",                  ServerFunctions::GetAccountName},\
+    {"GetGameLanguage",                 ServerFunctions::GetGameLanguage},\
     {"GetCharacterName",                ServerFunctions::GetCharacterName},\
     {"SetCharacterName",                ServerFunctions::SetCharacterName},\
     {"GetHandshakeIntent",              ServerFunctions::GetHandshakeIntent},\
@@ -145,6 +146,11 @@ public:
     * \brief The account of a player: the name signed in with (the handshake name), never changed afterwards.
     */
     static const char *GetAccountName(unsigned short pid);
+
+    /**
+    * \brief The language of a player's Morrowind.esm (ISO 639-1 code), empty if it isn't an official one.
+    */
+    static const char *GetGameLanguage(unsigned short pid);
 
     /**
     * \brief The name of the character shown in game, as approved by the server scripts (empty: not set yet).

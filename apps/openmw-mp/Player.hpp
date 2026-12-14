@@ -74,6 +74,8 @@ public:
     // Name of the character shown in game, approved by the server scripts (empty: not set yet). The account is
     // signIn.name; a base info with another name is kept to this one until the scripts accept it
     std::string characterName;
+    // Language of the player's Morrowind.esm (ISO 639-1 code), empty if it isn't an official one
+    std::string gameLanguage;
 
     void setLoadState(int state);
     int getLoadState();

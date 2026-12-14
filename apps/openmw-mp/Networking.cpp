@@ -500,6 +500,9 @@ bool Networking::preInit(RakNet::Packet *packet, RakNet::BitStream &bsIn)
         packetPreInit.setChecksums(&tmp);
         packetPreInit.Send(packet->systemAddress);
         Players::newPlayer(packet->guid); // create player if connection allowed
+        for (const auto &file : dataFiles)
+            if (Misc::StringUtils::ciEqual(file.first, GameLanguage::MASTER_FILE))
+                Players::getPlayer(packet->guid)->gameLanguage = GameLanguage::ofChecksums(file.second);
         systemPacketController->SetStream(&bsIn, nullptr); // and request handshake
         systemPacketController->GetPacket(ID_SYSTEM_HANDSHAKE)->RequestData(packet->guid);
         return true;

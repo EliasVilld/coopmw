@@ -85,6 +85,13 @@ const char *ServerFunctions::GetAccountName(unsigned short pid)
     return player->signIn.name.c_str();
 }
 
+const char *ServerFunctions::GetGameLanguage(unsigned short pid)
+{
+    Player *player;
+    GET_PLAYER(pid, player, "");
+    return player->gameLanguage.c_str();
+}
+
 const char *ServerFunctions::GetCharacterName(unsigned short pid)
 {
     Player *player;

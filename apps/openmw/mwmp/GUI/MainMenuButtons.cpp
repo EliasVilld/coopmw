@@ -47,6 +47,7 @@ namespace mwmp::gui
         const char* const SHARP = "Tes3mpMenuSharpFont"; // the skin's font is the interface's: drawn sharp instead
 
         std::map<std::string, Tes3mpGlowButton*> sButtons; // created once per id, kept in the menu's box
+        std::map<std::string, MyGUI::Widget*> sHints; // over the greyed buttons, once per id too
         std::vector<std::string> sShown;
         MainMenuButtons::Click sClick;
         std::function<void()> sLayOutAgain; // the last replaceImages
@@ -225,6 +226,17 @@ namespace mwmp::gui
             }
             return *button;
         }
+
+        // A disabled button gets no mouse: its tool tip is on an invisible widget over it
+        void showHint(MyGUI::Widget* box, const std::string& id)
+        {
+            MyGUI::Widget*& hint = sHints[id];
+            if (hint == nullptr)
+                hint = box->createWidget<MyGUI::Widget>({}, MyGUI::IntCoord(), MyGUI::Align::Default);
+            setTextToolTip(hint, tr("MenuSinglePlayerTip"));
+            hint->setCoord(buttonOf(box, id).getCoord());
+            hint->setVisible(true);
+        }
     }
 
     void MainMenuButtons::replaceImages(MyGUI::Widget* box, std::vector<std::string> ids,
@@ -276,6 +288,9 @@ namespace mwmp::gui
         }
         for (size_t i = 0; i < shown.size(); ++i)
             shown[i]->setCoord(0, static_cast<int>(i) * lineHeight, width, lineHeight);
+        for (const std::string& id : ids)
+            if (!buttonOf(box, id).getEnabled())
+                showHint(box, id);
         sShown.assign(ids.begin(), ids.end());
 
         // Out of a game, low on the background image (104 px above its bottom, clear of the version text), else

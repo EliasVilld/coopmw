@@ -50,6 +50,7 @@ MenuNewGame: "Nouvelle partie"
 MenuOptions: "Options"
 MenuReturn: "Retour"
 MenuSaveGame: "Sauvegarder"
+MenuSinglePlayerTip: "Le solo arrivera dans une prochaine version."
 
 # Server browser
 

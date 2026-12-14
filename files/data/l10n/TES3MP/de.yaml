@@ -50,6 +50,7 @@ MenuNewGame: "Neues Spiel"
 MenuOptions: "Optionen"
 MenuReturn: "Zurück"
 MenuSaveGame: "Spiel speichern"
+MenuSinglePlayerTip: "Der Einzelspielermodus kommt in einer späteren Version."
 
 # Server browser
 

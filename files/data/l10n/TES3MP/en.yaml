@@ -66,6 +66,7 @@ MenuNewGame: "New Game"
 MenuOptions: "Options"
 MenuReturn: "Return"
 MenuSaveGame: "Save Game"
+MenuSinglePlayerTip: "Single-player is coming in a future version."
 
 # Server browser
 

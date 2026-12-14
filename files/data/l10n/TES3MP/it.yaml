@@ -50,6 +50,7 @@ MenuNewGame: "Nuova partita"
 MenuOptions: "Opzioni"
 MenuReturn: "Riprendi"
 MenuSaveGame: "Salva partita"
+MenuSinglePlayerTip: "La modalità giocatore singolo arriverà in una versione futura."
 
 # Server browser
 

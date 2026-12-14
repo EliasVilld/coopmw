@@ -50,6 +50,7 @@ MenuNewGame: "Nueva partida"
 MenuOptions: "Opciones"
 MenuReturn: "Volver"
 MenuSaveGame: "Guardar partida"
+MenuSinglePlayerTip: "El modo de un jugador llegará en una versión futura."
 
 # Server browser
 

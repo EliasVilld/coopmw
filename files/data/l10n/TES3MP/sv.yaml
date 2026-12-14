@@ -50,6 +50,7 @@ MenuNewGame: "Nytt spel"
 MenuOptions: "Inställningar"
 MenuReturn: "Tillbaka"
 MenuSaveGame: "Spara spel"
+MenuSinglePlayerTip: "Enspelarläget kommer i en framtida version."
 
 # Server browser
 

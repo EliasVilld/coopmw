@@ -50,6 +50,7 @@ MenuNewGame: "Новая игра"
 MenuOptions: "Настройки"
 MenuReturn: "Вернуться"
 MenuSaveGame: "Сохранить"
+MenuSinglePlayerTip: "Одиночная игра появится в одной из следующих версий."
 
 # Server browser
 

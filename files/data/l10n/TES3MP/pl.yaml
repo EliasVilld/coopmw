@@ -50,6 +50,7 @@ MenuNewGame: "Nowa gra"
 MenuOptions: "Opcje"
 MenuReturn: "Powrót"
 MenuSaveGame: "Zapisz grę"
+MenuSinglePlayerTip: "Tryb jednoosobowy pojawi się w przyszłej wersji."
 
 # Server browser
 

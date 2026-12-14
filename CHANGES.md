@@ -8,7 +8,7 @@ wanted ourselves.
 
 **Working on OpenMW?** The first section is for you.
 
-This page covers the `dev` branch up to the fourth beta, 0.9.0-beta.4 (December 14, 2026). Keep the client,
+This page covers the `dev` branch up to the fifth beta, 0.9.0-beta.5 (December 14, 2026). Keep the client,
 the server and its scripts on the same version.
 
 The first commits are big, so several lines can share the same link.
@@ -253,6 +253,7 @@ These are not ours. The OpenMW team fixed them after the port, and we took them 
 | Kicked players lingered on the server like ghosts. | TES3MP 0.8.1 | [`7d191b1620`](https://github.com/EliasVilld/coopmw/commit/7d191b162020807d2704101c13dfe3a9dd882122) |
 | A server script creating an item had to spell out its count and charge, or it failed. | TES3MP 0.8.1 | [`92cb1d8796`](https://github.com/EliasVilld/coopmw/commit/92cb1d87967a11092f318ded341d0cc7fd120cc8) |
 | A server rule with a number kept its first value in the server list. | TES3MP 0.8.1 | [`ddd2f161cc`](https://github.com/EliasVilld/coopmw/commit/ddd2f161cca856c211397dad0217562714b5bb69) |
+| In the server list, servers without a description or a language showed those of another one. | TES3MP 0.8.1 | [`23d1253a64`](https://github.com/EliasVilld/coopmw/commit/23d1253a6419372f1367cefde4bc683cc4090be6) |
 | Private messages were written in the server log. | TES3MP 0.8.1 | [`03b9bb1937`](https://github.com/EliasVilld/coopmw/commit/03b9bb193706d87a49b1143c217d7d272d746756) |
 | A server installed alone, without `openmw.cfg` next to it, ignored `--config`, and started public and without its password. | - | [`254ea9d26e`](https://github.com/EliasVilld/coopmw/commit/254ea9d26e8afc8e299b62c7f99d4d3de95a2488) |
 | The host tool couldn't name an account in another alphabet, and refused a negative value. | CoopMW | [`1a070e5aee`](https://github.com/EliasVilld/coopmw/commit/1a070e5aeebddf2e973c71f72bd30fc7619a5110), [`5487094c14`](https://github.com/EliasVilld/coopmw/commit/5487094c14c0ddd1b6ecc035cc441d2201dc23b0) |

@@ -1,6 +1,7 @@
 #ifndef OPENMW_MWMP_GUI_REQUIREDMODSDIALOG_HPP
 #define OPENMW_MWMP_GUI_REQUIREDMODSDIALOG_HPP
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <string>
@@ -16,6 +17,7 @@
 namespace mwmp::gui
 {
     class PromptDialog;
+    class Tes3mpCheckBox;
     class Tes3mpRowList;
 
     // A mod of a server as the lists show it
@@ -27,11 +29,32 @@ namespace mwmp::gui
         std::string link;    // empty: the server gave none
     };
 
+    // Colour of a data file row
+    enum class RowTone
+    {
+        Plain,
+        Problem // red
+    };
+
+    struct DataFileRow
+    {
+        std::size_t place = 0; // in the server's load order, 0: not used by the server
+        std::string file;
+        std::string state;    // in the player's language
+        bool problem = false; // the player's file differs from the server's
+        RowTone tone = RowTone::Plain;
+        std::string mod;  // the required mod that names it, empty: none
+        std::string link; // empty: the server gave none
+    };
+
     // Mods in a list sorted by its headers (by name at first): Mod, Version, [Problem], and a "Link" button on each
     // row with a link
     void setModRows(Tes3mpRowList& list, const std::vector<ModRow>& rows, bool problems);
     // "Yes (<count>)" or "No", for the line "Modded" of a server
     std::string moddedText(std::size_t count);
+    // Data files in a list sorted by the server's order at first.
+    // Returns the width the mod names need, as that column takes the room left
+    int setDataFileRows(Tes3mpRowList& list, const std::vector<DataFileRow>& rows, bool differencesOnly);
     // A problem in the player's language: "<file> missing" or "different version of <file>"
     std::string describeModProblem(const RequiredModProblem& problem);
     // The required-mods refusal in the player's language, its lines from the problems (empty: none known)
@@ -42,7 +65,8 @@ namespace mwmp::gui
     void setModLinkOpener(std::function<void(const std::string&)> opener);
 
     // Refusal by a server whose required mods the player lacks: one row per missing file or different version, with
-    // the mod's version and a "Link" button (asks first, the address shown, then opens the web browser)
+    // the mod's version and a "Link" button (asks first, the address shown, then opens the web browser). Also the
+    // refusal for the data files: the server's list in its order, with the state of each file
     class RequiredModsDialog : public MWGui::WindowModal
     {
     public:
@@ -54,7 +78,12 @@ namespace mwmp::gui
         // closed() is called once the window is closed (Close or Escape)
         void open(const std::string& title, const std::string& message, std::vector<Row> rows,
             std::function<void()> closed);
+        void openDataFiles(const std::string& title, const std::string& message, std::vector<DataFileRow> rows,
+            std::function<void()> closed);
+        void setMessage(const std::string& message);
         void close(); // hidden without callback
+        // The window of the data files grows to its content up to this size, 0: the screen's
+        void setMaxSize(const MyGUI::IntSize& size) { mMaxSize = size; }
         bool isOpen() const { return mOpen; }
 
         bool exit() override; // Escape
@@ -64,25 +93,38 @@ namespace mwmp::gui
         // Test hooks: rows in the given order, the list as shown (sort, headers), same path as the "Link" button of
         // a row in the given order (false: no such row or no link), the confirmation window, the web browser
         const std::vector<Row>& getRows() const { return mRows; }
+        const std::vector<DataFileRow>& getDataFileRows() const { return mFileRows; }
+        const std::string& getMessage() const { return mMessageText; }
         Tes3mpRowList& getList() { return *mList; }
         bool clickOpenLink(size_t row);
+        // Same path as the check box "Differences only": false when hidden
+        bool clickDifferences();
         PromptDialog& getConfirmDialog() { return *mConfirm; }
         static void setLinkOpener(std::function<void(const std::string&)> opener) { setModLinkOpener(std::move(opener)); }
 
     private:
         void onCloseClicked(MyGUI::Widget* sender);
+        void onDifferencesChanged(Tes3mpCheckBox* sender, bool checked);
+        void placeButtons();
         void onLinkClicked(Tes3mpRowList* sender, const std::string& rowKey, const std::string& columnKey);
         void finish();
+        void show(const std::string& title, const std::string& message, std::function<void()> closed);
+        void fitToFiles(int modWidth);
 
         MyGUI::EditBox* mMessage;
         Tes3mpRowList* mList;
         MyGUI::Button* mCloseButton;
+        Tes3mpCheckBox* mDifferencesCheck;
         std::unique_ptr<PromptDialog> mConfirm;
 
         std::vector<Row> mRows;
+        std::vector<DataFileRow> mFileRows; // shown instead of mRows when not empty
+        std::string mMessageText;
         bool mOpen{ false };
         std::function<void()> mClosed;
         std::function<void(float)> mFrameOwner;
+        MyGUI::IntSize mLayoutSize;
+        MyGUI::IntSize mMaxSize;
     };
 }
 

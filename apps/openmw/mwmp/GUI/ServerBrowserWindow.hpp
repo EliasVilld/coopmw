@@ -260,6 +260,8 @@ namespace mwmp::gui
         // Refusal for missing required mods: the mods, their links (instead of the connection error window)
         std::unique_ptr<gui::RequiredModsDialog> mRequiredModsDialog;
         bool showRequiredMods(const std::string& title);
+        // Refusal for the data files, in the same window
+        bool showDataFiles(const std::string& title);
         std::string mConnectErrorCode; // code of the error shown in it (support)
         std::string describeConnectDialog() const; // test hooks: mode, title, message, masked length
         std::string mStatusText; // whole status (the label may be cut)

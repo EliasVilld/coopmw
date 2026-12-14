@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include <components/openmw-mp/DataFilesComparison.hpp>
 #include <components/openmw-mp/Packets/PacketPreInit.hpp>
 
 // Why the server refused the data files (.esm, .esp...) of this client: another language of Morrowind, or other files
@@ -26,6 +27,7 @@ namespace mwmp
     struct DataFilesRefusal
     {
         std::vector<DataFileProblem> problems;
+        std::vector<DataFileLine> lines; // see compareDataFiles()
         // ISO 639-1 codes of the languages of Morrowind, both set only when the languages differ
         std::string serverLanguage;
         std::string clientLanguage;

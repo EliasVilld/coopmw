@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
-    <!-- Refusal for missing required mods (RequiredModsDialog): the reason, then one row per missing file or different
-         version under sortable headers (mod, version, problem) with a "Link" button (asks first, then the web
-         browser), and Close. -->
-    <Widget type="Window" skin="MW_Window" position="0 0 700 360" layer="Modal" align="Center" name="_Main">
+    <!-- Refusal for missing required mods or data files (RequiredModsDialog): the reason, then one row per file under
+         sortable headers with a "Link" button (asks first, then the web browser), and Close. -->
+    <Widget type="Window" skin="MW_Window" position="0 0 900 420" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
 
-        <Widget type="Widget" skin="MW_Box" position="8 8 668 64" align="Left Top HStretch" name="MessageBox">
-            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 656 56" align="Stretch" name="Message">
+        <!-- opaque: the server browser behind would show through the columns -->
+        <Widget type="Widget" skin="FullBlackBG" position="0 0 884 384" align="Stretch" name="Background">
+            <Property key="NeedMouse" value="false"/>
+        </Widget>
+
+        <Widget type="Widget" skin="MW_Box" position="8 8 868 84" align="Left Top HStretch" name="MessageBox">
+            <Widget type="EditBox" skin="MW_TextEditClient" position="6 4 856 76" align="Stretch" name="Message">
                 <Property key="FontName" value="Default"/>
                 <Property key="TextAlign" value="Left Top"/>
                 <Property key="Static" value="true"/>
@@ -17,11 +21,15 @@
             </Widget>
         </Widget>
 
-        <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 80 668 200" align="Stretch" name="ModList">
+        <Widget type="Tes3mpRowList" skin="Tes3mp_RowList" position="8 100 868 240" align="Stretch" name="ModList">
             <Property key="RowHeight" value="24"/>
         </Widget>
 
-        <Widget type="AutoSizedButton" skin="MW_Button" position="606 288 70 28" align="Right Bottom" name="CloseButton">
+        <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="8 351 400 22" align="Left Bottom" name="DifferencesCheck">
+            <Property key="Caption" value="#{TES3MP:DataFilesDifferencesOnly}"/>
+        </Widget>
+
+        <Widget type="AutoSizedButton" skin="MW_Button" position="806 348 70 28" align="Right Bottom" name="CloseButton">
             <Property key="Caption" value="#{TES3MP:Close}"/>
         </Widget>
     </Widget>

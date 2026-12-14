@@ -754,6 +754,8 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
     mConnectErrorCode = code;
     if (showRequiredMods(code + " : " + tr(connectionErrorKind(error).title)))
         return;
+    if (isDataFilesRefusal(error) && showDataFiles(code + " : " + tr(connectionErrorKind(error).title)))
+        return;
     const std::string retryAddr = wrongPassword ? sLastJoinAddr : std::string();
     const std::string retryAccount = wrongPassword ? sLastPlayedAccount : std::string();
     gui::PromptDialog::Options options;
@@ -773,11 +775,12 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
 bool ServerBrowserWindow::showRequiredMods(const std::string& title)
 {
     Networking* networking = Main::get().getNetworking();
-    const RequiredModList& mods = networking->getRequiredMods();
     const std::vector<RequiredModProblem> problems = networking->getRequiredModProblems();
     if (problems.empty())
         return false;
     networking->clearRequiredModProblems(); // shown once
+    mConnectDialog->close();
+    const RequiredModList& mods = networking->getRequiredMods();
     std::vector<gui::RequiredModsDialog::Row> rows;
     for (const RequiredModProblem& problem : problems)
     {
@@ -791,10 +794,67 @@ bool ServerBrowserWindow::showRequiredMods(const std::string& title)
         }
         rows.push_back(row);
     }
-    mConnectDialog->close();
-    mRequiredModsDialog->open(title, tr("RequiredModsMessage"),
-        std::move(rows), nullptr);
+    mRequiredModsDialog->open(title, tr("RequiredModsMessage"), std::move(rows), nullptr);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: required mods shown (%d)", (int)problems.size());
+    return true;
+}
+
+static std::string dataFileState(const DataFileLine& line)
+{
+    switch (line.state)
+    {
+        case DataFileLine::State::Loaded:
+            return tr("DataFileStateLoaded");
+        case DataFileLine::State::Missing:
+            return tr("DataFileStateMissing");
+        case DataFileLine::State::Different:
+            return tr("DataFileStateDifferent");
+        case DataFileLine::State::Misplaced:
+            return tr("DataFileStateMisplaced", { { "place", static_cast<int>(line.ownPlace) } });
+        case DataFileLine::State::Extra:
+            return tr("DataFileStateExtra");
+    }
+    return std::string();
+}
+
+static gui::DataFileRow dataFileRow(const DataFileLine& line, const RequiredModList& mods)
+{
+    gui::DataFileRow row;
+    row.place = line.serverPlace;
+    row.file = line.file;
+    row.state = dataFileState(line);
+    row.problem = line.state != DataFileLine::State::Loaded;
+    row.tone = row.problem ? gui::RowTone::Problem : gui::RowTone::Plain;
+    if (line.mod < mods.size())
+    {
+        row.mod = mods[line.mod].name;
+        row.link = mods[line.mod].link;
+    }
+    return row;
+}
+
+static std::string dataFilesMessage(const std::vector<DataFileLine>& lines)
+{
+    // the launcher does not help with another version of a file
+    const bool launcherHelps = std::any_of(lines.begin(), lines.end(),
+        [](const DataFileLine& line)
+        { return line.state != DataFileLine::State::Loaded && line.state != DataFileLine::State::Different; });
+    return tr("DataFilesListMessage") + (launcherHelps ? "\n" + tr("DataFilesHint") : std::string());
+}
+
+bool ServerBrowserWindow::showDataFiles(const std::string& title)
+{
+    const Networking* networking = Main::get().getNetworking();
+    const DataFilesRefusal& refusal = networking->getDataFilesRefusal();
+    if (refusal.lines.empty() || refusal.isLanguage())
+        return false;
+    mConnectDialog->close();
+    std::vector<gui::DataFileRow> rows;
+    for (const DataFileLine& line : refusal.lines)
+        rows.push_back(dataFileRow(line, networking->getRequiredMods()));
+    mRequiredModsDialog->setMaxSize(mMainWidget->getSize());
+    mRequiredModsDialog->openDataFiles(title, dataFilesMessage(refusal.lines), std::move(rows), nullptr);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: data files shown (%d)", (int)refusal.lines.size());
     return true;
 }
 

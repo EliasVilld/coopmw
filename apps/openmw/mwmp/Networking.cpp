@@ -816,6 +816,7 @@ bool Networking::checkPreInitAnswer(const PacketPreInit::PluginContainer &checks
     if (!checksumsResponse.empty()) // something wrong
     {
         dataFilesRefusal.problems = DataFilesCheck::compare(checksums, checksumsResponse);
+        dataFilesRefusal.lines = compareDataFiles(checksums, checksumsResponse, requiredMods);
         findLanguageMismatch(checksumsResponse, *connectCollections);
         std::string errmsg = describeDataFilesRefusal(dataFilesRefusal);
         std::string comparison = listComparison(checksums, checksumsResponse, true);

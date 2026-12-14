@@ -9,6 +9,8 @@ For a game between friends. The server does little against cheating, so play wit
 
 Everyone needs the same version, and Morrowind in the same language. The server itself doesn't need Morrowind.
 
+New characters start in the Census and Excise Office of Seyda Neen, whatever the language: there is nothing to set.
+
 ## Set it up
 
 ### 1. Get the server

@@ -1,12 +1,39 @@
+#include <string_view>
+
+#include <components/misc/strings/algorithm.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwworld/cellstore.hpp"
+#include "../mwworld/esmstore.hpp"
 #include "../mwworld/worldimp.hpp"
 
 #include "RecordStore.hpp"
 #include "Main.hpp"
 #include "CellController.hpp"
 #include "Cell.hpp"
+
+namespace
+{
+    // The office where new characters start, as named by the default settings of the server
+    constexpr std::string_view startingOffice = "Seyda Neen, Census and Excise Office";
+    // Found only in that office, under the same id in every language
+    constexpr std::string_view startingOfficePapers = "chargen statssheet";
+
+    // Null if there is none. The name of a cell depends on the language of the game: the starting office is then
+    // recognized by what it contains
+    const ESM::Cell* findBaseCell(const std::string& baseId)
+    {
+        const MWWorld::ESMStore& store = MWBase::Environment::get().getWorld()->getStore();
+        const ESM::Cell* named = store.get<ESM::Cell>().search(ESM::RefId::stringRefId(baseId));
+        if (named != nullptr || !Misc::StringUtils::ciEqual(baseId, startingOffice))
+            return named;
+
+        for (const ESM::Cell* cell : store.getRefCells(ESM::RefId::stringRefId(startingOfficePapers)))
+            if (!cell->isExterior())
+                return cell;
+        return nullptr;
+    }
+}
 
 void mwmp::RecordStore::overrideRecord(const mwmp::ActivatorRecord& record)
 {
@@ -334,9 +361,7 @@ void mwmp::RecordStore::overrideRecord(const mwmp::CellRecord& record)
     }
 
     // Checked before the player is moved out of an active cell, to never leave them in the holding cell
-    const ESM::Cell* baseData = record.baseId.empty()
-        ? nullptr
-        : world->getStore().get<ESM::Cell>().search(ESM::RefId::stringRefId(record.baseId));
+    const ESM::Cell* baseData = record.baseId.empty() ? nullptr : findBaseCell(record.baseId);
     if (!record.baseId.empty() && baseData == nullptr)
     {
         LOG_APPEND(TimedLog::LOG_INFO, "-- Ignoring record override with invalid baseId %s", record.baseId.c_str());

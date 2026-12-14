@@ -29,11 +29,11 @@ void PacketMasterQuery::Packet(RakNet::BitStream *newBitstream, bool send)
     if (send)
         serverIt = servers->begin();
 
-    QueryData server;
     std::string addr;
     uint16_t port;
     while (serversCount--)
     {
+        QueryData server; // a new one each time: rules read are added to those it has
         if (send)
         {
             addr = serverIt->first.ToString(false);

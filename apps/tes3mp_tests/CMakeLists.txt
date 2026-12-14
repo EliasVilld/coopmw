@@ -16,6 +16,7 @@ set(TES3MP_TESTS_SRC_FILES
     packets/testdatafilescomparison.cpp
     packets/testcoopchannel.cpp
     packets/testlistpackets.cpp
+    packets/testmasterquery.cpp
     packets/testserverdetails.cpp
     packets/testrecordpacket.cpp
     packets/testrequiredmods.cpp

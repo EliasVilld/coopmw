@@ -28,6 +28,7 @@ namespace mwmp
     {
         std::vector<DataFileProblem> problems;
         std::vector<DataFileLine> lines; // see compareDataFiles()
+        DataFileHashes serverFiles;
         // ISO 639-1 codes of the languages of Morrowind, both set only when the languages differ
         std::string serverLanguage;
         std::string clientLanguage;

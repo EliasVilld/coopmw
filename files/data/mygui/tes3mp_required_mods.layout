@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MyGUI type="Layout" version="3.2.0">
     <!-- Refusal for missing required mods or data files (RequiredModsDialog): the reason, then one row per file under
-         sortable headers with a "Link" button (asks first, then the web browser), and Close. -->
+         sortable headers with a "Link" button (asks first, then the web browser), an optional action and Close. -->
     <Widget type="Window" skin="MW_Window" position="0 0 900 420" layer="Modal" align="Center" name="_Main">
         <Property key="Visible" value="false"/>
 
@@ -27,6 +27,10 @@
 
         <Widget type="Tes3mpCheckBox" skin="Tes3mp_CheckBox" position="8 351 400 22" align="Left Bottom" name="DifferencesCheck">
             <Property key="Caption" value="#{TES3MP:DataFilesDifferencesOnly}"/>
+        </Widget>
+
+        <Widget type="AutoSizedButton" skin="MW_Button" position="700 348 100 28" align="Right Bottom" name="ActionButton">
+            <Property key="Caption" value=""/>
         </Widget>
 
         <Widget type="AutoSizedButton" skin="MW_Button" position="806 348 70 28" align="Right Bottom" name="CloseButton">

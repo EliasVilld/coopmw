@@ -33,7 +33,11 @@ namespace mwmp::gui
     enum class RowTone
     {
         Plain,
-        Problem // red
+        Moved,    // blue
+        Enabled,  // green
+        Download, // orange
+        Problem,  // red
+        Disabled  // grey
     };
 
     struct DataFileRow
@@ -42,9 +46,11 @@ namespace mwmp::gui
         std::string file;
         std::string state;    // in the player's language
         bool problem = false; // the player's file differs from the server's
+        bool change = false;  // "Adjust" changes it
         RowTone tone = RowTone::Plain;
-        std::string mod;  // the required mod that names it, empty: none
-        std::string link; // empty: the server gave none
+        std::string action; // what "Adjust" does with it, empty: nothing
+        std::string mod;    // the required mod that names it, empty: none
+        std::string link;   // empty: the server gave none
     };
 
     // Mods in a list sorted by its headers (by name at first): Mod, Version, [Problem], and a "Link" button on each
@@ -52,9 +58,10 @@ namespace mwmp::gui
     void setModRows(Tes3mpRowList& list, const std::vector<ModRow>& rows, bool problems);
     // "Yes (<count>)" or "No", for the line "Modded" of a server
     std::string moddedText(std::size_t count);
-    // Data files in a list sorted by the server's order at first.
+    // Data files in a list sorted by the server's order at first; the "Action" column only when a row has one.
     // Returns the width the mod names need, as that column takes the room left
-    int setDataFileRows(Tes3mpRowList& list, const std::vector<DataFileRow>& rows, bool differencesOnly);
+    int setDataFileRows(Tes3mpRowList& list, const std::vector<DataFileRow>& rows, const std::string& stateHeader,
+        bool differencesOnly);
     // A problem in the player's language: "<file> missing" or "different version of <file>"
     std::string describeModProblem(const RequiredModProblem& problem);
     // The required-mods refusal in the player's language, its lines from the problems (empty: none known)
@@ -79,7 +86,11 @@ namespace mwmp::gui
         void open(const std::string& title, const std::string& message, std::vector<Row> rows,
             std::function<void()> closed);
         void openDataFiles(const std::string& title, const std::string& message, std::vector<DataFileRow> rows,
-            std::function<void()> closed);
+            std::function<void()> closed, const std::string& stateHeader);
+        // A second button left of Close, empty caption: none
+        void setAction(const std::string& caption, bool enabled, std::function<void()> clicked);
+        void setActionEnabled(bool enabled);
+        void setCloseCaption(const std::string& caption); // "Close" at each open
         void setMessage(const std::string& message);
         void close(); // hidden without callback
         // The window of the data files grows to its content up to this size, 0: the screen's
@@ -99,11 +110,16 @@ namespace mwmp::gui
         bool clickOpenLink(size_t row);
         // Same path as the check box "Differences only": false when hidden
         bool clickDifferences();
+        // Same path as the action button: false when hidden or disabled
+        bool clickAction();
+        std::string getActionCaption() const;
+        bool isActionEnabled() const;
         PromptDialog& getConfirmDialog() { return *mConfirm; }
         static void setLinkOpener(std::function<void(const std::string&)> opener) { setModLinkOpener(std::move(opener)); }
 
     private:
         void onCloseClicked(MyGUI::Widget* sender);
+        void onActionClicked(MyGUI::Widget* sender);
         void onDifferencesChanged(Tes3mpCheckBox* sender, bool checked);
         void placeButtons();
         void onLinkClicked(Tes3mpRowList* sender, const std::string& rowKey, const std::string& columnKey);
@@ -114,11 +130,14 @@ namespace mwmp::gui
         MyGUI::EditBox* mMessage;
         Tes3mpRowList* mList;
         MyGUI::Button* mCloseButton;
+        MyGUI::Button* mActionButton;
         Tes3mpCheckBox* mDifferencesCheck;
+        std::function<void()> mAction;
         std::unique_ptr<PromptDialog> mConfirm;
 
         std::vector<Row> mRows;
         std::vector<DataFileRow> mFileRows; // shown instead of mRows when not empty
+        std::string mStateHeader;
         std::string mMessageText;
         bool mOpen{ false };
         std::function<void()> mClosed;

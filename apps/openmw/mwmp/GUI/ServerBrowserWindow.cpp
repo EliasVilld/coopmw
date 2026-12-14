@@ -37,6 +37,7 @@
 #include "../ServerPasswords.hpp"
 #include "../GuiController.hpp"
 #include "../Networking.hpp"
+#include "../LocalSystem.hpp"
 #include "../BackgroundTasks.hpp"
 #include "../MasterQuery.hpp"
 #include "../ClientExtension.hpp"
@@ -771,6 +772,14 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
     mErrorInWindow = !wrongPassword; // else still to be read while the password is asked again
 }
 
+// The files the plan adds, takes away or moves
+static int countChanges(const ContentAdjust::Plan& plan, const std::vector<std::string>& own)
+{
+    const std::vector<ContentAdjust::Change> changes = ContentAdjust::changes(plan, own);
+    return static_cast<int>(std::count_if(changes.begin(), changes.end(),
+        [](const ContentAdjust::Change& change) { return change.kind != ContentAdjust::Change::Kind::Kept; }));
+}
+
 // The server refused this client for its required mods: one row per missing file or other version, with the link
 bool ServerBrowserWindow::showRequiredMods(const std::string& title)
 {
@@ -781,11 +790,15 @@ bool ServerBrowserWindow::showRequiredMods(const std::string& title)
     networking->clearRequiredModProblems(); // shown once
     mConnectDialog->close();
     const RequiredModList& mods = networking->getRequiredMods();
+    ContentAdjust::Plan plan;
+    const bool adjustable = makeAdjustPlan(false, plan);
     std::vector<gui::RequiredModsDialog::Row> rows;
     for (const RequiredModProblem& problem : problems)
     {
         gui::RequiredModsDialog::Row row;
-        row.problem = gui::describeModProblem(problem);
+        row.problem = adjustable && plan.blocker(problem.file) == nullptr
+            ? tr("RequiredModToEnable", { { "file", problem.file } })
+            : gui::describeModProblem(problem);
         if (problem.mod < mods.size())
         {
             row.name = mods[problem.mod].name;
@@ -794,7 +807,13 @@ bool ServerBrowserWindow::showRequiredMods(const std::string& title)
         }
         rows.push_back(row);
     }
-    mRequiredModsDialog->open(title, tr("RequiredModsMessage"), std::move(rows), nullptr);
+    std::string message = tr("RequiredModsMessage");
+    if (adjustable && plan.possible())
+        message = tr("AdjustMessage") + "\n"
+            + tr("AdjustAutomatic", { { "changes", countChanges(plan, *networking->getConnectContent()) } });
+    mRequiredModsDialog->open(title, message, std::move(rows), nullptr);
+    if (adjustable)
+        offerAdjust(plan);
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: required mods shown (%d)", (int)problems.size());
     return true;
 }
@@ -833,6 +852,50 @@ static gui::DataFileRow dataFileRow(const DataFileLine& line, const RequiredModL
     return row;
 }
 
+// For a file of the server that is not loaded, or not in its version
+static void setInstallAction(gui::DataFileRow& row, const ContentAdjust::Blocker* blocker, bool otherVersionLoaded)
+{
+    if (blocker == nullptr) // the right version is installed
+    {
+        row.state = tr("DataFileStateInstalled");
+        row.action = tr("DataFileActionTick");
+        row.tone = gui::RowTone::Enabled;
+    }
+    else if (otherVersionLoaded || blocker->kind == ContentAdjust::Blocker::Kind::OtherVersion)
+    {
+        row.state = tr("DataFileStateDifferent");
+        row.action = tr("DataFileActionReplace");
+        row.tone = gui::RowTone::Problem;
+    }
+    else
+    {
+        row.action = tr("DataFileActionDownload");
+        row.tone = gui::RowTone::Download;
+    }
+}
+
+static void setAdjustAction(gui::DataFileRow& row, const DataFileLine& line, const ContentAdjust::Plan& plan)
+{
+    switch (line.state)
+    {
+        case DataFileLine::State::Loaded:
+            return;
+        case DataFileLine::State::Misplaced:
+            row.action = tr("DataFileActionMove");
+            row.tone = gui::RowTone::Moved;
+            return;
+        case DataFileLine::State::Missing:
+        case DataFileLine::State::Different:
+            setInstallAction(row, plan.blocker(line.file), line.state == DataFileLine::State::Different);
+            return;
+        case DataFileLine::State::Extra:
+            row.action = tr("DataFileActionUntick");
+            row.tone = gui::RowTone::Disabled;
+            return;
+    }
+}
+
+// What the player has to do, when "Adjust" is not offered
 static std::string dataFilesMessage(const std::vector<DataFileLine>& lines)
 {
     // the launcher does not help with another version of a file
@@ -842,6 +905,32 @@ static std::string dataFilesMessage(const std::vector<DataFileLine>& lines)
     return tr("DataFilesListMessage") + (launcherHelps ? "\n" + tr("DataFilesHint") : std::string());
 }
 
+// What "Adjust" does, or what the player has to install first
+static std::string adjustMessage(const std::vector<gui::DataFileRow>& rows, bool possible)
+{
+    int changes = 0, downloads = 0, versions = 0;
+    for (const gui::DataFileRow& row : rows)
+    {
+        if (row.tone == gui::RowTone::Download)
+            ++downloads;
+        else if (row.tone == gui::RowTone::Problem)
+            ++versions;
+        else if (row.problem)
+            ++changes;
+    }
+    const std::string message = tr("AdjustMessage") + "\n";
+    if (possible)
+        return message + tr("AdjustAutomatic", { { "changes", changes + versions } });
+    std::string tasks;
+    if (downloads > 0)
+        tasks = tr("AdjustDownloads", { { "count", downloads } });
+    if (versions > 0)
+        tasks += (tasks.empty() ? "" : ", ") + tr("AdjustVersions", { { "count", versions } });
+    return message + tr("AdjustManual", { { "tasks", tasks } })
+        + (versions > 0 ? "\n" + tr("AdjustReplaceHint") : std::string())
+        + (changes > 0 ? "\n" + tr("AdjustRest", { { "changes", changes } }) : std::string());
+}
+
 bool ServerBrowserWindow::showDataFiles(const std::string& title)
 {
     const Networking* networking = Main::get().getNetworking();
@@ -849,13 +938,201 @@ bool ServerBrowserWindow::showDataFiles(const std::string& title)
     if (refusal.lines.empty() || refusal.isLanguage())
         return false;
     mConnectDialog->close();
+    ContentAdjust::Plan plan;
+    const bool adjustable = makeAdjustPlan(false, plan);
+    bool toInstall = false;
     std::vector<gui::DataFileRow> rows;
     for (const DataFileLine& line : refusal.lines)
-        rows.push_back(dataFileRow(line, networking->getRequiredMods()));
+    {
+        gui::DataFileRow row = dataFileRow(line, networking->getRequiredMods());
+        if (adjustable)
+            setAdjustAction(row, line, plan);
+        toInstall = toInstall || row.tone == gui::RowTone::Download || row.tone == gui::RowTone::Problem;
+        rows.push_back(std::move(row));
+    }
+    const std::string message = adjustable && (plan.possible() || toInstall) ? adjustMessage(rows, plan.possible())
+                                                                             : dataFilesMessage(refusal.lines);
     mRequiredModsDialog->setMaxSize(mMainWidget->getSize());
-    mRequiredModsDialog->openDataFiles(title, dataFilesMessage(refusal.lines), std::move(rows), nullptr);
+    mRequiredModsDialog->openDataFiles(title, message, std::move(rows), nullptr, "DataFilesColumnState");
+    if (adjustable)
+        offerAdjust(plan);
+    if (adjustable && plan.possible())
+        showError(mConnectErrorCode + " : " + tr("AdjustStatus"));
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: data files shown (%d)", (int)refusal.lines.size());
     return true;
+}
+
+bool ServerBrowserWindow::makeAdjustPlan(bool verifyNow, ContentAdjust::Plan& plan) const
+{
+    const Networking* networking = Main::get().getNetworking();
+    if (networking == nullptr || networking->getConnectContent() == nullptr
+        || networking->getConnectCollections() == nullptr || networking->getJoinedAddress().empty())
+        return false;
+    plan = ContentAdjust::plan(networking->getDataFilesRefusal().serverFiles, networking->getRequiredMods(),
+        *networking->getConnectContent(), networking->getOwnDataFiles(),
+        *networking->getConnectCollections(), verifyNow);
+    return true;
+}
+
+void ServerBrowserWindow::offerAdjust(const ContentAdjust::Plan& plan)
+{
+    mRequiredModsDialog->setAction(tr("AdjustButton"), plan.possible(), [this]() { startPreparation(); });
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Adjust: offered, %s (%d files to verify)",
+        plan.possible() ? "possible" : "a download is needed", (int)plan.toVerify.size());
+}
+
+static const RequiredMod* requiredModOf(const RequiredModList& mods, const std::string& fileName)
+{
+    for (const RequiredMod& mod : mods)
+        for (const RequiredModFile& file : mod.files)
+            if (Misc::StringUtils::ciEqual(file.name, fileName))
+                return &mod;
+    return nullptr;
+}
+
+static gui::DataFileRow changeRow(const ContentAdjust::Change& change, const RequiredModList& mods)
+{
+    gui::DataFileRow row;
+    row.place = change.place;
+    row.file = change.file;
+    row.change = change.kind != ContentAdjust::Change::Kind::Kept;
+    if (const RequiredMod* mod = requiredModOf(mods, change.file))
+    {
+        row.mod = mod->name;
+        row.link = mod->link;
+    }
+    switch (change.kind)
+    {
+        case ContentAdjust::Change::Kind::Kept:
+            row.state = tr("AdjustChangeKept");
+            break;
+        case ContentAdjust::Change::Kind::Moved:
+            // in words: the game's fonts have no arrows
+            row.state = tr(change.place < change.ownPlace ? "AdjustChangeEarlier" : "AdjustChangeLater",
+                { { "place", static_cast<int>(change.ownPlace) } });
+            row.tone = gui::RowTone::Moved;
+            break;
+        case ContentAdjust::Change::Kind::Added:
+            row.state = tr("AdjustChangeAdded");
+            row.tone = gui::RowTone::Enabled;
+            break;
+        case ContentAdjust::Change::Kind::Removed:
+            row.state = tr("AdjustChangeRemoved");
+            row.tone = gui::RowTone::Disabled;
+            break;
+    }
+    return row;
+}
+
+void ServerBrowserWindow::startPreparation()
+{
+    auto plan = std::make_unique<ContentAdjust::Plan>();
+    if (!makeAdjustPlan(false, *plan) || !plan->possible())
+        return;
+    const Networking* networking = Main::get().getNetworking();
+    const std::vector<std::string>& own = *networking->getConnectContent();
+    std::vector<gui::DataFileRow> rows;
+    for (const ContentAdjust::Change& change : ContentAdjust::changes(*plan, own))
+        rows.push_back(changeRow(change, networking->getRequiredMods()));
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Adjust: preparing %d rows, %d files to verify", (int)rows.size(),
+        (int)plan->toVerify.size());
+    mAdjustAddr = networking->getJoinedAddress();
+    mAdjustChanges = countChanges(*plan, own);
+    mAdjustPlan = std::move(plan);
+    mAdjustReported = false;
+    const std::string server = serverNameOf(mAdjustAddr);
+    mRequiredModsDialog->setMaxSize(mMainWidget->getSize());
+    mRequiredModsDialog->openDataFiles(tr("AdjustTitle", { { "server", server.empty() ? mAdjustAddr : server } }),
+        std::string(), std::move(rows), [this]() { mAdjustPlan.reset(); }, "DataFilesColumnChange");
+    mRequiredModsDialog->setCloseCaption(tr("Cancel"));
+    mRequiredModsDialog->setAction(tr("AdjustRestart"), false, [this]() { restartAdjusted(); });
+    updatePreparation();
+}
+
+void ServerBrowserWindow::stepPreparation()
+{
+    if (mAdjustPlan == nullptr || !mAdjustPlan->verifying() || !mRequiredModsDialog->isOpen())
+        return;
+    const Networking* networking = Main::get().getNetworking();
+    if (networking == nullptr)
+        return;
+    ContentAdjust::verifyNext(*mAdjustPlan, networking->getRequiredMods(), *networking->getConnectCollections());
+    updatePreparation();
+}
+
+static std::string preparationMessage(const ContentAdjust::Plan& plan)
+{
+    if (plan.verifying())
+        return tr("AdjustVerifying",
+                   { { "done", static_cast<int>(plan.verified) },
+                       { "count", static_cast<int>(plan.toVerify.size()) } })
+            + "\n" + plan.toVerify[plan.verified].first;
+    if (plan.possible())
+        return tr("AdjustReady", { { "count", static_cast<int>(plan.content.size()) } });
+    std::string message = tr("AdjustBlocked");
+    for (const ContentAdjust::Blocker& blocker : plan.blockers)
+        message += "\n" + blocker.file;
+    return message;
+}
+
+void ServerBrowserWindow::updatePreparation()
+{
+    const ContentAdjust::Plan& plan = *mAdjustPlan;
+    mRequiredModsDialog->setMessage(preparationMessage(plan));
+    mRequiredModsDialog->setActionEnabled(!plan.verifying() && plan.possible());
+    if (plan.verifying() || mAdjustReported)
+        return;
+    mAdjustReported = true;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Adjust: %s, %d files verified", plan.possible() ? "ready" : "blocked",
+        (int)plan.toVerify.size());
+}
+
+static std::string joinNames(const std::vector<std::string>& names)
+{
+    std::string text;
+    for (const std::string& name : names)
+        text += (text.empty() ? "" : ", ") + name;
+    return text;
+}
+
+bool ServerBrowserWindow::relaunchAdjusted(const ContentAdjust::Plan& plan, const std::string& addr, int changes)
+{
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Adjust: restarting with %d content files: %s", (int)plan.content.size(),
+        joinNames(plan.content).c_str());
+    const std::string password = Main::get().getLocalSystem()->serverPassword;
+    const std::string server = serverNameOf(addr);
+    if (!ContentAdjust::relaunch(plan.content, addr, password == TES3MP_DEFAULT_PASSW ? "" : password,
+            server.empty() ? addr : server, changes))
+        return false;
+    MWBase::Environment::get().getStateManager()->requestQuit();
+    return true;
+}
+
+void ServerBrowserWindow::restartAdjusted()
+{
+    if (mAdjustPlan == nullptr || mAdjustPlan->verifying() || !mAdjustPlan->possible())
+        return;
+    if (!relaunchAdjusted(*mAdjustPlan, mAdjustAddr, mAdjustChanges))
+        mRequiredModsDialog->setMessage(tr("AdjustFailed"));
+}
+
+std::string ServerBrowserWindow::adjustAndConnect()
+{
+    ContentAdjust::Plan plan;
+    if (!makeAdjustPlan(true, plan))
+        return "no join to adjust";
+    if (!plan.possible())
+    {
+        std::string text = "impossible:";
+        for (const ContentAdjust::Blocker& blocker : plan.blockers)
+            text += " " + blocker.file
+                + (blocker.kind == ContentAdjust::Blocker::Kind::NotInstalled ? " not installed" : " other version")
+                + " link=" + (blocker.link.empty() ? "-" : blocker.link) + ";";
+        return text;
+    }
+    if (!relaunchAdjusted(plan, Main::get().getNetworking()->getJoinedAddress(), 0))
+        return "not started again";
+    return "started again with " + joinNames(plan.content);
 }
 
 void ServerBrowserWindow::askModCount(const std::string& addr)
@@ -2578,6 +2855,7 @@ void ServerBrowserWindow::onFrame(float dt)
         updateStatus(); // cut again at the new width
     }
     stepJoining();
+    stepPreparation();
     // an error read and closed no longer hides the state of the list
     if (mErrorInWindow && !mConnectDialog->isOpen())
     {

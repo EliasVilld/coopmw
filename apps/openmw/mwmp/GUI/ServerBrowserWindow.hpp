@@ -24,6 +24,7 @@
 #include "CharacterDialog.hpp"
 #include "PromptDialog.hpp"
 #include "RequiredModsDialog.hpp"
+#include "../ContentAdjust.hpp"
 #include "ServerDetailsWindow.hpp"
 #include "ServerRules.hpp"
 #include <components/openmw-mp/Master/MasterData.hpp>
@@ -112,6 +113,9 @@ namespace mwmp::gui
         bool clickDetails(); // same path as the Details button; false when no server is selected (test hooks)
         gui::ServerDetailsWindow& getDetailsWindow() { return *mDetailsWindow; } // test hooks
         gui::RequiredModsDialog& getRequiredModsDialog() { return *mRequiredModsDialog; } // test hooks
+        // "Adjust" and "Restart and join" in one go; the result in English (test hooks)
+        std::string adjustAndConnect();
+        bool isPreparing() const { return mAdjustPlan != nullptr; } // the window shows the adjusted list
         const std::string& getError() const { return mError; } // last refusal or failure, one line (test hooks)
         // A connection under way (the Connecting window), advanced at each frame; Cancel stops it
         bool isJoining() const { return mJoining; }
@@ -262,6 +266,19 @@ namespace mwmp::gui
         bool showRequiredMods(const std::string& title);
         // Refusal for the data files, in the same window
         bool showDataFiles(const std::string& title);
+        // "Adjust": the same window shows the adjusted list while the files are verified, one per frame, then
+        // "Restart and join" starts the game again with it
+        bool makeAdjustPlan(bool verifyNow, ContentAdjust::Plan& plan) const;
+        void offerAdjust(const ContentAdjust::Plan& plan);
+        void startPreparation();
+        void stepPreparation();
+        void updatePreparation();
+        void restartAdjusted();
+        bool relaunchAdjusted(const ContentAdjust::Plan& plan, const std::string& addr, int changes);
+        std::unique_ptr<ContentAdjust::Plan> mAdjustPlan; // while preparing
+        std::string mAdjustAddr;
+        int mAdjustChanges = 0;       // told in the game once started again
+        bool mAdjustReported = false; // end of the verification logged
         std::string mConnectErrorCode; // code of the error shown in it (support)
         std::string describeConnectDialog() const; // test hooks: mode, title, message, masked length
         std::string mStatusText; // whole status (the label may be cut)

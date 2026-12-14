@@ -67,7 +67,7 @@ using namespace mwmp;
 // CRC32 of a Lua content file (.omwscripts) and of the scripts it declares, found in the data folders (the last one
 // wins, as in OpenMW's virtual file system): an update of the Lua code changes it, not only of the list. The paths
 // of the scripts it declares (VFS, lower case) are added to scripts
-static uint32_t luaFileChecksum(const std::filesystem::path &file, const Files::Collections &collections,
+uint32_t mwmp::luaFileChecksum(const std::filesystem::path &file, const Files::Collections &collections,
     std::vector<std::string> &scripts)
 {
     boost::crc_32_type crc;
@@ -817,6 +817,7 @@ bool Networking::checkPreInitAnswer(const PacketPreInit::PluginContainer &checks
     {
         dataFilesRefusal.problems = DataFilesCheck::compare(checksums, checksumsResponse);
         dataFilesRefusal.lines = compareDataFiles(checksums, checksumsResponse, requiredMods);
+        dataFilesRefusal.serverFiles = checksumsResponse;
         findLanguageMismatch(checksumsResponse, *connectCollections);
         std::string errmsg = describeDataFilesRefusal(dataFilesRefusal);
         std::string comparison = listComparison(checksums, checksumsResponse, true);

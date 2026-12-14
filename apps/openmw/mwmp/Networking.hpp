@@ -28,6 +28,10 @@ namespace mwmp
 {
     class LocalPlayer;
 
+    // CRC32 of an .omwscripts file and of the scripts it declares, whose paths are added to scripts
+    uint32_t luaFileChecksum(const std::filesystem::path &file, const Files::Collections &collections,
+        std::vector<std::string> &scripts);
+
     class Networking
     {
     public:
@@ -84,6 +88,11 @@ namespace mwmp
         // What differed when the server refused the data files of this client (no problem otherwise), and the first words
         // of the two errors
         const DataFilesRefusal& getDataFilesRefusal() const { return dataFilesRefusal; }
+        // Of the last join, empty or null before it
+        const std::string& getJoinedAddress() const { return joinedAddress; }
+        const std::vector<std::string>* getConnectContent() const { return connectContent; }
+        const Files::Collections* getConnectCollections() const { return connectCollections; }
+        const PacketPreInit::PluginContainer& getOwnDataFiles() const { return preInitChecksums; }
         static constexpr const char* DATA_FILES_REFUSAL = "Data files mismatch";
         static constexpr const char* GAME_LANGUAGE_REFUSAL = "Game language mismatch";
         // Errors made by the client, in English (logs, error codes); translated where they are shown

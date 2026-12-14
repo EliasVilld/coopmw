@@ -78,8 +78,16 @@ namespace mwmp::gui
         {
             switch (tone)
             {
+                case RowTone::Moved:
+                    return MyGUI::Colour(0.45f, 0.68f, 0.95f);
+                case RowTone::Enabled:
+                    return MyGUI::Colour(0.45f, 0.80f, 0.38f);
+                case RowTone::Download:
+                    return MyGUI::Colour(0.95f, 0.55f, 0.15f);
                 case RowTone::Problem:
                     return MyGUI::Colour(0.90f, 0.30f, 0.25f); // the red of an incompatible server
+                case RowTone::Disabled:
+                    return MyGUI::Colour(0.55f, 0.55f, 0.55f);
                 case RowTone::Plain:
                     break;
             }
@@ -101,7 +109,7 @@ namespace mwmp::gui
         }
 
         std::vector<Tes3mpRowList::Column> dataFileColumns(const Tes3mpRowList& list,
-            const std::vector<DataFileRow>& rows)
+            const std::vector<DataFileRow>& rows, const std::string& stateHeader, bool actions)
         {
             const int placeWidth
                 = std::max(list.measureText(tr("DataFilesColumnPlace")) + 20, list.measureText("888") + 8);
@@ -109,14 +117,17 @@ namespace mwmp::gui
                 = std::min(MAX_FILE_WIDTH, columnWidth(list, "DataFilesColumnFile", rows, &DataFileRow::file));
             const int linkWidth = std::max(
                 list.measureText(tr("ModsColumnLink")) + 8, list.measureText(tr("ModsLinkButton")) + 24);
-            return {
+            std::vector<Tes3mpRowList::Column> columns{
                 { "place", "DataFilesColumnPlace", placeWidth, MyGUI::Align::Right },
                 { "file", "DataFilesColumnFile", fileWidth },
                 { "mod", "ModsColumnName", 0 },
-                { "state", "DataFilesColumnState",
-                    columnWidth(list, "DataFilesColumnState", rows, &DataFileRow::state) },
-                { "link", "ModsColumnLink", linkWidth, MyGUI::Align::Left, true, false },
+                { "state", stateHeader, columnWidth(list, stateHeader, rows, &DataFileRow::state) },
             };
+            if (actions)
+                columns.push_back({ "action", "DataFilesColumnAction",
+                    columnWidth(list, "DataFilesColumnAction", rows, &DataFileRow::action) });
+            columns.push_back({ "link", "ModsColumnLink", linkWidth, MyGUI::Align::Left, true, false });
+            return columns;
         }
 
         Tes3mpRowList::Cell textCell(const std::string& text)
@@ -126,7 +137,7 @@ namespace mwmp::gui
             return cell;
         }
 
-        std::vector<Tes3mpRowList::Cell> dataFileCells(const DataFileRow& row)
+        std::vector<Tes3mpRowList::Cell> dataFileCells(const DataFileRow& row, bool actions)
         {
             Tes3mpRowList::Cell place = textCell(row.place > 0 ? std::to_string(row.place) : std::string());
             if (row.place > 0)
@@ -134,6 +145,8 @@ namespace mwmp::gui
             Tes3mpRowList::Cell file{ row.file };
             file.toolTip = row.file;
             std::vector<Tes3mpRowList::Cell> cells{ place, file, textCell(row.mod), { row.state } };
+            if (actions)
+                cells.push_back(textCell(row.action));
             if (const auto colour = toneColour(row.tone))
                 for (Tes3mpRowList::Cell& cell : cells)
                     cell.colour = *colour;
@@ -148,19 +161,22 @@ namespace mwmp::gui
         }
     }
 
-    int setDataFileRows(Tes3mpRowList& list, const std::vector<DataFileRow>& rows, bool differencesOnly)
+    int setDataFileRows(Tes3mpRowList& list, const std::vector<DataFileRow>& rows, const std::string& stateHeader,
+        bool differencesOnly)
     {
+        const bool actions
+            = std::any_of(rows.begin(), rows.end(), [](const DataFileRow& row) { return !row.action.empty(); });
         list.setDefaultSort("place", true);
-        list.setColumns(dataFileColumns(list, rows));
+        list.setColumns(dataFileColumns(list, rows, stateHeader, actions));
 
         std::vector<Tes3mpRowList::Row> shown;
         for (size_t i = 0; i < rows.size(); ++i)
         {
-            if (differencesOnly && !rows[i].problem)
+            if (differencesOnly && !rows[i].problem && !rows[i].change)
                 continue;
             Tes3mpRowList::Row row;
             row.key = rowKey(i);
-            row.cells = dataFileCells(rows[i]);
+            row.cells = dataFileCells(rows[i], actions);
             shown.push_back(std::move(row));
         }
         list.setRows(std::move(shown));
@@ -214,9 +230,12 @@ namespace mwmp::gui
         getWidget(mMessage, "Message");
         getWidget(mList, "ModList");
         getWidget(mCloseButton, "CloseButton");
+        getWidget(mActionButton, "ActionButton");
         getWidget(mDifferencesCheck, "DifferencesCheck");
         mLayoutSize = mMainWidget->getSize();
         mCloseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &RequiredModsDialog::onCloseClicked);
+        mActionButton->eventMouseButtonClick += MyGUI::newDelegate(this, &RequiredModsDialog::onActionClicked);
+        mActionButton->setVisible(false);
         mDifferencesCheck->eventCheckChanged += MyGUI::newDelegate(this, &RequiredModsDialog::onDifferencesChanged);
         placeButtons();
         // the list reaches WIDGET_SPACING above the buttons (their height follows the font)
@@ -234,6 +253,8 @@ namespace mwmp::gui
     {
         mRows = std::move(rows);
         mFileRows.clear();
+        setAction(std::string(), false, nullptr);
+        setCloseCaption(tr("Close"));
         mMainWidget->setSize(mLayoutSize);
         mDifferencesCheck->setVisible(false);
         setModRows(*mList, mRows, true);
@@ -243,12 +264,15 @@ namespace mwmp::gui
     }
 
     void RequiredModsDialog::openDataFiles(const std::string& title, const std::string& message,
-        std::vector<DataFileRow> rows, std::function<void()> closed)
+        std::vector<DataFileRow> rows, std::function<void()> closed, const std::string& stateHeader)
     {
         mFileRows = std::move(rows);
+        mStateHeader = stateHeader;
         mRows.clear();
         mDifferencesCheck->setVisible(true);
-        fitToFiles(setDataFileRows(*mList, mFileRows, mDifferencesCheck->getChecked()));
+        setAction(std::string(), false, nullptr);
+        setCloseCaption(tr("Close"));
+        fitToFiles(setDataFileRows(*mList, mFileRows, mStateHeader, mDifferencesCheck->getChecked()));
         // nothing selected: the highlight would hide the colours of the rows
         mList->setSelectedKey(std::string());
         show(title, message, std::move(closed));
@@ -283,6 +307,7 @@ namespace mwmp::gui
     {
         mOpen = false;
         mClosed = nullptr;
+        mAction = nullptr;
         mConfirm->close();
         if (isVisible())
             setVisible(false);
@@ -330,7 +355,7 @@ namespace mwmp::gui
 
     void RequiredModsDialog::onDifferencesChanged(Tes3mpCheckBox* /*sender*/, bool checked)
     {
-        setDataFileRows(*mList, mFileRows, checked);
+        setDataFileRows(*mList, mFileRows, mStateHeader, checked);
     }
 
     bool RequiredModsDialog::clickDifferences()
@@ -349,14 +374,66 @@ namespace mwmp::gui
     void RequiredModsDialog::placeButtons()
     {
         const MyGUI::IntCoord client = mMainWidget->getClientCoord();
-        alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, { mCloseButton });
+        std::vector<MyGUI::Widget*> buttons;
+        if (mActionButton->getVisible())
+            buttons.push_back(mActionButton);
+        buttons.push_back(mCloseButton);
+        alignButtonsRight(client.width - WINDOW_PADDING, client.height - WINDOW_PADDING, buttons);
         mDifferencesCheck->setPosition(WINDOW_PADDING,
             mCloseButton->getTop() + (mCloseButton->getHeight() - mDifferencesCheck->getHeight()) / 2);
+    }
+
+    void RequiredModsDialog::setAction(const std::string& caption, bool enabled, std::function<void()> clicked)
+    {
+        mAction = std::move(clicked);
+        mActionButton->setCaption(MyGUI::TextIterator::toTagsString(caption));
+        mActionButton->setVisible(!caption.empty());
+        setActionEnabled(enabled);
+        placeButtons();
+    }
+
+    void RequiredModsDialog::setActionEnabled(bool enabled)
+    {
+        mActionButton->setEnabled(enabled);
+        mActionButton->setAlpha(enabled ? 1.f : 0.5f); // the button skin looks the same when disabled
+    }
+
+    void RequiredModsDialog::setCloseCaption(const std::string& caption)
+    {
+        mCloseButton->setCaption(MyGUI::TextIterator::toTagsString(caption));
+        placeButtons();
     }
 
     void RequiredModsDialog::setMessage(const std::string& message)
     {
         mMessageText = message;
         mMessage->setCaption(MyGUI::TextIterator::toTagsString(message));
+    }
+
+    bool RequiredModsDialog::clickAction()
+    {
+        if (!mOpen || !mActionButton->getVisible() || !mActionButton->getEnabled())
+            return false;
+        onActionClicked(mActionButton);
+        return true;
+    }
+
+    std::string RequiredModsDialog::getActionCaption() const
+    {
+        return mActionButton->getVisible() ? mActionButton->getCaption().asUTF8() : std::string();
+    }
+
+    bool RequiredModsDialog::isActionEnabled() const
+    {
+        return mActionButton->getVisible() && mActionButton->getEnabled();
+    }
+
+    void RequiredModsDialog::onActionClicked(MyGUI::Widget* /*sender*/)
+    {
+        if (mOpen && mAction && mActionButton->getEnabled())
+        {
+            const std::function<void()> action = mAction; // a copy: the call may replace mAction
+            action();
+        }
     }
 }

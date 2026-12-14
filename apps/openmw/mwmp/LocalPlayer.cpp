@@ -45,6 +45,7 @@
 #include "LocalPlayer.hpp"
 #include "CoopChannel.hpp"
 #include "DispositionSync.hpp"
+#include "ContentAdjust.hpp"
 #include "Main.hpp"
 #include "LuaHooks.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -135,6 +136,7 @@ void LocalPlayer::update()
         updateReputation();
     }
     DispositionSync::update(); // Asks the server for the NPC dispositions once logged in
+    ContentAdjust::update();
 }
 
 bool LocalPlayer::processCharGen()

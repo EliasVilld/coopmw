@@ -38,6 +38,7 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "Main.hpp"
+#include "ContentAdjust.hpp"
 #include "BackgroundTasks.hpp"
 #include "CharacterRegistry.hpp"
 #include "LuaHooks.hpp"
@@ -161,6 +162,13 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
     sContentFiles    = content;
     sFileCollections = collections;
 
+    const std::string relaunchPassword = ContentAdjust::takeRelaunchPassword();
+    if (!relaunchPassword.empty() && !sServerPasswordGiven)
+    {
+        serverPassword = relaunchPassword;
+        sServerPasswordGiven = true;
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Adjust: server password given by the relaunch");
+    }
     if (!sServerPasswordGiven) // --password wins over the settings
         serverPassword = ClientSettings::getString("General", "password");
     if (serverPassword.empty())

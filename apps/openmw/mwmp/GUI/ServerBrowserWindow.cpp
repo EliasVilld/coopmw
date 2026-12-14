@@ -772,6 +772,22 @@ void ServerBrowserWindow::reportError(const std::string& error, bool status)
     mErrorInWindow = !wrongPassword; // else still to be read while the password is asked again
 }
 
+// The server refused this client for its required mods: one row per missing file or other version, with the link
+bool ServerBrowserWindow::showRequiredMods(const std::string& title)
+{
+    Networking* networking = Main::get().getNetworking();
+    mShownModProblems = networking->getRequiredModProblems();
+    if (mShownModProblems.empty())
+        return false;
+    networking->clearRequiredModProblems(); // shown once
+    watchInstalledFiles();
+    mConnectDialog->close();
+    fillRequiredMods(true, title);
+    LOG_MESSAGE_SIMPLE(
+        TimedLog::LOG_INFO, "Server browser: required mods shown (%d)", (int)mShownModProblems.size());
+    return true;
+}
+
 // The files the plan adds, takes away or moves
 static int countChanges(const ContentAdjust::Plan& plan, const std::vector<std::string>& own)
 {
@@ -780,20 +796,14 @@ static int countChanges(const ContentAdjust::Plan& plan, const std::vector<std::
         [](const ContentAdjust::Change& change) { return change.kind != ContentAdjust::Change::Kind::Kept; }));
 }
 
-// The server refused this client for its required mods: one row per missing file or other version, with the link
-bool ServerBrowserWindow::showRequiredMods(const std::string& title)
+void ServerBrowserWindow::fillRequiredMods(bool opening, const std::string& title)
 {
-    Networking* networking = Main::get().getNetworking();
-    const std::vector<RequiredModProblem> problems = networking->getRequiredModProblems();
-    if (problems.empty())
-        return false;
-    networking->clearRequiredModProblems(); // shown once
-    mConnectDialog->close();
+    const Networking* networking = Main::get().getNetworking();
     const RequiredModList& mods = networking->getRequiredMods();
     ContentAdjust::Plan plan;
     const bool adjustable = makeAdjustPlan(false, plan);
     std::vector<gui::RequiredModsDialog::Row> rows;
-    for (const RequiredModProblem& problem : problems)
+    for (const RequiredModProblem& problem : mShownModProblems)
     {
         gui::RequiredModsDialog::Row row;
         row.problem = adjustable && plan.blocker(problem.file) == nullptr
@@ -811,11 +821,37 @@ bool ServerBrowserWindow::showRequiredMods(const std::string& title)
     if (adjustable && plan.possible())
         message = tr("AdjustMessage") + "\n"
             + tr("AdjustAutomatic", { { "changes", countChanges(plan, *networking->getConnectContent()) } });
-    mRequiredModsDialog->open(title, message, std::move(rows), nullptr);
+    if (opening)
+        mRequiredModsDialog->open(title, message, std::move(rows), nullptr);
+    else
+        mRequiredModsDialog->updateRows(message, std::move(rows));
     if (adjustable)
         offerAdjust(plan);
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: required mods shown (%d)", (int)problems.size());
-    return true;
+}
+
+void ServerBrowserWindow::watchInstalledFiles()
+{
+    const Networking* networking = Main::get().getNetworking();
+    if (networking->getConnectCollections() == nullptr)
+        return;
+    std::vector<std::string> names;
+    for (const auto& file : networking->getDataFilesRefusal().serverFiles)
+        names.push_back(file.first);
+    for (const RequiredMod& mod : networking->getRequiredMods())
+        for (const RequiredModFile& file : mod.files)
+            names.push_back(file.name);
+    mInstalledFiles.start(*networking->getConnectCollections(), std::move(names));
+}
+
+void ServerBrowserWindow::stepInstalledFiles()
+{
+    if (!mRequiredModsDialog->isOpen() || isPreparing() || !mInstalledFiles.poll())
+        return;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: installed files changed");
+    if (mRequiredModsDialog->getDataFileRows().empty())
+        fillRequiredMods(false, std::string());
+    else
+        fillDataFiles(false, std::string());
 }
 
 static std::string dataFileState(const DataFileLine& line)
@@ -933,16 +969,25 @@ static std::string adjustMessage(const std::vector<gui::DataFileRow>& rows, bool
 
 bool ServerBrowserWindow::showDataFiles(const std::string& title)
 {
-    const Networking* networking = Main::get().getNetworking();
-    const DataFilesRefusal& refusal = networking->getDataFilesRefusal();
+    const DataFilesRefusal& refusal = Main::get().getNetworking()->getDataFilesRefusal();
     if (refusal.lines.empty() || refusal.isLanguage())
         return false;
+    watchInstalledFiles();
     mConnectDialog->close();
+    fillDataFiles(true, title);
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: data files shown (%d)", (int)refusal.lines.size());
+    return true;
+}
+
+void ServerBrowserWindow::fillDataFiles(bool opening, const std::string& title)
+{
+    const Networking* networking = Main::get().getNetworking();
+    const std::vector<DataFileLine>& lines = networking->getDataFilesRefusal().lines;
     ContentAdjust::Plan plan;
     const bool adjustable = makeAdjustPlan(false, plan);
     bool toInstall = false;
     std::vector<gui::DataFileRow> rows;
-    for (const DataFileLine& line : refusal.lines)
+    for (const DataFileLine& line : lines)
     {
         gui::DataFileRow row = dataFileRow(line, networking->getRequiredMods());
         if (adjustable)
@@ -951,26 +996,29 @@ bool ServerBrowserWindow::showDataFiles(const std::string& title)
         rows.push_back(std::move(row));
     }
     const std::string message = adjustable && (plan.possible() || toInstall) ? adjustMessage(rows, plan.possible())
-                                                                             : dataFilesMessage(refusal.lines);
-    mRequiredModsDialog->setMaxSize(mMainWidget->getSize());
-    mRequiredModsDialog->openDataFiles(title, message, std::move(rows), nullptr, "DataFilesColumnState");
+                                                                             : dataFilesMessage(lines);
+    if (opening)
+    {
+        mRequiredModsDialog->setMaxSize(mMainWidget->getSize());
+        mRequiredModsDialog->openDataFiles(title, message, std::move(rows), nullptr, "DataFilesColumnState");
+    }
+    else
+        mRequiredModsDialog->updateDataFiles(message, std::move(rows));
     if (adjustable)
         offerAdjust(plan);
     if (adjustable && plan.possible())
         showError(mConnectErrorCode + " : " + tr("AdjustStatus"));
-    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Server browser: data files shown (%d)", (int)refusal.lines.size());
-    return true;
 }
 
 bool ServerBrowserWindow::makeAdjustPlan(bool verifyNow, ContentAdjust::Plan& plan) const
 {
     const Networking* networking = Main::get().getNetworking();
-    if (networking == nullptr || networking->getConnectContent() == nullptr
-        || networking->getConnectCollections() == nullptr || networking->getJoinedAddress().empty())
+    if (networking == nullptr || networking->getConnectContent() == nullptr || !mInstalledFiles.started()
+        || networking->getJoinedAddress().empty())
         return false;
     plan = ContentAdjust::plan(networking->getDataFilesRefusal().serverFiles, networking->getRequiredMods(),
-        *networking->getConnectContent(), networking->getOwnDataFiles(),
-        *networking->getConnectCollections(), verifyNow);
+        *networking->getConnectContent(), mInstalledFiles.checksums(networking->getOwnDataFiles()),
+        mInstalledFiles.files(), verifyNow);
     return true;
 }
 
@@ -1056,7 +1104,7 @@ void ServerBrowserWindow::stepPreparation()
     const Networking* networking = Main::get().getNetworking();
     if (networking == nullptr)
         return;
-    ContentAdjust::verifyNext(*mAdjustPlan, networking->getRequiredMods(), *networking->getConnectCollections());
+    ContentAdjust::verifyNext(*mAdjustPlan, networking->getRequiredMods(), mInstalledFiles.files());
     updatePreparation();
 }
 
@@ -2855,6 +2903,7 @@ void ServerBrowserWindow::onFrame(float dt)
         updateStatus(); // cut again at the new width
     }
     stepJoining();
+    stepInstalledFiles();
     stepPreparation();
     // an error read and closed no longer hides the state of the list
     if (mErrorInWindow && !mConnectDialog->isOpen())

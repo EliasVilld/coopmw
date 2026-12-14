@@ -121,7 +121,7 @@ add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer Pla
     ClientSettings StackTrace MasterQuery
     LuaHooks LuaCoop CoopChannel ScriptLocalSync DispositionSync AiSettingSync CrimeSync AnimLog LuaState HitResult SpellPrediction SkillGain ActiveSpellSync
     ActorSync AiSync CombatSync CastSync ItemSync WorldSync GameSettingsSync NetId CharacterRegistry SecretStore
-    ServerPasswords DataFilesCheck ContentAdjust RestSync
+    ServerPasswords DataFilesCheck ContentAdjust InstalledFilesWatch RestSync
     )
 add_openmw_dir (mwmp BackgroundTasks ContainerSync WorldStartup GlobalScriptSync EnemyHealthSync MapSync)
 

@@ -25,6 +25,7 @@
 #include "PromptDialog.hpp"
 #include "RequiredModsDialog.hpp"
 #include "../ContentAdjust.hpp"
+#include "../InstalledFilesWatch.hpp"
 #include "ServerDetailsWindow.hpp"
 #include "ServerRules.hpp"
 #include <components/openmw-mp/Master/MasterData.hpp>
@@ -264,8 +265,15 @@ namespace mwmp::gui
         // Refusal for missing required mods: the mods, their links (instead of the connection error window)
         std::unique_ptr<gui::RequiredModsDialog> mRequiredModsDialog;
         bool showRequiredMods(const std::string& title);
+        void fillRequiredMods(bool opening, const std::string& title);
+        std::vector<RequiredModProblem> mShownModProblems;
         // Refusal for the data files, in the same window
         bool showDataFiles(const std::string& title);
+        void fillDataFiles(bool opening, const std::string& title);
+        // That window follows the mods installed meanwhile
+        InstalledFilesWatch mInstalledFiles;
+        void watchInstalledFiles();
+        void stepInstalledFiles();
         // "Adjust": the same window shows the adjusted list while the files are verified, one per frame, then
         // "Restart and join" starts the game again with it
         bool makeAdjustPlan(bool verifyNow, ContentAdjust::Plan& plan) const;

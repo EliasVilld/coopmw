@@ -93,6 +93,9 @@ namespace mwmp::gui
             std::function<void()> closed);
         void openDataFiles(const std::string& title, const std::string& message, std::vector<DataFileRow> rows,
             std::function<void()> closed, const std::string& stateHeader);
+        // New rows in the open window, its sort and link question left alone
+        void updateRows(const std::string& message, std::vector<Row> rows);
+        void updateDataFiles(const std::string& message, std::vector<DataFileRow> rows);
         // A second button left of Close, empty caption: none
         void setAction(const std::string& caption, bool enabled, std::function<void()> clicked);
         void setActionEnabled(bool enabled);

@@ -357,6 +357,20 @@ namespace mwmp::gui
         show(title, message, std::move(closed));
     }
 
+    void RequiredModsDialog::updateRows(const std::string& message, std::vector<Row> rows)
+    {
+        mRows = std::move(rows);
+        setModRows(*mList, mRows, true);
+        setMessage(message);
+    }
+
+    void RequiredModsDialog::updateDataFiles(const std::string& message, std::vector<DataFileRow> rows)
+    {
+        mFileRows = std::move(rows);
+        setDataFileRows(*mList, mFileRows, mStateHeader, mDifferencesCheck->getChecked());
+        setMessage(message);
+    }
+
     void RequiredModsDialog::fitToFiles(int modWidth)
     {
         const MyGUI::IntSize wanted = mList->sizeFor(modWidth, VISIBLE_FILE_ROWS);

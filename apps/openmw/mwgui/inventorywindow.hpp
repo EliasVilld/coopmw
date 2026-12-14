@@ -49,6 +49,7 @@ namespace MWGui
         void onFrame(float dt) override;
 
         void pickUpObject(MWWorld::Ptr object);
+        void showPickedUpItem(const MWWorld::Ptr& newObject, int count, bool toCursor); // tes3mp addition (coop 0.52)
 
         MWWorld::Ptr getAvatarSelectedItem(int x, int y);
 

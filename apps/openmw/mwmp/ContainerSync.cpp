@@ -5,15 +5,20 @@
 #include <components/openmw-mp/TimedLog.hpp>
 
 #include "../mwbase/environment.hpp"
+#include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
 
+#include "../mwgui/inventorywindow.hpp"
 #include "../mwgui/itemmodel.hpp"
+#include "../mwgui/mode.hpp"
 
+#include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
+#include "../mwworld/containerstore.hpp"
 
 #include "ClientExtension.hpp"
 #include "LocalPlayer.hpp"
@@ -128,6 +133,19 @@ namespace mwmp
 
     void ContainerSync::requestWorldTake(const MWWorld::Ptr& object)
     {
+        sendWorldTake(object, TakeTarget::Activation);
+    }
+
+    bool ContainerSync::requestWorldDrag(const MWWorld::Ptr& object, bool toCursor)
+    {
+        if (!Main::isConnected())
+            return false;
+        sendWorldTake(object, toCursor ? TakeTarget::Cursor : TakeTarget::InventoryWindow);
+        return true;
+    }
+
+    void ContainerSync::sendWorldTake(const MWWorld::Ptr& object, TakeTarget target)
+    {
         const auto now = std::chrono::steady_clock::now();
         const unsigned int refNum = object.getCellRef().getMpRefNum();
         const unsigned int mpNum = object.getCellRef().getMpNum();
@@ -139,22 +157,45 @@ namespace mwmp
                 return;
         }
 
-        sPendingTakes.push_back({ refNum, mpNum, now });
+        sPendingTakes.push_back({ refNum, mpNum, now, target });
         LOG_MESSAGE_SIMPLE(ClientExtension::traceLevel(), "Asking the server to take %s %u-%u",
             object.getCellRef().getRefId().toDebugString().c_str(), refNum, mpNum);
         requestDelete(object);
     }
 
-    bool ContainerSync::consumeWorldTake(const MWWorld::Ptr& object, bool ownDeletion)
+    void ContainerSync::finishWorldTake(const MWWorld::Ptr& object, bool ownDeletion)
     {
         const unsigned int refNum = object.getCellRef().getMpRefNum();
         const unsigned int mpNum = object.getCellRef().getMpNum();
         const auto found = std::find_if(sPendingTakes.begin(), sPendingTakes.end(),
             [&](const PendingTake& take) { return take.refNum == refNum && take.mpNum == mpNum; });
         if (found == sPendingTakes.end())
-            return false;
+            return;
+        const TakeTarget target = found->target;
         sPendingTakes.erase(found);
-        return ownDeletion;
+        if (ownDeletion)
+            giveWorldItem(object, target);
+    }
+
+    void ContainerSync::giveWorldItem(const MWWorld::Ptr& object, TakeTarget target)
+    {
+        const MWWorld::Ptr player = MWMechanics::getPlayer();
+        int count = object.getCellRef().getCount();
+        if (object.getClass().isGold(object))
+            count *= object.getClass().getValue(object);
+
+        LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Taken by the local player, count %i", count);
+        MWBase::Environment::get().getMechanicsManager()->itemTaken(player, object, MWWorld::Ptr(), count);
+        const MWWorld::Ptr item = *player.getClass().getContainerStore(player).add(object, count);
+        if (target == TakeTarget::Activation)
+            return;
+
+        MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+        const MWGui::GuiMode mode = windowManager->getMode();
+        if (mode == MWGui::GM_Inventory || mode == MWGui::GM_Container)
+            windowManager->getInventoryWindow()->showPickedUpItem(item, count, target == TakeTarget::Cursor);
+        else // Window closed meanwhile: the item just stays in the inventory
+            windowManager->playSound(item.getClass().getUpSoundId(item));
     }
 
     void ContainerSync::requestPlace(const MWWorld::Ptr& dropped)

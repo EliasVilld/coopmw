@@ -764,19 +764,8 @@ void ObjectList::deleteObjects(MWWorld::CellStore* cellStore)
                 }
             }
 
-            // Coop: the server accepted the local player's pickup of this item, which goes into the
-            // inventory now (ActionTake only sent the request)
-            if (ContainerSync::consumeWorldTake(ptrFound, isLocalEvent))
-            {
-                const MWWorld::Ptr player = MWMechanics::getPlayer();
-                int count = ptrFound.getCellRef().getCount();
-                if (ptrFound.getClass().isGold(ptrFound))
-                    count *= ptrFound.getClass().getValue(ptrFound);
-
-                LOG_APPEND(TimedLog::LOG_VERBOSE, "-- Taken by the local player, count %i", count);
-                MWBase::Environment::get().getMechanicsManager()->itemTaken(player, ptrFound, MWWorld::Ptr(), count);
-                player.getClass().getContainerStore(player).add(ptrFound, count);
-            }
+            // The server accepted this pickup: the local player only gets the item now
+            ContainerSync::finishWorldTake(ptrFound, isLocalEvent);
 
             MWBase::Environment::get().getWorld()->deleteObject(ptrFound);
         }

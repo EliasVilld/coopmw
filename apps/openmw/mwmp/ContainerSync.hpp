@@ -50,13 +50,15 @@ namespace mwmp
         static void requestDelete(const MWWorld::Ptr& object);
         // An item picked up from the world outside the inventory window (activation, Take button of a book or
         // scroll): ID_OBJECT_DELETE only. The item goes into the inventory when the server sends the deletion back
-        // to its author (consumeWorldTake), so two players taking the same item at once cannot both get it: the
+        // to its author (finishWorldTake), so two players taking the same item at once cannot both get it: the
         // server refuses the second deletion. Nothing is sent while a request for this item is pending.
         static void requestWorldTake(const MWWorld::Ptr& object);
-        // ObjectList::deleteObjects, before the object leaves the world: true when this deletion is the server's
-        // answer to the local player's own pending pickup of it (the caller gives the item). Any pending pickup of
-        // this object ends here.
-        static bool consumeWorldTake(const MWWorld::Ptr& object, bool ownDeletion);
+        // The same for an item clicked in the world with the inventory open: it then goes on the cursor, or straight
+        // into the inventory (Alt). False when not connected: the item has to be picked up locally.
+        static bool requestWorldDrag(const MWWorld::Ptr& object, bool toCursor);
+        // ObjectList::deleteObjects, before the object leaves the world: ends any pending pickup of it, and gives the
+        // item to the local player when this deletion is the server's answer to their own request.
+        static void finishWorldTake(const MWWorld::Ptr& object, bool ownDeletion);
         // An item dropped from the inventory into the world: ID_OBJECT_PLACE. The caller deletes the local copy,
         // the server sends the object back to everyone with a unique mpNum of its own.
         static void requestPlace(const MWWorld::Ptr& dropped);
@@ -80,11 +82,22 @@ namespace mwmp
 
         static int sPendingQuickTransfers;
 
+        enum class TakeTarget
+        {
+            Activation,
+            InventoryWindow,
+            Cursor,
+        };
+
+        static void sendWorldTake(const MWWorld::Ptr& object, TakeTarget target);
+        static void giveWorldItem(const MWWorld::Ptr& object, TakeTarget target);
+
         struct PendingTake
         {
             unsigned int refNum;
             unsigned int mpNum;
             std::chrono::steady_clock::time_point sent;
+            TakeTarget target;
         };
         static std::vector<PendingTake> sPendingTakes;
     };

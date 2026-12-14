@@ -846,17 +846,25 @@ namespace MWGui
             return;
         }
 
+        const bool toCursor = !MyGUI::InputManager::getInstance().isAltPressed();
+        if (mwmp::ContainerSync::requestWorldDrag(object, toCursor)) // tes3mp addition (coop 0.52)
+            return;
+
         MWBase::Environment::get().getMechanicsManager()->itemTaken(player, object, MWWorld::Ptr(), count);
 
         // add to player inventory
         // can't use ActionTake here because we need an MWWorld::Ptr to the newly inserted object
         MWWorld::Ptr newObject = *player.getClass().getContainerStore(player).add(object, count);
 
-        mwmp::ContainerSync::requestDelete(object); // tes3mp addition (coop 0.52): picked up through the inventory
-
         // remove from world
         MWBase::Environment::get().getWorld()->deleteObject(object);
 
+        showPickedUpItem(newObject, count, toCursor);
+    }
+
+    // tes3mp change (coop 0.52): end of pickUpObject, also run when the server accepts the pickup
+    void InventoryWindow::showPickedUpItem(const MWWorld::Ptr& newObject, int count, bool toCursor)
+    {
         // get ModelIndex to the item
         mTradeModel->update();
         size_t i = 0;
@@ -871,7 +879,7 @@ namespace MWGui
         if (mDragAndDrop->mIsOnDragAndDrop)
             mDragAndDrop->finish();
 
-        if (MyGUI::InputManager::getInstance().isAltPressed())
+        if (!toCursor)
         {
             const MWWorld::Ptr item = mTradeModel->getItem(static_cast<ItemModel::ModelIndex>(i)).mBase;
             MWBase::Environment::get().getWindowManager()->playSound(item.getClass().getDownSoundId(item));
